@@ -37,7 +37,7 @@ Diese Teile lassen sich an- und ausschalten:
 - **Ende-zu-Ende-verschlüsselt:** Fotos, Dateien und Kalender werden auf deinem Gerät verschlüsselt. Der Server kann sie nicht lesen.
   Wie das geht, steht in [`verschluesselung.md`](platform/docs/verschluesselung.md).
 - **Nur zu Hause:** Der Server ist nur im Heimnetz erreichbar und öffnet keinen Port ins Internet.
-- **Updates nur mit Freigabe:** Neue Server-Versionen werden erst installiert, wenn du sie in der Verwaltung freigibst.
+- **Updates nur mit deinem Ja:** Der Server fragt jede Nacht bei GitHub nach einer neuen Version. Er nimmt nur unterschriebene, und installiert wird erst, wenn du in der Verwaltung zustimmst.
 
 Ausnahme: Was auf dem Netzlaufwerk liegt, kann der Server lesen, sonst könnte es der PC nicht wie eine Festplatte benutzen.
 Passwort-Manager und Smart Home sind eigene Programme mit eigenen Regeln.

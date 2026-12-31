@@ -45,7 +45,7 @@ export default function DevKeysCard() {
       actions={<Button size="sm" icon={<Plus size={15} />} onClick={() => { setAdding(true); setErr(null); }}>Hinzufügen</Button>}>
       <p className="small muted" style={{ margin: "0 0 10px" }}>
         Mit diesen Schlüsseln können Claude-Chats Code hochladen, Tests starten und Updates beantragen – keine Konsole, keine Admin-Rechte.
-        Server- und Website-Updates warten auf deine Freigabe (Freigaben). Bei Verdacht auf Missbrauch: Schlüssel hier entfernen.
+        Server- und Website-Updates warten auf deine Freigabe (Updates). Bei Verdacht auf Missbrauch: Schlüssel hier entfernen.
       </p>
       {keys === null ? <div className="small faint">Lade…</div> : keys.length === 0 ? <div className="small faint">Kein Chat hat Zugang.</div> : (
         <div className="list">

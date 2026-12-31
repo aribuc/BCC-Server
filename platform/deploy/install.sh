@@ -131,6 +131,7 @@ fi
 install -m 755 "$SRC/deploy/bcc-dev" /usr/local/sbin/bcc-dev
 install -d -m 755 /usr/local/share/bcc
 install -m 644 "$SRC"/deploy/build/*.Dockerfile /usr/local/share/bcc/
+[ ! -f "$SRC/deploy/update-signers" ] || install -m 644 "$SRC/deploy/update-signers" /usr/local/share/bcc/update-signers
 D=/var/lib/bcc-deploy
 install -d -m 755 $D $D/work /srv/bcc-deploy-cache
 # The build cache moved to /srv (2026-12-10): /var is small. The old copy is only a cache - Gradle/npm fill the new one again.
@@ -158,7 +159,31 @@ ExecStart=/usr/local/sbin/bcc-dev run %i
 TimeoutStartSec=3h
 Nice=10
 EOF
+# signed updates from GitHub: only looks and tells, installing needs a yes in the Verwaltung
+cat > /etc/systemd/system/bcc-update-check.service <<'EOF'
+[Unit]
+Description=BCC: is there a new version? (and go on with one that a power cut interrupted)
+Wants=network-online.target
+After=network-online.target docker.service
+[Service]
+Type=oneshot
+ExecStart=/usr/local/sbin/bcc-dev update-check
+[Install]
+WantedBy=multi-user.target
+EOF
+cat > /etc/systemd/system/bcc-update-check.timer <<'EOF'
+[Unit]
+Description=BCC: look for a new version every night
+[Timer]
+OnCalendar=*-*-* 03:00
+RandomizedDelaySec=2h
+Persistent=true
+[Install]
+WantedBy=timers.target
+EOF
 systemctl daemon-reload
+systemctl enable bcc-update-check.service >/dev/null 2>&1
+systemctl enable --now bcc-update-check.timer >/dev/null 2>&1
 
 echo "== publishing own apps (bcc-app-publish) =="
 netinstall 755 "$SRC/deploy/bcc-app-publish" /usr/local/sbin/bcc-app-publish
@@ -701,6 +726,8 @@ echo "== network follows the router: own address checked at every start =="
 install -d -m 755 /opt/bcc
 rm -rf /opt/bcc/src.new && cp -r "$SRC" /opt/bcc/src.new && rm -rf /opt/bcc/src.new/.git /opt/bcc/src.new/apps
 rm -rf /opt/bcc/src && mv /opt/bcc/src.new /opt/bcc/src && chown -R root:root /opt/bcc/src && chmod -R go-w /opt/bcc/src
+# a cloned copy has no version in it yet, "git archive" writes it only into packed ones
+if [ -e "$SRC/../.git" ]; then git -c safe.directory='*' -C "$SRC" log -1 --format='%ct %h' > /opt/bcc/src/deploy/release || true; fi
 install -m 755 "$SRC/deploy/bcc-netcheck" /usr/local/sbin/bcc-netcheck
 cat > /etc/systemd/system/bcc-netcheck.service <<'EOF2'
 [Unit]

@@ -28,6 +28,20 @@ def test_waiting_release_needs_password(client, env):
     assert client.get("/api/admin/deploy/x/log").status_code == 400
 
 
+def test_look_for_an_update(client, env, monkeypatch):
+    from bcc import config
+    admin(client)
+    f = env["tmp"] / "release"
+    monkeypatch.setattr(config, "RELEASE", str(f))
+    assert client.get("/api/admin/deploy").json()["version"] is None
+    f.write_text("1798220668 4269de7\n")
+    d = client.post("/api/admin/deploy/check", headers=H).json()
+    assert (d["version"], d["waiting"]) == (1798220668, [])
+    assert "update-check" in env["log"].read_text()
+    client.cookies.clear()
+    assert client.post("/api/admin/deploy/check", headers=H).status_code == 401
+
+
 def test_release_pages_need_admin(client, env):
     add_user("anna", "4817")
     tok = client.post("/api/nas/login", json={"name": "anna", "password": "4817"}, headers=H).json()["token"]

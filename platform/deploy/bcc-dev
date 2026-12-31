@@ -31,8 +31,10 @@ import os
 import re
 import secrets
 import shutil
+import sqlite3
 import subprocess
 import sys
+import tempfile
 import time
 
 REPO = "/srv/git/bcc-platform.git"
@@ -53,6 +55,11 @@ NSIS_IMAGE = "bcc-nsis:1"
 NODE_IMAGE = "node:22-alpine"
 DOTNET_IMAGE = "mcr.microsoft.com/dotnet/sdk:8.0"
 ANDROID_CERT_SHA256 = "214e38a9e12e66929a8c1211706a9558669fd00ec03058339867b4b19dcb2a2b"   # BCC app signing key
+PROJECT = "aribuc/BCC-Server"        # signed releases of the server come from here, tag "server-<version>"
+SIGNERS = f"{SHARE}/update-signers"  # whose signature counts (deploy/update-signers)
+TEST_SERVER = "/etc/bcc/update-test"  # this file exists: also take releases that are still being tried out
+INSTALLED = "/opt/bcc/src"           # the release that runs here (deploy/install.sh keeps it)
+DB = "/var/lib/bcc/bcc.db"
 ID_RE = re.compile(r"^\d{8}-\d{6}-[a-z0-9]{4}$")
 REF_RE = re.compile(r"^(?!-)[A-Za-z0-9._/-]{1,100}$")
 UNITS = {"bcc-api", "bcc-cleanup", "smbd", "bcc-backup", "bcc-encrypt-nas", "bcc-container-update", "bcc-healthcheck", "fail2ban",
@@ -326,8 +333,8 @@ def cmd_release(argv):
     save(r)
     if kind == "server":
         notify(3, "BCC: Update wartet auf Freigabe",
-               f"Server/Websites-Update {r['id']} ({len(r['subjects'])} Änderung(en)). Freigeben: Verwaltung → Freigaben.")
-        print(f"{r['id']}: wartet auf Freigabe in der Verwaltung (Freigaben). Stand: ssh bcc-git log {r['id']} --follow")
+               f"Server/Websites-Update {r['id']} ({len(r['subjects'])} Änderung(en)). Freigeben: Verwaltung → Updates.")
+        print(f"{r['id']}: wartet auf Freigabe in der Verwaltung (Updates). Stand: ssh bcc-git log {r['id']} --follow")
     else:
         start(r["id"])
         print(f"{r['id']}: läuft (Tests → Build → Veröffentlichen). Verfolgen: ssh bcc-git log {r['id']} --follow")
@@ -489,6 +496,134 @@ def cmd_reject(argv):
         die(f"Status ist {r['status']}")
     r.update(status="rejected", rejected_by=argv[1], finished=int(time.time()))
     save(r)
+
+
+# ---------------------------------------------------------------- signed updates from GitHub
+def fetch(url: str, dest: str, limit: int, seconds: int = 30):
+    r = run(["curl", "-fsSL", "--proto", "=https", "--connect-timeout", "20", "--max-time", str(seconds),
+             "--max-filesize", str(limit), "-o", dest, "--", url], capture_output=True, text=True)
+    if r.returncode != 0:
+        raise RuntimeError("GitHub ist gerade nicht erreichbar. Hat der Server Internet?")
+
+
+def newest_update() -> dict | None:
+    """The newest release on GitHub as its signed description says. None: there is none."""
+    with tempfile.TemporaryDirectory() as d:
+        # shortcut: looks at the 100 newest releases of the project, page through them once apps are released that often
+        fetch(f"https://api.github.com/repos/{PROJECT}/releases?per_page=100", f"{d}/list", 20_000_000)
+        with open(f"{d}/list") as f:
+            tags = [re.fullmatch(r"server-(\d{10})", r["tag_name"]) for r in json.load(f)
+                    if not r["prerelease"] or os.path.exists(TEST_SERVER)]
+        version = max((int(t[1]) for t in tags if t), default=0)
+        if not version:
+            return None
+        base = f"https://github.com/{PROJECT}/releases/download/server-{version}"
+        fetch(f"{base}/bcc-update.json", f"{d}/json", 100_000)
+        fetch(f"{base}/bcc-update.json.sig", f"{d}/sig", 10_000)
+        with open(f"{d}/json") as f:
+            ok = run(["ssh-keygen", "-Y", "verify", "-f", SIGNERS, "-I", "bcc-update", "-n", "bcc-update", "-s", f"{d}/sig"],
+                     stdin=f, capture_output=True).returncode == 0
+        if not ok:
+            raise RuntimeError("Die Unterschrift des Updates stimmt nicht – es wird nicht angeboten")
+        with open(f"{d}/json") as f:
+            u = json.load(f)
+    if u["version"] != version:              # an older release, signed back then, under a new name
+        raise RuntimeError("Das Update gibt sich als eine andere Version aus – es wird nicht angeboten")
+    return u
+
+
+def installed_version() -> int:
+    """deploy/release: git writes the time of the commit into it."""
+    try:
+        with open(f"{INSTALLED}/deploy/release") as f:
+            return int(re.match(r"\d{10}|", f.read())[0] or 0)
+    except OSError:
+        return 0
+
+
+def requests() -> list[dict]:
+    os.makedirs(REQ, exist_ok=True)
+    return [load(n[:-5]) for n in sorted(os.listdir(REQ)) if ID_RE.match(n[:-5]) and n.endswith(".json")]
+
+
+def cmd_update_check(argv):
+    """At every start and every night; "--again": the button in the Verwaltung (also offers again what was refused or failed)."""
+    import fcntl
+    again = argv == ["--again"]
+    with open(f"{BASE}/run.lock", "w") as lock:
+        try:
+            fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
+        except BlockingIOError:
+            die("Gerade wird schon etwas installiert") if again else sys.exit()
+        known = [r for r in requests() if r["kind"] == "update"]
+        cut_off = [r for r in known if r["status"] in ("queued", "running")]
+        for r in cut_off:                    # nothing else holds the lock: the power went out in the middle, go on
+            r["status"] = "queued"
+            save(r)
+            start(r["id"])
+        if cut_off:
+            return
+        if not os.path.exists(SIGNERS):
+            die("Updates sind auf diesem Server noch nicht eingerichtet") if again else sys.exit()
+        try:
+            u = newest_update()
+        except (RuntimeError, ValueError, KeyError) as e:
+            die(str(e) if isinstance(e, RuntimeError) else "GitHub hat etwas Unerwartetes geantwortet")
+        if not u or u["version"] <= installed_version():
+            return
+        if any(r["version"] == u["version"] and (r["status"] == "waiting" or not again) for r in known):
+            return
+        for r in known:
+            if r["status"] == "waiting":
+                r.update(status="cancelled", result="Es gibt eine neuere Version", finished=int(time.time()))
+                save(r)
+        r = {"id": new_id(), "kind": "update", "created": int(time.time()), "status": "waiting", "by": "github",
+             **{k: u[k] for k in ("version", "sha", "sha256", "size", "notes")}}
+        save(r)
+    notify(3, "BCC: Update verfügbar", f"{r['notes'][:300]} Installieren: Verwaltung → Updates.")
+
+
+def job_update(job, tree):
+    """Installs a signed release. If the server does not come up with it, the version from before is installed again."""
+    r, before = job.r, f"{WORK}/before"
+    if not os.path.isdir(tree):              # it is there already when the power went out while installing
+        if r["version"] <= installed_version():
+            raise RuntimeError("Diese oder eine neuere Version läuft schon")
+        if min(shutil.disk_usage(p).free for p in (WORK, INSTALLED)) < 1_000_000_000:
+            raise RuntimeError("Zu wenig Platz auf der Systemplatte – nichts installiert")
+        job.say("Paket herunterladen")
+        fetch(f"https://github.com/{PROJECT}/releases/download/server-{r['version']}/bcc-update.tar.gz", f"{tree}.tar.gz", r["size"], 3600)
+        with open(f"{tree}.tar.gz", "rb") as f:
+            if hashlib.file_digest(f, "sha256").hexdigest() != r["sha256"]:
+                raise RuntimeError("Das Paket ist nicht das unterschriebene – nichts installiert")
+        shutil.rmtree(f"{tree}.new", ignore_errors=True)
+        os.makedirs(f"{tree}.new")
+        job.sh(["tar", "-xzf", f"{tree}.tar.gz", "--no-same-owner", "-C", f"{tree}.new"])
+        job.say("Die jetzige Version aufheben")
+        shutil.rmtree(before, ignore_errors=True)
+        shutil.copytree(INSTALLED, before, symlinks=True)
+        old, copy = sqlite3.connect(DB), sqlite3.connect(f"{BASE}/before-update.db")      # only for an emergency, by hand
+        os.chmod(f"{BASE}/before-update.db", 0o600)
+        old.backup(copy)
+        old.close()
+        copy.close()
+        os.sync()
+        os.rename(f"{tree}.new", tree)
+    r["tries"] = r.get("tries", 0) + 1
+    save(r)
+    try:
+        if r["tries"] > 2:
+            raise RuntimeError("Die Installation wurde zweimal unterbrochen")
+        job.say("Installieren (freigegeben von %s)" % r.get("approved_by"))
+        job.sh(["bash", f"{tree}/deploy/install.sh", tree], cwd=tree)
+    except (RuntimeError, OSError) as e:
+        job.say(f"FEHLER: {e}. Die Version von vorher kommt zurück")
+        try:
+            job.sh(["bash", f"{before}/deploy/install.sh", before], cwd=before)
+        except (RuntimeError, OSError):
+            raise RuntimeError("Das Update hat nicht geklappt, und auch die Version von vorher startet nicht. Bitte ins Protokoll sehen.") from e
+        raise RuntimeError("Das Update hat nicht geklappt. Der Server läuft wieder mit der Version von vorher.") from e
+    return "Update installiert"
 
 
 class Job:
@@ -801,6 +936,8 @@ def cmd_run(argv):
             result = job_app(job)
         elif r["kind"] == "model":
             result = job_model(job)
+        elif r["kind"] == "update":
+            result = job_update(job, tree)
         else:
             job.say(f"Commit {r['sha'][:10]} holen")
             export(r["sha"], tree)
@@ -818,11 +955,19 @@ def cmd_run(argv):
     except Exception as e:  # noqa: BLE001
         r.update(status="failed", result=str(e)[:300])
         job.say("FEHLER: " + str(e))
-        notify(4, "BCC: Release fehlgeschlagen", f"{r['id']} ({r['kind']}): {str(e)[:200]}")
+        if r["kind"] == "update":
+            notify(4, "BCC: Update fehlgeschlagen", str(e)[:200])
+        else:
+            notify(4, "BCC: Release fehlgeschlagen", f"{r['id']} ({r['kind']}): {str(e)[:200]}")
     finally:
         r["finished"] = int(time.time())
         save(r)
         shutil.rmtree(tree, ignore_errors=True)
+        if r["kind"] == "update":
+            shutil.rmtree(f"{WORK}/before", ignore_errors=True)
+            shutil.rmtree(f"{tree}.new", ignore_errors=True)
+            if os.path.exists(f"{tree}.tar.gz"):
+                os.remove(f"{tree}.tar.gz")
         if r["kind"] in ("app", "model") and str(r.get("file", "")).startswith(UPLOADS + "/"):
             shutil.rmtree(os.path.dirname(r["file"]), ignore_errors=True)       # uploaded file: gone after publishing or failing
         # keep 100 releases
@@ -834,7 +979,7 @@ def cmd_run(argv):
 
 PUBLIC = {"help": cmd_help, "status": cmd_status, "disk": cmd_disk, "logs": cmd_logs, "test": cmd_test, "build": cmd_build, "release": cmd_release,
           "publish-app": cmd_publish_app, "publish-model": cmd_publish_model, "requests": cmd_requests, "log": cmd_log, "cancel": cmd_cancel}
-INTERNAL = {"approve": cmd_approve, "reject": cmd_reject, "run": cmd_run}
+INTERNAL = {"approve": cmd_approve, "reject": cmd_reject, "run": cmd_run, "update-check": cmd_update_check}
 
 if __name__ == "__main__":
     if os.geteuid() != 0:
@@ -844,7 +989,7 @@ if __name__ == "__main__":
     cmd, args = (sys.argv[1], sys.argv[2:]) if len(sys.argv) > 1 else ("help", [])
     if cmd in PUBLIC:
         PUBLIC[cmd](args)
-    elif cmd in INTERNAL and caller != GIT_USER:      # approve/reject/run never for the chat access
+    elif cmd in INTERNAL and caller != GIT_USER:      # never for the chat access
         INTERNAL[cmd](args)
     else:
         die(f"unbekannter Befehl: {cmd} (ssh bcc-git help)")

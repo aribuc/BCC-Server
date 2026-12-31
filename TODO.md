@@ -2,7 +2,8 @@
 
 ## Server
 - [ ] Einrichten auf echter Hardware ausprobieren, bisher lief es nur auf virtuellen Computern. Dabei messen, wie sparsam der Server ist
-- [ ] Updates von GitHub holen: unterschriebene Pakete, Knopf in der Verwaltung, von selbst zurück zur alten Version, wenn etwas schiefgeht
+- [ ] Updates von GitHub: Schlüssel anlegen (`platform/deploy/update-release.sh schluessel`) und das erste Update auf dem Test-Server ausprobieren.
+      Fertig gebaut und am Laptop geprüft, aber noch nie auf einem ganzen Server gelaufen. Die Android- und Windows-Apps sind darin noch nicht enthalten
 - [ ] „Gerät verbinden“ auf iPhone, Windows und Mac ansehen
 
 ## Vor dem Verteilen fertiger Programme

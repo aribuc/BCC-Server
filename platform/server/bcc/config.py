@@ -11,6 +11,7 @@ NAS_USERS = _p("BCC_NAS_USERS", "/srv/nas/users")
 NAS_FAMILY = _p("BCC_NAS_FAMILY", "/srv/nas/familie")
 STORE = _p("BCC_STORE", "/srv/nas/store")         # end-to-end encrypted blocks (only readable on the devices)
 DEPLOY_DIR = _p("BCC_DEPLOY_DIR", "/var/lib/bcc-deploy")   # releases from the chats (bcc-dev)
+RELEASE = _p("BCC_RELEASE", "/opt/bcc/src/deploy/release")  # time and commit of the version that runs here
 HA_KEY = _p("BCC_HA_KEY", "/etc/bcc/ha-key")             # Home Assistant -> /api/ha/check
 VPN_KEY = _p("BCC_VPN_KEY", "/etc/bcc/vpn-key")         # encrypts waiting VPN profiles in bcc.db
 ALERTS_KEY = _p("BCC_ALERTS_KEY", "/etc/bcc/alerts-key")   # bcc-notify -> /api/alerts/publish

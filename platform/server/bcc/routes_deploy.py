@@ -1,4 +1,4 @@
-"""Verwaltung: releases from the chats (approve server/website releases) and the chat keys (git-only access).
+"""Verwaltung: updates from GitHub and releases from the chats (approve server/website releases), chat keys (git-only access).
 
 Releases are written by bcc-dev (root) into /var/lib/bcc-deploy/requests (readable for group nas).
 Approving needs the admin password again - a stolen session alone can't put code live.
@@ -35,10 +35,28 @@ def _requests() -> list[dict]:
     return out
 
 
+def _version() -> int | None:
+    try:
+        with open(config.RELEASE) as f:
+            m = re.match(r"\d{10}", f.read())
+        return int(m[0]) if m else None
+    except OSError:
+        return None
+
+
 @router.get("/deploy")
 def deploy_list(s: auth.Session = ADMIN):
     rs = _requests()
-    return {"waiting": [r for r in rs if r.get("status") == "waiting"], "history": [r for r in rs if r.get("status") != "waiting"]}
+    return {"version": _version(), "waiting": [r for r in rs if r.get("status") == "waiting"], "history": [r for r in rs if r.get("status") != "waiting"]}
+
+
+@router.post("/deploy/check")
+def deploy_check(s: auth.Session = ADMIN):
+    try:
+        priv.run("update-check")
+    except priv.PrivError as e:
+        raise HTTPException(502, str(e)) from e
+    return deploy_list(s)
 
 
 @router.get("/deploy/{rid}/log")

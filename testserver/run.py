@@ -38,7 +38,7 @@ for d in (SITE / "updates", SITE / "apps", WWW / "home", WWW / "nas", WWW / "adm
 # Every path has to be set: the defaults are those of a real server.
 os.environ.update({
     "BCC_DB": f"{STATE}/bcc.db", "BCC_NAS_USERS": f"{STATE}/users", "BCC_NAS_FAMILY": f"{STATE}/familie",
-    "BCC_NAS_TRASH": f"{STATE}/trash", "BCC_STORE": f"{STATE}/store", "BCC_DEPLOY_DIR": f"{STATE}/deploy",
+    "BCC_NAS_TRASH": f"{STATE}/trash", "BCC_STORE": f"{STATE}/store", "BCC_DEPLOY_DIR": f"{STATE}/deploy", "BCC_RELEASE": f"{STATE}/none",
     "BCC_ROOT_CA": f"{SITE}/bcc-root-ca.crt", "BCC_HEALTH_STATE": f"{STATE}/health.state",
     "BCC_BACKUP_STATE": f"{STATE}/backup.json", "BCC_HA_KEY": f"{STATE}/none", "BCC_ALERTS_KEY": f"{STATE}/none",
     "BCC_VPN_KEY": f"{STATE}/none", "BCC_VAULT_TOKEN": f"{STATE}/none", "BCC_NAS_MOUNT": "", "BCC_USE_SUDO": "0",

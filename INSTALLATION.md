@@ -119,6 +119,12 @@ Der Nachtmodus ist danach aus. Schalte ihn in der Verwaltung wieder an, wenn du 
 | Der Backup-Schlüssel ist weg | Läuft der alte Server noch, steht er in der Verwaltung unter „Einstellungen“. Sonst lässt sich die Sicherung nicht öffnen |
 | Der Server hat plötzlich eine andere Adresse | In der Geräteliste des Routers nachsehen. Dort am besten „immer die gleiche Adresse“ einschalten |
 
+## Updates
+
+Gibt es eine neue Version, steht sie in der Verwaltung unter „Updates“, und du bekommst eine Nachricht aufs Handy. Tippe auf „Installieren“ und gib
+das Verwaltungs-Passwort ein. Der Server ist dann ein paar Minuten nicht erreichbar. Startet die neue Version nicht, kommt die alte von selbst zurück.
+Fällt der Strom aus, macht er beim nächsten Einschalten weiter.
+
 ## Auf einem eigenen Debian 13
 
 Wer Debian schon selbst installiert hat, startet denselben Assistenten so:

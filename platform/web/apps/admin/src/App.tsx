@@ -75,7 +75,7 @@ export default function App() {
       onLogout={() => logout()}
       nav={[
         { to: "/", label: "Übersicht", icon: <Gauge size={18} />, end: true },
-        { to: "/freigaben", label: "Freigaben", icon: <Rocket size={18} /> },
+        { to: "/freigaben", label: "Updates", icon: <Rocket size={18} /> },
         { to: "/benutzer", label: "Benutzer", icon: <UsersIcon size={18} /> },
         { to: "/geraete", label: "Geräte", icon: <MonitorSmartphone size={18} /> },
         { to: "/automationen", label: "Automationen", icon: <Timer size={18} /> },

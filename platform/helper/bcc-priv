@@ -28,8 +28,9 @@ Fixed sub-commands, strict argument checks. (Accounts/passwords live in bcc-api'
   devkey-info                             JSON: keys of the chat access (git only)
   devkey-add <name>     stdin: public key add a chat key (only git + bcc-dev, only from the home network)
   devkey-remove <fingerprint>             remove a chat key
-  deploy-approve <id> <admin>             start a waiting server release (Verwaltung > Freigaben)
+  deploy-approve <id> <admin>             start a waiting server release (Verwaltung > Updates)
   deploy-reject <id> <admin>              reject it
+  update-check                            look on GitHub for a new signed version now
   encrypt-check                           JSON: NAS disk encrypted? can the changeover start? progress
   encrypt-start                           start the one-time NAS disk encryption (bcc-encrypt-nas.service)
   nas-key                                 JSON: recovery key of the encrypted NAS disk
@@ -841,8 +842,12 @@ def cmd_nas_key(argv):
 def cmd_deploy(argv, what):
     if len(argv) != 2 or not re.match(r"^\d{8}-\d{6}-[a-z0-9]{4}$", argv[0]) or not re.match(r"^[a-z][a-z0-9-]{1,30}$", argv[1]):
         die("usage: deploy-approve|deploy-reject <id> <admin>")
+    bcc_dev(what, argv[0], argv[1])
+
+
+def bcc_dev(*args):
     env = {k: v for k, v in os.environ.items() if not k.startswith("SUDO_")}
-    r = subprocess.run(["/usr/local/sbin/bcc-dev", what, argv[0], argv[1]], capture_output=True, text=True, env=env)
+    r = subprocess.run(["/usr/local/sbin/bcc-dev", *args], capture_output=True, text=True, env=env)
     if r.returncode != 0:
         die(r.stderr.strip().removeprefix("bcc-dev: ") or "fehlgeschlagen")
 
@@ -850,6 +855,7 @@ def cmd_deploy(argv, what):
 COMMANDS = {
     "devkey-info": cmd_devkey_info, "devkey-add": cmd_devkey_add, "devkey-remove": cmd_devkey_remove,
     "deploy-approve": lambda a: cmd_deploy(a, "approve"), "deploy-reject": lambda a: cmd_deploy(a, "reject"),
+    "update-check": lambda a: bcc_dev("update-check", "--again"),
     "ssh-info": cmd_ssh_info, "ssh-key-add": cmd_ssh_key_add, "ssh-key-remove": cmd_ssh_key_remove,
     "power": cmd_power, "power-until": cmd_power_until, "service-restart": cmd_service_restart, "container-restart": cmd_container_restart,
     "notify-test": cmd_notify_test,

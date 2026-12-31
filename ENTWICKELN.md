@@ -34,3 +34,17 @@ Der Lauf „Server-Stick“ auf GitHub baut den Installations-Stick und richtet 
 - Texte für Nutzer auf Deutsch, Code-Kommentare auf Englisch, Shell-Skripte mit LF.
 
 Eigene Apps anbinden: [`platform/docs/eigene-apps.md`](platform/docs/eigene-apps.md)
+
+## Ein Server-Update herausgeben
+
+Die Server nehmen nur Updates an, die mit dem Schlüssel des Besitzers unterschrieben sind. Er liegt nur auf seinem Computer, nie auf GitHub.
+
+1. **Einmal:** `bash platform/deploy/update-release.sh schluessel`, danach `platform/deploy/update-signers` committen. Den Schlüssel auf einen USB-Stick
+   kopieren: Ohne ihn bekommen eingerichtete Server keine Updates mehr.
+2. Alles hochladen und den Lauf „Server-Stick“ auf GitHub abwarten.
+3. `bash platform/deploy/update-release.sh test "Was ist neu"` bietet es nur Test-Servern an. Ein Test-Server ist jeder, auf dem es die Datei
+   `/etc/bcc/update-test` gibt (`sudo touch /etc/bcc/update-test`).
+4. Läuft es dort: `bash platform/deploy/update-release.sh alle` gibt genau dieses Paket für alle frei.
+
+Damit der Weg zurück immer klappt, darf ein Update die Datenbank nur ergänzen (neue Tabellen und Spalten), nichts umbenennen oder löschen. Der Ablauf steht in
+`platform/deploy/bcc-dev` (`cmd_update_check`, `job_update`), die Tests in `platform/server/tests/test_updates.py`.
