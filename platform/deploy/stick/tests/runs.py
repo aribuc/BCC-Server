@@ -16,6 +16,7 @@ import os
 import re
 import secrets
 import shutil
+import socket
 import subprocess
 import sys
 import threading
@@ -457,6 +458,16 @@ def space() -> None:
     say(f"Platz: {d.free / 1e9:.0f} GB frei")
 
 
+def live_log(v: VM) -> None:
+    """The setup log over the network (net.sh: this computer is .1). The last lines before a power cut never reach the disk."""
+    def work():
+        with socket.socket(socket.AF_INET, socket.SOCK_DGRAM) as s, open(f"{OUT}/{v.name}-live.txt", "ab", buffering=0) as f:
+            s.bind(("192.168.20.1", 5514))
+            while True:
+                f.write(s.recv(65536))
+    threading.Thread(target=work, daemon=True).start()
+
+
 def eine() -> None:
     v = machine("nvme", "bios", [D("e0", 70, "nvme", "NVME0001")], 1)
     v.start(); v.ready = 0; v.wait_ready(0, 240)
@@ -502,8 +513,10 @@ def eine() -> None:
     v.following = False
     v.pull_plug()
     say("eine: Strom weg mitten im Einrichten")
-    for moment in (0.2, 0.7, 1.5):     # while the web server starts: after the restart nothing may be on its port
+    live_log(v)
+    for moment in (0.2, 0.7, 1.5, 0.4, 1.0, 2.5, 0.2, 0.7, 1.5):     # while the web server starts: after the restart nothing may be in its way
         v.start(); v.ready = 0; v.wait_ready(0, 240)
+        v.run("setsid bash -c 'tail -n 3 -F /var/log/bcc-setup.log | while IFS= read -r x; do printf \"%s\\n\" \"$x\" > /dev/udp/192.168.20.1/5514; done' > /dev/null 2>&1 &")
         end = time.time() + 300
         while not v.run("pgrep -f '[c]ompose --progress quiet up' || true").strip():
             if time.time() > end:
