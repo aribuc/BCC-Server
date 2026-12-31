@@ -514,7 +514,7 @@ def eine() -> None:
     v.pull_plug()
     say("eine: Strom weg mitten im Einrichten")
     live_log(v)
-    for moment in (0.2, 0.7, 1.5, 0.4, 1.0, 2.5, 0.2, 0.7, 1.5):     # while the web server starts: after the restart nothing may be in its way
+    for moment in (0.2, 0.7, 1.5, 0.4, 1.0, 2.5) * 4:     # while the web server starts: after the restart nothing may be in its way
         v.start(); v.ready = 0; v.wait_ready(0, 240)
         v.run("setsid bash -c 'tail -n 3 -F /var/log/bcc-setup.log | while IFS= read -r x; do printf \"%s\\n\" \"$x\" > /dev/udp/192.168.20.1/5514; done' > /dev/null 2>&1 &")
         end = time.time() + 300
@@ -530,6 +530,11 @@ def eine() -> None:
     v.shot("nach-stromausfall")
     follow(v)
     finish(v, p, {"homeassistant": False}, backup=False)
+    with open(f"{OUT}/{v.name}-live.txt", errors="replace") as f:
+        lines = f.read().splitlines()
+    for i, x in enumerate(lines):
+        if x.startswith("containers of "):
+            say("eine: Container neu gemacht, weil: " + " | ".join(lines[max(0, i - 3):i]))
     v.off()
 
 
