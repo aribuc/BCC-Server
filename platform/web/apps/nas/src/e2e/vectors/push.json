@@ -1,0 +1,594 @@
+{
+ "person": {
+  "d": "Hy49TFtqeYgBI0VniavN7wEjRWeJq83vASNFZ4mrze8",
+  "pub": "BO-IDI74FogXlsGI5XGwGsb3DFJidFba5IZ1jv_Zxj3dXNvBHiSIOhJZgkKpWHW5aohU9kv_msmjOBC4HxVPVOU",
+  "pkcs8": "MIGHAgEAMBMGByqGSM49AgEGCCqGSM49AwEHBG0wawIBAQQgHy49TFtqeYgBI0VniavN7wEjRWeJq83vASNFZ4mrze-hRANCAATviAyO-BaIF5bBiOVxsBrG9wxSYnRW2uSGdY7_2cY93VzbwR4kiDoSWYJCqVh1uWqIVPZL_5rJozgQuB8VT1Tl"
+ },
+ "device": {
+  "id": "ipad-0123456789abcdef",
+  "d": "AQIDBAUGBwgJCgsMDQ4PEBESExQVFhcYGRobHB0eHyA",
+  "pub": "BFFcPW6545a5BNP-yn9U_c0MwemXvzddylFa0KbDtANfRTa-OlDzGPv5pUdZAqIhUCvvDVfgjFOyzApW8X2fk1Q"
+ },
+ "card": {
+  "plain": "{\"v\":1,\"pub\":\"BFFcPW6545a5BNP-yn9U_c0MwemXvzddylFa0KbDtANfRTa-OlDzGPv5pUdZAqIhUCvvDVfgjFOyzApW8X2fk1Q\",\"zone\":\"Europe/Berlin\",\"hidden\":[\"cal-arbeit\"]}",
+  "sealed": "qUmp6NaLswBZnWqnF_oYk6KTdGaN8Jz3OpotnyiCmVcYm69eJmNtXWXtq-D7UAYf7zXCdAoU8IW8a4IiMICJaPx9Qy3p87oIJh7UOoIJHyhPV-rq5xxBaJdnkWodkZigP-LkZPlAXsYwoH0vn7Pze9sZCIHKfExiwBpzM-JK4mfV0uSZrHLyrbfbw63OsMaSf2C5s9BlorlHAQeoikXZDRWHlr_4L-ud2FfeBaX1cWXfpQ"
+ },
+ "calendar_key": "AAECAwQFBgcICQoLDA0ODxAREhMUFRYXGBkaGxwdHh8",
+ "ids": [
+  {
+   "event": "e0e0e0e0e0e0e0e0e0e0e0e0e0e0e0e0",
+   "orig": 1806220800000,
+   "minutes": 30,
+   "at": 1806219000000,
+   "id": "qOYYlUKXN5eS3HjUMXGDsA"
+  },
+  {
+   "event": "geburtstag",
+   "orig": 20905,
+   "minutes": -540,
+   "at": 1806217200000,
+   "id": "87FY8XTEbWP0iOftLUzPBQ"
+  }
+ ],
+ "boxes": [
+  {
+   "id": "XMGde4qpZhhUGuoGwwD7iA",
+   "plain": "{\"v\":1,\"title\":\"Zahnarzt üöä 🦷\",\"start\":1798462800000,\"end\":1798466400000,\"allDay\":false,\"loc\":\"Praxis\",\"cal\":\"Familie\",\"ev\":\"e1\",\"day\":20815}",
+   "box": "BG8ohmWQO0VIICUuqB2i-YqOHgy_bIkPd2QWSQsjNNtBoUD1z8RXt7TYeCL_uIPho_zey0prAHeeLOljrXJ74wnczULbX-NkJmVlhEYjYCVPxPM_WylozH_sWNcVcatTqtekETSPmpzGHq1XsVCkefbWZcO-qW8Br1BLFxwGBQfEeB7qwYTJ3gQgnxcyXe9cy9lKDHky6AQM2jiHvDKZHLeD9ySnzKv3bH4mHvaOzGCrRulOPVg8gauZYsClN2eHIipXyV56J1voJP0nEbn_hi0oICM0XbOABGjNqgmY5agjpb2il55IM2APNGkoQzYF-gm6VGKTgARyIpad9hADDoK8kJGhpKU0CwVJyp42uUVQVQGacuL_uFxTGEPIWw0R0ybD-MK4PfBXycMQmOM5Ja61Tmh2GL-UMUbimiy4BghA-F2Prb0_9q3XxBmU0vGVxnGMjKPLc0QKZDpbIA",
+   "now": 1798461000000,
+   "zone": "Europe/Berlin",
+   "title": "Zahnarzt üöä 🦷",
+   "text": "Heute, 14:00 – 15:00 · Praxis"
+  },
+  {
+   "id": "hysBWKZMuMroTG2YsBm1_g",
+   "plain": "{\"v\":1,\"title\":\"\",\"start\":1798500600000,\"end\":1798502400000,\"allDay\":false,\"loc\":\"\",\"cal\":\"Familie\",\"ev\":\"e1\",\"day\":20816}",
+   "box": "BO6ms2HdF8qOahk2qIczetF9CY1rIxz8VTR84qBJXEzF39b-zQKt-NqhQUjQqtDf5wBpLvLcZvdLxz7wRXyISJvhAlJkVgqVH4pby40LjAaiIHLQsQ_SI1UV-euAY4izg5JuRx2LjY5reI4tscg0QQkWfkDmKliX6ysQtvLzpyrqhLNJZ5HwGy9kS9Ts2Zg_GlAzLAjVBmEf8EkU8z3uBhF7w7JWZz9VG2EkfR6Cz2V3UmUQgP2Ultyg0gv3INkWdAxhuudI5RejxDnsVtKGXHvoYRiu-gJTzc6gHGzG-11VcxgHLiETccw9ydnPg002UqeTVlWgk8vUKKHUJenZ2whboTQv_zJkWuXtPGHKJApffFAHHDJ5iPswbC5yq-4UlH9MqO7_fAbZpnRjz-IqXUBiEZAiqWFgZ2cKDpK09CM9PemYn9AtqFqYw9jqbW6C7mjcyBoYzbeCzFF9ew",
+   "now": 1798497900000,
+   "zone": "Europe/Berlin",
+   "title": "(Ohne Titel)",
+   "text": "Morgen, 00:30 – 01:00"
+  },
+  {
+   "id": "7U99QmP9aaddzoz7RkrCfQ",
+   "plain": "{\"v\":1,\"title\":\"Urlaub\",\"start\":1799046000000,\"end\":1799050500000,\"allDay\":false,\"loc\":\"\",\"cal\":\"Familie\",\"ev\":\"e1\",\"day\":20822}",
+   "box": "BIbndsrGfIguUdQKHWt442qB1BXkN6z4Q_FMIBXi0yHr-lcqZeECXzrBv33c8QGVt3aUX29tq3XwhBu7Abk87DhNyvHXeuZwxDBDBFfZVlqhg8Y-FY4snr0mujDSHzK4nVPLHNyHDTSxhWqtn3euaDCYCpXM5vUONf4p0akQu9nJp9nZejq3vyXyVaRhElU6uuyYMnZr2E4HesGHRU1eDq5bIXt49RJVC0ir7HuLdpfotTIG-wzyVUkfZpKWw14W4Zjg806goa_u2XBCsssifzN8TqrlBd9Ssvn4hlmZyTe7StTxkjkJU223Kp1HN01Uvy9jMC4VTLiDGePmPndeJrJ6j0FOwKaNNmh1WZ2f8Gjf9jo4Bj4Mc5O33b31nxS2OLt3rWppv1H8fqKXtWxfdZBU5I5ygzdAtwE8-n_xIsuK_Vv03F3JWX6SAADPbTpBvu_hNhs16kEez3gKrg",
+   "now": 1798441200000,
+   "zone": "Europe/Berlin",
+   "title": "Urlaub",
+   "text": "Mo., 4. Jan., 08:00 – 09:15"
+  },
+  {
+   "id": "MwlYK-D6m1fMkSZVhbN_fg",
+   "plain": "{\"v\":1,\"title\":\"Geburtstag Oma\",\"start\":20816,\"end\":20817,\"allDay\":true,\"loc\":\"Köln\",\"cal\":\"Familie\",\"ev\":\"e1\",\"day\":20816}",
+   "box": "BHnXRtVryO3JDmpe1LL6jT89sC3b35H0zAkuMvhtWkLmzXWCtng9pdLLKJ4Rv5ikRZu4fMeT6CHfC1GnWEPpCQlKJWg7QfsiafyQncmw1RT6OSKc3D6yjO8qnGsycxI2vDRcWwO3iGBjGGyhVwscDKg_cktrQt4mCtcNhA_IJw7_MpnI1kwfDzfwkBq9O-7vQ6fmJo717dIq_FZDe7v-fdNfUCEkOtKnrcd3-c755YbQH8knncBgr0Y1evty8gfdU8zPKXeP8_gm5Oq3YR9PoFJH9gZIzGQADIJudy9Gjnycdqie63Kn9cOEc3FHyvMcwO7iWX1mPrBe5JfwGYyOHZqxR07OXBsnZyMEOzbv9ZmOrNcTutLO3Bf0M-t1VE_adfgIMQXjqZjZMOF8VVzBt2hznJLTlIB8Veel0z-FfhP1XP2kXzpe7k0a8u4rNhm0e6VZtS0QHMI6CzADuA",
+   "now": 1798473600000,
+   "zone": "Europe/Berlin",
+   "title": "Geburtstag Oma",
+   "text": "Morgen, ganztägig · Köln"
+  },
+  {
+   "id": "MgfbFR5mCzBs9ha6Afz39Q",
+   "plain": "{\"v\":1,\"title\":\"Call\",\"start\":1798497000000,\"end\":1798500600000,\"allDay\":false,\"loc\":\"\",\"cal\":\"Familie\",\"ev\":\"e1\",\"day\":20816}",
+   "box": "BCzmhgOgAg_h2KCNYkWinksinc9dwNIWPc_nXXVCx-rkySEpFcNJULNRD9Sv7Ucvo6uoDsttlly-cckz_kqSrWvTP_1QLArkUJFakWUtqfxbPWzRbwHiZR4QfjZjXkIXpL_sRMi3XJpI-igTNYcrpn2yzdVUW-p4ttJgwCHOMfwMRXNlQjWlQgv6MQbeTBTEcZLZz5VJFj-YZV3Zk5qdxibIyIwgagUDO-ILPxwd51JFPGZEf4DP8z0bMHcidDGKF1bJ1UwnMq7CaSM5XAz5GDiX61zLNgVMS4kfwjjGx0D-ZPhTQNCZY30ZktRqMM1Cq5wpyStK4ZVAMr_jeZdeT7L2N2DahiR4lInQ9CNNNNisHwHjgC1vrtDl0yPVVM4mhdiGpaD_7oY77YWfX5ScU6TpMGr7IFvi2lU6p0cwB_LNV9DgwXhQxwiuUynqTAHmTqVZKEfX4iqeD7iLDA",
+   "now": 1798495200000,
+   "zone": "Asia/Tokyo",
+   "title": "Call",
+   "text": "Heute, 07:30 – 08:30"
+  }
+ ],
+ "calendars": [
+  {
+   "id": "cal-familie",
+   "name": "Familie"
+  },
+  {
+   "id": "cal-arbeit",
+   "name": "Arbeit"
+  }
+ ],
+ "lists": [
+  {
+   "name": "spring, clocks go forward",
+   "zone": "Europe/Berlin",
+   "hidden": [
+    "cal-arbeit"
+   ],
+   "start": 1805972400000,
+   "until": 1811152800000,
+   "events": [
+    {
+     "id": "chor",
+     "calendar": "cal-familie",
+     "title": "Chor",
+     "allDay": false,
+     "start": 1805619600000,
+     "end": 1805625000000,
+     "tz": "Europe/Berlin",
+     "reminders": [
+      30,
+      1440
+     ],
+     "rrule": "FREQ=WEEKLY;BYDAY=SU;COUNT=3"
+    },
+    {
+     "id": "geburtstag",
+     "calendar": "cal-familie",
+     "title": "Geburtstag",
+     "allDay": true,
+     "start": 3739,
+     "end": 3740,
+     "tz": "Europe/Berlin",
+     "reminders": [
+      420,
+      -540,
+      9540,
+      -150
+     ],
+     "rrule": "FREQ=YEARLY"
+    },
+    {
+     "id": "messe",
+     "calendar": "cal-familie",
+     "title": "Messe",
+     "allDay": true,
+     "start": 20904,
+     "end": 20907,
+     "tz": "Europe/Berlin",
+     "reminders": [
+      -540,
+      900
+     ]
+    },
+    {
+     "id": "anruf",
+     "calendar": "cal-familie",
+     "title": "Telefonat",
+     "allDay": false,
+     "start": 1806584400000,
+     "end": 1806586200000,
+     "tz": "America/New_York",
+     "reminders": [
+      10
+     ]
+    },
+    {
+     "id": "tabletten",
+     "calendar": "cal-familie",
+     "title": "Tabletten",
+     "allDay": false,
+     "start": 1806044400000,
+     "end": 1806045000000,
+     "tz": "Europe/Berlin",
+     "reminders": [
+      5
+     ],
+     "rrule": "FREQ=DAILY;COUNT=4",
+     "exdates": [
+      1806130800000
+     ]
+    },
+    {
+     "id": "tabletten-28",
+     "calendar": "cal-familie",
+     "title": "Tabletten später",
+     "allDay": false,
+     "start": 1806217200000,
+     "end": 1806217800000,
+     "tz": "Europe/Berlin",
+     "reminders": [
+      0
+     ],
+     "parent": "tabletten",
+     "orig": 1806213600000
+    },
+    {
+     "id": "waise",
+     "calendar": "cal-familie",
+     "title": "Rest einer gelöschten Serie",
+     "allDay": false,
+     "start": 1806228000000,
+     "end": 1806228600000,
+     "tz": "Europe/Berlin",
+     "reminders": [
+      0
+     ],
+     "parent": "weg",
+     "orig": 1806228000000
+    },
+    {
+     "id": "müll",
+     "calendar": "cal-familie",
+     "title": "Müll raus",
+     "allDay": false,
+     "start": 1806379200000,
+     "end": 1806379200000,
+     "tz": "Europe/Berlin",
+     "reminders": [
+      0
+     ]
+    },
+    {
+     "id": "prüfung",
+     "calendar": "cal-familie",
+     "title": "Prüfung",
+     "allDay": false,
+     "start": 1812614400000,
+     "end": 1812618000000,
+     "tz": "Europe/Berlin",
+     "reminders": [
+      40320
+     ]
+    },
+    {
+     "id": "vorbei",
+     "calendar": "cal-familie",
+     "title": "schon geklingelt",
+     "allDay": false,
+     "start": 1805973600000,
+     "end": 1805977200000,
+     "tz": "Europe/Berlin",
+     "reminders": [
+      30
+     ]
+    },
+    {
+     "id": "genau",
+     "calendar": "cal-familie",
+     "title": "genau jetzt",
+     "allDay": false,
+     "start": 1805974200000,
+     "end": 1805977800000,
+     "tz": "Europe/Berlin",
+     "reminders": [
+      30
+     ]
+    },
+    {
+     "id": "weg",
+     "calendar": "cal-familie",
+     "title": "gelöscht",
+     "allDay": false,
+     "start": 1806314400000,
+     "end": 1806318000000,
+     "tz": "Europe/Berlin",
+     "reminders": [
+      10
+     ],
+     "deleted": true
+    },
+    {
+     "id": "arbeit",
+     "calendar": "cal-arbeit",
+     "title": "ausgeblendet",
+     "allDay": false,
+     "start": 1806314400000,
+     "end": 1806318000000,
+     "tz": "Europe/Berlin",
+     "reminders": [
+      10
+     ]
+    },
+    {
+     "id": "fremd",
+     "calendar": "cal-fremd",
+     "title": "Kalender ohne Zugriff",
+     "allDay": false,
+     "start": 1806314400000,
+     "end": 1806318000000,
+     "tz": "Europe/Berlin",
+     "reminders": [
+      10
+     ]
+    }
+   ],
+   "expect": [
+    {
+     "ev": "tabletten",
+     "at": 1806044100000,
+     "exp": 1806045000000,
+     "day": 20903,
+     "minutes": 5
+    },
+    {
+     "ev": "messe",
+     "at": 1806048000000,
+     "exp": 1806357600000,
+     "day": 20904,
+     "minutes": 900
+    },
+    {
+     "ev": "messe",
+     "at": 1806134400000,
+     "exp": 1806357600000,
+     "day": 20904,
+     "minutes": -540
+    },
+    {
+     "ev": "chor",
+     "at": 1806134400000,
+     "exp": 1806226200000,
+     "day": 20905,
+     "minutes": 1440
+    },
+    {
+     "ev": "geburtstag",
+     "at": 1806163200000,
+     "exp": 1806271200000,
+     "day": 20905,
+     "minutes": 420
+    },
+    {
+     "ev": "geburtstag",
+     "at": 1806197400000,
+     "exp": 1806271200000,
+     "day": 20905,
+     "minutes": -150
+    },
+    {
+     "ev": "geburtstag",
+     "at": 1806217200000,
+     "exp": 1806271200000,
+     "day": 20905,
+     "minutes": -540
+    },
+    {
+     "ev": "tabletten-28",
+     "at": 1806217200000,
+     "exp": 1806217800000,
+     "day": 20905,
+     "minutes": 0
+    },
+    {
+     "ev": "chor",
+     "at": 1806219000000,
+     "exp": 1806226200000,
+     "day": 20905,
+     "minutes": 30
+    },
+    {
+     "ev": "tabletten",
+     "at": 1806299700000,
+     "exp": 1806300600000,
+     "day": 20906,
+     "minutes": 5
+    },
+    {
+     "ev": "müll",
+     "at": 1806379200000,
+     "exp": 1806379800000,
+     "day": 20907,
+     "minutes": 0
+    },
+    {
+     "ev": "anruf",
+     "at": 1806583800000,
+     "exp": 1806586200000,
+     "day": 20909,
+     "minutes": 10
+    },
+    {
+     "ev": "chor",
+     "at": 1806739200000,
+     "exp": 1806831000000,
+     "day": 20912,
+     "minutes": 1440
+    },
+    {
+     "ev": "chor",
+     "at": 1806823800000,
+     "exp": 1806831000000,
+     "day": 20912,
+     "minutes": 30
+    },
+    {
+     "ev": "prüfung",
+     "at": 1810195200000,
+     "exp": 1812618000000,
+     "day": 20979,
+     "minutes": 40320
+    }
+   ]
+  },
+  {
+   "name": "autumn, clocks go back",
+   "zone": "Europe/Berlin",
+   "hidden": [],
+   "start": 1824760800000,
+   "until": 1825801200000,
+   "events": [
+    {
+     "id": "reformation",
+     "calendar": "cal-familie",
+     "title": "Reformationstag",
+     "allDay": true,
+     "start": 21122,
+     "end": 21123,
+     "tz": "Europe/Berlin",
+     "reminders": [
+      -540,
+      420,
+      -150
+     ]
+    },
+    {
+     "id": "chor",
+     "calendar": "cal-familie",
+     "title": "Chor",
+     "allDay": false,
+     "start": 1823155200000,
+     "end": 1823160600000,
+     "tz": "Europe/Berlin",
+     "reminders": [
+      1440,
+      60
+     ],
+     "rrule": "FREQ=WEEKLY;UNTIL=20271107"
+    },
+    {
+     "id": "nacht",
+     "calendar": "cal-familie",
+     "title": "Nachtschicht",
+     "allDay": false,
+     "start": 1824926400000,
+     "end": 1824958800000,
+     "tz": "Europe/Berlin",
+     "reminders": [
+      0
+     ]
+    }
+   ],
+   "expect": [
+    {
+     "ev": "chor",
+     "at": 1824886800000,
+     "exp": 1824978600000,
+     "day": 21122,
+     "minutes": 1440
+    },
+    {
+     "ev": "reformation",
+     "at": 1824908400000,
+     "exp": 1825023600000,
+     "day": 21122,
+     "minutes": 420
+    },
+    {
+     "ev": "nacht",
+     "at": 1824926400000,
+     "exp": 1824958800000,
+     "day": 21121,
+     "minutes": 0
+    },
+    {
+     "ev": "reformation",
+     "at": 1824942600000,
+     "exp": 1825023600000,
+     "day": 21122,
+     "minutes": -150
+    },
+    {
+     "ev": "reformation",
+     "at": 1824969600000,
+     "exp": 1825023600000,
+     "day": 21122,
+     "minutes": -540
+    },
+    {
+     "ev": "chor",
+     "at": 1824969600000,
+     "exp": 1824978600000,
+     "day": 21122,
+     "minutes": 60
+    },
+    {
+     "ev": "chor",
+     "at": 1825491600000,
+     "exp": 1825583400000,
+     "day": 21129,
+     "minutes": 1440
+    },
+    {
+     "ev": "chor",
+     "at": 1825574400000,
+     "exp": 1825583400000,
+     "day": 21129,
+     "minutes": 60
+    }
+   ]
+  },
+  {
+   "name": "the device is in another time zone",
+   "zone": "Asia/Tokyo",
+   "hidden": [],
+   "start": 1824760800000,
+   "until": 1825023600000,
+   "events": [
+    {
+     "id": "reformation",
+     "calendar": "cal-familie",
+     "title": "Reformationstag",
+     "allDay": true,
+     "start": 21122,
+     "end": 21123,
+     "tz": "Europe/Berlin",
+     "reminders": [
+      -540,
+      420,
+      -150
+     ]
+    },
+    {
+     "id": "chor",
+     "calendar": "cal-familie",
+     "title": "Chor",
+     "allDay": false,
+     "start": 1823155200000,
+     "end": 1823160600000,
+     "tz": "Europe/Berlin",
+     "reminders": [
+      1440,
+      60
+     ],
+     "rrule": "FREQ=WEEKLY;UNTIL=20271107"
+    },
+    {
+     "id": "nacht",
+     "calendar": "cal-familie",
+     "title": "Nachtschicht",
+     "allDay": false,
+     "start": 1824926400000,
+     "end": 1824958800000,
+     "tz": "Europe/Berlin",
+     "reminders": [
+      0
+     ]
+    }
+   ],
+   "expect": [
+    {
+     "ev": "reformation",
+     "at": 1824883200000,
+     "exp": 1824994800000,
+     "day": 21122,
+     "minutes": 420
+    },
+    {
+     "ev": "chor",
+     "at": 1824886800000,
+     "exp": 1824978600000,
+     "day": 21122,
+     "minutes": 1440
+    },
+    {
+     "ev": "reformation",
+     "at": 1824917400000,
+     "exp": 1824994800000,
+     "day": 21122,
+     "minutes": -150
+    },
+    {
+     "ev": "nacht",
+     "at": 1824926400000,
+     "exp": 1824958800000,
+     "day": 21122,
+     "minutes": 0
+    },
+    {
+     "ev": "reformation",
+     "at": 1824940800000,
+     "exp": 1824994800000,
+     "day": 21122,
+     "minutes": -540
+    },
+    {
+     "ev": "chor",
+     "at": 1824969600000,
+     "exp": 1824978600000,
+     "day": 21122,
+     "minutes": 60
+    }
+   ]
+  }
+ ]
+}

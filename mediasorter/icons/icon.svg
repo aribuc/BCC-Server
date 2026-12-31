@@ -1,0 +1,17 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 256 256">
+  <defs>
+    <linearGradient id="bg" gradientUnits="userSpaceOnUse" x1="8" y1="8" x2="248" y2="248"><stop offset="0" stop-color="#241056"/><stop offset="1" stop-color="#4322A6"/></linearGradient>
+    <linearGradient id="a" gradientUnits="userSpaceOnUse" x1="58" y1="48" x2="198" y2="208"><stop offset="0" stop-color="#FF7AB6"/><stop offset="1" stop-color="#FF4F9A"/></linearGradient>
+    <linearGradient id="b" gradientUnits="userSpaceOnUse" x1="198" y1="48" x2="58" y2="208"><stop offset="0" stop-color="#4FD8E8"/><stop offset="1" stop-color="#1C9FE8"/></linearGradient>
+    <linearGradient id="c" gradientUnits="userSpaceOnUse" x1="48" y1="128" x2="208" y2="128"><stop offset="0" stop-color="#C3ADFF"/><stop offset="1" stop-color="#9C78FF"/></linearGradient>
+  </defs>
+  <rect x="8" y="8" width="240" height="240" rx="56" fill="url(#bg)"/>
+  <g stroke="url(#bg)" stroke-width="6" stroke-linejoin="round">
+    <path d="M128 48a80 80 0 0 0-69.3 40l34.7 20a40 40 0 0 1 34.6-20V48Z" fill="url(#a)"/>
+    <path d="M197.3 88A80 80 0 0 0 128 48v40a40 40 0 0 1 34.6 20l34.7-20Z" fill="url(#b)"/>
+    <path d="M197.3 168a80 80 0 0 0 0-80l-34.7 20a40 40 0 0 1 0 40l34.7 20Z" fill="url(#c)"/>
+    <path d="M128 208a80 80 0 0 0 69.3-40l-34.7-20a40 40 0 0 1-34.6 20v40Z" fill="url(#a)"/>
+    <path d="M58.7 168A80 80 0 0 0 128 208v-40a40 40 0 0 1-34.6-20l-34.7 20Z" fill="url(#b)"/>
+    <path d="M58.7 88a80 80 0 0 0 0 80l34.7-20a40 40 0 0 1 0-40L58.7 88Z" fill="url(#c)"/>
+  </g>
+</svg>

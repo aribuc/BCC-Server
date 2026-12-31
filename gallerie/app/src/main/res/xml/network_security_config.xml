@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Die App spricht nur mit dem BCC-NAS: einzig die BCC-CA ist vertrauenswürdig, kein Klartext-HTTP. -->
+<network-security-config>
+    <base-config cleartextTrafficPermitted="false">
+        <trust-anchors>
+            <certificates src="@raw/bcc_ca" />
+        </trust-anchors>
+    </base-config>
+</network-security-config>

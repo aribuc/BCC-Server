@@ -1,0 +1,57 @@
+#!/bin/bash
+# Weekly tidy-up of all disks (timer from selfcare.sh): package caches, unused Docker layers, old logs and temp files,
+# then TRIM on every SSD file system. SSDs are never defragmented: it only wears them out and gains nothing.
+set -uo pipefail
+log() { echo "bcc-cleanup: $*"; }
+
+# one-shot jobs are "activating" while they run, so `systemctl is-active` never sees them
+running() { systemctl list-units --no-legend --plain --state=active,activating,reloading,deactivating "$@" | grep -q .; }
+# never while a backup, an update or a release is running
+for u in bcc-backup bcc-container-update bcc-encrypt-nas apt-daily-upgrade; do
+  if running "$u.service"; then log "$u läuft – nächstes Mal"; exit 0; fi
+done
+pgrep -x apt-get >/dev/null && { log "apt läuft – nächstes Mal"; exit 0; }
+
+used() { df -B1 --output=used / /srv /srv/nas /srv/backup 2>/dev/null | tail -n +2 | awk '{s+=$1} END {print s+0}'; }
+before=$(used)
+
+# 1. package caches and packages nobody needs any more
+DEBIAN_FRONTEND=noninteractive apt-get -o DPkg::Lock::Timeout=120 -y -q autoremove --purge >/dev/null 2>&1 || true
+apt-get -q clean >/dev/null 2>&1 || true
+
+# 2. Docker: dangling images, build cache and stopped helper containers older than a week (running services stay)
+if command -v docker >/dev/null; then
+  docker container prune -f --filter "until=168h" >/dev/null 2>&1 || true
+  docker image prune -f >/dev/null 2>&1 || true
+  docker builder prune -f --filter "until=168h" >/dev/null 2>&1 || true
+fi
+
+# 2b. app build cache: Gradle files no build used for 30 days, old Android builder images (bcc-dev uses only one tag)
+DEPLOY=/var/lib/bcc-deploy
+if command -v docker >/dev/null && [ -z "$(docker ps -q --filter label=bcc-dev 2>/dev/null)" ] && ! pgrep -f GradleDaemon >/dev/null; then
+  for c in /srv/bcc-deploy-cache/gradle /srv/bcc-deploy-cache/npm /srv/bcc-deploy-cache/nuget; do
+    [ -d "$c" ] || continue
+    find "$c" -xdev -type f -atime +30 -delete 2>/dev/null || true
+    find "$c" -xdev -mindepth 1 -type d -empty -delete 2>/dev/null || true
+  done
+  want=$(sed -n 's/^ANDROID_IMAGE = "\(.*\)"/\1/p' /usr/local/sbin/bcc-dev 2>/dev/null)
+  if [ -n "$want" ]; then
+    docker images --format '{{.Repository}}:{{.Tag}}' bcc-android-builder 2>/dev/null | grep -vxF "$want" | xargs -r docker image rm >/dev/null 2>&1 || true
+  fi
+fi
+
+# 3. logs: the journal keeps 8 weeks at most (size limit is set in journald.conf.d), rotated old log files go
+journalctl --vacuum-time=8weeks >/dev/null 2>&1 || true
+find /var/log -type f \( -name "*.gz" -o -name "*.[0-9]" -o -name "*.old" \) -mtime +56 -delete 2>/dev/null || true
+
+# 4. temp files older than 10 days
+find /tmp /var/tmp -xdev -mindepth 1 -type f -atime +10 -delete 2>/dev/null || true
+find /tmp /var/tmp -xdev -mindepth 1 -type d -empty -mtime +10 -delete 2>/dev/null || true
+
+# 5. TRIM: tell every SSD which blocks are free again (keeps it fast and healthy)
+fstrim -a 2>&1 | sed 's/^/bcc-cleanup: fstrim /' || true
+
+after=$(used)
+freed=$(( (before - after) / 1048576 ))
+(( freed < 0 )) && freed=0
+log "fertig, ${freed} MB frei geworden"

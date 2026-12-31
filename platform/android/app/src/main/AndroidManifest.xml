@@ -1,0 +1,155 @@
+<?xml version="1.0" encoding="utf-8"?>
+<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+
+    <uses-permission android:name="android.permission.INTERNET" />
+    <!-- QR-Code scannen (Gerät koppeln, VPN-Zugang) - eigener Scanner, ohne Google-Dienste -->
+    <uses-permission android:name="android.permission.CAMERA" />
+    <uses-feature android:name="android.hardware.camera" android:required="false" />
+    <!-- needed for "only on Wi-Fi" background jobs -->
+    <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
+    <!-- photo sync: read camera pictures/videos, keep their GPS data -->
+    <uses-permission android:name="android.permission.READ_MEDIA_IMAGES" />
+    <uses-permission android:name="android.permission.READ_MEDIA_VIDEO" />
+    <!-- Android 14+, "Fotos auswählen": never asked for, but named here Android says honestly that the app does NOT have all photos.
+         Without it the few chosen ones looked like all there are: the rest counted as deleted on the phone. -->
+    <uses-permission android:name="android.permission.READ_MEDIA_VISUAL_USER_SELECTED" />
+    <uses-permission android:name="android.permission.READ_EXTERNAL_STORAGE" android:maxSdkVersion="32" />
+    <uses-permission android:name="android.permission.ACCESS_MEDIA_LOCATION" />
+    <!-- background sync keeps running after a restart of the phone -->
+    <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED" />
+    <!-- progress notification while backing up -->
+    <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
+    <!-- app updates from the own server -->
+    <uses-permission android:name="android.permission.REQUEST_INSTALL_PACKAGES" />
+    <!-- server messages: one open connection to the BCC server in the background -->
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE_SPECIAL_USE" />
+    <uses-permission android:name="android.permission.REQUEST_IGNORE_BATTERY_OPTIMIZATIONS" />
+    <!-- move to the new package name (Migration.kt): only apps signed with our key may open the hand-over of the old app -->
+    <permission
+        android:name="net.bcc.app.permission.MIGRATE"
+        android:protectionLevel="signature" />
+    <uses-permission android:name="net.bcc.app.permission.MIGRATE" />
+    <!-- BCC apps on this phone share the BCC key (KeyShare.kt): only apps signed with the BCC key -->
+    <permission
+        android:name="de.bccfamilie.permission.BCC_KEY"
+        android:protectionLevel="signature" />
+    <uses-permission android:name="de.bccfamilie.permission.BCC_KEY" />
+
+    <!-- old and new app see each other (Android hides other apps otherwise) -->
+    <queries>
+        <package android:name="net.bcc.app" />
+        <package android:name="de.bccfamilie.app" />
+        <package android:name="de.bccfamilie.store" />
+        <package android:name="de.bccfamilie.fotos" />
+        <package android:name="de.bccfamilie.kalender" />
+    </queries>
+
+    <application
+        android:name="net.bcc.app.BccApplication"
+        android:allowBackup="false"
+        android:dataExtractionRules="@xml/data_extraction_rules"
+        android:fullBackupContent="false"
+        android:icon="@mipmap/ic_launcher"
+        android:roundIcon="@mipmap/ic_launcher"
+        android:label="BCC"
+        android:supportsRtl="true"
+        android:theme="@style/BccTheme"
+        android:usesCleartextTraffic="false">
+
+        <activity android:name=".QrScanActivity" android:exported="false" android:screenOrientation="portrait" android:theme="@android:style/Theme.Material.NoActionBar.Fullscreen" />
+        <activity
+            android:name=".MainActivity"
+            android:enableOnBackInvokedCallback="true"
+            android:configChanges="orientation|screenSize|screenLayout|keyboardHidden|smallestScreenSize|uiMode"
+            android:exported="true"
+            android:launchMode="singleTask"
+            android:windowSoftInputMode="adjustResize">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+            <!-- "App verbinden" on the last page of the server setup (ServerLink.kt) -->
+            <intent-filter>
+                <action android:name="android.intent.action.VIEW" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <category android:name="android.intent.category.BROWSABLE" />
+                <data android:scheme="bccserver" />
+            </intent-filter>
+        </activity>
+        <activity
+            android:name=".AdminActivity"
+            android:configChanges="orientation|screenSize|screenLayout|keyboardHidden|smallestScreenSize|uiMode"
+            android:exported="false"
+            android:label="BCC Verwaltung"
+            android:windowSoftInputMode="adjustResize" />
+
+        <provider
+            android:name="androidx.core.content.FileProvider"
+            android:authorities="${applicationId}.files"
+            android:exported="false"
+            android:grantUriPermissions="true">
+            <meta-data
+                android:name="android.support.FILE_PROVIDER_PATHS"
+                android:resource="@xml/file_paths" />
+        </provider>
+
+        <!-- hand-over of the settings to the new app (only the old app answers, see Migration.kt) -->
+        <provider
+            android:name=".MigrationProvider"
+            android:authorities="${applicationId}.migrate"
+            android:exported="true"
+            android:permission="net.bcc.app.permission.MIGRATE" />
+
+        <!-- the BCC key for the other BCC apps on this phone (KeyShare.kt) -->
+        <provider
+            android:name=".KeyShareProvider"
+            android:authorities="${applicationId}.bcckey"
+            android:exported="true"
+            android:permission="de.bccfamilie.permission.BCC_KEY" />
+
+        <activity
+            android:name=".SyncActivity"
+            android:enableOnBackInvokedCallback="true"
+            android:exported="false"
+            android:label="Backup &amp; Foto-Sync"
+            android:windowSoftInputMode="adjustResize" />
+
+        <service
+            android:name=".SyncJob"
+            android:exported="false"
+            android:permission="android.permission.BIND_JOB_SERVICE" />
+
+        <service
+            android:name=".AlertService"
+            android:exported="false"
+            android:foregroundServiceType="specialUse">
+            <property
+                android:name="android.app.PROPERTY_SPECIAL_USE_FGS_SUBTYPE"
+                android:value="Receives status and warning messages from the family's own home server and keeps the family's home VPN connected (replaces separate push and VPN apps)" />
+        </service>
+        <!-- "BCC VPN" tile in the quick settings: VPN on/off by hand (VpnTile.kt) -->
+        <service
+            android:name=".VpnTile"
+            android:exported="true"
+            android:icon="@drawable/ic_tile_vpn"
+            android:label="BCC VPN"
+            android:permission="android.permission.BIND_QUICK_SETTINGS_TILE">
+            <intent-filter>
+                <action android:name="android.service.quicksettings.action.QS_TILE" />
+            </intent-filter>
+            <meta-data
+                android:name="android.service.quicksettings.TOGGLEABLE_TILE"
+                android:value="true" />
+        </service>
+
+        <receiver
+            android:name=".AlertBoot"
+            android:exported="false">
+            <intent-filter>
+                <action android:name="android.intent.action.BOOT_COMPLETED" />
+                <action android:name="android.intent.action.MY_PACKAGE_REPLACED" />
+            </intent-filter>
+        </receiver>
+    </application>
+</manifest>

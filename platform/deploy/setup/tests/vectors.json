@@ -1,0 +1,65 @@
+{
+ "code": "7K3QXB0ZM4T1W9HD",
+ "typed": " 7k3q-xbOz m4tI-w9hd ",
+ "salt": "000102030405060708090a0b0c0d0e0f",
+ "enc": "b6b0a0d7faf5f6f1b434ecd9593bbdd7cc286e077376d94b710f4b287896f855",
+ "mac": "6c08fe2c751d47063b28536967df472764761ee75705878de74795ff3558bc97",
+ "messages": [
+  {
+   "direction": "C",
+   "path": "/api/state",
+   "text": "",
+   "nonce": "000102030405060708090a0b0c0d0e0f",
+   "bound": "",
+   "sealed": "000102030405060708090a0b0c0d0e0f7c9e668fe345e8aaed984f84a818595defa88a5d0e22c576c9fe4dc8092b6d25"
+  },
+  {
+   "direction": "C",
+   "path": "/api/state",
+   "text": "{}",
+   "nonce": "1112131415161718191a1b1c1d1e1f20",
+   "bound": "",
+   "sealed": "1112131415161718191a1b1c1d1e1f20c2272c8a8f8c40e846ac8f250f9d6f0c9fd68fe7ebbf34122def06dcb088aa9bc33d"
+  },
+  {
+   "direction": "S",
+   "path": "/api/state",
+   "text": "{\"text\":\"Schön, dass du da bist – los geht’s\"}",
+   "nonce": "22232425262728292a2b2c2d2e2f3031",
+   "bound": "6465666768696a6b6c6d6e6f70717273",
+   "sealed": "22232425262728292a2b2c2d2e2f303173aedc67dfab32be3a8506d62b6b0343a19050d08d87c97349a05d0955648d1a38ee6d74be06c7506aee972d7447902eb5ab9a59bb10b5d7429d86e7ffd78e1f975f9cc187a27f7335228f763c63891deda530"
+  },
+  {
+   "direction": "C",
+   "path": "/api/plan",
+   "text": "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+   "nonce": "333435363738393a3b3c3d3e3f404142",
+   "bound": "",
+   "sealed": "333435363738393a3b3c3d3e3f4041425fe75dee505be248f34bdcd73851440530c4481f6bd20d45bb2bd815c9766108156b1c0ab039ec847e5e425bcf5659c45b05e538751f23e49155a55afedbf3"
+  },
+  {
+   "direction": "C",
+   "path": "/api/plan",
+   "text": "yyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyy",
+   "nonce": "4445464748494a4b4c4d4e4f50515253",
+   "bound": "",
+   "sealed": "4445464748494a4b4c4d4e4f50515253ce4a8b6aea07ea29457f42de5cf2c2a90b0978309a51887d17b8f8a688dbc59202c3ffae3b3b0ed4bb8547ce825cd0da7968d41990f74af4c753c47c057260a5"
+  },
+  {
+   "direction": "S",
+   "path": "/api/plan",
+   "text": "zzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzz",
+   "nonce": "55565758595a5b5c5d5e5f6061626364",
+   "bound": "6465666768696a6b6c6d6e6f70717273",
+   "sealed": "55565758595a5b5c5d5e5f60616263642ee16790ab98b65eaef96320f2b90ddb23b81c8f8a994062359deabb866f782ce8f6bc06409aa57d12816668c482a6c9689e6fde5048a4f6f55be48354e5bd87b9"
+  },
+  {
+   "direction": "C",
+   "path": "/api/start",
+   "text": "ÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄ",
+   "nonce": "666768696a6b6c6d6e6f707172737475",
+   "bound": "",
+   "sealed": "666768696a6b6c6d6e6f70717273747551d0cf88673b97519adb6ecc45b807bd974997f6dbb75bfd35288060bc028f99f156c4ad4e178a05cd029f855f1213bae6c40e88037efce32e60f6b4d9eb9a83356c30f4d2046041c9a2ce1e3e1c47db9ac4a675035d14ecec22ea2e48e26f28973cbe33d654a3a52535c0fbf1969d1e64d8bd1b90efdb754dfc70272592bcdec3ddd4c5547f4788cbd24266cc85dcce62b967c5fcc4ea6bc06764c9a7d39299e6e81227d9457834190d3c1e0e90ac72e6c19a8c1cf9cce23c9c32ad0bfa3fb242f825dae0776076ca1729cd3e4a0ec0090cf99b26a4dd64eed2d279b138a70f0c62e40e29fcc45e96635130a3476ad7bafaa860dfc33508f9d1223ff927709ef0fdb8adb56c391f796600cf3fb395febc61511192f7db5ff70275372744644b27d575f7f6095db70beca3ed3f90edb16141962f29762ba1efdb54cc16a80d03f7949ee326bce0d2dff82b93b4129062e45c1c05e2263aaf7719b802df27dccd46874adf764fef609023a35fc62d71c20e1ffa7bb89f5950639e2ad1670aed99ee89a09804db42659829c4fc3905e94e33f430c8d149ebefad90de3e21723184b7e8f9dfce22123301469da6a6886eaa99bb1659d1c0367095cb360753828c07f433863620e07acc6c504852f9c5e6c31154fed2cbcf5f7a08e494ef6c040b16a5ff4cd3c469bc27837f0363869a7e3b1c3eb5d965cd11d55bd007ca25d8a9df3db8aa52b21ee0dbc7948a03ce2fbe3b3e9a85c3e895da61eb83c843aeac9fa7a455c486f2690b0aba345ae66a72c156e1dfe2831f98fd8e5646a2ccbc2b51baa520c6afcb7dab561ece6431ba333a6a17caf223e24e061d17274349ecffb0f920555c406ccebec27fb7a2c122b2decd34006086ffd9ee89472cad977bfa86858b22cfbaf707c911bda3ac14b42f2caad40f6f8bf874b381c145db9f620f67d1d3747c962e2b2d81d7f736d26ef763596af0b3d77df7192ef08f4b0729b22f0ce3525445f4440c020d9ff40353c5aaada83db825c6a14d1860a5765ce55ccb4bc766671fc48f891b112e4afbaaf621330664c7f37f9d10906d248c38c66fbcd438701a3c86853d3e44d3d5317b25a76678fadd9c71581d0710e29578e268165bdc48f8ecb94f621697a8232487d03adf3537e5472d992a6ac3ee7613581dd35e28a69d7aef51f23f9fcf31872f509c6ce03c11ccfda4555795d3f44969e37c4d4475babe00f0bc34c400473412557986269fe3e54043674f22889866886d74e922feb40b5e203706c76fe3c2339c9e852b9ed131d0f1405c7bf4456ca222cd6274d7bd2c52747de824a67350f021105a7c20f44c6c3595127ca1a3f918a7d392f8812464edb9d5ced59812ef1b51c6c4a7989951bfd2d5b357f9fe40cf7fff951abb8fde597772ac29e8ac7becbf404718332ef1316088cc1bc171310a4f9a178df8f0b9a2325456d976e7f938a518bc677e9c497a21883f288421491a241da5e3a3bcbf3383d7a69e0cec61623ca701ac74fff0d9593be29788768a1f7dc053bca4ce5d7f1db0508f5bbd3b3aec19e50f12ab4e4825100fbedbd8e35ee05b57a441e07c5ed4ee3b037c160321dfab20b18467a4e9c325c88d162ca5f422ac020cfa009ee189484e9e5e17fc09aac8ebe52db9d8b37704b3765bfc5759a2d52f17f39187c227498cb693393355fb5ae894a6b4ca2726512ff4ed3cf76f3c146e799af39fefd396bc30a5def161f7f3695bddce8b4a6d71662881fd3a78516b0d5f909f3222657427a2eba543f5c0fe0cdfa18ee49c4313981ab5d263110ebfc7f7d4c09d731659f7707c806d511c9b5a53abf06e41bc60dad8e5c3d9e7df8d50deb20449aab580d7efb501a25b704606e4b519b4017d813976ee05243e447b8319c824c3ae9ec15568cd2c9d3a21c4399ddc4466dcbb23a13cdad9113d75f71e8d8536bb18426967441ef6378ff2d5c5252e109a034ab60b4832bbc560fc93c2d78c975e3b73f4dacf20ad0b8a8f2b494892ec0e2608cf12"
+  }
+ ]
+}

@@ -1,0 +1,51 @@
+# Only for the installation stick and the system it copies to a disk: what a Debian installer would normally add.
+# The server packages are in packages-server.list. No WLAN firmware on purpose: the server needs a network cable.
+
+# kernel and start
+linux-image-amd64
+initramfs-tools
+zstd                      # small and fast initramfs
+init
+systemd-sysv
+systemd-resolved
+systemd-zram-generator    # compressed memory instead of a swap file: nothing secret ever lands on the disk
+libnss-myhostname
+grub2-common
+grub-pc-bin
+grub-efi-amd64-bin
+grub-efi-amd64-signed
+shim-signed
+efibootmgr
+
+# live system (removed again from the copy on the disk)
+live-boot
+live-boot-initramfs-tools
+squashfs-tools
+
+# firmware: processors, graphics (picture, power saving), wired network cards
+intel-microcode
+amd64-microcode
+firmware-linux-free
+firmware-misc-nonfree
+firmware-realtek
+firmware-intel-graphics
+firmware-intel-misc
+firmware-amd-graphics
+firmware-bnx2
+firmware-bnx2x
+
+# German console
+locales
+console-setup
+keyboard-configuration
+kbd
+
+# help at the machine
+pciutils
+usbutils
+ethtool
+procps
+psmisc
+util-linux-extra
+man-db
+bash-completion

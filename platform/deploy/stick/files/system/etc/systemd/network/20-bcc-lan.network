@@ -1,0 +1,14 @@
+# BCC server: every wired network card that is plugged in gets its address from the router. No card name in here, so another
+# computer or another slot works without a change.
+[Match]
+Type=ether
+Kind=!*
+
+[Network]
+DHCP=yes
+LLMNR=no
+MulticastDNS=no
+
+[DHCPv4]
+# The router knows the server by its card: the same address on the stick and after the restart
+ClientIdentifier=mac

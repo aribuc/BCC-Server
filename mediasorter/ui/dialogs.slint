@@ -1,0 +1,91 @@
+// Dialoge innerhalb des Fensters (keine nativen Dialoge).
+
+import { Theme } from "theme.slint";
+import { Icon, Icons } from "icons.slint";
+import { Button } from "widgets.slint";
+
+// Bestätigung (AlertDialog): Icon oben, Titel, Text; bei Löschen rote Bestätigen-Taste.
+export component ConfirmDialog inherits Rectangle {
+    in property <bool> open;
+    in property <string> title;
+    in property <string> message;
+    in property <string> confirm-label: "OK";
+    in property <string> icon: Icons.trash;
+    // false = harmlose Bestätigung (gefüllte Hauptaktion statt rot)
+    in property <bool> danger: true;
+    callback confirmed();
+    callback cancelled();
+
+    property <float> p: open ? 1 : 0;
+    animate p { duration: 460ms; easing: cubic-bezier(0.34, 1.45, 0.64, 1); }
+    visible: root.open || p > 0.01;
+
+    // Scrim fängt alle Klicks ab; Klick daneben = abbrechen.
+    Rectangle {
+        background: Theme.scrim.with-alpha(0.4 * max(0, min(1, root.p)));
+        TouchArea {
+            // beim Ausblenden durchlässig
+            enabled: root.open;
+            clicked => { root.cancelled(); }
+        }
+    }
+
+    card := Rectangle {
+        width: min(400px, root.width - 48px);
+        height: layout.preferred-height;
+        x: (root.width - self.width) / 2;
+        y: (root.height - self.height) / 2 + (1 - root.p) * 24px;
+        opacity: max(0, min(1, root.p));
+        transform-scale: max(0.5, 0.92 + 0.08 * root.p);
+        border-radius: Theme.r-dialog;
+        background: Theme.surface-container-high;
+        drop-shadow-color: Theme.shadow;
+        drop-shadow-blur: 32px;
+        drop-shadow-offset-y: 8px;
+
+        TouchArea { }
+
+        layout := VerticalLayout {
+            padding: 24px;
+            spacing: 16px;
+            HorizontalLayout {
+                alignment: center;
+                Icon {
+                    size: 24px;
+                    commands: root.icon;
+                    color: root.danger ? Theme.error : Theme.primary;
+                }
+            }
+            Text {
+                text: root.title;
+                color: Theme.text;
+                font-size: 22px;
+                font-weight: 500;
+                horizontal-alignment: center;
+                wrap: word-wrap;
+            }
+            Text {
+                text: root.message;
+                color: Theme.on-surface-variant;
+                font-size: 14px;
+                wrap: word-wrap;
+            }
+            HorizontalLayout {
+                padding-top: 8px;
+                spacing: 8px;
+                alignment: end;
+                Button {
+                    text-only: true;
+                    label: "Abbrechen";
+                    clicked => { root.cancelled(); }
+                }
+                Button {
+                    label: root.confirm-label;
+                    primary: !root.danger;
+                    danger: root.danger;
+                    clicked => { root.confirmed(); }
+                }
+            }
+        }
+    }
+}

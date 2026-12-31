@@ -1,0 +1,430 @@
+// Entdecken: Karten-Ansicht (Orte) und Personen-Übersicht.
+
+import { ScrollView } from "std-widgets.slint";
+import { Theme } from "theme.slint";
+import { Icon, Icons } from "icons.slint";
+import { Button, IconButton, Reveal, Spinner } from "widgets.slint";
+import { Discover, Organize, PersonCard } from "library.slint";
+
+// Hinweis-Karte oben in einer Ansicht (Zustimmung, offline …).
+component Banner inherits Rectangle {
+    in property <string> icon;
+    in property <string> title;
+    in property <string> text;
+    in property <string> action;
+    callback clicked();
+    height: layout.preferred-height;
+    border-radius: Theme.r-l;
+    background: Theme.panel;
+    border-width: 1px;
+    border-color: Theme.line-strong;
+    drop-shadow-color: Theme.shadow;
+    drop-shadow-blur: 24px;
+    drop-shadow-offset-y: 8px;
+    TouchArea { }
+    layout := HorizontalLayout {
+        padding: 16px;
+        spacing: 14px;
+        Rectangle {
+            width: 36px;
+            height: 36px;
+            y: (parent.height - self.height) / 2;
+            border-radius: 10px;
+            background: Theme.accent-soft;
+            Icon {
+                size: 18px;
+                commands: root.icon;
+                color: Theme.accent;
+            }
+        }
+        VerticalLayout {
+            alignment: center;
+            spacing: 3px;
+            horizontal-stretch: 1;
+            Text {
+                text: root.title;
+                color: Theme.text;
+                font-size: 14px;
+                font-weight: 650;
+            }
+            Text {
+                text: root.text;
+                color: Theme.muted;
+                font-size: 12px;
+                wrap: word-wrap;
+            }
+        }
+        if root.action != "": Button {
+            y: (parent.height - self.height) / 2;
+            label: root.action;
+            clicked => { root.clicked(); }
+        }
+    }
+}
+
+// Karte mit Clustern: Ziehen verschiebt, Mausrad/± zoomt, Klick auf Cluster zeigt die Fotos.
+export component MapView inherits Rectangle {
+    background: Theme.surface;
+    clip: true;
+    property <length> base-x;
+    property <length> base-y;
+    property <bool> dragged;
+    changed width => { Discover.map-resize(self.width, self.height); }
+    changed height => { Discover.map-resize(self.width, self.height); }
+    init => { Discover.map-resize(self.width, self.height); }
+
+    Image {
+        x: Discover.shift-x;
+        y: Discover.shift-y;
+        width: root.width;
+        height: root.height;
+        source: Discover.map;
+        image-fit: fill;
+        // Ohne Online-Karte nur helles Platzhalter-Raster: im Dunkeln abdunkeln
+        opacity: Theme.dark && !Discover.map-online ? 0.1 : 1;
+    }
+
+    TouchArea {
+        mouse-cursor: self.pressed ? grabbing : grab;
+        pointer-event(event) => {
+            if (event.kind == PointerEventKind.down && event.button == PointerEventButton.left) {
+                root.base-x = Discover.shift-x;
+                root.base-y = Discover.shift-y;
+                root.dragged = false;
+            }
+            if (event.kind == PointerEventKind.up && event.button == PointerEventButton.left && root.dragged) {
+                Discover.map-pan();
+            }
+        }
+        moved => {
+            if (self.pressed) {
+                Discover.shift-x = root.base-x + self.mouse-x - self.pressed-x;
+                Discover.shift-y = root.base-y + self.mouse-y - self.pressed-y;
+                root.dragged = true;
+            }
+        }
+        scroll-event(event) => {
+            if (event.delta-y != 0) {
+                Discover.map-zoom(event.delta-y > 0 ? 0.5 : -0.5, self.mouse-x, self.mouse-y);
+            }
+            accept
+        }
+        double-clicked => { Discover.map-zoom(1, self.mouse-x, self.mouse-y); }
+    }
+
+    for marker in Discover.markers: Rectangle {
+        property <length> size: marker.count > 99 ? 58px : (marker.count > 9 ? 52px : 46px);
+        x: marker.x + Discover.shift-x - self.size / 2;
+        y: marker.y + Discover.shift-y - self.size / 2;
+        width: self.size;
+        height: self.size;
+        border-radius: self.size / 2;
+        background: Theme.panel;
+        border-width: 3px;
+        border-color: touch.has-hover ? Theme.accent : Theme.panel;
+        drop-shadow-color: Theme.shadow;
+        drop-shadow-blur: 12px;
+        drop-shadow-offset-y: 4px;
+        transform-scale: touch.has-hover ? 1.12 : 1;
+        animate transform-scale { duration: 400ms; easing: cubic-bezier(0.34, 1.45, 0.64, 1); }
+        animate border-color { duration: Theme.fast; }
+        Rectangle {
+            x: 3px;
+            y: 3px;
+            width: parent.width - 6px;
+            height: parent.height - 6px;
+            border-radius: self.width / 2;
+            background: Theme.accent-soft;
+            Image {
+                width: parent.width;
+                height: parent.height;
+                source: marker.thumb;
+                image-fit: cover;
+            }
+        }
+        Rectangle {
+            x: parent.width - self.width + 4px;
+            y: -4px;
+            width: max(20px, count.preferred-width + 10px);
+            height: 20px;
+            border-radius: 10px;
+            background: Theme.accent;
+            count := Text {
+                text: marker.count;
+                color: Theme.on-accent;
+                font-family: Theme.mono-font;
+                font-size: 12px;
+                font-weight: 700;
+                horizontal-alignment: center;
+                vertical-alignment: center;
+            }
+        }
+        touch := TouchArea {
+            mouse-cursor: pointer;
+            clicked => { Discover.map-open(marker.key); }
+            scroll-event(event) => {
+                Discover.map-zoom(event.delta-y > 0 ? 0.5 : -0.5, parent.x + self.mouse-x, parent.y + self.mouse-y);
+                accept
+            }
+        }
+    }
+
+    // Zoom-Knöpfe
+    VerticalLayout {
+        x: parent.width - 52px;
+        y: 16px;
+        width: 36px;
+        height: self.preferred-height;
+        spacing: 6px;
+        Rectangle {
+            border-radius: 8px;
+            background: Theme.panel;
+            height: 36px;
+            IconButton {
+                icon: Icons.plus;
+                tooltip: "Vergrößern (Mausrad)";
+                clicked => { Discover.map-zoom(1, root.width / 2, root.height / 2); }
+            }
+        }
+        Rectangle {
+            border-radius: 8px;
+            background: Theme.panel;
+            height: 36px;
+            IconButton {
+                icon: Icons.minus;
+                tooltip: "Verkleinern (Mausrad)";
+                clicked => { Discover.map-zoom(-1, root.width / 2, root.height / 2); }
+            }
+        }
+        Rectangle {
+            border-radius: 8px;
+            background: Theme.panel;
+            height: 36px;
+            IconButton {
+                icon: Icons.grid;
+                tooltip: "Alle Orte zeigen";
+                clicked => { Discover.map-fit(); }
+            }
+        }
+    }
+
+    if Discover.map-busy: Spinner {
+        x: 18px;
+        y: parent.height - 40px;
+    }
+
+    // Attribution (Pflicht für OSM-Kacheln) und Ortsdaten
+    Rectangle {
+        x: parent.width - self.width;
+        y: parent.height - self.height;
+        width: attribution.preferred-width + 16px;
+        height: 22px;
+        border-top-left-radius: 7px;
+        background: Theme.panel.with-alpha(0.85);
+        attribution := Text {
+            text: Discover.map-online ? "© OpenStreetMap-Mitwirkende · Orte: GeoNames" : "Orte: GeoNames (CC BY 4.0)";
+            color: Theme.muted;
+            font-size: 12px;
+            horizontal-alignment: center;
+            vertical-alignment: center;
+        }
+    }
+
+    if !Discover.map-online: Banner {
+        x: 20px;
+        y: 16px;
+        width: min(560px, parent.width - 100px);
+        icon: Icons.pin;
+        title: "Online-Karte ist aus";
+        text: "Die Orte werden offline erkannt. Für den Kartenhintergrund lädt MediaSorter Kartenkacheln von OpenStreetMap – erst nach deiner Zustimmung.";
+        action: "Karte laden …";
+        clicked => { Discover.ask-consent(1); }
+    }
+    if Discover.map-online && Discover.map-offline: Banner {
+        x: 20px;
+        y: 16px;
+        width: min(460px, parent.width - 100px);
+        icon: Icons.alert;
+        title: "Karte offline";
+        text: "OpenStreetMap ist gerade nicht erreichbar. Gezeigt werden zwischengespeicherte Kacheln.";
+    }
+}
+
+// Rundes Gesicht mit Name und Anzahl; Stift = benennen.
+component FaceCard inherits Rectangle {
+    in property <PersonCard> card;
+    width: 150px;
+    height: 196px;
+    border-radius: Theme.r-l;
+    background: touch.has-hover ? Theme.raised : transparent;
+    animate background { duration: Theme.fast; }
+
+    Rectangle {
+        x: (parent.width - self.width) / 2;
+        y: 12px;
+        width: 120px;
+        height: 120px;
+        border-radius: 60px;
+        background: Theme.accent-soft;
+        border-width: 2px;
+        border-color: touch.has-hover ? Theme.accent : Theme.line;
+        transform-scale: touch.has-hover ? 1.04 : 1;
+        animate transform-scale { duration: 400ms; easing: cubic-bezier(0.34, 1.45, 0.64, 1); }
+        animate border-color { duration: Theme.fast; }
+        if !card.loaded: Icon {
+            size: 40px;
+            commands: Icons.users;
+            color: Theme.accent.with-alpha(0.5);
+        }
+        Image {
+            x: 2px;
+            y: 2px;
+            width: parent.width - 4px;
+            height: parent.height - 4px;
+            source: card.face;
+            image-fit: fill;
+            opacity: card.loaded ? 1 : 0;
+            animate opacity { duration: Theme.normal; }
+        }
+    }
+    Text {
+        x: 8px;
+        y: 142px;
+        width: parent.width - 16px;
+        text: card.name == "" ? "Unbenannt" : card.name;
+        color: card.name == "" ? Theme.muted : Theme.text;
+        font-size: 13px;
+        font-weight: 650;
+        horizontal-alignment: center;
+        overflow: elide;
+    }
+    Text {
+        x: 8px;
+        y: 162px;
+        width: parent.width - 16px;
+        text: card.count + (card.count == 1 ? " FOTO" : " FOTOS");
+        color: Theme.faint;
+        font-family: Theme.mono-font;
+        font-size: 11px;
+        horizontal-alignment: center;
+    }
+    // Knopf liegt in der TouchArea, damit der Hover beim Überfahren bleibt.
+    touch := TouchArea {
+        mouse-cursor: pointer;
+        clicked => { Discover.open-person(card.id); }
+        IconButton {
+            x: parent.width - 40px;
+            y: 10px;
+            size: 30px;
+            icon: Icons.pencil;
+            tooltip: card.name == "" ? "Benennen" : "Umbenennen / zusammenführen";
+            opacity: touch.has-hover ? 1 : 0;
+            animate opacity { duration: Theme.fast; }
+            clicked => {
+                Organize.name-mode = 3;
+                Organize.name-album = card.id;
+                Organize.name-text = card.name;
+                Organize.dialog = 3;
+                Organize.focus-dialog();
+            }
+        }
+    }
+}
+
+component FaceGrid inherits Rectangle {
+    in property <[PersonCard]> cards;
+    property <length> cell-w: 150px;
+    property <length> cell-h: 200px;
+    property <int> cols: max(1, floor(self.width / self.cell-w));
+    height: ceil(cards.length / self.cols) * self.cell-h;
+    for card[i] in root.cards: FaceCard {
+        x: mod(i, root.cols) * root.cell-w;
+        y: floor(i / root.cols) * root.cell-h;
+        card: card;
+    }
+}
+
+component Heading inherits Text {
+    color: Theme.faint;
+    font-family: Theme.mono-font;
+    font-size: 12px;
+}
+
+export component PeopleView inherits Rectangle {
+    background: Theme.surface;
+    if !Discover.faces-on: Reveal {
+        VerticalLayout {
+            alignment: center;
+            spacing: 14px;
+            HorizontalLayout {
+                alignment: center;
+                Rectangle {
+                    width: 72px;
+                    height: 72px;
+                    border-radius: 20px;
+                    background: Theme.accent-soft;
+                    Icon {
+                        size: 32px;
+                        commands: Icons.users;
+                        color: Theme.accent;
+                    }
+                }
+            }
+            Text {
+                text: "Gesichtserkennung ist aus";
+                color: Theme.text;
+                font-size: 20px;
+                font-weight: 650;
+                horizontal-alignment: center;
+            }
+            Text {
+                text: "MediaSorter findet Gesichter offline auf diesem Gerät und gruppiert ähnliche Gesichter.\nDu benennst die Gruppen – nichts verlässt den Rechner.";
+                color: Theme.muted;
+                font-size: 13px;
+                horizontal-alignment: center;
+            }
+            HorizontalLayout {
+                alignment: center;
+                Button {
+                    label: "Gesichtserkennung aktivieren …";
+                    icon: Icons.users;
+                    clicked => { Discover.ask-consent(2); }
+                }
+            }
+        }
+    }
+    if Discover.faces-on: scroll := ScrollView {
+        VerticalLayout {
+            width: scroll.visible-width;
+            alignment: start;
+            padding-left: 36px;
+            padding-right: 36px;
+            padding-top: 8px;
+            padding-bottom: 28px;
+            spacing: 10px;
+            Text {
+                text: Discover.faces-status;
+                color: Theme.muted;
+                font-size: 12px;
+                wrap: word-wrap;
+            }
+            if Discover.people.length > 0: Heading {
+                text: "Personen · " + Discover.people.length;
+            }
+            FaceGrid {
+                cards: Discover.people;
+            }
+            if Discover.unnamed.length > 0: Heading {
+                text: "Unbenannt · ähnliche Gesichter · " + Discover.unnamed.length + (Discover.unnamed.length == 1 ? " Gruppe" : " Gruppen");
+            }
+            FaceGrid {
+                cards: Discover.unnamed;
+            }
+            if Discover.people.length == 0 && Discover.unnamed.length == 0: Text {
+                text: "Noch keine Gesichter gefunden.";
+                color: Theme.faint;
+                font-size: 13px;
+            }
+        }
+    }
+}

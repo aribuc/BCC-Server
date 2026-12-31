@@ -1,0 +1,31 @@
+@import "../../../packages/ui/src/theme.css";
+
+html, body { height: auto; min-height: 0; overflow: auto; }
+body { margin: 0; background: var(--bg); color: var(--text); }
+h1 { font-size: 1.15rem; font-weight: 600; margin: 0; }
+h2 { font-size: 1.05rem; font-weight: 600; margin: 0; }
+h3 { font-size: .86rem; font-weight: 600; margin: 0; color: var(--text-2); }
+p { margin: 0; }
+.wrap { flex-wrap: wrap; }
+.row.tight { gap: 0; }
+.when { flex: none; }
+.popup { width: 360px; max-height: 560px; padding: 14px 16px; box-sizing: border-box; overflow: hidden auto; }
+.page-wrap { max-width: 720px; margin: 0 auto; padding: 32px 16px 64px; gap: 20px; }
+.page-wrap header h1 { font-size: 1.6rem; margin-bottom: 6px; }
+.links { list-style: none; margin: 4px -8px 0; padding: 0; }
+.links a { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 12px; align-items: baseline; padding: 7px 8px; border-radius: 10px; color: var(--text); text-decoration: none; font-size: .9rem; }
+.links a > :last-child { max-width: min(190px, 34vw); }
+.links a:hover { background: var(--surface-hover); }
+.links a:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }
+.popup .links a { grid-template-columns: minmax(0, 1fr); gap: 0; }
+.switch-row { display: flex; align-items: center; justify-content: space-between; gap: 20px; cursor: pointer; }
+.switch-row > span { display: flex; flex-direction: column; gap: 2px; }
+.switch-row input { appearance: none; flex: none; width: 46px; height: 28px; margin: 0; border-radius: 999px; background: var(--bg-high); border: 2px solid var(--outline); position: relative; cursor: pointer; transition: background .15s var(--ease); box-sizing: border-box; }
+.switch-row input::after { content: ""; position: absolute; top: 4px; left: 4px; width: 16px; height: 16px; border-radius: 50%; background: var(--outline); transition: transform .15s var(--ease); }
+.switch-row input:checked { background: var(--accent); border-color: var(--accent); }
+.switch-row input:checked::after { transform: translateX(18px); background: var(--accent-text); }
+.switch-row input:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.switch-row input:disabled { opacity: .5; }
+.unlock-qr-wrap { display: flex; flex-direction: column; align-items: center; gap: 10px; }
+.unlock-qr { width: 200px; height: 200px; border-radius: 16px; }
+.menu-sep { height: 1px; background: var(--line); }

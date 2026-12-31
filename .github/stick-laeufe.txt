@@ -1,0 +1,2 @@
+# Welche Läufe der Zweig "installer" macht (siehe workflows/server-stick.yml). Eine Änderung hier startet sie. Nummer 17
+start zwei eine drei debian

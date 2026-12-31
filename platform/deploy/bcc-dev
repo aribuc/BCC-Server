@@ -1,0 +1,850 @@
+#!/usr/bin/python3 -I
+"""bcc-dev - the only thing the chat access (user "bccgit", git only) may run as root, via sudo.
+
+Commands for chats  (ssh bcc-git '<command> ...'  - put the whole command in single quotes when a text has spaces):
+  help                                   this text
+  status                                 services, containers, disk, backup, last releases
+  disk                                   what fills /var (folders, Docker images) - read only
+  logs <unit> [lines]                    log of a service (bcc-api, caddy, kernel, ...)
+  test [<ref>]                           backend tests of a commit, sealed off (no network, no data)
+  build android|windows [--ref R]        test build only (tests + compile), nothing is published
+  release server [--ref R]               server + websites: waits for the admin's approval in the Verwaltung
+  release android|windows (--notes "Was ist neu" | --minor) [--ref R]
+                                         BCC app / BCC-Sync: tests, build, publish (no approval needed)
+  publish-app <id> <platform> <version> <filename> (--notes "..." | --minor) [--name "..."]  < file
+                                         own app (e.g. photo app): checked and published
+                                         platform: android|windows|linux|browser|firefox (browser: gets signed here, installed
+                                         copies update themselves; firefox: .xpi already signed by Mozilla)
+  publish-model <name> <sha256>  < file  KI model (.onnx) for the photo editor: /updates/models/
+  requests [n]                           the last releases and their state
+  log <id> [--follow]                    log of a release
+  cancel <id>                            withdraw a release that still waits for approval
+
+Safety: code from the repository never runs as root without the admin's approval. Tests run in a throw-away
+sandbox (no network, no NAS, no keys); app builds run in containers as an unprivileged user; the Android app is
+signed afterwards in a separate container without network that never runs repository code.
+"""
+import datetime
+import hashlib
+import json
+import os
+import re
+import secrets
+import shutil
+import subprocess
+import sys
+import time
+
+REPO = "/srv/git/bcc-platform.git"
+BASE = "/var/lib/bcc-deploy"
+REQ = f"{BASE}/requests"
+LOGS = f"{BASE}/logs"
+WORK = f"{BASE}/work"
+UPLOADS = f"{BASE}/uploads"
+KEYS = f"{BASE}/keys"
+CACHE = "/srv/bcc-deploy-cache"      # Gradle/npm/NuGet: big and replaceable, so not on the small /var
+SHARE = "/usr/local/share/bcc"
+SITE = "/srv/stacks/caddy/site"
+STATE = f"{BASE}/state.json"
+BUILD_USER = "bccbuild"
+GIT_USER = "bccgit"
+ANDROID_IMAGE = "bcc-android-builder:2"
+NSIS_IMAGE = "bcc-nsis:1"
+NODE_IMAGE = "node:22-alpine"
+DOTNET_IMAGE = "mcr.microsoft.com/dotnet/sdk:8.0"
+ANDROID_CERT_SHA256 = "214e38a9e12e66929a8c1211706a9558669fd00ec03058339867b4b19dcb2a2b"   # BCC app signing key
+ID_RE = re.compile(r"^\d{8}-\d{6}-[a-z0-9]{4}$")
+REF_RE = re.compile(r"^(?!-)[A-Za-z0-9._/-]{1,100}$")
+UNITS = {"bcc-api", "bcc-cleanup", "smbd", "bcc-backup", "bcc-encrypt-nas", "bcc-container-update", "bcc-healthcheck", "fail2ban",
+         "usbguard", "bcc-autooff@0", "bcc-autooff@1", "bcc-autooff@2", "bcc-autooff@3", "bcc-nas-heal", "bcc-autoreboot"}
+CONTAINERS = {"caddy", "homeassistant", "vaultwarden"}
+FINAL = {"done", "failed", "rejected", "cancelled", "unchanged"}
+
+
+def die(msg: str, code: int = 1):
+    print(f"bcc-dev: {msg}", file=sys.stderr)
+    sys.exit(code)
+
+
+def run(cmd, **kw):
+    return subprocess.run(cmd, **kw)
+
+
+def git(*args, check=True) -> str:
+    """git always runs as the unprivileged repo owner (a repo config can never make root execute anything)."""
+    r = run(["runuser", "-u", GIT_USER, "--", "git", "--no-pager", "--git-dir", REPO, *args], capture_output=True, text=True)
+    if check and r.returncode != 0:
+        die(r.stderr.strip() or "git error")
+    return r.stdout
+
+
+def resolve(ref: str) -> str:
+    if not REF_RE.match(ref) or ".." in ref:
+        die("ungültige Referenz")
+    sha = git("rev-parse", "--verify", "--quiet", f"{ref}^{{commit}}", check=False).strip()
+    if not re.fullmatch(r"[0-9a-f]{40}", sha):
+        die(f"Commit nicht gefunden: {ref} (erst pushen)")
+    return sha
+
+
+def notify(prio: int, title: str, msg: str):
+    run(["/usr/local/sbin/bcc-notify", str(prio), title, msg], capture_output=True)
+
+
+# ---------------------------------------------------------------- requests
+def _path(rid: str) -> str:
+    if not ID_RE.match(rid):
+        die("ungültige Nummer")
+    return f"{REQ}/{rid}.json"
+
+
+def load(rid: str) -> dict:
+    try:
+        with open(_path(rid)) as f:
+            return json.load(f)
+    except OSError:
+        die(f"Unbekannte Nummer: {rid}")
+
+
+def save(r: dict):
+    os.makedirs(REQ, exist_ok=True)
+    p = _path(r["id"])
+    tmp = p + ".tmp"
+    with open(tmp, "w") as f:
+        json.dump(r, f, ensure_ascii=False, indent=1)
+    os.chmod(tmp, 0o640)
+    shutil.chown(tmp, "root", "nas")
+    os.replace(tmp, p)
+
+
+def new_id() -> str:
+    return datetime.datetime.now().strftime("%Y%m%d-%H%M%S-") + secrets.token_hex(2)
+
+
+def state() -> dict:
+    try:
+        with open(STATE) as f:
+            return json.load(f)
+    except (OSError, ValueError):
+        return {}
+
+
+def set_state(**kw):
+    s = state()
+    s.update(kw)
+    with open(STATE + ".tmp", "w") as f:
+        json.dump(s, f, indent=1)
+    os.replace(STATE + ".tmp", STATE)
+
+
+def changes_since(sha: str, base: str | None) -> dict:
+    """What a release brings: commit subjects and changed files since the last released commit."""
+    rng = f"{base}..{sha}" if base and git("cat-file", "-t", base, check=False).strip() == "commit" else sha
+    subjects = git("log", "--format=%h %s", "-n", "40", rng).splitlines()
+    files = git("diff", "--no-ext-diff", "--no-textconv", "--stat=120,90", f"{base}" if base else f"{sha}~1", sha, check=False).splitlines()
+    return {"subjects": subjects, "diffstat": files[-60:]}
+
+
+def parse_opts(argv, allowed: dict) -> tuple[dict, list]:
+    opts, pos, i = {}, [], 0
+    while i < len(argv):
+        a = argv[i]
+        if a in allowed:
+            if allowed[a]:
+                if i + 1 >= len(argv):
+                    die(f"{a} braucht einen Wert")
+                opts[a] = argv[i + 1]
+                i += 2
+            else:
+                opts[a] = True
+                i += 1
+        elif a.startswith("--"):
+            die(f"unbekannte Option {a}")
+        else:
+            pos.append(a)
+            i += 1
+    return opts, pos
+
+
+def clean_notes(t: str) -> str:
+    t = " ".join(t.split())
+    if not 3 <= len(t) <= 600:
+        die("--notes: 3–600 Zeichen")
+    return t
+
+
+# ---------------------------------------------------------------- commands for chats
+def cmd_help(argv):
+    print(__doc__.split("Safety:")[0].strip())
+
+
+def backup_line(b: dict) -> str:
+    """One status line from /var/lib/bcc/backup.json (bcc-backup writes "result", not "state")."""
+    last = b.get("last_ok")
+    when = f"{datetime.datetime.fromtimestamp(last):%d.%m. %H:%M}" if last else "noch nie"
+    return f"Backup: {b.get('result') or '?'} – {b.get('message', '')} (zuletzt ok: {when})"
+
+
+def cmd_status(argv):
+    def active(u):
+        return run(["systemctl", "is-active", u], capture_output=True, text=True).stdout.strip()
+    print("Dienste:")
+    for u in ("bcc-api", "smbd", "ssh", "docker", "dnsmasq", "fail2ban", "usbguard"):
+        print(f"  {u:12} {active(u)}")
+    print("Container:")
+    print(run(["docker", "ps", "-a", "--format", "  {{.Names}}\t{{.Status}}"], capture_output=True, text=True).stdout.rstrip())
+    print("Speicher:")
+    print(run(["df", "-h", "--output=target,size,used,avail,pcent", "/", "/var", "/srv", "/srv/nas", "/srv/backup"],
+              capture_output=True, text=True).stdout.rstrip())
+    try:
+        with open("/var/lib/bcc/backup.json") as f:
+            b = json.load(f)
+        print(backup_line(b))
+    except (OSError, ValueError):
+        pass
+    s = state()
+    print(f"Server-Stand: {s.get('server_sha', '?')[:10]}  App: {s.get('android_version', '?')}  BCC-Sync: {s.get('windows_version', '?')}")
+    cmd_requests(["5"])
+
+
+def cmd_disk(argv):
+    """Read only: where the space on /var goes (the small partition for logs and Docker)."""
+    def out(cmd):
+        print(run(cmd, capture_output=True, text=True).stdout.rstrip())
+    out(["df", "-h", "--output=target,size,used,avail,pcent", "/var"])
+    print("Größte Ordner:")
+    lines = run(["du", "-xh", "--max-depth=3", "/var"], capture_output=True, text=True).stdout.splitlines()
+    print("\n".join(sorted(lines, key=lambda line: _bytes(line.split("\t")[0]), reverse=True)[:20]))
+    print("Build-Zwischenspeicher (auf /srv):")
+    out(["du", "-sh", CACHE])
+    print("Docker:")
+    out(["docker", "system", "df"])
+    out(["docker", "images", "--format", "  {{.Repository}}:{{.Tag}}  {{.Size}}  {{.CreatedSince}}"])
+
+
+def _bytes(h: str) -> float:
+    """'1.5G' -> bytes (for sorting du -h output)."""
+    units = {"K": 1e3, "M": 1e6, "G": 1e9, "T": 1e12}
+    try:
+        return float(h[:-1]) * units[h[-1]] if h and h[-1] in units else float(h or 0)
+    except ValueError:
+        return 0.0
+
+
+def cmd_logs(argv):
+    if not argv or len(argv) > 2:
+        die("logs <unit> [zeilen]")
+    unit, n = argv[0], (argv[1] if len(argv) == 2 else "100")
+    if not n.isdigit() or not 1 <= int(n) <= 2000:
+        die("zeilen: 1–2000")
+    if unit == "kernel":   # USB/disk errors of all boots (read-only)
+        print(run(["journalctl", "_TRANSPORT=kernel", "-n", n, "--no-pager", "-o", "short-iso"], capture_output=True, text=True).stdout)
+    elif unit in CONTAINERS:
+        r = run(["docker", "logs", "--tail", n, unit], capture_output=True, text=True)
+        print((r.stdout + r.stderr)[-200000:])
+    elif unit in UNITS or re.fullmatch(r"bcc-deploy@\d{8}-\d{6}-[a-z0-9]{4}", unit):
+        print(run(["journalctl", "-u", unit, "-n", n, "--no-pager", "-o", "short-iso"], capture_output=True, text=True).stdout)
+    else:
+        die("erlaubt: kernel, " + ", ".join(sorted(UNITS | CONTAINERS)))
+
+
+def export(sha: str, dest: str):
+    """Repository tree of a commit -> dest, written by the unprivileged build user (never by root)."""
+    shutil.rmtree(dest, ignore_errors=True)
+    os.makedirs(dest, mode=0o755)
+    shutil.chown(dest, BUILD_USER, BUILD_USER)
+    a = subprocess.Popen(["runuser", "-u", GIT_USER, "--", "git", "--git-dir", REPO, "archive", "--format=tar", sha],
+                         stdout=subprocess.PIPE)
+    t = run(["runuser", "-u", BUILD_USER, "--", "tar", "-x", "--no-same-owner", "--no-same-permissions", "--warning=no-timestamp", "-C", dest],
+            stdin=a.stdout)
+    a.wait()
+    if a.returncode or t.returncode:
+        raise RuntimeError("Export des Commits fehlgeschlagen")
+    no_links(dest, ".")
+
+
+def no_links(tree: str, *paths: str):
+    """root copies files out of (and into) a build folder: only real files and folders of that build, never through a
+    link - one to a key of the server would put it on the download page, one to /srv/www would replace the websites."""
+    for p in paths:
+        full = os.path.join(tree, p)
+        bad = [full] if os.path.realpath(full) != os.path.normpath(os.path.join(os.path.realpath(tree), p)) else \
+            [os.path.join(d, n) for d, dirs, files in os.walk(full) for n in dirs + files if os.path.islink(os.path.join(d, n))]
+        if bad:
+            raise RuntimeError(f"Verknüpfung statt Datei: {os.path.relpath(bad[0], tree)} – abgebrochen")
+
+
+def sandbox_tests(tree: str, out=None) -> bool:
+    """Backend tests in a sealed throw-away unit: own temporary user, no network, no access to data or keys."""
+    cmd = ["systemd-run", "--wait", "--pipe", "--quiet", "--collect", "--service-type=exec",
+           "-p", "DynamicUser=yes", "-p", "PrivateNetwork=yes", "-p", "ProtectSystem=strict", "-p", "ProtectHome=yes",
+           "-p", "PrivateTmp=yes", "-p", "PrivateDevices=yes", "-p", "NoNewPrivileges=yes", "-p", "ProtectKernelTunables=yes",
+           "-p", "ProtectKernelModules=yes", "-p", "ProtectControlGroups=yes", "-p", "RestrictSUIDSGID=yes",
+           "-p", "RestrictAddressFamilies=AF_UNIX AF_INET AF_INET6", "-p", "RuntimeMaxSec=900", "-p", "MemoryMax=1500M",
+           "-p", "InaccessiblePaths=-/srv -/var/lib/bcc -/etc/bcc -/var/lib/docker -/run/docker.sock "
+                 f"-{KEYS} -{REQ} -{LOGS} -{UPLOADS} -/etc/ssh -/etc/sudoers.d",
+           "-p", f"BindReadOnlyPaths={tree}/server:/ci", "--working-directory=/ci",
+           "-E", "PYTHONDONTWRITEBYTECODE=1", "-E", "HOME=/tmp",
+           "python3", "-m", "pytest", "-q", "-p", "no:cacheprovider", "--color=no"]
+    r = run(cmd, stdout=out, stderr=subprocess.STDOUT if out else None)
+    return r.returncode == 0
+
+
+def cmd_test(argv):
+    sha = resolve(argv[0] if argv else "main")
+    print(f"Tests für {sha[:10]} (abgeschottet: kein Netz, keine Daten) …", flush=True)
+    tree = f"{WORK}/test-{sha[:12]}"
+    try:
+        export(sha, tree)
+    except RuntimeError as e:
+        shutil.rmtree(tree, ignore_errors=True)
+        die(str(e))
+    ok = sandbox_tests(tree)
+    shutil.rmtree(tree, ignore_errors=True)
+    print("TESTS OK" if ok else "TESTS FEHLGESCHLAGEN")
+    sys.exit(0 if ok else 1)
+
+
+def cmd_release(argv):
+    if not argv or argv[0] not in ("server", "android", "windows"):
+        die("release server | android | windows  (siehe help)")
+    kind = argv[0]
+    opts, pos = parse_opts(argv[1:], {"--ref": True, "--notes": True, "--minor": False})
+    if pos:
+        die(f"unerwartet: {' '.join(pos)}")
+    sha = resolve(opts.get("--ref", "main"))
+    r = {"id": new_id(), "kind": kind, "sha": sha, "created": int(time.time()), "status": "queued", "by": "chat"}
+    if kind == "server":
+        r["status"] = "waiting"
+        r.update(changes_since(sha, state().get("server_sha")))
+    else:
+        if ("--notes" in opts) == ("--minor" in opts):
+            die('genau eins von --notes "Was ist neu" oder --minor angeben')
+        r["minor"] = "--minor" in opts
+        r["notes"] = "" if r["minor"] else clean_notes(opts["--notes"])
+        r.update(changes_since(sha, state().get(f"{kind}_sha")))
+    save(r)
+    if kind == "server":
+        notify(3, "BCC: Update wartet auf Freigabe",
+               f"Server/Websites-Update {r['id']} ({len(r['subjects'])} Änderung(en)). Freigeben: Verwaltung → Freigaben.")
+        print(f"{r['id']}: wartet auf Freigabe in der Verwaltung (Freigaben). Stand: ssh bcc-git log {r['id']} --follow")
+    else:
+        start(r["id"])
+        print(f"{r['id']}: läuft (Tests → Build → Veröffentlichen). Verfolgen: ssh bcc-git log {r['id']} --follow")
+
+
+def cmd_build(argv):
+    if not argv or argv[0] not in ("android", "windows"):
+        die("build android | windows [--ref R]")
+    opts, pos = parse_opts(argv[1:], {"--ref": True})
+    if pos:
+        die(f"unerwartet: {' '.join(pos)}")
+    sha = resolve(opts.get("--ref", "main"))
+    r = {"id": new_id(), "kind": argv[0], "dry": True, "sha": sha, "created": int(time.time()), "status": "queued",
+         "by": "chat", "minor": True, "notes": ""}
+    save(r)
+    start(r["id"])
+    print(f"{r['id']}: Probe-Build läuft (wird nicht veröffentlicht). Verfolgen: ssh bcc-git log {r['id']} --follow")
+
+
+def start(rid: str):
+    run(["systemctl", "start", "--no-block", f"bcc-deploy@{rid}.service"], check=True)
+
+
+def cmd_publish_app(argv):
+    opts, pos = parse_opts(argv, {"--notes": True, "--minor": False, "--name": True})
+    if len(pos) != 4:
+        die("publish-app <id> <platform> <version> <dateiname> (--notes \"…\" | --minor) [--name \"…\"]  < datei")
+    app, platform, version, fname = pos
+    if not re.fullmatch(r"[a-z][a-z0-9-]{1,30}", app) or platform not in ("android", "windows", "linux", "browser", "firefox") \
+            or not re.fullmatch(r"[0-9][0-9A-Za-z.+-]{0,39}", version) or not re.fullmatch(r"[A-Za-z0-9][A-Za-z0-9._ +-]{0,99}", fname):
+        die("ungültige Angaben (id: klein/ziffern/-, platform: android|windows|linux|browser|firefox, version z. B. 1.2.0)")
+    if ("--notes" in opts) == ("--minor" in opts):
+        die('genau eins von --notes "Was ist neu" oder --minor angeben')
+    notes = "" if "--minor" in opts else clean_notes(opts["--notes"])      # check before receiving the file
+    rid = new_id()
+    d = f"{UPLOADS}/{rid}"
+    os.makedirs(d, mode=0o700)
+    target = f"{d}/{fname}"
+    h, size = hashlib.sha256(), 0
+    with open(target, "wb") as f:
+        while chunk := sys.stdin.buffer.read(1024 * 1024):
+            size += len(chunk)
+            if size > 1024 ** 3:
+                shutil.rmtree(d)
+                die("Datei größer als 1 GB")
+            h.update(chunk)
+            f.write(chunk)
+    if size == 0:
+        shutil.rmtree(d)
+        die("keine Datei empfangen (Datei mit < datei übergeben)")
+    r = {"id": rid, "kind": "app", "created": int(time.time()), "status": "queued", "by": "chat", "app": app,
+         "platform": platform, "version": version, "file": target, "sha256": h.hexdigest(), "size": size,
+         "name": opts.get("--name", "")[:60], "minor": "--minor" in opts,
+         "notes": notes}
+    save(r)
+    start(rid)
+    print(f"{rid}: {size // 1024} KB empfangen (SHA-256 {r['sha256'][:16]}…), wird geprüft und veröffentlicht. "
+          f"Verfolgen: ssh bcc-git log {rid} --follow")
+
+
+def cmd_publish_model(argv):
+    opts, pos = parse_opts(argv, {})
+    if len(pos) != 2 or not re.fullmatch(r"[a-z][a-z0-9-]{1,30}", pos[0]) or not re.fullmatch(r"[0-9a-f]{64}", pos[1]):
+        die("publish-model <name> <sha256>  < datei.onnx   (name: klein/ziffern/-)")
+    name, want = pos
+    rid = new_id()
+    d = f"{UPLOADS}/{rid}"
+    os.makedirs(d, mode=0o700)
+    target = f"{d}/{name}.onnx"
+    h, size = hashlib.sha256(), 0
+    with open(target, "wb") as f:
+        while chunk := sys.stdin.buffer.read(1024 * 1024):
+            size += len(chunk)
+            if size > 200 * 1024 ** 2:
+                shutil.rmtree(d)
+                die("Modell größer als 200 MB")
+            h.update(chunk)
+            f.write(chunk)
+    if size == 0 or h.hexdigest() != want:
+        shutil.rmtree(d)
+        die("keine Datei empfangen" if size == 0 else "Prüfsumme stimmt nicht – nichts gespeichert")
+    r = {"id": rid, "kind": "model", "created": int(time.time()), "status": "queued", "by": "chat", "model": name,
+         "file": target, "sha256": want, "size": size}
+    save(r)
+    start(rid)
+    print(f"{rid}: {size // 1024} KB empfangen, Prüfsumme stimmt. Verfolgen: ssh bcc-git log {rid} --follow")
+
+
+def cmd_requests(argv):
+    n = int(argv[0]) if argv and argv[0].isdigit() else 15
+    files = sorted((f for f in os.listdir(REQ) if f.endswith(".json")), reverse=True)[:min(n, 100)] if os.path.isdir(REQ) else []
+    if not files:
+        print("Noch keine Releases.")
+    for f in files:
+        with open(f"{REQ}/{f}") as fh:
+            r = json.load(fh)
+        what = f"app {r['app']} {r['platform']} {r['version']}" if r["kind"] == "app" else             f"model {r['model']}" if r["kind"] == "model" else r["kind"]
+        what += " (Probe)" if r.get("dry") else ""
+        print(f"{r['id']}  {what:28} {r['status']:10} {r.get('result', '')[:70]}")
+
+
+def cmd_log(argv):
+    if not argv or len(argv) > 2:
+        die("log <nummer> [--follow]")
+    rid, follow = argv[0], argv[1:] == ["--follow"]
+    r = load(rid)
+    print(f"{rid}: {r['kind']} – {r['status']}" + (f" ({r.get('result')})" if r.get("result") else ""), flush=True)
+    path, pos = f"{LOGS}/{rid}.log", 0
+    deadline = time.time() + 3 * 3600
+    while True:
+        if os.path.exists(path):
+            with open(path, errors="replace") as f:
+                f.seek(pos)
+                chunk = f.read()
+                pos = f.tell()
+            if chunk:
+                print(chunk, end="", flush=True)
+        r = load(rid)
+        if not follow or r["status"] in FINAL or time.time() > deadline:
+            break
+        if r["status"] == "waiting":
+            print("… wartet auf Freigabe in der Verwaltung", flush=True)
+            time.sleep(30)
+        else:
+            time.sleep(2)
+    if follow:
+        print(f"\nErgebnis: {r['status']}" + (f" – {r.get('result')}" if r.get("result") else ""))
+        sys.exit(0 if r["status"] in ("done", "unchanged") else 1)
+
+
+def cmd_cancel(argv):
+    if len(argv) != 1:
+        die("cancel <nummer>")
+    r = load(argv[0])
+    if r["status"] != "waiting":
+        die(f"Nur wartende Releases können zurückgezogen werden (Status: {r['status']}).")
+    r.update(status="cancelled", finished=int(time.time()))
+    save(r)
+    print("zurückgezogen")
+
+
+# ---------------------------------------------------------------- internal (Verwaltung via bcc-priv, systemd)
+def cmd_approve(argv):
+    if len(argv) != 2 or not re.fullmatch(r"[a-z][a-z0-9-]{1,30}", argv[1]):
+        die("approve <id> <admin>")
+    r = load(argv[0])
+    if r["status"] != "waiting":
+        die(f"Status ist {r['status']}")
+    r.update(status="queued", approved_by=argv[1], approved_at=int(time.time()))
+    save(r)
+    start(r["id"])
+
+
+def cmd_reject(argv):
+    if len(argv) != 2:
+        die("reject <id> <admin>")
+    r = load(argv[0])
+    if r["status"] != "waiting":
+        die(f"Status ist {r['status']}")
+    r.update(status="rejected", rejected_by=argv[1], finished=int(time.time()))
+    save(r)
+
+
+class Job:
+    def __init__(self, r):
+        self.r = r
+        os.makedirs(LOGS, exist_ok=True)
+        self.log = open(f"{LOGS}/{r['id']}.log", "a", buffering=1)
+        os.chmod(self.log.name, 0o640)
+        shutil.chown(self.log.name, "root", "nas")
+
+    def say(self, msg):
+        self.log.write(f"{datetime.datetime.now():%H:%M:%S} == {msg}\n")
+
+    def sh(self, cmd, **kw):
+        """run, output into the log, raise on error"""
+        r = run(cmd, stdout=self.log, stderr=subprocess.STDOUT, **kw)
+        if r.returncode != 0:
+            raise RuntimeError(f"{os.path.basename(cmd[0])} {' '.join(cmd[1:3])} … fehlgeschlagen ({r.returncode})")
+
+    def out(self, cmd) -> str:
+        r = run(cmd, capture_output=True, text=True)
+        self.log.write(r.stderr)
+        if r.returncode != 0:
+            raise RuntimeError(f"{cmd[0]} fehlgeschlagen")
+        return r.stdout
+
+
+def uid_gid(user):
+    import pwd
+    p = pwd.getpwnam(user)
+    return f"{p.pw_uid}:{p.pw_gid}"
+
+
+def container(job, image, mounts, cmd, env=None, network=True, workdir="/src", root=False):
+    """Repository code only ever runs here: unprivileged user (or a root without any capabilities, for tools
+    that refuse to run otherwise), no new privileges, limited processes and memory."""
+    args = ["docker", "run", "--rm", "--label", "bcc-dev", "--user", "0:0" if root else uid_gid(BUILD_USER), "--cap-drop", "ALL",
+            "--security-opt", "no-new-privileges", "--pids-limit", "4096", "--memory", "4g", "-w", workdir, "-e", "HOME=/tmp"]
+    if not network:
+        args += ["--network", "none"]
+    for k, v in (env or {}).items():
+        args += ["-e", f"{k}={v}"]
+    for src, dst, mode in mounts:
+        args += ["-v", f"{src}:{dst}:{mode}"]
+    job.sh(args + [image] + cmd)
+
+
+def ensure_image(job, tag, dockerfile):
+    if run(["docker", "image", "inspect", tag], capture_output=True).returncode != 0:
+        job.say(f"Build-Umgebung {tag} anlegen (einmalig)")
+        job.sh(["docker", "build", "-q", "-t", tag, "-f", f"{SHARE}/{dockerfile}", SHARE])
+
+
+def as_build(path):
+    run(["chown", "-R", f"{BUILD_USER}:{BUILD_USER}", path], check=True)
+
+
+def build_web(job, tree):
+    job.say("Websites bauen")
+    os.makedirs(f"{CACHE}/npm", exist_ok=True)
+    as_build(f"{CACHE}/npm")
+    container(job, NODE_IMAGE, [(f"{tree}/web", "/src", "rw"), (f"{CACHE}/npm", "/npm", "rw")],
+              ["sh", "-c", "npm install --no-audit --no-fund --loglevel=error && npm run build"],
+              env={"npm_config_cache": "/npm", "npm_config_update_notifier": "false"})
+    no_links(tree, "web/dist")
+
+
+def manifest(prev_path, entry, minor, key_code, code):
+    try:
+        with open(prev_path) as f:
+            prev = json.load(f)
+    except (OSError, ValueError):
+        prev = {}
+    entry["popupFrom"] = prev.get("popupFrom", prev.get(key_code, code)) if minor and prev else code
+    return json.dumps(entry, ensure_ascii=False)
+
+
+def install_file(src, dst, mode=0o644):
+    tmp = dst + ".tmp"
+    shutil.copyfile(src, tmp)
+    os.chmod(tmp, mode)
+    os.replace(tmp, dst)
+
+
+def write_text(dst, text):
+    with open(dst + ".tmp", "w") as f:
+        f.write(text + "\n")
+    os.chmod(dst + ".tmp", 0o644)
+    os.replace(dst + ".tmp", dst)
+
+
+def fingerprint(root, paths) -> str:
+    h = hashlib.sha256()
+    files = []
+    for p in paths:
+        full = os.path.join(root, p)
+        if os.path.isdir(full):
+            for d, _, names in os.walk(full):
+                files += [os.path.join(d, n) for n in names]
+        elif os.path.exists(full):
+            files.append(full)
+    for f in sorted(files):
+        with open(f, "rb") as fh:
+            h.update(os.path.relpath(f, root).encode() + b"\0" + hashlib.sha256(fh.read()).digest())
+    return h.hexdigest()
+
+
+def job_server(job, tree):
+    build_web(job, tree)
+    shutil.copytree(f"{tree}/web/dist", f"{tree}/dist", dirs_exist_ok=True)
+    job.say("Installieren (freigegeben von %s)" % job.r.get("approved_by"))
+    job.sh(["bash", f"{tree}/deploy/install.sh", tree], cwd=tree)
+    set_state(server_sha=job.r["sha"])
+    return "Server und Websites ausgerollt"
+
+
+def job_android(job, tree):
+    a = f"{tree}/android"
+    build_web(job, tree)                                   # the app contains the Verwaltung
+    os.makedirs(f"{a}/app/src/main/res/raw", exist_ok=True)
+    shutil.copyfile(f"{SITE}/bcc-root-ca.crt", f"{a}/app/src/main/res/raw/bcc_root.crt")
+    shutil.rmtree(f"{a}/app/src/main/assets/admin", ignore_errors=True)
+    shutil.copytree(f"{tree}/web/dist/admin", f"{a}/app/src/main/assets/admin")
+    as_build(a)
+    inputs = fingerprint(a, ["app/src/main", "app/build.gradle.kts", "app/proguard-rules.pro", "build.gradle.kts", "gradle.properties", "settings.gradle.kts"])
+    try:
+        old = open(f"{SITE}/updates/android.inputs").read().strip()
+    except OSError:
+        old = ""
+    if old == inputs and not job.r.get("dry"):
+        return None
+    code = int(time.time()) // 60
+    ensure_image(job, ANDROID_IMAGE, "android-builder.Dockerfile")
+    os.makedirs(f"{CACHE}/gradle", exist_ok=True)
+    as_build(f"{CACHE}/gradle")
+    job.say("App bauen (ohne Signierschlüssel)")
+    container(job, ANDROID_IMAGE, [(a, "/src", "rw"), (f"{CACHE}/gradle", "/cache", "rw")],
+              ["gradle", "--no-daemon", "-q", "assembleRelease"],
+              env={"GRADLE_USER_HOME": "/cache", "BCC_VERSION_CODE": str(code), "BCC_VERSION_NAME": f"1.0.{code}"})
+    built = f"{a}/app/build/outputs/apk/release/app-release-unsigned.apk"
+    mp = f"{a}/app/build/outputs/mapping/release/mapping.txt"
+    no_links(a, os.path.relpath(built, a), os.path.relpath(mp, a))
+    if not os.path.exists(built):
+        raise RuntimeError("keine unsignierte APK gefunden")
+    if job.r.get("dry"):
+        return f"Probe-Build ok ({os.path.getsize(built) // 1024} KB) – nicht veröffentlicht"
+    job.say("Signieren (eigener Container ohne Netz, ohne Code aus dem Repository)")
+    sd = f"{WORK}/sign-{job.r['id']}"
+    os.makedirs(sd, mode=0o700)
+    shutil.copyfile(built, f"{sd}/in.apk")
+    r = run(["docker", "run", "--rm", "--network", "none", "--cap-drop", "ALL", "--security-opt", "no-new-privileges",
+             "-v", f"{KEYS}/android:/keys:ro", "-v", f"{sd}:/s", ANDROID_IMAGE, "sh", "-c",
+             "export BCC_PW=\"$(cat /keys/password)\" && zipalign -f -p 4 /s/in.apk /s/aligned.apk && "
+             "apksigner sign --ks /keys/release.jks --ks-pass env:BCC_PW --key-pass env:BCC_PW --out /s/out.apk /s/aligned.apk && "
+             "apksigner verify --print-certs /s/out.apk"],
+            capture_output=True, text=True)
+    job.log.write(r.stdout + r.stderr)
+    if r.returncode != 0 or ANDROID_CERT_SHA256 not in r.stdout.replace(":", "").lower():
+        raise RuntimeError("Signieren/Prüfen der App fehlgeschlagen")
+    apk = f"{sd}/out.apk"
+    sha = hashlib.sha256(open(apk, "rb").read()).hexdigest()
+    install_file(apk, f"{SITE}/bcc.apk")
+    os.makedirs(f"{SITE}/updates", exist_ok=True)
+    write_text(f"{SITE}/updates/android.json", manifest(f"{SITE}/updates/android.json",
+               {"versionCode": code, "versionName": f"1.0.{code}", "sha256": sha, "url": "/bcc.apk",
+                "notes": job.r["notes"], "minor": job.r["minor"]}, job.r["minor"], "versionCode", code))
+    write_text(f"{SITE}/updates/android.inputs", inputs)
+    if os.path.exists(mp):
+        os.makedirs(f"{BASE}/mappings", exist_ok=True)
+        shutil.copyfile(mp, f"{BASE}/mappings/{code}.txt")
+        for old_map in sorted(os.listdir(f"{BASE}/mappings"))[:-3]:
+            os.remove(f"{BASE}/mappings/{old_map}")
+    shutil.rmtree(sd, ignore_errors=True)
+    set_state(android_sha=job.r["sha"], android_version=f"1.0.{code}")
+    return f"BCC-App 1.0.{code} veröffentlicht"
+
+
+def job_windows(job, tree):
+    w = f"{tree}/windows"
+    shutil.copyfile(f"{SITE}/bcc-root-ca.crt", f"{w}/bcc_root.crt")
+    as_build(w)
+    inputs = fingerprint(w, [f for f in sorted(os.listdir(w)) if f.endswith(".cs")] + ["BccSync.csproj", "app.manifest", "installer.nsi", "bcc_root.crt"])
+    try:
+        old = open(f"{SITE}/updates/windows.inputs").read().strip()
+    except OSError:
+        old = ""
+    if old == inputs and not job.r.get("dry"):
+        return None
+    now = int(time.time())
+    version = f"1.{(now - 1767225600) // 86400}.{(now % 86400) // 60}"
+    os.makedirs(f"{CACHE}/nuget", exist_ok=True)
+    job.say("BCC-Sync bauen")
+    # the .NET SDK image only works as root (named mutex) -> root without any capability; it owns only these two folders
+    run(["chown", "-R", "root:root", w, f"{CACHE}/nuget"], check=True)
+    container(job, DOTNET_IMAGE, [(w, "/src", "rw"), (f"{CACHE}/nuget", "/nuget", "rw")],
+              ["dotnet", "build", "-c", "Release", "-nologo", "-v", "q", "-o", "out", f"-p:Version={version}"],
+              env={"NUGET_PACKAGES": "/nuget", "DOTNET_CLI_TELEMETRY_OPTOUT": "1", "DOTNET_NOLOGO": "1"}, root=True)
+    as_build(w)
+    ensure_image(job, NSIS_IMAGE, "nsis.Dockerfile")
+    job.say("Installer bauen (ohne Netz)")
+    container(job, NSIS_IMAGE, [(w, "/src", "rw")], ["makensis", "-V2", f"-DVERSION={version}.0", "installer.nsi"], network=False)
+    setup = f"{w}/out/bcc-sync-setup.exe"
+    no_links(w, "out/bcc-sync-setup.exe", "out/BCC-Sync.exe")
+    with open(setup, "rb") as f:
+        if f.read(2) != b"MZ":
+            raise RuntimeError("Installer ist keine Windows-Programmdatei")
+    if job.r.get("dry"):
+        return f"Probe-Build ok ({os.path.getsize(setup) // 1024} KB) – nicht veröffentlicht"
+    install_file(setup, f"{SITE}/bcc-sync-setup.exe")
+    install_file(f"{w}/out/BCC-Sync.exe", f"{SITE}/bcc-sync.exe")
+    sha = hashlib.sha256(open(setup, "rb").read()).hexdigest()
+    write_text(f"{SITE}/updates/windows.json", manifest(f"{SITE}/updates/windows.json",
+               {"version": version, "sha256": sha, "url": "/bcc-sync-setup.exe", "notes": job.r["notes"],
+                "minor": job.r["minor"]}, job.r["minor"], "version", version))
+    write_text(f"{SITE}/updates/windows.inputs", inputs)
+    set_state(windows_sha=job.r["sha"], windows_version=version)
+    return f"BCC-Sync {version} veröffentlicht"
+
+
+def sign_own_apk(job, src: str) -> str:
+    """Own Android apps (e.g. BCC Gallerie) get the family signing key like the BCC app, so they can be registered
+    under the same developer identity. Only the package de.bccfamilie.<app-id> is signed - never the BCC app itself.
+    The APK is only inspected and signed by build tools in containers without network; its code never runs."""
+    r = job.r
+    if r["app"] in ("app", "bcc"):
+        raise RuntimeError("diese App-id ist für die BCC-App reserviert")
+    ensure_image(job, ANDROID_IMAGE, "android-builder.Dockerfile")   # may be gone after a Docker clean-up
+    sd = f"{WORK}/sign-{r['id']}"
+    os.makedirs(sd, mode=0o700)
+    shutil.copyfile(src, f"{sd}/in.apk")
+    base = ["docker", "run", "--rm", "--network", "none", "--cap-drop", "ALL", "--security-opt", "no-new-privileges"]
+    p = run(base + ["-v", f"{sd}:/s:ro", ANDROID_IMAGE, "aapt2", "dump", "packagename", "/s/in.apk"], capture_output=True, text=True)
+    pkg, want = p.stdout.strip(), f"de.bccfamilie.{r['app']}"
+    if p.returncode != 0 or pkg != want:
+        raise RuntimeError(f"Paketname ist {pkg or '?'} – erwartet {want}")
+    job.say("Signieren (eigener Container ohne Netz, ohne Code aus dem Repository)")
+    s = run(base + ["-v", f"{KEYS}/android:/keys:ro", "-v", f"{sd}:/s", ANDROID_IMAGE, "sh", "-c",
+                    "export BCC_PW=\"$(cat /keys/password)\" && zipalign -f -p 4 /s/in.apk /s/aligned.apk && "
+                    "apksigner sign --ks /keys/release.jks --ks-pass env:BCC_PW --key-pass env:BCC_PW --out /s/out.apk /s/aligned.apk && "
+                    "apksigner verify --print-certs /s/out.apk"],
+            capture_output=True, text=True)
+    job.log.write(s.stdout + s.stderr)
+    if s.returncode != 0 or ANDROID_CERT_SHA256 not in s.stdout.replace(":", "").lower():
+        raise RuntimeError("Signieren/Prüfen der App fehlgeschlagen")
+    # bcc-app-publish --trusted only takes root-owned files from the upload folder
+    out = os.path.join(os.path.dirname(os.path.realpath(src)), "signed-" + os.path.basename(src))
+    shutil.copyfile(f"{sd}/out.apk", out)
+    os.chmod(out, 0o600)
+    shutil.rmtree(sd, ignore_errors=True)
+    return out
+
+
+def job_app(job):
+    r = job.r
+    real = os.path.realpath(r["file"])
+    if not real.startswith(UPLOADS + "/") or hashlib.sha256(open(real, "rb").read()).hexdigest() != r["sha256"]:
+        raise RuntimeError("Datei verändert oder am falschen Ort")
+    if r["platform"] == "android":
+        real = sign_own_apk(job, real)
+    args = ["/usr/local/sbin/bcc-app-publish", "--trusted", r["app"], r["platform"], real, r["version"]]
+    args += ["--minor"] if r["minor"] else ["--notes", r["notes"]]
+    if r.get("name"):
+        args += ["--name", r["name"]]
+    env = {k: v for k, v in os.environ.items() if not k.startswith("SUDO_")}
+    job.sh(args, env=env)
+    shutil.rmtree(os.path.dirname(real), ignore_errors=True)
+    return f"{r['app']} {r['platform']} {r['version']} veröffentlicht"
+
+
+def job_model(job):
+    r = job.r
+    real = os.path.realpath(r["file"])
+    if not real.startswith(UPLOADS + "/") or hashlib.sha256(open(real, "rb").read()).hexdigest() != r["sha256"]:
+        raise RuntimeError("Datei verändert oder am falschen Ort")
+    env = {k: v for k, v in os.environ.items() if not k.startswith("SUDO_")}
+    job.sh(["/usr/local/sbin/bcc-app-publish", "--trusted", "--model", r["model"], real, r["sha256"]], env=env)
+    return f"Modell {r['model']} veröffentlicht"
+
+
+def end_interrupted(mine: str):
+    """Only while this release holds the lock: nothing else can be running, so what still says so was cut off (power, restart)."""
+    for name in os.listdir(REQ):
+        try:
+            with open(f"{REQ}/{name}") as f:
+                o = json.load(f)
+        except (OSError, ValueError):
+            continue
+        if name.endswith(".json") and o.get("status") == "running" and o["id"] != mine:
+            o.update(status="failed", result="Abgebrochen, weil der Server ausging. Bitte noch einmal einreichen.", finished=int(time.time()))
+            save(o)
+
+
+def cmd_run(argv):
+    """bcc-deploy@<id>.service: one release, start to end (one at a time)."""
+    import fcntl
+    if len(argv) != 1:
+        die("run <id>")
+    r = load(argv[0])
+    if r["status"] != "queued":
+        die(f"Status ist {r['status']}")
+    lock = open(f"{BASE}/run.lock", "w")
+    fcntl.flock(lock, fcntl.LOCK_EX)
+    end_interrupted(r["id"])
+    r.update(status="running", started=int(time.time()))
+    save(r)
+    job = Job(r)
+    tree = f"{WORK}/{r['id']}"
+    try:
+        if r["kind"] == "app":
+            result = job_app(job)
+        elif r["kind"] == "model":
+            result = job_model(job)
+        else:
+            job.say(f"Commit {r['sha'][:10]} holen")
+            export(r["sha"], tree)
+            job.say("Tests (abgeschottet: kein Netz, keine Daten)")
+            if not sandbox_tests(tree, out=job.log):
+                raise RuntimeError("Tests fehlgeschlagen – nichts ausgerollt")
+            result = {"server": job_server, "android": job_android, "windows": job_windows}[r["kind"]](job, tree)
+        if result is None:
+            r.update(status="unchanged", result="keine Änderung am Code – nichts veröffentlicht")
+        else:
+            r.update(status="done", result=result)
+        job.say(r["result"])
+        if r["status"] == "done" and not r.get("dry"):
+            notify(2, "BCC: " + result, (r.get("notes") or "Release " + r["id"])[:300])
+    except Exception as e:  # noqa: BLE001
+        r.update(status="failed", result=str(e)[:300])
+        job.say("FEHLER: " + str(e))
+        notify(4, "BCC: Release fehlgeschlagen", f"{r['id']} ({r['kind']}): {str(e)[:200]}")
+    finally:
+        r["finished"] = int(time.time())
+        save(r)
+        shutil.rmtree(tree, ignore_errors=True)
+        if r["kind"] in ("app", "model") and str(r.get("file", "")).startswith(UPLOADS + "/"):
+            shutil.rmtree(os.path.dirname(r["file"]), ignore_errors=True)       # uploaded file: gone after publishing or failing
+        # keep 100 releases
+        for old in sorted(f for f in os.listdir(REQ) if f.endswith(".json"))[:-100]:
+            os.remove(f"{REQ}/{old}")
+            if os.path.exists(f"{LOGS}/{old[:-5]}.log"):
+                os.remove(f"{LOGS}/{old[:-5]}.log")
+
+
+PUBLIC = {"help": cmd_help, "status": cmd_status, "disk": cmd_disk, "logs": cmd_logs, "test": cmd_test, "build": cmd_build, "release": cmd_release,
+          "publish-app": cmd_publish_app, "publish-model": cmd_publish_model, "requests": cmd_requests, "log": cmd_log, "cancel": cmd_cancel}
+INTERNAL = {"approve": cmd_approve, "reject": cmd_reject, "run": cmd_run}
+
+if __name__ == "__main__":
+    if os.geteuid() != 0:
+        die("nur über sudo")
+    os.umask(0o022)
+    caller = os.environ.get("SUDO_USER")
+    cmd, args = (sys.argv[1], sys.argv[2:]) if len(sys.argv) > 1 else ("help", [])
+    if cmd in PUBLIC:
+        PUBLIC[cmd](args)
+    elif cmd in INTERNAL and caller != GIT_USER:      # approve/reject/run never for the chat access
+        INTERNAL[cmd](args)
+    else:
+        die(f"unbekannter Befehl: {cmd} (ssh bcc-git help)")

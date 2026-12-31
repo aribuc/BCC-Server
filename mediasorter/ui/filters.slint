@@ -1,0 +1,566 @@
+// Filterleiste, Ansicht-Menü, Suchhilfe und kleine Bedienelemente dafür.
+
+import { ScrollView } from "std-widgets.slint";
+import { Theme } from "theme.slint";
+import { Icon, Icons } from "icons.slint";
+import { Library, Filters } from "library.slint";
+import { IconButton, Popover, Segmented, Switch } from "widgets.slint";
+
+// Auswahlliste mit Popup.
+export component Dropdown inherits Rectangle {
+    in property <[string]> options;
+    in property <int> current: -1;
+    in property <string> text;
+    in property <string> icon;
+    in property <length> menu-width: self.width;
+    in property <bool> highlighted;
+    callback selected(index: int);
+
+    height: 36px;
+    border-radius: Theme.r-xs;
+    background: highlighted ? Theme.secondary-container : (touch.has-hover ? Theme.on-surface.with-alpha(0.08) : transparent);
+    border-width: highlighted ? 0px : 1px;
+    border-color: Theme.outline;
+    animate background { duration: Theme.fast; }
+
+    accessible-role: combobox;
+    accessible-value: text;
+
+    HorizontalLayout {
+        padding-left: 12px;
+        padding-right: 10px;
+        spacing: 8px;
+        if root.icon != "": Icon {
+            y: (parent.height - self.height) / 2;
+            size: 16px;
+            commands: root.icon;
+            color: root.highlighted ? Theme.on-secondary-container : Theme.on-surface-variant;
+        }
+        Text {
+            text: root.text;
+            color: root.highlighted ? Theme.on-secondary-container : Theme.on-surface-variant;
+            font-size: 13px;
+            font-weight: 500;
+            vertical-alignment: center;
+            horizontal-stretch: 1;
+            overflow: elide;
+        }
+        Icon {
+            y: (parent.height - self.height) / 2;
+            size: 16px;
+            commands: Icons.chevron-down;
+            color: Theme.on-surface-variant;
+        }
+    }
+
+    touch := TouchArea {
+        mouse-cursor: pointer;
+        clicked => { popup.show(); }
+    }
+
+    popup := PopupWindow {
+        x: 0;
+        y: root.height + 4px;
+        width: root.menu-width;
+        height: min(360px, root.options.length * 40px + 16px);
+        close-policy: PopupClosePolicy.close-on-click-outside;
+
+        Rectangle {
+            border-radius: Theme.r-s;
+            background: Theme.surface-container;
+            drop-shadow-color: Theme.shadow;
+            drop-shadow-blur: 12px;
+            drop-shadow-offset-y: 4px;
+            clip: true;
+
+            ScrollView {
+                VerticalLayout {
+                    padding-top: 8px;
+                    padding-bottom: 8px;
+                    for option[index] in root.options: Rectangle {
+                        height: 40px;
+                        background: index == root.current ? Theme.secondary-container : (item-touch.has-hover ? Theme.on-surface.with-alpha(0.08) : transparent);
+                        Text {
+                            x: 16px;
+                            width: parent.width - 32px;
+                            text: option;
+                            color: index == root.current ? Theme.on-secondary-container : Theme.text;
+                            font-size: 14px;
+                            vertical-alignment: center;
+                            overflow: elide;
+                        }
+                        item-touch := TouchArea {
+                            mouse-cursor: pointer;
+                            clicked => {
+                                root.selected(index);
+                                popup.close();
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
+
+// Umschalt-Chip (an/aus).
+export component Chip inherits Rectangle {
+    in property <string> label;
+    in property <string> icon;
+    in property <bool> on;
+    callback toggled();
+
+    height: 36px;
+    width: chip-layout.preferred-width;
+    border-radius: Theme.r-xs;
+    background: on ? Theme.secondary-container : (touch.has-hover ? Theme.on-surface.with-alpha(0.08) : transparent);
+    border-width: on ? 0px : 1px;
+    border-color: Theme.outline-variant;
+    transform-scale: touch.pressed ? 0.95 : 1;
+    animate background { duration: Theme.fast; }
+    animate transform-scale { duration: 240ms; easing: cubic-bezier(0.34, 1.45, 0.64, 1); }
+
+    accessible-role: checkbox;
+    accessible-checked: on;
+    accessible-label: label;
+    accessible-action-default => { toggled(); }
+
+    chip-layout := HorizontalLayout {
+        padding-left: root.icon != "" ? 10px : 14px;
+        padding-right: 14px;
+        spacing: 8px;
+        if root.icon != "": Icon {
+            y: (parent.height - self.height) / 2;
+            size: 16px;
+            commands: root.on ? Icons.check : root.icon;
+            color: root.on ? Theme.on-secondary-container : Theme.on-surface-variant;
+        }
+        Text {
+            text: root.label;
+            color: root.on ? Theme.on-secondary-container : Theme.on-surface-variant;
+            font-size: 13px;
+            font-weight: 500;
+            vertical-alignment: center;
+        }
+    }
+    touch := TouchArea {
+        mouse-cursor: pointer;
+        clicked => { root.toggled(); }
+    }
+}
+
+// Mindest-Sterne 0–5: Klick auf den aktuellen Stern setzt zurück.
+component StarPicker inherits Rectangle {
+    in-out property <int> value;
+    callback changed();
+    height: 36px;
+    width: 5 * 20px + 72px;
+    border-radius: Theme.r-xs;
+    background: value > 0 ? Theme.secondary-container : transparent;
+    border-width: value > 0 ? 0px : 1px;
+    border-color: Theme.outline;
+    property <int> hover: -1;
+
+    Text {
+        x: 12px;
+        text: "Sterne";
+        color: Theme.on-surface-variant;
+        font-size: 13px;
+        font-weight: 500;
+        vertical-alignment: center;
+    }
+    for i in 5: Rectangle {
+        x: 60px + i * 20px;
+        width: 20px;
+        accessible-role: button;
+        accessible-label: "Mindestens " + (i + 1) + " Sterne";
+        Icon {
+            size: 14px;
+            commands: Icons.star;
+            color: i < root.value ? Theme.primary : (i <= root.hover ? Theme.on-surface-variant : Theme.outline);
+            transform-scale: i == root.hover ? 1.18 : 1;
+            animate color { duration: Theme.fast; }
+            animate transform-scale { duration: 300ms; easing: cubic-bezier(0.34, 1.45, 0.64, 1); }
+        }
+        star-touch := TouchArea {
+            mouse-cursor: pointer;
+            changed has-hover => { root.hover = self.has-hover ? i : (root.hover == i ? -1 : root.hover); }
+            clicked => {
+                root.value = root.value == i + 1 ? 0 : i + 1;
+                root.changed();
+            }
+        }
+    }
+}
+
+// Schieberegler für die Kachelgröße.
+export component ZoomSlider inherits Rectangle {
+    in-out property <int> value;
+    in property <int> minimum: 100;
+    in property <int> maximum: 400;
+    callback changed(value: int);
+
+    min-width: 120px;
+    height: 40px;
+    property <float> ratio: (value - minimum) / (maximum - minimum);
+
+    accessible-role: slider;
+    accessible-label: "Kachelgröße";
+    accessible-value: value;
+
+    Rectangle {
+        y: (parent.height - self.height) / 2;
+        height: 4px;
+        border-radius: 2px;
+        background: Theme.secondary-container;
+    }
+    Rectangle {
+        x: 0;
+        y: (parent.height - self.height) / 2;
+        width: root.ratio * parent.width;
+        height: 4px;
+        border-radius: 2px;
+        background: Theme.primary;
+    }
+    Rectangle {
+        x: root.ratio * (parent.width - self.width);
+        y: (parent.height - self.height) / 2;
+        width: touch.pressed ? 6px : 4px;
+        height: 28px;
+        border-radius: 2px;
+        background: Theme.primary;
+        animate width { duration: 200ms; easing: cubic-bezier(0.34, 1.45, 0.64, 1); }
+    }
+    touch := TouchArea {
+        mouse-cursor: pointer;
+        function set-from(x: length) {
+            let r = max(0, min(1, x / root.width));
+            let v = round((root.minimum + r * (root.maximum - root.minimum)) / 10) * 10;
+            if (v != root.value) {
+                root.value = v;
+                root.changed(v);
+            }
+        }
+        pointer-event(event) => {
+            if (event.kind == PointerEventKind.down) {
+                self.set-from(self.mouse-x);
+            }
+        }
+        moved => {
+            if (self.pressed) {
+                self.set-from(self.mouse-x);
+            }
+        }
+    }
+}
+
+// Suchhilfe: Beispiele, ein Klick übernimmt eines.
+export component SearchHelp inherits Popover {
+    callback insert(text: string);
+    card-width: 440px;
+
+    Text {
+        text: "So suchst du";
+        color: Theme.text;
+        font-size: 16px;
+        font-weight: 600;
+        height: 28px;
+    }
+    Text {
+        text: "Mehrere Begriffe gelten zusammen. Ein Klick übernimmt das Beispiel.";
+        color: Theme.on-surface-variant;
+        font-size: 13px;
+        wrap: word-wrap;
+    }
+    Rectangle { height: 8px; }
+    for entry in [
+        { example: "rom strand", meaning: "beide Wörter (Name, Ort, Beschriftung …)" },
+        { example: "\"alte brücke\"", meaning: "genau diese Wortfolge" },
+        { example: "-scan", meaning: "ohne „scan“" },
+        { example: "#urlaub", meaning: "Schlagwort" },
+        { example: "kamera:canon", meaning: "aufgenommen mit" },
+        { example: "ort:rom", meaning: "aufgenommen in" },
+        { example: "ordner:2019", meaning: "Name des Ordners" },
+        { example: "2019", meaning: "Jahr – auch märz 2021 oder 14.07.2019" },
+        { example: "2019..2021", meaning: "Zeitraum – auch >=2020 oder vor:2018" },
+        { example: "juli", meaning: "Juli in jedem Jahr" },
+        { example: "letzte woche", meaning: "auch heute, gestern, letzte 7 tage" },
+        { example: "sterne:>=3", meaning: "Bewertung" },
+        { example: "favorit", meaning: "nur Favoriten" },
+        { example: "typ:video", meaning: "nur Videos (oder typ:foto)" },
+        { example: "gps:ja", meaning: "mit Standort (oder gps:nein)" },
+    ]: Rectangle {
+        height: 28px;
+        border-radius: Theme.r-xs;
+        background: touch.has-hover ? Theme.on-surface.with-alpha(0.08) : transparent;
+        HorizontalLayout {
+            padding-left: 8px;
+            padding-right: 8px;
+            spacing: 12px;
+            Text {
+                width: 124px;
+                text: entry.example;
+                color: Theme.primary;
+                font-size: 13px;
+                font-weight: 500;
+                vertical-alignment: center;
+            }
+            Text {
+                text: entry.meaning;
+                color: Theme.on-surface-variant;
+                font-size: 13px;
+                vertical-alignment: center;
+                horizontal-stretch: 1;
+                overflow: elide;
+            }
+        }
+        touch := TouchArea {
+            mouse-cursor: pointer;
+            clicked => {
+                root.insert(entry.example);
+                root.close();
+            }
+        }
+    }
+}
+
+// „Ansicht“: Zeitstrahl oder Raster, Größe, Dateinamen, Reihenfolge.
+export component ViewMenu inherits Popover {
+    callback zoom(delta: int);
+    card-width: 300px;
+
+    Segmented {
+        options: ["Zeitstrahl", "Raster"];
+        current: Library.timeline ? 0 : 1;
+        selected(index) => {
+            Library.timeline = index == 0;
+            Library.view-changed();
+        }
+    }
+    HorizontalLayout {
+        height: 52px;
+        spacing: 4px;
+        IconButton {
+            y: (parent.height - self.height) / 2;
+            size: 36px;
+            icon: Icons.minus;
+            tooltip: "Kleinere Fotos (Strg + Minus)";
+            clicked => { root.zoom(-20); }
+        }
+        ZoomSlider {
+            y: (parent.height - self.height) / 2;
+            horizontal-stretch: 1;
+            value <=> Library.tile-size;
+            changed(value) => { Library.view-changed(); }
+        }
+        IconButton {
+            y: (parent.height - self.height) / 2;
+            size: 36px;
+            icon: Icons.plus;
+            tooltip: "Größere Fotos (Strg + Plus)";
+            clicked => { root.zoom(20); }
+        }
+    }
+    Rectangle {
+        height: 44px;
+        HorizontalLayout {
+            padding-left: 10px;
+            Text {
+                text: "Dateinamen zeigen";
+                color: Theme.text;
+                font-size: 14px;
+                vertical-alignment: center;
+                horizontal-stretch: 1;
+            }
+            Switch {
+                y: (parent.height - self.height) / 2;
+                on: Library.names;
+                toggled => { names-touch.clicked(); }
+            }
+        }
+        names-touch := TouchArea {
+            mouse-cursor: pointer;
+            clicked => {
+                Library.names = !Library.names;
+                Library.view-changed();
+            }
+        }
+    }
+    Rectangle {
+        height: 17px;
+        Rectangle {
+            height: 1px;
+            background: Theme.line;
+        }
+    }
+    for label[index] in ["Neueste zuerst", "Älteste zuerst", "Name", "Größe", "Bewertung", "Zuletzt hinzugefügt"]: Rectangle {
+        height: 36px;
+        border-radius: Theme.r-xs;
+        background: touch.has-hover ? Theme.on-surface.with-alpha(0.08) : transparent;
+        accessible-role: radio-button;
+        accessible-label: label;
+        accessible-checked: Library.sort == index;
+        HorizontalLayout {
+            padding-left: 10px;
+            padding-right: 10px;
+            Text {
+                text: label;
+                color: Library.sort == index ? Theme.primary : Theme.text;
+                font-size: 14px;
+                font-weight: Library.sort == index ? 600 : 400;
+                vertical-alignment: center;
+                horizontal-stretch: 1;
+            }
+            if Library.sort == index: Icon {
+                y: (parent.height - self.height) / 2;
+                size: 18px;
+                thickness: 2.2px;
+                commands: Icons.check;
+                color: Theme.primary;
+            }
+        }
+        touch := TouchArea {
+            mouse-cursor: pointer;
+            clicked => {
+                Library.sort = index;
+                Library.sort-changed(index);
+            }
+        }
+    }
+}
+
+// Von- oder Bis-Datum: Jahr, dann erst der Monat.
+component DatePick inherits HorizontalLayout {
+    in property <string> label;
+    in property <int> year;
+    in property <int> month;
+    callback year-picked(year: int);
+    callback month-picked(month: int);
+    property <[string]> months: ["ganzes Jahr", "Jan", "Feb", "Mär", "Apr", "Mai", "Jun", "Jul", "Aug", "Sep", "Okt", "Nov", "Dez"];
+    spacing: 6px;
+    Dropdown {
+        width: 118px;
+        text: root.year == 0 ? root.label : root.label + " " + root.year;
+        highlighted: root.year != 0;
+        options: Filters.years;
+        selected(index) => { root.year-picked(Filters.years[index].to-float()); }
+    }
+    if root.year != 0: Dropdown {
+        width: 92px;
+        menu-width: 130px;
+        text: root.month == 0 ? "Monat" : root.months[root.month];
+        highlighted: root.month != 0;
+        options: root.months;
+        current: root.month;
+        selected(index) => { root.month-picked(index); }
+    }
+}
+
+// Ein-/ausblendbare Filterleiste unter der Kopfzeile.
+export component FilterBar inherits Rectangle {
+    in property <length> side-padding: 28px;
+    property <float> open: Filters.open ? 1 : 0;
+    animate open { duration: 260ms; easing: cubic-bezier(0.2, 0, 0, 1); }
+    // passt nicht alles nebeneinander: Zeitraum in die zweite Zeile
+    property <bool> wrap: 2 * side-padding + first.preferred-width + second.preferred-width + 8px > self.width;
+    height: open * (wrap ? 92px : 48px);
+    visible: open > 0.01;
+    clip: true;
+
+    first := HorizontalLayout {
+        x: root.side-padding;
+        y: (root.open - 1) * 16px;
+        width: self.preferred-width;
+        height: 36px;
+        spacing: 8px;
+        opacity: root.open;
+
+        Dropdown {
+            width: 112px;
+            text: ["Alle Typen", "Fotos", "Videos"][Filters.kind];
+            highlighted: Filters.kind != 0;
+            options: ["Alle Typen", "Fotos", "Videos"];
+            current: Filters.kind;
+            selected(index) => {
+                Filters.kind = index;
+                Filters.changed();
+            }
+        }
+        Chip {
+            label: "Favoriten";
+            icon: Icons.star;
+            on: Filters.favorites;
+            toggled => {
+                Filters.favorites = !Filters.favorites;
+                Filters.changed();
+            }
+        }
+        StarPicker {
+            value <=> Filters.min-rating;
+            changed => { Filters.changed(); }
+        }
+        Chip {
+            label: "Mit Ort";
+            icon: Icons.pin;
+            on: Filters.gps;
+            toggled => {
+                Filters.gps = !Filters.gps;
+                Filters.changed();
+            }
+        }
+        Dropdown {
+            width: 148px;
+            menu-width: 240px;
+            icon: Icons.camera;
+            text: Filters.camera == "" ? "Alle Kameras" : Filters.camera;
+            highlighted: Filters.camera != "";
+            options: Filters.cameras;
+            selected(index) => {
+                Filters.camera = index == 0 ? "" : Filters.cameras[index];
+                Filters.changed();
+            }
+        }
+    }
+    second := HorizontalLayout {
+        x: root.wrap ? root.side-padding : first.x + first.width + 8px;
+        y: first.y + (root.wrap ? 44px : 0px);
+        width: self.preferred-width;
+        height: 36px;
+        spacing: 8px;
+        opacity: root.open;
+        DatePick {
+            label: "Von";
+            year: Filters.from-year;
+            month: Filters.from-month;
+            year-picked(year) => {
+                Filters.from-year = year;
+                Filters.from-month = year == 0 ? 0 : Filters.from-month;
+                Filters.changed();
+            }
+            month-picked(month) => {
+                Filters.from-month = month;
+                Filters.changed();
+            }
+        }
+        DatePick {
+            label: "Bis";
+            year: Filters.to-year;
+            month: Filters.to-month;
+            year-picked(year) => {
+                Filters.to-year = year;
+                Filters.to-month = year == 0 ? 0 : Filters.to-month;
+                Filters.changed();
+            }
+            month-picked(month) => {
+                Filters.to-month = month;
+                Filters.changed();
+            }
+        }
+        if Filters.active > 0: IconButton {
+            size: 36px;
+            icon: Icons.close;
+            tooltip: "Filter zurücksetzen";
+            clicked => { Filters.reset(); }
+        }
+    }
+}

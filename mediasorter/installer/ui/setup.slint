@@ -1,0 +1,317 @@
+// MediaSorter-Setup: gleiche Optik wie die App (Material 3 Expressive, docs/design.md).
+import "../../assets/fonts/GoogleSansFlex.ttf";
+import { Theme } from "../../ui/theme.slint";
+export { Theme }
+import { Icon, Icons } from "../../ui/icons.slint";
+import { Button, Reveal } from "../../ui/widgets.slint";
+
+// M3-Schalter (wie in den Einstellungen der App)
+component Switch inherits Rectangle {
+    in property <bool> on;
+    in property <string> label;
+    callback toggled();
+    width: 52px;
+    height: 32px;
+    border-radius: 16px;
+    background: on ? Theme.primary : Theme.surface-container-highest;
+    border-width: on ? 0px : 2px;
+    border-color: Theme.outline;
+    animate background { duration: Theme.normal; }
+    accessible-role: checkbox;
+    accessible-label: root.label;
+    accessible-checked: root.on;
+    accessible-action-default => { root.toggled(); }
+    property <length> knob: on ? 24px : 16px;
+    animate knob { duration: 300ms; easing: cubic-bezier(0.34, 1.45, 0.64, 1); }
+    Rectangle {
+        width: max(0px, root.knob);
+        height: self.width;
+        x: root.on ? parent.width - 28px + (24px - self.width) / 2 : 8px + (16px - self.width) / 2;
+        y: (parent.height - self.height) / 2;
+        border-radius: self.width / 2;
+        background: root.on ? Theme.on-primary : Theme.outline;
+        animate x { duration: 360ms; easing: cubic-bezier(0.34, 1.45, 0.64, 1); }
+        if root.on: Icon {
+            size: 16px;
+            thickness: 2.2px;
+            commands: Icons.check;
+            color: Theme.primary;
+        }
+    }
+}
+
+component SwitchRow inherits Rectangle {
+    in property <string> title;
+    in property <string> text;
+    in property <bool> on;
+    callback toggled();
+    height: max(64px, row.preferred-height);
+    border-radius: Theme.r-l;
+    background: Theme.surface-container;
+    touch := TouchArea {
+        mouse-cursor: pointer;
+        clicked => { root.toggled(); }
+    }
+    row := HorizontalLayout {
+        padding: 16px;
+        padding-left: 20px;
+        spacing: 16px;
+        VerticalLayout {
+            alignment: center;
+            spacing: 2px;
+            horizontal-stretch: 1;
+            Text { text: root.title; color: Theme.on-surface; font-size: 15px; font-weight: 500; wrap: word-wrap; }
+            if root.text != "": Text { text: root.text; color: Theme.on-surface-variant; font-size: 13px; wrap: word-wrap; }
+        }
+        Switch {
+            y: (parent.height - self.height) / 2;
+            label: root.title;
+            on: root.on;
+            toggled => { root.toggled(); }
+        }
+    }
+}
+
+// Fortschrittsbalken mit Feder (Wert 0..1)
+component Progress inherits Rectangle {
+    in property <float> value;
+    height: 8px;
+    border-radius: 4px;
+    background: Theme.secondary-container;
+    property <float> shown: max(0, min(1, value));
+    animate shown { duration: 420ms; easing: cubic-bezier(0.2, 0, 0, 1); }
+    Rectangle {
+        x: 0;
+        width: max(parent.height, parent.width * root.shown);
+        border-radius: 4px;
+        background: Theme.primary;
+    }
+}
+
+// Großes rundes Symbol oben auf jeder Seite; federt beim Erscheinen.
+component Badge inherits Rectangle {
+    in property <string> icon;
+    in property <image> picture;
+    in property <bool> danger;
+    width: 88px;
+    height: 88px;
+    property <bool> shown;
+    init => { self.shown = true; }
+    property <float> s: shown ? 1 : 0.6;
+    animate s { duration: 520ms; easing: cubic-bezier(0.34, 1.45, 0.64, 1); }
+    Rectangle {
+        width: parent.width * max(0, root.s);
+        height: self.width;
+        border-radius: self.width / 2;
+        background: root.danger ? Theme.error.with-alpha(0.16) : Theme.primary-container;
+        if root.icon != "": Icon {
+            size: 40px;
+            thickness: 2.4px;
+            commands: root.icon;
+            color: root.danger ? Theme.error : Theme.on-primary-container;
+        }
+        if root.icon == "": Image {
+            width: 60%;
+            height: 60%;
+            source: root.picture;
+        }
+    }
+}
+
+component Page inherits VerticalLayout {
+    in property <string> icon;
+    in property <bool> danger;
+    in property <string> title;
+    in property <string> text;
+    padding-left: 40px;
+    padding-right: 40px;
+    padding-top: 36px;
+    padding-bottom: 28px;
+    spacing: 0px;
+    HorizontalLayout {
+        alignment: center;
+        Badge { icon: root.icon; danger: root.danger; picture: @image-url("../assets/icon.png"); }
+    }
+    Rectangle { height: 20px; }
+    Text {
+        text: root.title;
+        color: Theme.on-surface;
+        font-size: 26px;
+        font-weight: 500;
+        horizontal-alignment: center;
+        wrap: word-wrap;
+    }
+    Rectangle { height: 8px; }
+    Text {
+        text: root.text;
+        color: Theme.on-surface-variant;
+        font-size: 14px;
+        horizontal-alignment: center;
+        wrap: word-wrap;
+    }
+    Rectangle { height: 20px; }
+    @children
+}
+
+component Footer inherits HorizontalLayout {
+    alignment: end;
+    spacing: 8px;
+    @children
+}
+
+export component SetupWindow inherits Window {
+    title: "MediaSorter";
+    icon: @image-url("../assets/icon.png");
+    width: 560px;
+    height: 440px;
+    background: Theme.surface;
+    default-font-family: "Google Sans Flex";
+
+    // 0 Willkommen, 1 Installieren, 2 BCC-Sync?, 3 BCC-Sync lädt, 4 Fertig, 5 Fehler,
+    // 10 Entfernen?, 11 Entfernt
+    in-out property <int> page;
+    in property <bool> update;
+    in property <string> version;
+    in property <string> location;
+    in-out property <bool> desktop: true;
+    in-out property <bool> keep-data: true;
+    in property <float> progress;
+    in property <string> status;
+    in property <string> error;
+    in property <string> done-note;
+    in property <bool> busy;
+
+    callback install();
+    callback change-location();
+    callback cancel();
+    callback sync-yes();
+    callback sync-no();
+    callback launch();
+    callback retry();
+    callback uninstall();
+
+    property <float> theme-t: Theme.dark ? 1 : 0;
+    animate theme-t { duration: 420ms; easing: cubic-bezier(0.2, 0, 0, 1); }
+    changed theme-t => { Theme.t = theme-t; }
+    init => { Theme.t = theme-t; }
+
+    if page == 0: Reveal {
+        Page {
+            icon: "";
+            title: root.update ? "MediaSorter aktualisieren" : "MediaSorter installieren";
+            text: "Fotos und Videos ordnen, schnell finden und verschlüsselt aufs BCC-NAS bringen. Version " + root.version + ".";
+            SwitchRow {
+                title: "Verknüpfung auf dem Desktop";
+                on: root.desktop;
+                toggled => { root.desktop = !root.desktop; }
+            }
+            Rectangle { height: 10px; }
+            HorizontalLayout {
+                spacing: 4px;
+                Text {
+                    text: "Speicherort: " + root.location;
+                    color: Theme.on-surface-variant;
+                    font-size: 12px;
+                    overflow: elide;
+                    vertical-alignment: center;
+                    horizontal-stretch: 1;
+                }
+                if !root.update: Button { text-only: true; compact: true; label: "Ändern"; clicked => { root.change-location(); } }
+            }
+            Rectangle { vertical-stretch: 1; }
+            Footer {
+                Button { text-only: true; label: "Abbrechen"; clicked => { root.cancel(); } }
+                Button { primary: true; icon: Icons.check; label: root.update ? "Aktualisieren" : "Installieren"; clicked => { root.install(); } }
+            }
+        }
+    }
+
+    if page == 1 || page == 3: Reveal {
+        Page {
+            icon: page == 1 ? "" : Icons.cloud;
+            title: page == 1 ? (root.update ? "Wird aktualisiert …" : "Wird installiert …") : "BCC-Sync wird installiert …";
+            text: root.status;
+            Rectangle { vertical-stretch: 1; }
+            Progress { value: root.progress; }
+            Rectangle { height: 10px; }
+            Text {
+                text: Math.round(root.progress * 100) + " %";
+                color: Theme.on-surface-variant;
+                font-size: 13px;
+                horizontal-alignment: center;
+            }
+            Rectangle { vertical-stretch: 1; }
+        }
+    }
+
+    if page == 2: Reveal {
+        Page {
+            icon: Icons.cloud;
+            title: "BCC-Sync auch installieren?";
+            text: "BCC-Sync lädt Ordner von diesem PC automatisch verschlüsselt ins BCC-NAS hoch und läuft unten im Infobereich. Es wird vom NAS geladen (zuhause im WLAN oder mit VPN).";
+            Rectangle { vertical-stretch: 1; }
+            Footer {
+                Button { text-only: true; label: "Nein, danke"; clicked => { root.sync-no(); } }
+                Button { primary: true; label: "Ja, installieren"; clicked => { root.sync-yes(); } }
+            }
+        }
+    }
+
+    if page == 4: Reveal {
+        Page {
+            icon: Icons.check;
+            title: "MediaSorter ist bereit";
+            text: root.done-note;
+            Rectangle { vertical-stretch: 1; }
+            Footer {
+                Button { text-only: true; label: "Schließen"; clicked => { root.cancel(); } }
+                Button { primary: true; label: "MediaSorter starten"; clicked => { root.launch(); } }
+            }
+        }
+    }
+
+    if page == 5: Reveal {
+        Page {
+            icon: Icons.close;
+            danger: true;
+            title: "Das hat nicht geklappt";
+            text: root.error;
+            Rectangle { vertical-stretch: 1; }
+            Footer {
+                Button { text-only: true; label: "Schließen"; clicked => { root.cancel(); } }
+                Button { primary: true; label: "Erneut versuchen"; clicked => { root.retry(); } }
+            }
+        }
+    }
+
+    if page == 10: Reveal {
+        Page {
+            icon: "";
+            title: "MediaSorter entfernen?";
+            text: "Deine Fotos und Videos bleiben immer erhalten. Entfernt werden nur das Programm und die Verknüpfungen.";
+            SwitchRow {
+                title: "Bibliothek und Vorschaubilder behalten";
+                text: "Praktisch, falls du MediaSorter später wieder installierst.";
+                on: root.keep-data;
+                toggled => { root.keep-data = !root.keep-data; }
+            }
+            Rectangle { vertical-stretch: 1; }
+            Footer {
+                Button { text-only: true; label: "Abbrechen"; clicked => { root.cancel(); } }
+                Button { danger: true; busy: root.busy; label: "Entfernen"; clicked => { if (!root.busy) { root.uninstall(); } } }
+            }
+        }
+    }
+
+    if page == 11: Reveal {
+        Page {
+            icon: Icons.check;
+            title: "MediaSorter wurde entfernt";
+            text: root.done-note;
+            Rectangle { vertical-stretch: 1; }
+            Footer {
+                Button { primary: true; label: "Schließen"; clicked => { root.cancel(); } }
+            }
+        }
+    }
+}

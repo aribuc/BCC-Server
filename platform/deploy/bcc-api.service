@@ -1,0 +1,21 @@
+[Unit]
+Description=BCC API (Verwaltung, NAS)
+After=network-online.target smbd.service
+Wants=network-online.target
+
+[Service]
+User=nas
+Group=nas
+UMask=0007
+WorkingDirectory=/opt/bcc/server
+# CPU power sensor (Intel RAPL) is root-only by default; allow group nas to read it ("+" = run as root)
+ExecStartPre=+-/usr/bin/systemd-tmpfiles --create /etc/tmpfiles.d/bcc-rapl.conf
+ExecStart=/usr/bin/python3 -m uvicorn bcc.main:app --host 0.0.0.0 --port 8100 --no-server-header --log-level warning --timeout-keep-alive 30 --limit-concurrency 300 --backlog 512 --timeout-graceful-shutdown 3
+Restart=always
+RestartSec=3
+# open message streams of the phones must not hold up restarts (updates)
+TimeoutStopSec=15
+# No PrivateTmp/ProtectSystem: bcc-priv (via sudo) must mount the family folder in the host namespace.
+
+[Install]
+WantedBy=multi-user.target

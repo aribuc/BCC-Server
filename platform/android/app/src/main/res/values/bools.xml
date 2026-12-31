@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- dark icons in the status/navigation bar on the light background -->
+    <bool name="bcc_light_bars">true</bool>
+</resources>

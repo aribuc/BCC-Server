@@ -1,0 +1,13 @@
+[Unit]
+Description=BCC: setup wizard (web page in the home network, see deploy/setup/README.md)
+After=local-fs.target systemd-udevd.service network.target
+ConditionPathExists=/opt/bcc-setup/deploy/setup/wizard.py
+StartLimitIntervalSec=0
+[Service]
+ExecStart=/usr/bin/python3 -I /opt/bcc-setup/deploy/setup/wizard.py
+# a power cut or a crash in the middle: it goes on where it stopped
+Restart=always
+RestartSec=2
+TimeoutStopSec=30
+[Install]
+WantedBy=multi-user.target

@@ -1,0 +1,25 @@
+# build output
+**/app/build/
+/gallerie/build/
+.gradle/
+.kotlin/
+local.properties
+*.apk
+*.aab
+target/
+node_modules/
+dist/
+out/
+__pycache__/
+.pytest_cache/
+.idea/
+*.iml
+# never commit
+web/package-lock.json
+platform/web/package-lock.json
+*.jks
+*.keystore
+.env
+
+# Notizen für KI-Assistenten, nur auf dem eigenen PC
+.claude/

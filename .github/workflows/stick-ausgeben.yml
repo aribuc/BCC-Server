@@ -1,0 +1,36 @@
+# Legt den geprüften Installations-Stick zum Herunterladen an. Er wird dabei nicht neu gebaut.
+# Auf demselben Zweig starten wie den Lauf von server-stick.yml, der ihn gebaut und geprüft hat:
+#   gh workflow run stick-ausgeben.yml -R aribuc/BCC-Server -f lauf=<Nummer dieses Laufs> -f name=2026-12-25
+name: Stick ausgeben
+on:
+  workflow_dispatch:
+    inputs:
+      lauf:
+        description: Nummer des Laufs, der den Stick gebaut hat
+        required: true
+      name:
+        description: Datum der Ausgabe (JJJJ-MM-TT)
+        required: true
+permissions:
+  contents: write
+jobs:
+  ausgeben:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: image
+          key: stick-image-${{ inputs.lauf }}
+          fail-on-cache-miss: true
+      - env:
+          GH_TOKEN: ${{ github.token }}
+          NAME: ${{ inputs.name }}
+          TEXT: |
+            Damit richtest du einen neuen BCC-Server ein: auf einen USB-Stick schreiben, davon starten, QR-Code scannen, ein paar Fragen am Handy beantworten.
+
+            Die ganze Anleitung mit Bildern steht in [INSTALLATION.md](https://github.com/aribuc/BCC-Server/blob/main/INSTALLATION.md).
+        run: |
+          case "$NAME" in *[!0-9.-]*|'') echo "falsches Datum"; exit 1;; esac
+          cd image && sha256sum -c bcc-server.iso.sha256
+          gh release create "server-stick-$NAME" bcc-server.iso bcc-server.iso.sha256 -R "$GITHUB_REPOSITORY" --prerelease --title "Installations-Stick $NAME" --notes "$TEXT"

@@ -1,0 +1,7 @@
+Ortsdaten / Place data (geo.bin)
+===================================
+Aufbereitete Daten von GeoNames (https://www.geonames.org/), Creative Commons Attribution 4.0 (CC BY 4.0):
+  https://creativecommons.org/licenses/by/4.0/
+Quellenangabe: "Ortsdaten: GeoNames (geonames.org), CC BY 4.0" (steht auf der Seite Fotos > Orte).
+Verändert: gefiltert, Stadtteile ihrer Stadt zugeordnet, Koordinaten auf 1/250 Grad gerundet, binär gepackt.
+Quelle ist die Ortsliste der Gallerie-App (GeoNames-Export vom 2026-11-13), ohne Regionen und Ländergrenzen.

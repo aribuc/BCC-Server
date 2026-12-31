@@ -1,0 +1,40 @@
+[Unit]
+Description=BCC Radierer (LaMa) - ohne Netz, ohne Schreibrechte
+Requires=bcc-inpaint.socket
+
+[Service]
+ExecStart=/usr/bin/python3 -I /opt/bcc/server/bcc/inpaint.py
+Environment=BCC_MODELS=/srv/stacks/caddy/site/updates
+DynamicUser=yes
+PrivateNetwork=yes
+RestrictAddressFamilies=AF_UNIX
+IPAddressDeny=any
+ProtectSystem=strict
+ProtectHome=yes
+PrivateTmp=yes
+PrivateDevices=yes
+NoNewPrivileges=yes
+ProtectKernelTunables=yes
+ProtectKernelModules=yes
+ProtectControlGroups=yes
+ProtectClock=yes
+ProtectHostname=yes
+RestrictNamespaces=yes
+LockPersonality=yes
+RestrictRealtime=yes
+CapabilityBoundingSet=
+SystemCallArchitectures=native
+TemporaryFileSystem=/srv:ro
+BindReadOnlyPaths=/srv/stacks/caddy/site/updates
+MemoryMax=2G
+MemorySwapMax=0
+LimitCORE=0
+Nice=5
+Restart=on-failure
+RestartSec=5
+# picture data is never printed; only error class names reach the journal
+StandardOutput=null
+StandardError=journal
+
+[Install]
+WantedBy=multi-user.target

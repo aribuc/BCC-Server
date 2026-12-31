@@ -1,0 +1,33 @@
+{
+  "_source": "bcc-platform server/tests/vectors/store.json (Abschnitt locked + space für prefs); Kopie, dort ändern",
+  "locked": {
+    "person": "anna",
+    "device_id": "dev-7",
+    "d": "QEFCQ0RFRkdISUpLTE1OT1BRUlNUVVZXWFlaW1xdXl8",
+    "space_id": "locked:anna",
+    "space_kw": "8TX1AH445rj1MgptAcz8xHtVpUDWvjWKfaMliYiokLI",
+    "space_nk": "Xgjx8GuHFKAcqyeydXHtx4E45ad3tGm3Q20av01Emj8",
+    "space_fp_key": "uWWUiQa-j-zcx_KLotNIlr2VMEgTOsoqJJgZqMeDgDs",
+    "device_d": "VVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVU",
+    "device_pub": "BFfpd_bbfjPD_nrPKELtmHAJyvVtRYaC_KRHt9PXYqs0xas3cLpXO9_1QUBlZA_7WzRt-oTexNtNaOX1nMRxwuw",
+    "device_fp": "7db6 f132 0111",
+    "device_eph_d": "ZmZmZmZmZmZmZmZmZmZmZmZmZmZmZmZmZmZmZmZmZmY",
+    "device_nonce": "FRUVFRUVFRUVFRUV",
+    "device_aad": "locked:anna:dev-7",
+    "device_wrap": "BAu7xei8hL0z0dPOA_-smnR_TBmT_dsuyTpBFqhvAip3w8FxkVWaTCoapX55uNGXfaLJWRcvR440HicCjWn_-3sVFRUVFRUVFRUVFRX3lck33qAL96u4a1nhzg6ZQs05jXCqBWhk3bXR3Xtv7fjTSOFHehai_I_U9YRMzm8",
+    "rc_key": "yMfGxcTDwsHAv769vLu6ubi3trW0s7KxsK-urayrqqk",
+    "rc_nonce": "FhYWFhYWFhYWFhYW",
+    "rc_aad": "locked-rc:anna",
+    "rc_wrap": "FhYWFhYWFhYWFhYWYwSI3DL-bTzlHFRuNQU_KxjVUkEvQeFGMdbvugogicAceDAd4mKFEg-yRoLk0T4Q",
+    "prefs_key": "locked.view",
+    "prefs_value_plain": "{\"sort\":\"date\",\"cols\":3,\"ä\":\"ü\"}",
+    "prefs_nonce": "FxcXFxcXFxcXFxcX",
+    "prefs_aad": "prefs:locked.view",
+    "prefs_blob": "FxcXFxcXFxcXFxcXc-YZ0KWtXpYaCKfaqtRtEPL8ndth7SGs7yE2qA4dx1gCuvXA6brdZMbDW1gH_4FdhNg"
+  },
+  "space": {
+    "id": "own:anna",
+    "d": "AAutwP_uDd8A0BI0VniavN7_7cuph2VDIQARIjNEVWY",
+    "nk": "2_LesRSkWO4a8UErD98zgR2SeOyZNRI28iAmdCIKIMU"
+  }
+}

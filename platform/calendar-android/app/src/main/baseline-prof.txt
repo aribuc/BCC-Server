@@ -1,0 +1,13 @@
+# Compiled at install time instead of after days of use: the app itself and what draws and scrolls it.
+HSPLde/bccfamilie/kalender/**->**(**)**
+HSPLandroidx/compose/**->**(**)**
+HSPLandroidx/collection/**->**(**)**
+HSPLandroidx/lifecycle/**->**(**)**
+HSPLandroidx/activity/**->**(**)**
+HSPLandroidx/savedstate/**->**(**)**
+HSPLokio/**->**(**)**
+HSPLokhttp3/**->**(**)**
+HSPLkotlin/**->**(**)**
+HSPLkotlinx/coroutines/**->**(**)**
+Lde/bccfamilie/kalender/**;
+Landroidx/compose/**;

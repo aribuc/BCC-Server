@@ -1,0 +1,3 @@
+# Nur Entwicklung: die ONNX-Runtime-DLL für cargo test/run (die fertige .exe lädt sie von neben sich).
+[env]
+ORT_DYLIB_PATH = { value = "../_persist/dist/MediaSorter-win64/onnxruntime.dll", relative = true }

@@ -1,0 +1,33 @@
+{
+  "name": "bcc-web",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "typecheck": "tsc --noEmit -p tsconfig.json",
+    "build:home": "vite build --config apps/home/vite.config.ts",
+    "build:admin": "vite build --config apps/admin/vite.config.ts",
+    "build:nas": "vite build --config apps/nas/vite.config.ts",
+    "build:browser": "npm run typecheck && node apps/browser/build.mjs",
+    "build": "npm run typecheck && npm test && npm run build:home && npm run build:admin && npm run build:nas",
+    "test": "esbuild apps/nas/src/video/video.test.ts --bundle --platform=node --format=esm --external:mpg123-decoder --external:@mediabunny/ac3 --outfile=dist/video.test.mjs --log-level=warning && node dist/video.test.mjs && esbuild apps/nas/src/e2e/vectors.test.ts --bundle --platform=node --format=esm --outfile=dist/vectors.test.mjs --log-level=warning && node dist/vectors.test.mjs && esbuild apps/nas/src/e2e/share.test.ts --bundle --platform=node --format=esm --outfile=dist/share.test.mjs --log-level=warning && node dist/share.test.mjs && esbuild apps/nas/src/cal/cal.test.ts --bundle --platform=node --format=esm --outfile=dist/cal.test.mjs --log-level=warning && node dist/cal.test.mjs && esbuild apps/nas/src/cal/remind.test.ts --bundle --platform=node --format=esm --outfile=dist/remind.test.mjs --log-level=warning && node dist/remind.test.mjs && esbuild apps/nas/src/photos/gallery.test.ts --bundle --platform=node --format=esm --outfile=dist/gallery.test.mjs --log-level=warning && node dist/gallery.test.mjs && esbuild apps/nas/src/photos/memories.test.ts --bundle --platform=node --format=esm --outfile=dist/memories.test.mjs --log-level=warning && node dist/memories.test.mjs && esbuild apps/nas/src/photos/motion.test.ts --bundle --platform=node --format=esm --outfile=dist/motion.test.mjs --log-level=warning && node dist/motion.test.mjs && esbuild apps/nas/src/photos/editor/recipe.test.ts --bundle --platform=node --format=esm --outfile=dist/recipe.test.mjs --log-level=warning && node dist/recipe.test.mjs && esbuild apps/nas/src/photos/editor/exif.test.ts --bundle --platform=node --format=esm --outfile=dist/exif.test.mjs --log-level=warning && node dist/exif.test.mjs && esbuild apps/nas/src/photos/editor/doc.test.ts --bundle --platform=node --format=esm --outfile=dist/doc.test.mjs --log-level=warning && node dist/doc.test.mjs && esbuild apps/nas/src/photos/editor/markup.test.ts --bundle --platform=node --format=esm --outfile=dist/markup.test.mjs --log-level=warning && node dist/markup.test.mjs && esbuild apps/nas/src/photos/editor/collage.test.ts --bundle --platform=node --format=esm --outfile=dist/collage.test.mjs --log-level=warning && node dist/collage.test.mjs && esbuild apps/nas/src/photos/editor/videoRecipe.test.ts --bundle --platform=node --format=esm --outfile=dist/videoRecipe.test.mjs --log-level=warning && node dist/videoRecipe.test.mjs && esbuild apps/nas/src/photos/editor/ai.test.ts --bundle --platform=node --format=esm --outfile=dist/ai.test.mjs --log-level=warning && node dist/ai.test.mjs && esbuild apps/nas/src/photos/editor/models.test.ts --bundle --platform=node --format=esm --outfile=dist/models.test.mjs --log-level=warning && node dist/models.test.mjs && esbuild apps/nas/src/photos/editor/zoom.test.ts --bundle --platform=node --format=esm --outfile=dist/zoom.test.mjs --log-level=warning && node dist/zoom.test.mjs && esbuild packages/ui/src/photoColor.test.ts --bundle --platform=node --format=esm --outfile=dist/photoColor.test.mjs --log-level=warning && node dist/photoColor.test.mjs && esbuild packages/ui/src/theme.test.ts --bundle --platform=node --format=esm --outfile=dist/theme.test.mjs --log-level=warning && node dist/theme.test.mjs && esbuild apps/nas/src/photos/greeting.test.ts --bundle --platform=node --format=esm --outfile=dist/greeting.test.mjs --log-level=warning && node dist/greeting.test.mjs && esbuild apps/nas/src/e2e/names.test.ts --bundle --platform=node --format=esm --outfile=dist/names.test.mjs --log-level=warning && node dist/names.test.mjs && esbuild apps/nas/src/e2e/trash.test.ts --bundle --platform=node --format=esm --outfile=dist/trash.test.mjs --log-level=warning && node dist/trash.test.mjs && esbuild apps/nas/src/e2e/sw.test.ts --bundle --platform=node --format=esm --outfile=dist/sw.test.mjs --log-level=warning && node dist/sw.test.mjs && esbuild packages/ui/src/format.test.ts --bundle --platform=node --format=esm --outfile=dist/format.test.mjs --log-level=warning && node dist/format.test.mjs && esbuild apps/admin/src/pages/vpnPool.test.ts --bundle --platform=node --format=esm --outfile=dist/vpnPool.test.mjs --log-level=warning && node dist/vpnPool.test.mjs && esbuild apps/admin/src/pages/wake.test.ts --bundle --platform=node --format=esm --outfile=dist/wake.test.mjs --log-level=warning && node dist/wake.test.mjs && esbuild apps/browser/src/sync.test.ts --bundle --platform=node --format=esm --outfile=dist/browser-sync.test.mjs --log-level=warning && node dist/browser-sync.test.mjs && esbuild apps/browser/src/tabs.test.ts --bundle --platform=node --format=esm --outfile=dist/browser-tabs.test.mjs --log-level=warning && node dist/browser-tabs.test.mjs && esbuild apps/browser/src/tree.test.ts --bundle --platform=node --format=esm --outfile=dist/browser-tree.test.mjs --log-level=warning && node dist/browser-tree.test.mjs && esbuild apps/browser/src/update.test.ts --bundle --platform=node --format=esm --outfile=dist/browser-update.test.mjs --log-level=warning && node dist/browser-update.test.mjs && esbuild apps/nas/src/app.test.ts --bundle --platform=node --format=esm --outfile=dist/app.test.mjs --log-level=warning && node dist/app.test.mjs"
+  },
+  "dependencies": {
+    "@fontsource-variable/inter": "5.1.0",
+    "@mediabunny/ac3": "1.66.5",
+    "lucide-react": "0.460.0",
+    "mediabunny": "1.66.5",
+    "mpg123-decoder": "1.0.3",
+    "onnxruntime-web": "1.31.1",
+    "qrcode-generator": "1.4.4",
+    "react": "18.3.1",
+    "react-dom": "18.3.1",
+    "react-router-dom": "6.28.0"
+  },
+  "devDependencies": {
+    "@types/react": "18.3.12",
+    "@types/react-dom": "18.3.1",
+    "@vitejs/plugin-react": "4.3.4",
+    "typescript": "5.6.3",
+    "vite": "5.4.11"
+  }
+}

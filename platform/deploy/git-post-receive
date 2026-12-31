@@ -1,0 +1,10 @@
+#!/bin/sh
+# BCC: after every push to main the backend tests run sealed off; the result shows up in "git push".
+while read old new ref; do
+  [ "$ref" = "refs/heads/main" ] || continue
+  [ "$new" = "0000000000000000000000000000000000000000" ] && continue
+  echo "== BCC: Tests für $(echo $new | cut -c1-10) =="
+  sudo -n /usr/local/sbin/bcc-dev test "$new" 2>&1 | tail -15
+  echo "Ausrollen: ssh bcc-git release server | release android --notes \"…\" | release windows --notes \"…\""
+done
+exit 0

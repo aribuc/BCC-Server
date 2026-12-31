@@ -1,0 +1,599 @@
+import { Theme } from "theme.slint";
+import { Icon, Icons } from "icons.slint";
+
+// Blendet seinen Inhalt beim Erzeugen weich ein und schiebt ihn leicht hoch.
+// Trick: `p` wird in init einmal gelesen (Wert 0), danach wird `shown`
+// gesetzt – dadurch startet die Animation zuverlässig beim Erscheinen.
+export component Reveal inherits Rectangle {
+    in property <duration> delay: 0ms;
+    in property <length> distance: 14px;
+    in property <duration> duration: 560ms;
+    property <bool> shown;
+    property <float> p: shown ? 1 : 0;
+    animate p { duration: root.duration; delay: root.delay; easing: cubic-bezier(0.2, 0, 0, 1); }
+    init => {
+        if (self.p < 0.5) {
+            self.shown = true;
+        }
+    }
+
+    opacity: max(0, min(1, p));
+    content := Rectangle {
+        y: (1 - root.p) * root.distance;
+        width: parent.width;
+        height: parent.height;
+        @children
+    }
+}
+
+// Hinweis zu einem Symbol-Knopf: erscheint nach kurzem Verweilen (gezeichnet von TipLayer, ganz oben im Fenster).
+export global Tip {
+    in-out property <string> text;
+    // Mitte, Ober- und Unterkante des Knopfs im Fenster
+    in-out property <length> x;
+    in-out property <length> top;
+    in-out property <length> bottom;
+}
+
+export component TipLayer inherits Rectangle {
+    // Falls der Knopf verschwindet, während die Maus darauf steht
+    Timer {
+        interval: 5s;
+        running: Tip.text != "";
+        triggered => { Tip.text = ""; }
+    }
+    if Tip.text != "": Rectangle {
+        x: max(8px, min(root.width - self.width - 8px, Tip.x - self.width / 2));
+        y: Tip.bottom + self.height + 10px > root.height ? Tip.top - self.height - 6px : Tip.bottom + 6px;
+        width: label.preferred-width + 20px;
+        height: 28px;
+        border-radius: Theme.r-xs;
+        background: Theme.inverse-surface;
+        property <bool> shown;
+        init => { shown = true; }
+        opacity: shown ? 1 : 0;
+        animate opacity { duration: Theme.fast; }
+        label := Text {
+            text: Tip.text;
+            color: Theme.inverse-on-surface;
+            font-size: 12px;
+            font-weight: 500;
+        }
+    }
+}
+
+// Karte, die unter einem Knopf aufklappt; ein Klick daneben schließt sie.
+export component Popover inherits Rectangle {
+    in property <bool> open;
+    // rechte obere Ecke der Karte
+    in property <length> right;
+    in property <length> top;
+    in property <length> card-width: 320px;
+    callback close();
+    property <float> p: open ? 1 : 0;
+    animate p { duration: 180ms; easing: cubic-bezier(0.2, 0, 0, 1); }
+    visible: p > 0.01;
+
+    TouchArea {
+        enabled: root.open;
+        pointer-event(event) => {
+            if (event.kind == PointerEventKind.down) {
+                root.close();
+            }
+        }
+        scroll-event(event) => { return accept; }
+    }
+    card := Rectangle {
+        width: root.card-width;
+        height: content.preferred-height;
+        x: max(8px, root.right - self.width);
+        y: min(root.top, root.height - self.height - 8px) - (1 - root.p) * 8px;
+        opacity: root.p;
+        border-radius: Theme.r-m;
+        background: Theme.surface-container-low;
+        border-width: 1px;
+        border-color: Theme.line;
+        drop-shadow-color: Theme.shadow;
+        drop-shadow-blur: 24px;
+        drop-shadow-offset-y: 6px;
+        TouchArea {
+            enabled: root.open;
+            scroll-event(event) => { return accept; }
+        }
+        content := VerticalLayout {
+            padding: 16px;
+            @children
+        }
+    }
+}
+
+// Rotierender Ladekreis.
+export component Spinner inherits Rectangle {
+    in property <length> size: 22px;
+    in property <color> tint: Theme.accent-2;
+    width: size;
+    height: size;
+    Icon {
+        size: root.size;
+        color: root.tint;
+        thickness: 2.2px;
+        commands: Icons.arc;
+        transform-rotation: mod(animation-tick() / 850ms, 1) * 360deg;
+    }
+}
+
+// Kurven aus docs/design.md: Standard cubic-bezier(.2,0,0,1), Feder cubic-bezier(.34,1.45,.64,1).
+// Werte, die überschießen können (Radius, Größe, Deckkraft), werden begrenzt.
+
+// Druck-Feedback: Zustandsebene (Hover/Druck) plus Kreis, der vom Klickpunkt aus wächst.
+export component Ripple inherits Rectangle {
+    in property <bool> hover;
+    in property <bool> pressed;
+    in property <length> px;
+    in property <length> py;
+    in property <color> tint;
+    property <float> grow: pressed ? 1 : 0;
+    animate grow { duration: pressed ? 420ms : 200ms; easing: cubic-bezier(0.2, 0, 0, 1); }
+    background: tint.with-alpha(pressed ? 0.12 : (hover ? 0.08 : 0));
+    animate background { duration: Theme.fast; }
+    property <length> reach: sqrt(self.width * self.width / 1px / 1px + self.height * self.height / 1px / 1px) * 1px;
+    if root.grow > 0.01: Rectangle {
+        width: max(0px, root.reach * 2 * root.grow);
+        height: self.width;
+        x: root.px - self.width / 2;
+        y: root.py - self.height / 2;
+        border-radius: self.width / 2;
+        background: root.tint.with-alpha(0.1 * max(0, min(1, root.grow)));
+    }
+}
+
+// Pillen-Knopf. Gefüllt (primary, eine Hauptaktion je Ansicht), tonal (Standard),
+// nur Text (text-only) oder rot für Löschen (danger).
+export component Button inherits Rectangle {
+    in property <string> label;
+    in property <string> icon;
+    in property <bool> primary;
+    in property <bool> text-only;
+    in property <bool> danger;
+    // Text-Knopf auf dunkler Snackbar
+    in property <bool> inverse;
+    in property <bool> busy;
+    in property <bool> enabled: true;
+    in property <bool> compact;
+    callback clicked();
+
+    property <bool> filled: primary || danger;
+    property <color> content: danger ? Theme.on-error : (primary ? Theme.on-primary : (text-only ? (inverse ? Theme.inverse-primary : Theme.primary) : Theme.on-secondary-container));
+    height: 40px;
+    min-width: layout.min-width;
+    preferred-width: layout.preferred-width;
+    horizontal-stretch: 0;
+    // Pille, beim Drücken etwas eckiger
+    property <length> radius: touch.pressed && enabled ? 12px : self.height / 2;
+    animate radius { duration: 320ms; easing: cubic-bezier(0.34, 1.45, 0.64, 1); }
+    border-radius: max(0px, min(self.height / 2, radius));
+    clip: true;
+    background: danger ? Theme.error : (primary ? Theme.primary : (text-only ? transparent : Theme.secondary-container));
+    opacity: enabled ? 1 : 0.5;
+    animate background { duration: Theme.normal; }
+
+    accessible-role: button;
+    accessible-label: label;
+    accessible-action-default => { clicked(); }
+
+    Ripple {
+        border-radius: root.border-radius;
+        hover: touch.has-hover && root.enabled;
+        pressed: touch.pressed && root.enabled;
+        px: touch.pressed-x;
+        py: touch.pressed-y;
+        tint: root.content;
+    }
+
+    layout := HorizontalLayout {
+        padding-left: compact ? 14px : (root.icon != "" ? 16px : 24px);
+        padding-right: compact ? 14px : 24px;
+        spacing: 8px;
+        alignment: center;
+
+        if root.busy: Spinner {
+            size: 18px;
+            y: (parent.height - self.height) / 2;
+            tint: root.content;
+        }
+        if !root.busy && root.icon != "": Icon {
+            y: (parent.height - self.height) / 2;
+            size: 18px;
+            commands: root.icon;
+            color: root.content;
+        }
+        if root.label != "": Text {
+            text: root.label;
+            color: root.content;
+            font-size: 14px;
+            font-weight: 600;
+            vertical-alignment: center;
+        }
+    }
+
+    touch := TouchArea {
+        mouse-cursor: root.enabled ? pointer : default;
+        clicked => {
+            if (root.enabled) {
+                root.clicked();
+            }
+        }
+    }
+}
+
+// Runder Symbol-Knopf; aktiv = tonale Fläche.
+export component IconButton inherits Rectangle {
+    in property <string> icon;
+    in property <bool> active;
+    in property <bool> enabled: true;
+    in property <length> size: 40px;
+    in property <string> tooltip;
+    // auf der dunklen Bühne der Fotoansicht
+    in property <bool> night;
+    // gefülltes Symbol (Herz eines Favoriten) bzw. dicke Punkte (Mehr)
+    in property <bool> filled;
+    in property <bool> thick;
+    callback clicked();
+    // gedrückt halten (Original zeigen)
+    callback down(on: bool);
+
+    property <color> content: root.active ? (night ? Theme.night : Theme.on-secondary-container) : (night ? Theme.on-night : Theme.on-surface-variant);
+
+    width: size;
+    height: size;
+    property <length> radius: touch.pressed ? size * 0.3 : size / 2;
+    animate radius { duration: 320ms; easing: cubic-bezier(0.34, 1.45, 0.64, 1); }
+    border-radius: max(0px, min(size / 2, radius));
+    background: active ? (night ? Theme.on-night : Theme.secondary-container) : transparent;
+    animate background { duration: Theme.fast; }
+    opacity: enabled ? 1 : 0.38;
+
+    accessible-role: button;
+    accessible-enabled: root.enabled;
+    accessible-label: tooltip;
+    accessible-action-default => { clicked(); }
+
+    // nach einem Klick kein Hinweis mehr, bis die Maus wiederkommt
+    property <bool> used;
+    property <bool> resting: touch.has-hover && !touch.pressed && !used;
+    property <bool> hovered: touch.has-hover;
+    changed hovered => {
+        if (!root.hovered) {
+            root.used = false;
+        }
+    }
+    changed resting => {
+        hint.running = root.resting && root.tooltip != "";
+        if (!root.resting && Tip.text == root.tooltip) {
+            Tip.text = "";
+        }
+    }
+    hint := Timer {
+        interval: 450ms;
+        running: false;
+        triggered => {
+            self.running = false;
+            Tip.x = root.absolute-position.x + root.width / 2;
+            Tip.top = root.absolute-position.y;
+            Tip.bottom = root.absolute-position.y + root.height;
+            Tip.text = root.tooltip;
+        }
+    }
+
+    // eigene Ebene für den Klick-Kreis, damit Kinder (Zähler-Punkt) überstehen dürfen
+    Rectangle {
+        border-radius: root.border-radius;
+        clip: true;
+        Ripple {
+            border-radius: parent.border-radius;
+            hover: touch.has-hover;
+            pressed: touch.pressed;
+            px: touch.pressed-x;
+            py: touch.pressed-y;
+            tint: root.content;
+        }
+    }
+    Icon {
+        size: max(14px, root.size * 0.5);
+        thickness: root.thick ? 3px : 1.8px;
+        commands: root.icon;
+        color: root.filled ? (root.night ? Theme.night-heart : Theme.heart) : root.content;
+        fill: root.filled ? self.color : transparent;
+        animate color { duration: Theme.fast; }
+    }
+
+    touch := TouchArea {
+        enabled: root.enabled;
+        mouse-cursor: pointer;
+        clicked => {
+            root.used = true;
+            root.clicked();
+        }
+        pointer-event(event) => {
+            if (event.kind == PointerEventKind.down) {
+                root.down(true);
+            } else if (event.kind == PointerEventKind.up || event.kind == PointerEventKind.cancel) {
+                root.down(false);
+            }
+        }
+    }
+}
+
+// Profilbild ohne Foto: Kreis in primary mit erstem Buchstaben.
+export component Avatar inherits Rectangle {
+    in property <string> letter;
+    in property <length> size: 40px;
+    width: size;
+    height: size;
+    border-radius: size / 2;
+    background: Theme.primary;
+    Text {
+        text: root.letter;
+        color: Theme.on-primary;
+        font-size: root.size * 0.45;
+        font-weight: 600;
+    }
+}
+
+// M3-Schalter: Daumen mit Haken, wenn an. Nur die Anzeige: Klicks fängt die ganze Zeile darum ab.
+export component Switch inherits Rectangle {
+    in property <bool> on;
+    callback toggled();
+    width: 52px;
+    height: 32px;
+    border-radius: 16px;
+    background: on ? Theme.primary : Theme.surface-container-highest;
+    border-width: on ? 0px : 2px;
+    border-color: Theme.outline;
+    animate background { duration: Theme.normal; }
+    accessible-role: checkbox;
+    accessible-checked: root.on;
+    accessible-action-default => { root.toggled(); }
+    property <length> knob: on ? 24px : 16px;
+    animate knob { duration: 300ms; easing: cubic-bezier(0.34, 1.45, 0.64, 1); }
+    Rectangle {
+        width: max(0px, root.knob);
+        height: self.width;
+        x: root.on ? parent.width - 28px + (24px - self.width) / 2 : 8px + (16px - self.width) / 2;
+        y: (parent.height - self.height) / 2;
+        border-radius: self.width / 2;
+        background: root.on ? Theme.on-primary : Theme.outline;
+        animate x { duration: 360ms; easing: cubic-bezier(0.34, 1.45, 0.64, 1); }
+        if root.on: Icon {
+            size: 16px;
+            thickness: 2.2px;
+            commands: Icons.check;
+            color: Theme.primary;
+        }
+    }
+}
+
+// Segmented Button (2–3 Möglichkeiten): Pillen-Rahmen, gewähltes Segment tonal mit Haken.
+export component Segmented inherits Rectangle {
+    in property <[string]> options;
+    // Der Aufrufer setzt den Wert in `selected`; eine Zuweisung hier löste die Bindung, und die Anzeige bliebe stehen.
+    in property <int> current;
+    callback selected(index: int);
+
+    property <length> segment-width: self.width / max(1, options.length);
+    height: 40px;
+    border-radius: self.height / 2;
+    clip: true;
+
+    Rectangle {
+        visible: root.current >= 0;
+        x: root.current * root.segment-width;
+        width: root.segment-width;
+        background: Theme.secondary-container;
+        // clip schneidet nur eckig: die äußeren Ecken selbst runden
+        border-top-left-radius: root.current == 0 ? root.border-radius : 0px;
+        border-bottom-left-radius: self.border-top-left-radius;
+        border-top-right-radius: root.current == root.options.length - 1 ? root.border-radius : 0px;
+        border-bottom-right-radius: self.border-top-right-radius;
+        animate x { duration: 360ms; easing: cubic-bezier(0.34, 1.45, 0.64, 1); }
+    }
+
+    for option[index] in root.options: Rectangle {
+        x: index * root.segment-width;
+        width: root.segment-width;
+        height: parent.height;
+        // Trennlinie
+        if index > 0: Rectangle {
+            x: 0;
+            width: 1px;
+            background: Theme.outline;
+        }
+
+        accessible-role: tab;
+        accessible-label: option;
+        accessible-action-default => { root.selected(index); }
+
+        Ripple {
+            hover: seg-touch.has-hover;
+            pressed: seg-touch.pressed;
+            px: seg-touch.pressed-x;
+            py: seg-touch.pressed-y;
+            tint: Theme.on-surface;
+        }
+        HorizontalLayout {
+            alignment: center;
+            spacing: 6px;
+            padding-left: 8px;
+            padding-right: 8px;
+            if root.current == index: Icon {
+                y: (parent.height - self.height) / 2;
+                size: 16px;
+                commands: Icons.check;
+                color: Theme.on-secondary-container;
+            }
+            Text {
+                text: option;
+                color: root.current == index ? Theme.on-secondary-container : Theme.on-surface;
+                font-size: 13px;
+                font-weight: 600;
+                vertical-alignment: center;
+                overflow: elide;
+            }
+        }
+        seg-touch := TouchArea {
+            mouse-cursor: pointer;
+            clicked => { root.selected(index); }
+        }
+    }
+    // Rahmen zuletzt, damit die Markierung ihn nicht überdeckt
+    Rectangle {
+        border-radius: root.border-radius;
+        border-width: 1px;
+        border-color: Theme.outline;
+    }
+}
+
+// Einzeilige Eingabe ohne Rahmen. Langer Text bleibt im Feld und rollt mit dem Cursor mit.
+export component LineInput inherits Rectangle {
+    in-out property <string> text <=> input.text;
+    in property <string> placeholder;
+    in property <length> text-size: 14px;
+    in property <InputType> input-type: InputType.text;
+    out property <bool> has-focus: input.has-focus;
+    callback edited(text: string);
+    callback accepted(text: string);
+    // Esc: true = verbraucht
+    callback escape() -> bool;
+    public function focus-input() {
+        input.focus();
+    }
+    public function select-all() {
+        input.select-all();
+    }
+
+    min-width: 0px;
+    preferred-width: 0px;
+    horizontal-stretch: 1;
+    clip: true;
+    property <length> shift;
+    changed has-focus => {
+        if (!self.has-focus) {
+            shift = 0px;
+        }
+    }
+
+    TouchArea {
+        mouse-cursor: MouseCursor.text;
+        clicked => { input.focus(); }
+    }
+    input := TextInput {
+        x: min(0px, max(parent.width - self.width, root.shift));
+        width: max(parent.width, self.preferred-width + 2px);
+        height: 100%;
+        input-type: root.input-type;
+        color: Theme.text;
+        font-size: root.text-size;
+        vertical-alignment: center;
+        single-line: true;
+        selection-background-color: Theme.accent.with-alpha(0.35);
+        selection-foreground-color: Theme.text;
+        cursor-position-changed(at) => {
+            if (at.x + root.shift < 12px) {
+                root.shift = 12px - at.x;
+            } else if (at.x + root.shift > root.width - 12px) {
+                root.shift = root.width - 12px - at.x;
+            }
+        }
+        edited => { root.edited(self.text); }
+        accepted => { root.accepted(self.text); }
+        key-pressed(event) => {
+            if (event.text == Key.Escape && root.escape()) {
+                return accept;
+            }
+            reject
+        }
+    }
+    Text {
+        x: 0;
+        width: 100%;
+        height: 100%;
+        text: root.placeholder;
+        color: Theme.on-surface-variant;
+        font-size: root.text-size;
+        vertical-alignment: center;
+        overflow: elide;
+        visible: root.text == "";
+    }
+}
+
+// Suchfeld: leer mit „?“ (Suchhilfe), sonst mit × zum Löschen.
+export component SearchBox inherits Rectangle {
+    in-out property <string> text;
+    in property <string> placeholder: "Suchen";
+    // Eine Frage liegt davor: Esc gehört ihr
+    in property <bool> covered;
+    callback edited(text: string);
+    // rechte untere Ecke des Felds im Fenster
+    callback help(right: length, bottom: length);
+
+    public function focus-input() {
+        input.focus-input();
+        input.select-all();
+    }
+
+    height: 44px;
+    border-radius: self.height / 2;
+    background: input.has-focus ? Theme.surface-container-highest : Theme.surface-container-high;
+    border-width: input.has-focus ? 2px : 0px;
+    border-color: Theme.primary;
+    animate background { duration: Theme.normal; }
+
+    touch := TouchArea {
+        mouse-cursor: MouseCursor.text;
+        clicked => { input.focus-input(); }
+    }
+
+    HorizontalLayout {
+        padding-left: 16px;
+        padding-right: 6px;
+        spacing: 10px;
+
+        Icon {
+            y: (parent.height - self.height) / 2;
+            size: 18px;
+            commands: Icons.search;
+            color: Theme.on-surface-variant;
+            animate color { duration: Theme.normal; }
+        }
+
+        input := LineInput {
+            text <=> root.text;
+            placeholder: root.placeholder;
+            edited(text) => { root.edited(text); }
+            escape => {
+                if (self.text == "" || root.covered) {
+                    return false;
+                }
+                self.text = "";
+                root.edited("");
+                true
+            }
+        }
+
+        IconButton {
+            y: (parent.height - self.height) / 2;
+            size: 32px;
+            icon: root.text == "" ? Icons.help : Icons.close;
+            tooltip: root.text == "" ? "So suchst du" : "Suche löschen (Esc)";
+            clicked => {
+                if (root.text == "") {
+                    root.help(root.absolute-position.x + root.width, root.absolute-position.y + root.height);
+                } else {
+                    root.text = "";
+                    root.edited("");
+                    input.focus-input();
+                }
+            }
+        }
+    }
+}

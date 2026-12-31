@@ -1,0 +1,3 @@
+#!/bin/sh
+echo "BCC: nur Git und die Befehle aus \"ssh bcc-git help\" (keine Shell)."
+exit 128

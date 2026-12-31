@@ -1,0 +1,304 @@
+// NAS (BCC Foto-API): Abschnitt in den Einstellungen und Anmelde-Dialog (Organize.dialog 14).
+
+import { Theme } from "theme.slint";
+import { Icon, Icons } from "icons.slint";
+import { Avatar, Button, IconButton, Segmented } from "widgets.slint";
+import { Organize, Nas } from "library.slint";
+import { DialogFrame, Field, SmallLabel, Group, IconCircle } from "organize.slint";
+
+component Note inherits Text {
+    color: Theme.on-surface-variant;
+    font-size: 13px;
+    wrap: word-wrap;
+}
+
+export component NasSection inherits VerticalLayout {
+    // Adresse, Zertifikat, Zwischenspeicher: braucht man nur beim Einrichten
+    property <bool> expert;
+    property <bool> details: expert || (!Nas.logged-in && Nas.ca-label == "");
+    spacing: 8px;
+    SmallLabel { text: "NAS"; }
+    Group {
+        HorizontalLayout {
+            padding-left: 16px;
+            padding-right: 12px;
+            padding-top: 12px;
+            padding-bottom: 12px;
+            spacing: 16px;
+            if Nas.logged-in: Avatar {
+                y: (parent.height - self.height) / 2;
+                letter: Nas.initial;
+            }
+            if !Nas.logged-in: IconCircle {
+                y: (parent.height - self.height) / 2;
+                icon: Icons.cloud;
+            }
+            Text {
+                horizontal-stretch: 1;
+                text: Nas.status;
+                color: Theme.on-surface;
+                font-size: 14px;
+                vertical-alignment: center;
+                wrap: word-wrap;
+            }
+            if !Nas.logged-in: Button {
+                y: (parent.height - self.height) / 2;
+                primary: Nas.ca-label != "";
+                compact: true;
+                label: "Anmelden";
+                clicked => { Nas.open-login(); }
+            }
+            if Nas.logged-in: IconButton {
+                y: (parent.height - self.height) / 2;
+                enabled: !Nas.busy;
+                icon: Icons.refresh;
+                tooltip: "Jetzt abgleichen";
+                clicked => { Nas.sync-now(); }
+            }
+            IconButton {
+                y: (parent.height - self.height) / 2;
+                icon: Icons.sliders;
+                active: root.details;
+                tooltip: "Verbindung";
+                clicked => { root.expert = !root.details; }
+            }
+        }
+        if root.details: VerticalLayout {
+            padding-left: 16px;
+            padding-right: 16px;
+            padding-bottom: 16px;
+            spacing: 8px;
+            Field {
+                text <=> Nas.url;
+                placeholder: "https://192.168.178.89:8443";
+                edited(text) => { Nas.url-edited(text); }
+                escape => { Organize.dialog = 0; }
+            }
+            Note {
+                width: root.width - 32px;
+                text: Nas.ca-label != "" ? "Zertifikat: " + Nas.ca-label : "Noch kein Zertifikat: Lade bcc-root-ca.crt von der BCC-Startseite und wähle die Datei hier aus.";
+            }
+            HorizontalLayout {
+                alignment: start;
+                spacing: 8px;
+                Button {
+                    compact: true;
+                    label: Nas.ca-label != "" ? "Anderes Zertifikat …" : "Zertifikat wählen …";
+                    clicked => { Nas.pick-ca(); }
+                }
+                if Nas.logged-in: Button {
+                    compact: true;
+                    text-only: true;
+                    label: "Cache leeren";
+                    clicked => { Nas.clear-cache(); }
+                }
+                if Nas.logged-in: Button {
+                    compact: true;
+                    text-only: true;
+                    label: "Abmelden";
+                    clicked => { Nas.logout(); }
+                }
+            }
+        }
+        if Nas.locked: Rectangle {
+            height: 1px;
+            background: Theme.line;
+        }
+        if Nas.locked && Nas.device: VerticalLayout {
+            padding: 16px;
+            Note {
+                width: root.width - 32px;
+                color: Theme.on-surface;
+                text: "Familiengerät: Eine Person öffnet die BCC-App und tippt auf „Familiengerät freischalten?“. Danach hier abgleichen.";
+            }
+        }
+        if Nas.locked && !Nas.device: VerticalLayout {
+            padding: 16px;
+            spacing: 8px;
+            Text {
+                text: "Diesen PC freigeben";
+                color: Theme.on-surface;
+                font-size: 15px;
+                font-weight: 600;
+            }
+            Note {
+                width: root.width - 32px;
+                text: "Deine Fotos auf dem NAS sind verschlüsselt. Öffne in der BCC-App Konto › BCC-Schlüssel › „Gerät koppeln“ › „Code eintippen statt scannen“ und gib diesen Code ein:";
+            }
+            HorizontalLayout {
+                alignment: start;
+                spacing: 16px;
+                if Nas.pair-code != "": Text {
+                    text: Nas.pair-code;
+                    color: Theme.on-surface;
+                    font-size: 26px;
+                    font-weight: 700;
+                    vertical-alignment: center;
+                }
+                Button {
+                    y: (parent.height - self.height) / 2;
+                    compact: true;
+                    label: Nas.pair-code == "" ? "Code anzeigen" : "Neuer Code";
+                    clicked => { Nas.start-pairing(); }
+                }
+            }
+            Note { text: "Oder mit dem Wiederherstellungscode:"; }
+            HorizontalLayout {
+                spacing: 8px;
+                Field {
+                    horizontal-stretch: 1;
+                    text <=> Nas.recovery;
+                    placeholder: "XXXX-XXXX-XXXX-XXXX-XXXX-XXXX";
+                    escape => { Organize.dialog = 0; }
+                }
+                Button {
+                    y: (parent.height - self.height) / 2;
+                    compact: true;
+                    enabled: Nas.recovery != "";
+                    label: "Freigeben";
+                    clicked => { Nas.unlock-with-code(Nas.recovery); }
+                }
+            }
+            if Nas.unlock-info != "": Note {
+                width: root.width - 32px;
+                text: Nas.unlock-info;
+            }
+        }
+        if Nas.logged-in && !Nas.locked: Rectangle {
+            height: 1px;
+            background: Theme.line;
+        }
+        if Nas.logged-in && !Nas.locked: VerticalLayout {
+            padding: 16px;
+            spacing: 10px;
+            HorizontalLayout {
+                spacing: 12px;
+                VerticalLayout {
+                    alignment: center;
+                    horizontal-stretch: 1;
+                    spacing: 2px;
+                    Text {
+                        text: Nas.pending == 0 ? "Alles ist auf dem NAS" : (Nas.pending == 1 ? "1 Foto fehlt auf dem NAS" : Nas.pending + " fehlen auf dem NAS");
+                        color: Theme.on-surface;
+                        font-size: 15px;
+                        font-weight: 500;
+                    }
+                    Note {
+                        text: Nas.device ? "Kommt nach Familie/<Gerät>/Fotos und in die Gallerie."
+                            : (Nas.gallery ? "Kommt in die Gallerie." : "Kommt in deine Dateien unter Fotos.");
+                    }
+                }
+                if Nas.pending > 0: Button {
+                    y: (parent.height - self.height) / 2;
+                    compact: true;
+                    icon: Icons.upload;
+                    label: "Hochladen";
+                    enabled: Nas.online;
+                    clicked => { Nas.upload-pending(); }
+                }
+            }
+            // Familiengerät: ein Ziel (Ordner des Geräts in „Familie“), keine Auswahl
+            if !Nas.device: Segmented {
+                options: ["In die Gallerie", "In meine Dateien"];
+                current: Nas.gallery ? 0 : 1;
+                selected(index) => {
+                    Nas.gallery = index == 0;
+                    Nas.gallery-changed(index == 0);
+                }
+            }
+        }
+    }
+}
+
+// „… auf dem NAS gelöscht“ mit „Rückgängig“ (holt die Dateien aus dem NAS-Papierkorb zurück).
+export component NasUndoBar inherits Rectangle {
+    visible: Nas.undo-text != "";
+    height: 48px;
+    border-radius: Theme.r-xs;
+    background: Theme.inverse-surface;
+    drop-shadow-color: Theme.shadow;
+    drop-shadow-blur: 16px;
+    drop-shadow-offset-y: 4px;
+    TouchArea { }
+    HorizontalLayout {
+        padding-left: 14px;
+        padding-right: 6px;
+        spacing: 8px;
+        Text {
+            text: Nas.undo-text;
+            color: Theme.inverse-on-surface;
+            font-size: 14px;
+            vertical-alignment: center;
+            overflow: elide;
+            horizontal-stretch: 1;
+        }
+        Button {
+            y: (parent.height - self.height) / 2;
+            compact: true;
+            text-only: true;
+            inverse: true;
+            label: "Rückgängig";
+            clicked => { Nas.undo-delete(); }
+        }
+        Button {
+            y: (parent.height - self.height) / 2;
+            compact: true;
+            label: "Schließen";
+            clicked => { Nas.undo-text = ""; }
+        }
+    }
+}
+
+export component NasLoginDialog inherits DialogFrame {
+    open: Organize.dialog == 14;
+    title: "Am NAS anmelden";
+    subtitle: "Das Passwort wird nicht gespeichert.";
+    icon: Icons.cloud;
+    card-width: 400px;
+    cancelled => {
+        Nas.pin = "";
+        Organize.dialog = 13;
+    }
+    public function focus-field() {
+        if (Nas.login-name == "") {
+            name.focus-input();
+        } else {
+            pin.focus-input();
+        }
+    }
+
+    name := Field {
+        text <=> Nas.login-name;
+        placeholder: "Name";
+        accepted => { pin.focus-input(); }
+        escape => { root.cancelled(); }
+    }
+    pin := Field {
+        text <=> Nas.pin;
+        placeholder: "Passwort";
+        input-type: InputType.password;
+        accepted => { Nas.login(); }
+        escape => { root.cancelled(); }
+    }
+    if Nas.login-error != "": Text {
+        text: Nas.login-error;
+        color: Theme.error;
+        font-size: 14px;
+        wrap: word-wrap;
+    }
+    HorizontalLayout {
+        spacing: 10px;
+        alignment: end;
+        Button {
+            text-only: true;
+            label: "Abbrechen";
+            clicked => { root.cancelled(); }
+        }
+        Button {
+            label: Nas.busy ? "Melde an …" : "Anmelden";
+            primary: true;
+            enabled: !Nas.busy && Nas.login-name != "" && Nas.pin != "";
+            clicked => { Nas.login(); }
+        }
+    }
+}

@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Android-Fotoauswahl mit Cloud-Anbietern gibt es erst ab Android 13 -->
+    <bool name="cloud_media">false</bool>
+</resources>

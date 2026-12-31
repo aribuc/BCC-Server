@@ -1,0 +1,10 @@
+node_modules/
+dist/
+__pycache__/
+*.pyc
+.pytest_cache/
+android/app/build/
+android/.gradle/
+android/.kotlin/
+android/app/src/main/res/raw/
+web/package-lock.json

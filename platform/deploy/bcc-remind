@@ -1,0 +1,12 @@
+#!/bin/bash
+# Usage: bcc-remind <unix time of the next start>
+# The server is about to switch itself off: send the calendar reminders now that would ring until it is back (and in the ten minutes
+# it may need for the start). Never holds the shutdown up for long; what does not get through is sent after the start.
+set -uo pipefail
+[[ "${1:-}" =~ ^[0-9]{10}$ ]] || { echo "usage: bcc-remind <unix time>" >&2; exit 2; }
+KEY="$(cat /etc/bcc/alerts-key 2>/dev/null)"
+printf 'header = "X-BCC-Alert-Key: %s"\n' "$KEY" \
+  | curl -K - -fsS --max-time 25 -H "Content-Type: application/json" --data "{\"until\": $(( $1 + 600 ))}" \
+      http://127.0.0.1:8100/api/calendar/push/flush >/dev/null \
+  || logger -t bcc-remind "calendar reminders of the time until the next start were not sent"
+exit 0

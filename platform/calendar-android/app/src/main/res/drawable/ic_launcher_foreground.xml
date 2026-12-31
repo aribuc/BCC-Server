@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- calendar page with two rings and a check-free date grid; 108dp adaptive icon, art inside the 72dp safe zone -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp"
+    android:height="108dp"
+    android:viewportWidth="108"
+    android:viewportHeight="108">
+    <path android:fillColor="#FFFFFF"
+        android:pathData="M38,32h32a8,8 0,0 1,8 8v30a8,8 0,0 1,-8 8h-32a8,8 0,0 1,-8 -8v-30a8,8 0,0 1,8 -8zM36,46v24a2,2 0,0 0,2 2h32a2,2 0,0 0,2 -2v-24z" />
+    <path android:fillColor="#FFFFFF"
+        android:pathData="M41,27h4v10h-4zM63,27h4v10h-4z" />
+    <path android:fillColor="#FFFFFF"
+        android:pathData="M41,52h7v6h-7zM50.5,52h7v6h-7zM60,52h7v6h-7zM41,62h7v6h-7zM50.5,62h7v6h-7z" />
+</vector>

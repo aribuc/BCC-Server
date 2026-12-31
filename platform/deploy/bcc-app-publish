@@ -1,0 +1,536 @@
+#!/usr/bin/python3 -I
+"""bcc-app-publish - publish a new version of an own app (e.g. the photo app) on the BCC server.
+
+  sudo bcc-app-publish <app-id> <platform> <file> <version> --name "BCC Fotos" --notes "Was ist neu" [--minor]
+  sudo bcc-app-publish --remove <app-id> [<platform>]
+  sudo bcc-app-publish --list
+  sudo bcc-app-publish --reindex                    (write the list again, e.g. after an update of this program)
+  bcc-app-publish --trusted --model <name> <file> <sha256>     (release runner only: KI model for the photo editor)
+
+platform: android (.apk) | windows (.exe/.msi) | linux (.AppImage/.deb/.pkg.tar.zst/.tar.gz)
+          browser (.zip, extension for Chromium) | firefox (.xpi, the same extension signed by Mozilla)
+Result:
+  download   https://192.168.178.89/apps/<app-id>/<platform>/<file>     (also shown on the start page)
+  manifest   https://192.168.178.89/updates/apps/<app-id>-<platform>.json  (the app checks this for updates)
+  index      https://192.168.178.89/updates/apps.json                       (start page reads it)
+  extension  https://192.168.178.89/updates/browser/<app-id>.xml            (the browser itself looks here for a new version)
+--minor: small change (texts, details) - apps install it quietly with the next real update, no popup.
+Chats use "ssh bcc-git publish-app ..." (bcc-dev calls this with --trusted). The BCC app and BCC-Sync are built by bcc-dev.
+"""
+import base64
+import hashlib
+import io
+import json
+import os
+import re
+import shutil
+import sys
+import tarfile
+import tempfile
+import time
+import urllib.request
+import zipfile
+from xml.sax.saxutils import quoteattr
+
+HOST = "https://192.168.178.89"
+SITE = "/srv/stacks/caddy/site"
+APPS = f"{SITE}/apps"
+MANIFESTS = f"{SITE}/updates/apps"
+INDEX = f"{SITE}/updates/apps.json"
+ID_RE = re.compile(r"^[a-z][a-z0-9-]{1,30}$")
+VERSION_RE = re.compile(r"^[0-9][0-9A-Za-z.+-]{0,39}$")
+RESERVED = {"bcc", "bcc-app", "bcc-sync", "updates", "apps"}
+EXT = {"android": (".apk",), "windows": (".exe", ".msi"), "linux": (".appimage", ".deb", ".pkg.tar.zst", ".pkg.tar.gz", ".tar.gz"),
+       "browser": (".zip",), "firefox": (".xpi",)}
+PLATFORMS = " | ".join(EXT)
+MAX_SIZE = 1024 ** 3
+KEEP = 2                  # versions kept per app and platform
+UPLOADS = "/var/lib/bcc-deploy/uploads"
+MODELS = f"{SITE}/updates/models"            # KI models for the Gallerie editor (Stufe 4), served like app updates
+MODELS_INDEX = f"{SITE}/updates/models.json"
+MODEL_RE = re.compile(r"^[a-z][a-z0-9-]{1,30}$")
+MAX_MODEL = 200 * 1024 ** 2
+BROWSER = f"{SITE}/updates/browser"          # lists of new versions in the formats of the browsers
+KEYS = "/var/lib/bcc-deploy/keys/browser"    # signing keys of the extensions, in the backup like the Android key
+NUMBERS_RE = re.compile(r"^(0|[1-9][0-9]{0,4})(\.(0|[1-9][0-9]{0,4})){0,3}$")      # what browsers take as a version
+MAX_EXTENSION = 50 * 1024 ** 2               # unpacked
+TRUSTED = False
+
+
+def die(msg: str) -> None:
+    print(f"bcc-app-publish: {msg}", file=sys.stderr)
+    sys.exit(1)
+
+
+def settle(f) -> None:
+    """Before the rename: without it a power cut leaves an empty file under the final name."""
+    f.flush()
+    os.fsync(f.fileno())
+
+
+def write_json(path: str, data) -> None:
+    os.makedirs(os.path.dirname(path), mode=0o755, exist_ok=True)
+    fd, tmp = tempfile.mkstemp(dir=os.path.dirname(path))
+    with os.fdopen(fd, "w") as f:
+        json.dump(data, f, ensure_ascii=False, indent=1)
+        settle(f)
+    os.chmod(tmp, 0o644)
+    os.replace(tmp, path)
+
+
+def read_json(path: str):
+    try:
+        with open(path) as f:
+            return json.load(f)
+    except (OSError, ValueError):
+        return None
+
+
+def linux_kind(path: str, ext: str) -> str:
+    """How a Linux download is installed (the start page shows the command for it): pacman | pkgbuild | deb | appimage | archive."""
+    if ext != ".tar.gz":
+        return "pacman" if ext.startswith(".pkg.") else ext[1:]
+    try:
+        with tarfile.open(path, "r:gz") as t:           # only reads the names, unpacks nothing
+            for i, f in enumerate(t):
+                if f.name == ".PKGINFO":
+                    return "pacman"                     # a finished Arch package under the plain name
+                if re.fullmatch(r"[^/]+/PKGBUILD", f.name):
+                    return "pkgbuild"                   # recipe and files, built on the PC
+                if i >= 1000:
+                    break
+    except (tarfile.TarError, OSError, EOFError):
+        pass
+    return "archive"
+
+
+def rebuild_index() -> None:
+    apps: dict[str, dict] = {}
+    if os.path.isdir(MANIFESTS):
+        for n in sorted(os.listdir(MANIFESTS)):
+            m = read_json(os.path.join(MANIFESTS, n)) if n.endswith(".json") else None
+            if m:
+                if m["platform"] == "linux" and "kind" not in m:       # published before there were kinds
+                    m["kind"] = linux_kind(SITE + m["url"], next((e for e in EXT["linux"] if m["url"].endswith(e)), ".tar.gz"))
+                    write_json(os.path.join(MANIFESTS, n), m)
+                a = apps.setdefault(m["app"], {"id": m["app"], "name": m["name"], "platforms": {}})
+                a["name"] = m["name"]
+                a["platforms"][m["platform"]] = m
+    write_json(INDEX, {"apps": list(apps.values())})
+
+
+def check_file(platform: str, path: str) -> str:
+    # runs as root: only a plain file of the calling user may be published (never e.g. a protected server file);
+    # in trusted mode (release runner, never via sudo) only files from its own upload folder
+    try:
+        st = os.lstat(path)
+    except OSError:
+        die(f"Datei nicht gefunden: {path}")
+    import stat
+    if not stat.S_ISREG(st.st_mode):
+        die("nur eine normale Datei (kein Link) kann veröffentlicht werden")
+    if TRUSTED:
+        if not os.path.realpath(path).startswith(UPLOADS + "/") or st.st_uid != 0:
+            die("nur Dateien aus dem Upload-Ordner")
+    else:
+        uid = int(os.environ.get("SUDO_UID", "-1"))
+        if st.st_uid != uid or uid <= 0:
+            die("nur eine eigene Datei des aufrufenden Benutzers kann veröffentlicht werden")
+    low = path.lower()
+    ext = next((e for e in EXT[platform] if low.endswith(e)), None)
+    if not ext:
+        die(f"{platform} erwartet {' / '.join(EXT[platform])}")
+    if os.path.getsize(path) > MAX_SIZE:
+        die("Datei größer als 1 GB")
+    with open(path, "rb") as f:
+        head = f.read(4)
+    if ext == ".apk":
+        try:
+            with zipfile.ZipFile(path) as z:
+                if "AndroidManifest.xml" not in z.namelist():
+                    die("keine Android-App (AndroidManifest.xml fehlt)")
+        except zipfile.BadZipFile:
+            die("keine gültige APK")
+    elif ext == ".zip":
+        try:
+            with zipfile.ZipFile(path) as z:
+                # the extension itself or in one folder
+                m = next((n for n in z.namelist() if re.fullmatch(r"([^/]+/)?manifest\.json", n)), None)
+                if not m or z.getinfo(m).file_size > 100_000 or "manifest_version" not in json.loads(z.read(m)):
+                    die("keine Browser-Erweiterung (manifest.json fehlt)")
+        except (zipfile.BadZipFile, ValueError):
+            die("keine gültige Browser-Erweiterung")
+    elif ext == ".xpi":
+        try:
+            with zipfile.ZipFile(path) as z:
+                names = z.namelist()
+                if "manifest.json" not in names or z.getinfo("manifest.json").file_size > 100_000:
+                    die("keine Firefox-Erweiterung (manifest.json fehlt)")
+                if not {"META-INF/mozilla.rsa", "META-INF/cose.sig"} & set(names):
+                    die("nicht von Mozilla unterschrieben – Firefox installiert nur unterschriebene Erweiterungen")
+        except zipfile.BadZipFile:
+            die("keine gültige Firefox-Erweiterung")
+    elif ext == ".exe" and head[:2] != b"MZ":
+        die("keine Windows-Programmdatei")
+    elif ext == ".appimage" and head != b"\x7fELF":
+        die("kein AppImage")
+    elif ext == ".deb" and head != b"!<ar":
+        die("kein Debian-Paket")
+    elif (ext == ".pkg.tar.zst" and head != b"\x28\xb5\x2f\xfd") or (ext.endswith("tar.gz") and head[:2] != b"\x1f\x8b"):
+        die("kein gültiges Archiv")
+    return ext
+
+
+# ---------------------------------------------------------------- browser extensions
+# A browser updates an extension by itself if it is packed and signed (.crx) and names the place where new versions are
+# listed. The key makes the id of the extension, and sign-in and settings hang on that id: made once, never replaced.
+def number(version: str) -> tuple:
+    return tuple(int(n) for n in (version + ".0.0.0").split(".")[:4])
+
+
+def extension_key(app: str, known: str | None) -> tuple:
+    """-> (private key, public key, id); known = the id that is already in use"""
+    from cryptography.hazmat.primitives import serialization as ser
+    from cryptography.hazmat.primitives.asymmetric import rsa
+    path = os.path.join(KEYS, f"{app}.pem")
+    help_ = f"Bitte {path} aus der Sicherung zurückholen: mit einem neuen Schlüssel müssten sich alle neu anmelden"
+    if os.path.exists(path):
+        with open(path, "rb") as f:
+            key = ser.load_pem_private_key(f.read(), None)
+    elif known:
+        die(f"der Schlüssel dieser Erweiterung fehlt. {help_}")
+    else:
+        key = rsa.generate_private_key(public_exponent=65537, key_size=2048)
+        os.makedirs(KEYS, mode=0o700, exist_ok=True)
+        with os.fdopen(os.open(path + ".tmp", os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o600), "wb") as f:
+            f.write(key.private_bytes(ser.Encoding.PEM, ser.PrivateFormat.PKCS8, ser.NoEncryption()))
+            settle(f)
+        os.replace(path + ".tmp", path)
+    pub = key.public_key().public_bytes(ser.Encoding.DER, ser.PublicFormat.SubjectPublicKeyInfo)
+    ident = "".join(chr(97 + int(c, 16)) for c in hashlib.sha256(pub).hexdigest()[:32])
+    if known not in (None, ident):
+        die(f"der Schlüssel gehört zu einer anderen Erweiterung. {help_}")
+    return key, pub, ident
+
+
+def crx(archive: bytes, key, pub: bytes) -> bytes:
+    """CRX3: a small head (protobuf: public key, signature, id) in front of the ZIP."""
+    from cryptography.hazmat.primitives import hashes
+    from cryptography.hazmat.primitives.asymmetric import padding
+
+    def field(no: int, data: bytes) -> bytes:
+        out = b""
+        for n in (no << 3 | 2, len(data)):
+            while n > 127:
+                out, n = out + bytes([n & 127 | 128]), n >> 7
+            out += bytes([n])
+        return out + data
+
+    signed = field(1, hashlib.sha256(pub).digest()[:16])
+    text = b"CRX3 SignedData\0" + len(signed).to_bytes(4, "little") + signed + archive
+    proof = field(1, pub) + field(2, key.sign(text, padding.PKCS1v15(), hashes.SHA256()))
+    head = field(2, proof) + field(10000, signed)
+    return b"Cr24" + (3).to_bytes(4, "little") + len(head).to_bytes(4, "little") + head + archive
+
+
+def pack_extension(app: str, version: str, target: str, prev: dict) -> dict:
+    """Makes three files of the uploaded ZIP (target + ".tmp"): the signed .crx, the same for Android, the ZIP for loading by hand."""
+    try:
+        with zipfile.ZipFile(target + ".tmp") as z:
+            infos = [i for i in z.infolist() if not i.is_dir()]
+            if len(infos) > 2000 or sum(i.file_size for i in infos) > MAX_EXTENSION:
+                die("Erweiterung zu groß (höchstens 50 MB)")
+            top = next(i.filename for i in infos if re.fullmatch(r"([^/]+/)?manifest\.json", i.filename))[:-len("manifest.json")]
+            if any(not i.filename.startswith(top) or ".." in i.filename.split("/") for i in infos):
+                die("alle Dateien der Erweiterung müssen in einem Ordner liegen")
+            files = {i.filename[len(top):]: z.read(i) for i in infos}
+        manifest = json.loads(files["manifest.json"])
+    except (zipfile.BadZipFile, RuntimeError, ValueError):
+        die("keine gültige Browser-Erweiterung")
+    if "browser_specific_settings" in manifest:
+        die("das ist die Fassung für Firefox, hier gehört die für Chromium hin")
+    check_version(manifest, version, prev)
+    key, pub, ident = extension_key(app, prev.get("id"))
+    manifest.update(key=base64.b64encode(pub).decode(), update_url=f"{HOST}/updates/browser/{app}.xml")
+    files["manifest.json"] = json.dumps(manifest, ensure_ascii=False, indent=2).encode()
+
+    def archive(folder: str) -> bytes:
+        out = io.BytesIO()
+        with zipfile.ZipFile(out, "w", zipfile.ZIP_DEFLATED) as z:
+            for name, data in files.items():
+                z.writestr(folder + name, data)
+        return out.getvalue()
+
+    signed, by_hand = crx(archive(""), key, pub), archive(top)
+    base = target.removesuffix(".zip")
+    # Android: the browsers refuse a .crx from a website, but "install from file" takes it under an ordinary name
+    for file, data in ((f"{base}.crx", signed), (f"{base}-android.zip", signed), (target, by_hand)):
+        with open(file + ".tmp", "wb") as f:
+            f.write(data)
+        if file != target:
+            os.chmod(file + ".tmp", 0o644)
+            os.replace(file + ".tmp", file)
+    url = f"/apps/{app}/browser/{os.path.basename(base)}"
+    return {"id": ident, "crx": f"{url}.crx", "crxSha256": hashlib.sha256(signed).hexdigest(), "android": f"{url}-android.zip",
+            "sha256": hashlib.sha256(by_hand).hexdigest(), "minBrowser": str(manifest.get("minimum_chrome_version", ""))}
+
+
+def check_firefox(app: str, version: str, target: str, prev: dict) -> dict:
+    """The .xpi stays as Mozilla signed it, so it must already say where new versions are listed."""
+    try:
+        with zipfile.ZipFile(target + ".tmp") as z:
+            manifest = json.loads(z.read("manifest.json"))
+        gecko = manifest["browser_specific_settings"]["gecko"]
+        ident, where = str(gecko["id"]), f"{HOST}/updates/browser/{app}-firefox.json"
+    except (zipfile.BadZipFile, RuntimeError, ValueError, KeyError, TypeError):
+        die("keine gültige Firefox-Erweiterung")
+    if gecko.get("update_url") != where:
+        die(f"im Manifest muss als update_url {where} stehen, sonst aktualisiert sie sich nie")
+    if prev.get("id") not in (None, ident):
+        die(f"bisher hieß die Erweiterung {prev['id']}, jetzt {ident}: Firefox würde sie nicht ersetzen")
+    check_version(manifest, version, prev)
+    return {"id": ident, "minBrowser": str(gecko.get("strict_min_version", ""))}
+
+
+def check_version(manifest: dict, version: str, prev: dict) -> None:
+    if not NUMBERS_RE.match(version) or max(number(version)) > 65535:
+        die("version: bei Browser-Erweiterungen nur Zahlen (bis 65535) und Punkte, z. B. 1.4.0")
+    if manifest.get("version") != version:
+        die(f"in der Datei steht Version {manifest.get('version')}, nicht {version}")
+    old = str(prev.get("version", "0"))
+    if NUMBERS_RE.match(old) and number(version) <= number(old):
+        die(f"Version {old} ist schon veröffentlicht, Browser nehmen nur neuere")
+
+
+def announce(m: dict) -> None:
+    """The list the browsers read by themselves. Only after the files are in place: they fetch them at once."""
+    if m["platform"] == "browser":
+        os.makedirs(BROWSER, mode=0o755, exist_ok=True)
+        at = os.path.join(BROWSER, f"{m['app']}.xml")
+        least = f" prodversionmin={quoteattr(m['minBrowser'])}" if m["minBrowser"] else ""
+        with open(at + ".tmp", "w") as f:
+            f.write(f"""<?xml version="1.0" encoding="UTF-8"?>
+<gupdate xmlns="http://www.google.com/update2/response" protocol="2.0">
+  <app appid="{m['id']}">
+    <updatecheck codebase="{HOST}{m['crx']}" version="{m['version']}" hash_sha256="{m['crxSha256']}"{least}/>
+  </app>
+</gupdate>
+""")
+        os.chmod(at + ".tmp", 0o644)
+        os.replace(at + ".tmp", at)
+    elif m["platform"] == "firefox":
+        new = {"version": m["version"], "update_link": HOST + m["url"], "update_hash": f"sha256:{m['sha256']}"}
+        if m["minBrowser"]:
+            new["applications"] = {"gecko": {"strict_min_version": m["minBrowser"]}}
+        write_json(os.path.join(BROWSER, f"{m['app']}-firefox.json"), {"addons": {m["id"]: {"updates": [new]}}})
+
+
+def publish(app: str, platform: str, path: str, version: str, name: str, notes: str, minor: bool) -> None:
+    if not ID_RE.match(app) or app in RESERVED:
+        die("app-id: 2–31 Zeichen, Kleinbuchstaben/Ziffern/-, nicht bcc/bcc-sync")
+    if platform not in EXT:
+        die(f"platform: {PLATFORMS}")
+    if not VERSION_RE.match(version):
+        die("version: z. B. 1.4.0")
+    if not notes and not minor:
+        die("--notes \"Was ist neu\" angeben (oder --minor für eine Kleinigkeit ohne Hinweis)")
+    ext = check_file(platform, path)
+    mpath = os.path.join(MANIFESTS, f"{app}-{platform}.json")
+    prev = read_json(mpath) or {}
+    if prev.get("version") == version:
+        die(f"Version {version} ist schon veröffentlicht – bitte eine neue Versionsnummer")
+    code = int(prev.get("code", 0)) + 1
+    # the first version for another platform keeps the name the app already has
+    known = (read_json(os.path.join(MANIFESTS, f"{app}-{p}.json")) for p in EXT)
+    name = name or prev.get("name") or next((k["name"] for k in known if k and k.get("name")), app)
+    folder = os.path.join(APPS, app, platform)
+    os.makedirs(folder, mode=0o755, exist_ok=True)
+    fname = f"{app}-{version}{ext}"
+    target = os.path.join(folder, fname)
+    h = hashlib.sha256()
+    fd = os.open(path, os.O_RDONLY | os.O_NOFOLLOW)
+    if os.fstat(fd).st_uid != (0 if TRUSTED else int(os.environ.get("SUDO_UID", "-1"))):
+        die("Datei wurde während des Veröffentlichens ausgetauscht")
+    with os.fdopen(fd, "rb") as src, open(target + ".tmp", "wb") as dst:
+        for chunk in iter(lambda: src.read(1024 * 1024), b""):
+            h.update(chunk)
+            dst.write(chunk)
+        settle(dst)
+    extra = {}
+    try:
+        if platform == "browser":
+            extra = pack_extension(app, version, target, prev)
+        elif platform == "firefox":
+            extra = check_firefox(app, version, target, prev)
+        elif platform == "linux":
+            extra = {"kind": linux_kind(target + ".tmp", ext)}
+    except SystemExit:
+        os.remove(target + ".tmp")
+        raise
+    os.chmod(target + ".tmp", 0o644)
+    os.replace(target + ".tmp", target)
+    m = {"app": app, "name": name, "platform": platform, "version": version, "code": code,
+         "sha256": h.hexdigest(), "size": os.path.getsize(target), "url": f"/apps/{app}/{platform}/{fname}",
+         "notes": notes, "minor": minor,
+         # apps show the update hint only when this code is newer than their own; minor ones come along quietly
+         "popupFrom": int(prev.get("popupFrom", code)) if minor and prev else code,
+         "published": int(time.time()), **extra}
+    announce(m)
+    write_json(mpath, m)
+    # keep the newest KEEP versions
+    files = sorted((os.path.join(folder, f) for f in os.listdir(folder) if not f.endswith(".tmp")), key=os.path.getmtime, reverse=True)
+    for old in files[KEEP * (3 if platform == "browser" else 1):]:
+        os.remove(old)
+    rebuild_index()
+    print(json.dumps(m, ensure_ascii=False, indent=1))
+    print(f"veröffentlicht: {HOST}{m['url']}")
+    if platform in ("browser", "firefox"):
+        print("Installierte Erweiterungen holen sie sich von selbst (beim Start des Browsers und alle paar Stunden).")
+
+
+def publish_model(name: str, path: str, sha256: str) -> str:
+    """Stores an ONNX model as <name>-<sha8>.onnx and lists it in models.json; the old file goes only after that."""
+    if not MODEL_RE.match(name or ""):
+        die("Modellname: 2–31 Zeichen, Kleinbuchstaben/Ziffern/-")
+    if not re.fullmatch(r"[0-9a-f]{64}", sha256 or ""):
+        die("sha256: 64 Hex-Zeichen")
+    import stat
+    try:
+        st = os.lstat(path)
+    except OSError:
+        die(f"Datei nicht gefunden: {path}")
+    if not stat.S_ISREG(st.st_mode):
+        die("nur eine normale Datei (kein Link)")
+    if TRUSTED and (not os.path.realpath(path).startswith(UPLOADS + "/") or st.st_uid != 0):
+        die("nur Dateien aus dem Upload-Ordner")
+    if st.st_size > MAX_MODEL:
+        die("Modell größer als 200 MB")
+    fname = f"{name}-{sha256[:8]}.onnx"
+    os.makedirs(MODELS, mode=0o755, exist_ok=True)
+    target = os.path.join(MODELS, fname)
+    h = hashlib.sha256()
+    fd = os.open(path, os.O_RDONLY | getattr(os, "O_NOFOLLOW", 0))
+    with os.fdopen(fd, "rb") as src, open(target + ".tmp", "wb") as dst:
+        head = src.read(1)
+        # ONNX = protobuf ModelProto, first field is ir_version (field 1, varint) -> first byte 0x08
+        if head != b"":
+            dst.close()
+            os.remove(target + ".tmp")
+            die("keine ONNX-Datei")
+        h.update(head)
+        dst.write(head)
+        for chunk in iter(lambda: src.read(1024 * 1024), b""):
+            h.update(chunk)
+            dst.write(chunk)
+        settle(dst)
+    if h.hexdigest() != sha256:
+        os.remove(target + ".tmp")
+        die("Prüfsumme stimmt nicht")
+    os.chmod(target + ".tmp", 0o644)
+    os.replace(target + ".tmp", target)
+    idx = read_json(MODELS_INDEX) or {}
+    old = (idx.get(name) or {}).get("file")
+    idx[name] = {"file": fname, "sha256": sha256, "size": os.path.getsize(target)}
+    write_json(MODELS_INDEX, idx)
+    if old and old != fname and "/" not in old:
+        try:
+            os.remove(os.path.join(MODELS, old))
+        except OSError:
+            pass
+    print(f"Modell {name}: /updates/models/{fname}")
+    return fname
+
+
+def remove(app: str, platform: str | None) -> None:
+    if not ID_RE.match(app) or app in RESERVED:
+        die("ungültige app-id")
+    for p in ([platform] if platform else list(EXT)):
+        if p not in EXT:
+            die(f"platform: {PLATFORMS}")
+        mp = os.path.join(MANIFESTS, f"{app}-{p}.json")
+        if os.path.exists(mp):
+            os.remove(mp)
+        shutil.rmtree(os.path.join(APPS, app, p), ignore_errors=True)
+        lists = {"browser": f"{app}.xml", "firefox": f"{app}-firefox.json"}       # the signing key stays: same id if it comes back
+        if p in lists and os.path.exists(os.path.join(BROWSER, lists[p])):
+            os.remove(os.path.join(BROWSER, lists[p]))
+    if os.path.isdir(os.path.join(APPS, app)) and not os.listdir(os.path.join(APPS, app)):
+        os.rmdir(os.path.join(APPS, app))
+    rebuild_index()
+    print("entfernt")
+
+
+def fetch_models(listing: str) -> None:
+    """Loads what is missing of deploy/models.txt from the makers of the models. The SHA-256 decides if it is the right file."""
+    with open(listing) as f:
+        wanted = [line.split() for line in f if line.strip() and not line.startswith("#")]
+    for name, sha256, url in wanted:
+        have = (read_json(MODELS_INDEX) or {}).get(name) or {}
+        path = os.path.join(MODELS, have.get("file", ""))
+        if have.get("sha256") == sha256 and os.path.isfile(path) and os.path.getsize(path) == have.get("size"):
+            continue
+        fd, tmp = tempfile.mkstemp(dir=UPLOADS)
+        try:
+            with os.fdopen(fd, "wb") as out, urllib.request.urlopen(url, timeout=60) as r:
+                while chunk := r.read(1024 * 1024):
+                    out.write(chunk)
+                    if out.tell() > MAX_MODEL:
+                        die(f"Modell {name}: größer als 200 MB")
+            publish_model(name, tmp, sha256)
+        except OSError as e:
+            die(f"Modell {name} nicht geladen: {e}")
+        finally:
+            os.remove(tmp)
+
+
+def main(argv: list[str]) -> None:
+    if argv[:1] == ["--list"]:
+        print(json.dumps(read_json(INDEX) or {"apps": []}, ensure_ascii=False, indent=1))
+        return
+    if argv == ["--reindex"]:
+        rebuild_index()
+        return
+    if argv[:1] == ["--remove"]:
+        if len(argv) not in (2, 3):
+            die("usage: --remove <app-id> [<platform>]")
+        remove(argv[1], argv[2] if len(argv) == 3 else None)
+        return
+    global TRUSTED
+    if argv[:1] == ["--trusted"]:
+        if "SUDO_UID" in os.environ:          # never reachable through sudo
+            die("--trusted nur für den Release-Dienst")
+        TRUSTED = True
+        argv = argv[1:]
+    if argv[:1] == ["--model"]:
+        if not TRUSTED or len(argv) != 4:
+            die("--trusted --model <name> <datei> <sha256>")
+        publish_model(argv[1], argv[2], argv[3])
+        return
+    if argv[:1] == ["--fetch-models"]:
+        if not TRUSTED or len(argv) != 2:
+            die("--trusted --fetch-models <liste>")
+        fetch_models(argv[1])
+        return
+    pos, opt = [], {"--name": "", "--notes": ""}
+    minor = False
+    i = 0
+    while i < len(argv):
+        a = argv[i]
+        if a in opt and i + 1 < len(argv):
+            opt[a] = argv[i + 1][:600]
+            i += 2
+        elif a == "--minor":
+            minor = True
+            i += 1
+        else:
+            pos.append(a)
+            i += 1
+    if len(pos) != 4:
+        die(__doc__.strip().splitlines()[2].strip())
+    publish(pos[0], pos[1], pos[2], pos[3], opt["--name"][:60], opt["--notes"], minor)
+
+
+if __name__ == "__main__":
+    if os.geteuid() != 0:
+        die("mit sudo starten")
+    main(sys.argv[1:])

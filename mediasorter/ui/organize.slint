@@ -1,0 +1,828 @@
+// Ordnen: Ablage-Leiste, Kontextmenü, Tag-/Album-Dialoge und Sterne.
+
+import { ScrollView } from "std-widgets.slint";
+import { Theme } from "theme.slint";
+import { Icon, Icons, Glyph } from "icons.slint";
+import { Button, IconButton, LineInput } from "widgets.slint";
+import { Library, Selection, Organize, Files, Discover, Nas } from "library.slint";
+import { Show } from "slideshow.slint";
+
+// Sterne 0–5. Klick auf den aktuellen Wert setzt 0 zurück; -1 = gemischt.
+export component Stars inherits Rectangle {
+    in property <int> value;
+    in property <length> size: 15px;
+    callback rate(value: int);
+    property <int> hover: -1;
+    width: 5 * (size + 6px);
+    height: size + 10px;
+    for i in 5: Rectangle {
+        x: i * (root.size + 6px);
+        width: root.size + 6px;
+        height: root.size + 10px;
+        accessible-role: button;
+        accessible-label: (i + 1) + " Sterne";
+        Glyph {
+            size: root.size;
+            commands: Icons.star;
+            color: i <= root.hover ? Theme.accent.with-alpha(0.75)
+                : (i < root.value ? Theme.accent : Theme.faint.with-alpha(0.35));
+            transform-scale: i == root.hover ? 1.2 : 1;
+            animate color { duration: Theme.fast; }
+            animate transform-scale { duration: 300ms; easing: cubic-bezier(0.34, 1.45, 0.64, 1); }
+        }
+        TouchArea {
+            mouse-cursor: pointer;
+            changed has-hover => { root.hover = self.has-hover ? i : (root.hover == i ? -1 : root.hover); }
+            clicked => { root.rate(root.value == i + 1 ? 0 : i + 1); }
+        }
+    }
+}
+
+// Tag als Chip: × entfernt ihn; `add` legt einen neuen an.
+export component TagChip inherits Rectangle {
+    in property <string> label;
+    in property <bool> add;
+    callback clicked();
+    callback remove();
+    height: 32px;
+    width: min(row.preferred-width, 300px);
+    border-radius: 16px;
+    background: root.add ? (touch.has-hover ? Theme.on-surface.with-alpha(0.08) : transparent) : Theme.secondary-container;
+    border-width: root.add ? 1px : 0px;
+    border-color: Theme.outline-variant;
+    animate background { duration: Theme.fast; }
+    accessible-role: button;
+    accessible-label: root.add ? root.label : "Tag " + root.label + " entfernen";
+    touch := TouchArea {
+        enabled: root.add;
+        mouse-cursor: pointer;
+        clicked => { root.clicked(); }
+    }
+    row := HorizontalLayout {
+        padding-left: root.add ? 10px : 14px;
+        padding-right: root.add ? 14px : 4px;
+        spacing: root.add ? 6px : 2px;
+        if root.add: Icon {
+            y: (parent.height - self.height) / 2;
+            size: 16px;
+            commands: Icons.plus;
+            color: Theme.on-surface-variant;
+        }
+        Text {
+            text: root.label;
+            color: root.add ? Theme.on-surface-variant : Theme.on-secondary-container;
+            font-size: 13px;
+            font-weight: 500;
+            vertical-alignment: center;
+            overflow: elide;
+        }
+        if !root.add: IconButton {
+            y: (parent.height - self.height) / 2;
+            size: 26px;
+            icon: Icons.close;
+            active: true;
+            tooltip: "Tag entfernen";
+            clicked => { root.remove(); }
+        }
+    }
+}
+
+// Leiste für ausgewählte Fotos: schwebende Pille am unteren Rand, gleitet hoch, sobald etwas ausgewählt ist.
+export component Tray inherits Rectangle {
+    // Mehr-Knopf: Menü an dieser Stelle (Fensterkoordinaten) öffnen
+    callback menu(x: length, y: length);
+    property <bool> open: Selection.count > 0;
+    property <float> p: open ? 1 : 0;
+    animate p { duration: 420ms; easing: cubic-bezier(0.34, 1.35, 0.64, 1); }
+    // Beim Hinausgleiten die letzte Anzahl stehen lassen.
+    property <int> shown: 1;
+    property <int> count: Selection.count;
+    changed count => {
+        if (root.count > 0) {
+            root.shown = root.count;
+        }
+    }
+    visible: p > 0.005;
+    height: 56px;
+
+    card := Rectangle {
+        width: row.preferred-width;
+        y: (1 - root.p) * (root.height + 30px);
+        opacity: max(0, min(1, root.p * 1.6));
+        border-radius: 28px;
+        background: Theme.surface-container-high;
+        border-width: 1px;
+        border-color: Theme.line;
+        drop-shadow-color: Theme.shadow;
+        drop-shadow-blur: 20px;
+        drop-shadow-offset-y: 4px;
+        TouchArea {
+            scroll-event(event) => { return reject; }
+        }
+
+        row := HorizontalLayout {
+            padding-left: 8px;
+            padding-right: 8px;
+            spacing: 4px;
+            IconButton {
+                y: (parent.height - self.height) / 2;
+                icon: Icons.close;
+                tooltip: "Auswahl aufheben (Esc)";
+                clicked => { Selection.clear(); }
+            }
+            Text {
+                text: root.shown + " ausgewählt";
+                color: Theme.on-surface;
+                font-size: 14px;
+                font-weight: 600;
+                vertical-alignment: center;
+            }
+            Rectangle { width: 12px; }
+            IconButton {
+                y: (parent.height - self.height) / 2;
+                icon: Icons.heart;
+                filled: Selection.all-favorite;
+                tooltip: Selection.all-favorite ? "Keine Favoriten mehr (S)" : "Favorit (S)";
+                clicked => { Organize.toggle-favorite(); }
+            }
+            IconButton {
+                y: (parent.height - self.height) / 2;
+                icon: Icons.album;
+                tooltip: "Zu Album hinzufügen (L)";
+                clicked => { Organize.open-albums(); }
+            }
+            IconButton {
+                y: (parent.height - self.height) / 2;
+                icon: Icons.export;
+                tooltip: "Exportieren (Strg + E)";
+                clicked => { Files.open-export(); }
+            }
+            if Nas.logged-in: IconButton {
+                y: (parent.height - self.height) / 2;
+                icon: Icons.upload;
+                tooltip: Nas.device ? "Aufs NAS hochladen (Familie)" : "Aufs NAS hochladen";
+                clicked => { Nas.upload-selection(); }
+            }
+            IconButton {
+                y: (parent.height - self.height) / 2;
+                icon: Icons.trash;
+                tooltip: "In den Papierkorb (Entf)";
+                clicked => { Files.open-trash(); }
+            }
+            IconButton {
+                y: (parent.height - self.height) / 2;
+                icon: Icons.more;
+                thick: true;
+                tooltip: "Mehr";
+                clicked => { root.menu(self.absolute-position.x + self.width - 264px, self.absolute-position.y - 12px); }
+            }
+        }
+    }
+}
+
+component MenuEntry inherits Rectangle {
+    in property <string> icon;
+    in property <string> label;
+    in property <string> hint;
+    callback clicked();
+    height: 34px;
+    border-radius: Theme.r-xs;
+    background: touch.has-hover ? Theme.on-surface.with-alpha(0.08) : transparent;
+    animate background { duration: Theme.fast; }
+    accessible-role: button;
+    accessible-label: root.label;
+    HorizontalLayout {
+        padding-left: 10px;
+        padding-right: 12px;
+        spacing: 12px;
+        Icon {
+            y: (parent.height - self.height) / 2;
+            size: 16px;
+            commands: root.icon;
+            color: Theme.on-surface-variant;
+        }
+        Text {
+            text: root.label;
+            color: Theme.on-surface;
+            font-size: 13px;
+            vertical-alignment: center;
+            horizontal-stretch: 1;
+        }
+        Text {
+            text: root.hint;
+            color: Theme.faint;
+            font-size: 12px;
+            vertical-alignment: center;
+        }
+    }
+    touch := TouchArea {
+        mouse-cursor: pointer;
+        clicked => {
+            Organize.menu-open = false;
+            root.clicked();
+        }
+    }
+}
+
+component MenuLine inherits Rectangle {
+    height: 9px;
+    Rectangle {
+        height: 1px;
+        background: Theme.line;
+    }
+}
+
+// Menü zu ausgewählten Fotos bzw. zum Foto der Fotoansicht (Rechtsklick oder „Mehr“).
+export component ContextMenu inherits Rectangle {
+    callback open-item();
+    callback rotate(degrees: int);
+    // Fotoansicht: Öffnen, Favorit, Sterne und Tags hat sie selbst
+    property <bool> single: Library.viewer-open;
+    property <float> p: Organize.menu-open ? 1 : 0;
+    animate p { duration: 150ms; easing: cubic-bezier(0.2, 0, 0, 1); }
+    visible: p > 0.01;
+
+    // Klick daneben schließt. Beim Ausblenden schon durchlässig.
+    TouchArea {
+        enabled: Organize.menu-open;
+        pointer-event(event) => {
+            if (event.kind == PointerEventKind.down) {
+                Organize.menu-open = false;
+            }
+        }
+        scroll-event(event) => { return accept; }
+    }
+
+    card := Rectangle {
+        width: 264px;
+        height: col.preferred-height;
+        x: max(8px, min(Organize.menu-x, root.width - self.width - 8px));
+        y: max(8px, min(Organize.menu-y, root.height - self.height - 8px));
+        opacity: max(0, min(1, root.p));
+        border-radius: Theme.r-s;
+        background: Theme.surface-container-low;
+        border-width: 1px;
+        border-color: Theme.line;
+        drop-shadow-color: Theme.shadow;
+        drop-shadow-blur: 20px;
+        drop-shadow-offset-y: 4px;
+        TouchArea {
+            enabled: Organize.menu-open;
+        }
+
+        col := VerticalLayout {
+            padding: 6px;
+            if !root.single: MenuEntry {
+                icon: Icons.photo;
+                label: "Öffnen";
+                hint: "Enter";
+                clicked => { root.open-item(); }
+            }
+            if !root.single: MenuEntry {
+                icon: Icons.heart;
+                label: Selection.all-favorite ? "Kein Favorit mehr" : "Favorit";
+                hint: "S";
+                clicked => { Organize.toggle-favorite(); }
+            }
+            if !root.single: HorizontalLayout {
+                height: 34px;
+                padding-left: 10px;
+                padding-right: 6px;
+                spacing: 12px;
+                Icon {
+                    y: (parent.height - self.height) / 2;
+                    size: 16px;
+                    commands: Icons.star;
+                    color: Theme.on-surface-variant;
+                }
+                Text {
+                    text: "Sterne";
+                    color: Theme.on-surface;
+                    font-size: 13px;
+                    vertical-alignment: center;
+                    horizontal-stretch: 1;
+                }
+                Stars {
+                    y: (parent.height - self.height) / 2;
+                    size: 15px;
+                    value: Selection.rating;
+                    rate(value) => {
+                        Organize.rate(value);
+                        Organize.menu-open = false;
+                    }
+                }
+            }
+            if !root.single: MenuLine { }
+            if root.single: MenuEntry {
+                icon: Icons.play;
+                label: "Diashow";
+                hint: "F11";
+                clicked => { Show.start(); }
+            }
+            if root.single: MenuEntry {
+                icon: Icons.rotate-cw;
+                label: "Rechts drehen";
+                hint: "Strg + R";
+                clicked => { root.rotate(90); }
+            }
+            MenuEntry {
+                icon: Icons.album;
+                label: "Zu Album hinzufügen …";
+                hint: "L";
+                clicked => { Organize.open-albums(); }
+            }
+            if Organize.in-album: MenuEntry {
+                icon: Icons.minus;
+                label: "Aus diesem Album entfernen";
+                clicked => { Organize.remove-from-album(); }
+            }
+            if Discover.in-person: MenuEntry {
+                icon: Icons.minus;
+                label: "Ist nicht diese Person";
+                clicked => { Discover.remove-from-person(); }
+            }
+            MenuEntry {
+                icon: Icons.tag;
+                label: "Tags …";
+                hint: "T";
+                clicked => { Organize.open-tags(); }
+            }
+            if !root.single: MenuEntry {
+                icon: Icons.search;
+                label: "Ähnliche Bilder finden";
+                clicked => { Files.find-similar(); }
+            }
+            if !root.single: MenuEntry {
+                icon: Icons.play;
+                label: "Diashow";
+                hint: "F11";
+                clicked => { Show.start(); }
+            }
+            MenuLine { }
+            MenuEntry {
+                icon: Icons.export;
+                label: "Exportieren …";
+                hint: "Strg + E";
+                clicked => { Files.open-export(); }
+            }
+            if Nas.logged-in: MenuEntry {
+                icon: Icons.upload;
+                label: Nas.device ? "Aufs NAS hochladen (Familie)" : "Aufs NAS hochladen";
+                clicked => { Nas.upload-selection(); }
+            }
+            if Nas.logged-in: MenuEntry {
+                icon: Icons.download;
+                label: "Vom NAS auf den PC laden";
+                clicked => { Nas.save-selection(); }
+            }
+            MenuEntry {
+                icon: Icons.move;
+                label: "Verschieben …";
+                clicked => { Files.open-transfer(false); }
+            }
+            MenuEntry {
+                icon: Icons.copy;
+                label: "Kopieren …";
+                clicked => { Files.open-transfer(true); }
+            }
+            if root.single || Selection.count == 1: MenuEntry {
+                icon: Icons.pencil;
+                label: "Umbenennen …";
+                hint: "F2";
+                clicked => { Files.open-rename(); }
+            }
+            MenuEntry {
+                icon: Icons.folder;
+                label: "Im Dateimanager zeigen";
+                clicked => { Organize.show-in-folder(); }
+            }
+            if !root.single: MenuLine { }
+            if !root.single: MenuEntry {
+                icon: Icons.trash;
+                label: "In den Papierkorb";
+                hint: "Entf";
+                clicked => { Files.open-trash(); }
+            }
+        }
+    }
+}
+
+// Eingabefeld im Stil der Suche.
+// Gruppentitel (klein, primary) über einer Gruppe.
+export component SmallLabel inherits Text {
+    color: Theme.primary;
+    font-size: 13px;
+    font-weight: 600;
+    wrap: word-wrap;
+}
+
+// Abgerundete Fläche für gruppierte Zeilen.
+export component Group inherits Rectangle {
+    border-radius: Theme.r-l;
+    background: Theme.surface-container;
+    clip: true;
+    VerticalLayout {
+        @children
+    }
+}
+
+// Icon im 40-px-Kreis (primaryContainer).
+export component IconCircle inherits Rectangle {
+    in property <string> icon;
+    width: 40px;
+    height: 40px;
+    border-radius: 20px;
+    background: Theme.primary-container;
+    Icon {
+        size: 20px;
+        commands: root.icon;
+        color: Theme.on-primary-container;
+    }
+}
+
+export component Field inherits Rectangle {
+    in-out property <string> text;
+    in property <string> placeholder;
+    in property <InputType> input-type: InputType.text;
+    callback edited(text: string);
+    callback accepted(text: string);
+    callback escape();
+    public function focus-input() {
+        input.focus-input();
+        input.select-all();
+    }
+    height: 48px;
+    border-radius: Theme.r-s;
+    background: Theme.surface-container-high;
+    border-width: input.has-focus ? 2px : 1px;
+    border-color: input.has-focus ? Theme.primary : Theme.outline-variant;
+    animate border-color { duration: Theme.normal; }
+    TouchArea {
+        mouse-cursor: MouseCursor.text;
+        clicked => { input.focus-input(); }
+    }
+    input := LineInput {
+        x: 16px;
+        width: parent.width - 32px;
+        height: 100%;
+        text <=> root.text;
+        placeholder: root.placeholder;
+        text-size: 15px;
+        input-type: root.input-type;
+        edited(text) => { root.edited(text); }
+        accepted(text) => { root.accepted(text); }
+        escape => {
+            root.escape();
+            true
+        }
+    }
+}
+
+// Rahmen für Dialoge: Scrim, Karte federt herein, Kopf mit Icon/Titel.
+export component DialogFrame inherits Rectangle {
+    in property <bool> open;
+    in property <string> title;
+    in property <string> subtitle;
+    in property <string> icon;
+    in property <length> card-width: 440px;
+    // Löschen-Dialog: Symbol oben mittig in Fehlerfarbe, Titel zentriert
+    in property <bool> danger;
+    callback cancelled();
+    property <float> p: open ? 1 : 0;
+    // Feder mit leichtem Überschießen; Deckkraft/Größe werden begrenzt.
+    animate p { duration: 460ms; easing: cubic-bezier(0.34, 1.45, 0.64, 1); }
+    property <float> fade: max(0, min(1, p));
+    visible: root.open || p > 0.01;
+
+    Rectangle {
+        background: Theme.scrim.with-alpha(0.4 * max(0, min(1, root.p)));
+        TouchArea {
+            enabled: root.open;
+            clicked => { root.cancelled(); }
+        }
+    }
+
+    card := Rectangle {
+        width: min(root.card-width, root.width - 48px);
+        // zu hoch fürs Fenster: Inhalt scrollt
+        height: min(layout.preferred-height, root.height - 32px);
+        x: (root.width - self.width) / 2;
+        y: max(16px, (root.height - self.height) / 2) + (1 - root.p) * 24px;
+        opacity: root.fade;
+        transform-scale: max(0.5, 0.92 + 0.08 * root.p);
+        border-radius: Theme.r-dialog;
+        background: Theme.surface-container-high;
+        drop-shadow-color: Theme.shadow;
+        drop-shadow-blur: 32px;
+        drop-shadow-offset-y: 8px;
+        TouchArea {
+            enabled: root.open;
+        }
+
+        layout := VerticalLayout {
+            padding: 24px;
+            padding-right: 12px;
+            spacing: 16px;
+            if root.danger: VerticalLayout {
+                padding-right: 12px;
+                spacing: 16px;
+                HorizontalLayout {
+                    alignment: center;
+                    Icon {
+                        commands: root.icon;
+                        size: 24px;
+                        color: Theme.error;
+                    }
+                }
+                Text {
+                    text: root.title;
+                    color: Theme.text;
+                    font-size: 22px;
+                    horizontal-alignment: center;
+                    wrap: word-wrap;
+                }
+            }
+            if !root.danger: HorizontalLayout {
+                padding-right: 12px;
+                spacing: 16px;
+                IconCircle {
+                    y: (parent.height - self.height) / 2;
+                    icon: root.icon;
+                }
+                VerticalLayout {
+                    alignment: center;
+                    spacing: 2px;
+                    horizontal-stretch: 1;
+                    Text {
+                        text: root.title;
+                        color: Theme.text;
+                        font-size: 22px;
+                        font-weight: 500;
+                        overflow: elide;
+                    }
+                    // einzeilig: Ein Umbruch zählt nicht zur Höhe der Karte und schöbe die Knöpfe unten hinaus.
+                    if root.subtitle != "": Text {
+                        text: root.subtitle;
+                        color: Theme.on-surface-variant;
+                        font-size: 13px;
+                        overflow: elide;
+                    }
+                }
+                IconButton {
+                    size: 40px;
+                    y: (parent.height - self.height) / 2;
+                    icon: Icons.close;
+                    tooltip: "Schließen (Esc)";
+                    clicked => { root.cancelled(); }
+                }
+            }
+            scroll := ScrollView {
+                preferred-height: body.preferred-height;
+                min-height: min(body.preferred-height, 120px);
+                vertical-stretch: 1;
+                content-height: body.preferred-height;
+                body := VerticalLayout {
+                    width: scroll.visible-width;
+                    // rechts 12 px Rinne für die Bildlaufleiste
+                    padding-right: 12px;
+                    spacing: 16px;
+                    @children
+                }
+            }
+        }
+    }
+}
+
+// Zeile einer Liste (Tag, Vorschlag, Album) mit Hover.
+export component ListRow inherits Rectangle {
+    in property <string> icon;
+    in property <string> label;
+    in property <string> extra;
+    in property <bool> removable;
+    in property <string> remove-label: "Tag entfernen";
+    callback clicked();
+    callback remove();
+    height: 44px;
+    border-radius: Theme.r-s;
+    background: touch.has-hover && !root.removable ? Theme.on-surface.with-alpha(0.08) : Theme.surface-container.with-alpha(root.removable ? 1 : 0);
+    animate background { duration: Theme.fast; }
+    touch := TouchArea {
+        mouse-cursor: root.removable ? default : pointer;
+        clicked => { root.clicked(); }
+    }
+    HorizontalLayout {
+        padding-left: 14px;
+        padding-right: 4px;
+        spacing: 12px;
+        Icon {
+            y: (parent.height - self.height) / 2;
+            size: 18px;
+            commands: root.icon;
+            color: Theme.on-surface-variant;
+        }
+        Text {
+            text: root.label;
+            color: Theme.text;
+            font-size: 14px;
+            vertical-alignment: center;
+            overflow: elide;
+            horizontal-stretch: 1;
+            // der Zusatz (Ordnerpfad) wird zuerst gekürzt
+            min-width: min(self.preferred-width, 160px);
+        }
+        if root.extra != "": Text {
+            text: root.extra;
+            color: Theme.on-surface-variant;
+            font-size: 12px;
+            vertical-alignment: center;
+            overflow: elide;
+        }
+        if root.removable: IconButton {
+            y: (parent.height - self.height) / 2;
+            size: 36px;
+            icon: Icons.close;
+            tooltip: root.remove-label;
+            clicked => { root.remove(); }
+        }
+    }
+}
+
+// Tags hinzufügen/entfernen mit Autovervollständigung (T).
+export component TagDialog inherits DialogFrame {
+    open: Organize.dialog == 1;
+    title: "Tags";
+    subtitle: Organize.dialog-subject;
+    icon: Icons.tag;
+    cancelled => { Organize.dialog = 0; }
+    // Synchron beim Öffnen aufgerufen (MainWindow.focus-dialog), nicht per `changed open`:
+    // das liefe erst später und würde schon getippte Zeichen markieren/überschreiben.
+    public function focus-field() {
+        field.text = "";
+        field.focus-input();
+    }
+
+    field := Field {
+        placeholder: "Tag eingeben und Enter drücken …";
+        edited(text) => { Organize.tag-query(text); }
+        accepted(text) => {
+            if (text != "") {
+                Organize.add-tag(text);
+                self.text = "";
+            }
+        }
+        escape => { Organize.dialog = 0; }
+    }
+    if Organize.suggestions.length > 0: VerticalLayout {
+        spacing: 2px;
+        SmallLabel { text: "Vorschläge"; }
+        for tag in Organize.suggestions: ListRow {
+            icon: Icons.plus;
+            label: tag;
+            clicked => {
+                Organize.add-tag(tag);
+                field.text = "";
+                field.focus-input();
+            }
+        }
+    }
+    VerticalLayout {
+        spacing: 4px;
+        SmallLabel { text: "Zugewiesen"; }
+        if Organize.tags.length == 0: Text {
+            text: "Noch keine Tags.";
+            color: Theme.muted;
+            font-size: 12px;
+        }
+        for tag in Organize.tags: ListRow {
+            icon: Icons.tag;
+            label: tag;
+            removable: true;
+            remove => { Organize.remove-tag(tag); }
+        }
+    }
+    HorizontalLayout {
+        alignment: end;
+        Button {
+            label: "Fertig";
+            primary: true;
+            clicked => {
+                // Getippt, aber nicht mit Enter bestätigt
+                if (field.text != "") {
+                    Organize.add-tag(field.text);
+                }
+                Organize.dialog = 0;
+            }
+        }
+    }
+}
+
+// Auswahl zu einem Album hinzufügen oder ein neues anlegen (L).
+export component AlbumDialog inherits DialogFrame {
+    open: Organize.dialog == 2;
+    title: "Zu Album hinzufügen";
+    subtitle: Organize.dialog-subject;
+    icon: Icons.album;
+    cancelled => { Organize.dialog = 0; }
+    // Synchron beim Öffnen aufgerufen (MainWindow.focus-dialog), nicht per `changed open`:
+    // das liefe erst später und würde schon getippte Zeichen markieren/überschreiben.
+    public function focus-field() {
+        field.text = "";
+        field.focus-input();
+    }
+
+    if Organize.albums.length == 0: Text {
+        text: "Noch keine Alben – lege unten eines an.";
+        color: Theme.muted;
+        font-size: 12px;
+    }
+    if Organize.albums.length > 0: ScrollView {
+        // je Zeile 44 px und 2 px Abstand
+        height: min(260px, Organize.albums.length * 46px - 2px);
+        VerticalLayout {
+            spacing: 2px;
+            padding-right: Organize.albums.length > 5 ? 14px : 0px;
+            for album in Organize.albums: ListRow {
+                icon: Icons.album;
+                label: album.name;
+                extra: album.count;
+                clicked => {
+                    Organize.add-to-album(album.id);
+                    Organize.dialog = 0;
+                }
+            }
+        }
+    }
+    SmallLabel { text: "Neues Album"; }
+    HorizontalLayout {
+        spacing: 8px;
+        field := Field {
+            horizontal-stretch: 1;
+            placeholder: Organize.name-mode == 3 ? "Name der Person" : "Name des Albums";
+            accepted(text) => {
+                if (text != "") {
+                    Organize.create-album(text, true);
+                    Organize.dialog = 0;
+                }
+            }
+            escape => { Organize.dialog = 0; }
+        }
+        Button {
+            label: "Anlegen";
+            primary: true;
+            enabled: field.text != "";
+            clicked => {
+                Organize.create-album(field.text, true);
+                Organize.dialog = 0;
+            }
+        }
+    }
+}
+
+// Album anlegen/umbenennen.
+export component NameDialog inherits DialogFrame {
+    open: Organize.dialog == 3;
+    // name-mode 3: Person/Gruppe benennen (name-album = Person-ID bzw. Gruppe < 0)
+    title: Organize.name-mode == 3 ? "Person benennen" : (Organize.name-mode == 1 ? "Album umbenennen" : "Neues Album");
+    subtitle: Organize.name-mode == 3 ? "Gleicher Name führt Personen zusammen." : "";
+    icon: Organize.name-mode == 3 ? Icons.users : (Organize.name-mode == 1 ? Icons.pencil : Icons.album);
+    card-width: 400px;
+    cancelled => { Organize.dialog = 0; }
+    public function focus-field() {
+        field.focus-input();
+    }
+    function confirm() {
+        if (Organize.name-text == "") {
+            return;
+        }
+        if (Organize.name-mode == 3) {
+            Discover.name-person(Organize.name-album, Organize.name-text);
+        } else if (Organize.name-mode == 1) {
+            Organize.rename-album(Organize.name-album, Organize.name-text);
+        } else {
+            Organize.create-album(Organize.name-text, false);
+        }
+        Organize.dialog = 0;
+    }
+
+    field := Field {
+        text <=> Organize.name-text;
+        placeholder: Organize.name-mode == 3 ? "Name der Person" : "Name des Albums";
+        accepted => { root.confirm(); }
+        escape => { Organize.dialog = 0; }
+    }
+    HorizontalLayout {
+        spacing: 10px;
+        alignment: end;
+        Button {
+            text-only: true;
+            label: "Abbrechen";
+            clicked => { Organize.dialog = 0; }
+        }
+        Button {
+            label: Organize.name-mode == 3 ? "Speichern" : (Organize.name-mode == 1 ? "Umbenennen" : "Anlegen");
+            primary: true;
+            enabled: Organize.name-text != "";
+            clicked => { root.confirm(); }
+        }
+    }
+}

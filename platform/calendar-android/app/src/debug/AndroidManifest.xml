@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Debug builds only: a preview of the month view with made-up events (never in the store build). -->
+<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+    <application>
+        <activity android:name=".DemoActivity" android:exported="true" />
+    </application>
+</manifest>

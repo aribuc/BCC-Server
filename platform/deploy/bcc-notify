@@ -1,0 +1,11 @@
+#!/bin/bash
+# Usage: bcc-notify <priority 1-5> <title> <message>
+# Message to the phones (BCC app > Server-Nachrichten). bcc-api keeps it 7 days and passes it on at once.
+set -uo pipefail
+PRIO="${1:-3}"; TITLE="${2:-BCC}"; MSG="${3:-}"
+KEY="$(cat /etc/bcc/alerts-key 2>/dev/null)"
+python3 -c 'import json, sys; print(json.dumps({"priority": int(sys.argv[1]) if sys.argv[1].isdigit() else 3, "title": sys.argv[2], "message": sys.argv[3]}))' \
+    "$PRIO" "$TITLE" "$MSG" \
+  | curl -fsS --max-time 10 -H "X-BCC-Alert-Key: ${KEY}" -H "Content-Type: application/json" --data-binary @- \
+      http://127.0.0.1:8100/api/alerts/publish >/dev/null \
+  || logger -t bcc-notify "failed to send: ${TITLE}: ${MSG}"

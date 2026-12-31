@@ -1,0 +1,15 @@
+# Compiled ahead of time (baseline profile): otherwise the app stutters after every update until Android compiles it at night.
+HSPLnet/bcc/app/**->**(**)**
+HSPLandroidx/compose/**->**(**)**
+HSPLandroidx/collection/**->**(**)**
+HSPLandroidx/lifecycle/**->**(**)**
+HSPLandroidx/activity/**->**(**)**
+HSPLandroidx/savedstate/**->**(**)**
+HSPLcoil3/**->**(**)**
+HSPLokio/**->**(**)**
+HSPLokhttp3/**->**(**)**
+HSPLkotlin/**->**(**)**
+HSPLkotlinx/coroutines/**->**(**)**
+Lnet/bcc/app/**;
+Landroidx/compose/**;
+Lcoil3/**;

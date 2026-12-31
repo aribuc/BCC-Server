@@ -1,0 +1,151 @@
+# Baut den Installations-Stick des BCC-Servers und probiert ihn in echten virtuellen Computern aus.
+# Von Hand:      gh workflow run server-stick.yml -R aribuc/BCC-Server -f laeufe="zwei eine"
+# Beim Bauen:    wenn sich .github/stick-laeufe.txt im Zweig "installer" ändert (steht darin, welche Läufe)
+# Steht dort auch "bild=<Nummer eines Laufs>", wird nicht gebaut, sondern dessen Image genommen (spart acht Minuten).
+# Läufe: zwei (UEFI + Wiederherstellen), eine (eine Platte, altes BIOS, Stromausfälle), glatt (eine Platte, nichts geht schief), drei (drei Platten mit fremden Daten), debian (eigenes Debian 13)
+# Das fertige Image liegt danach im Cache "stick-image-…" und, mit "behalten", als Artefakt da. Veröffentlicht wird hier nichts.
+name: Server-Stick
+on:
+  workflow_dispatch:
+    inputs:
+      laeufe:
+        description: Welche Läufe (zwei eine glatt drei debian), leer = nur bauen
+        default: zwei eine glatt drei debian
+      behalten:
+        description: Image als Artefakt behalten (3 Tage)
+        type: boolean
+        default: false
+  push:
+    branches: [installer]
+    paths: [.github/stick-laeufe.txt]
+permissions:
+  contents: read
+concurrency:
+  group: server-stick-${{ github.sha }}
+  cancel-in-progress: true
+jobs:
+  was:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    outputs:
+      laeufe: ${{ steps.was.outputs.laeufe }}
+      bild: ${{ steps.was.outputs.bild }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          sparse-checkout: .github
+      - id: was
+        name: Welche Läufe, und mit welchem Image
+        env:
+          EINGABE: ${{ inputs.laeufe }}
+          VON: ${{ github.event_name }}
+        run: |
+          [ "$VON" = workflow_dispatch ] && l=$EINGABE || l=$(sed 's/#.*//' .github/stick-laeufe.txt | xargs)
+          python3 - "$l" <<'P' | tee -a "$GITHUB_OUTPUT"
+          import json, re, sys
+          print("laeufe=" + json.dumps([x for x in sys.argv[1].split() if x in ("zwei", "eine", "glatt", "drei", "debian", "schirm", "start")]))
+          print("bild=" + "".join(re.findall(r"\bbild=(\d+)", sys.argv[1])))
+          P
+  image:
+    needs: was
+    if: needs.was.outputs.bild == ''
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - run: ls -d /opt/hostedtoolcache/node/22.*/x64/bin | tail -1 >> "$GITHUB_PATH"
+      - name: Prüfungen des Assistenten
+        working-directory: platform
+        run: |
+          sudo apt-get install -y -q shellcheck > /dev/null
+          shellcheck -S warning -e SC1091,SC1111,SC2034,SC2046,SC2120,SC2154 deploy/setup.sh deploy/setup/*.sh deploy/setup/steps/*.sh deploy/stick/*.sh deploy/stick/build/*.sh deploy/stick/tests/net.sh
+          python3 -m venv /tmp/v && /tmp/v/bin/pip -q install pytest && /tmp/v/bin/python -m pytest -q deploy/setup/tests
+      - name: Websites
+        working-directory: platform/web
+        run: npm install --no-audit --no-fund --loglevel=error && npm run build > /tmp/web.log 2>&1 || { tail -40 /tmp/web.log; exit 1; }
+      - id: system
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: system
+          key: stick-system-${{ hashFiles('platform/deploy/stick/build/system.sh', 'platform/deploy/stick/build/*.chroot', 'platform/deploy/stick/packages-*.list') }}
+      - name: Debian mit allen Paketen
+        if: steps.system.outputs.cache-hit != 'true'
+        run: |
+          sudo docker run --rm --privileged -v "$PWD:/w" -w /w debian:trixie platform/deploy/stick/build/system.sh system > /tmp/system.log 2>&1 || { tail -80 /tmp/system.log; exit 1; }
+          tail -8 /tmp/system.log; sudo chown -R "$USER" system
+      - if: steps.system.outputs.cache-hit != 'true'
+        uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: system
+          key: ${{ steps.system.outputs.cache-primary-key }}
+      - name: Image
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          mkdir payload && cp -r platform/{server,helper,deploy} payload/ && cp -r platform/web/dist payload/dist
+          find payload/dist -maxdepth 1 -type f -delete
+          rm -rf payload/deploy/setup/tests payload/deploy/stick/tests
+          python3 platform/deploy/stick/build/apps.py payload/apps
+          sudo docker run --rm --privileged -v "$PWD:/w" -w /w debian:trixie platform/deploy/stick/build/iso.sh system payload image/bcc-server.iso "$(date +%F)" > /tmp/iso.log 2>&1 || { tail -60 /tmp/iso.log; exit 1; }
+          tail -15 /tmp/iso.log; sudo chown -R "$USER" image system
+          tar -C platform --exclude=web/node_modules --exclude=web/dist -cf - . | zstd -q -T0 > image/platform.tar.zst
+          ls -l image; (cd image && sha256sum bcc-server.iso | tee bcc-server.iso.sha256)
+          { echo "### Image"; ls -lh image/bcc-server.iso | awk '{print $5}'; cat image/bcc-server.iso.sha256; } >> "$GITHUB_STEP_SUMMARY"
+      - uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: image
+          key: stick-image-${{ github.run_id }}
+      - if: inputs.behalten
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: stick-image
+          path: |
+            image/bcc-server.iso
+            image/bcc-server.iso.sha256
+          retention-days: 3
+          compression-level: 0
+  lauf:
+    needs: [was, image]
+    if: ${{ !cancelled() && needs.image.result != 'failure' && needs.was.outputs.laeufe != '[]' }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 120
+    strategy:
+      fail-fast: false
+      matrix:
+        lauf: ${{ fromJSON(needs.was.outputs.laeufe) }}
+    steps:
+      - name: Platz und Programme
+        run: |
+          sudo rm -rf /usr/local/lib/android /usr/share/dotnet /opt/ghc /usr/local/.ghcup /opt/hostedtoolcache/CodeQL /usr/share/swift &
+          sudo apt-get update -q > /dev/null
+          sudo apt-get install -y -q --no-install-recommends qemu-system-x86 qemu-utils ovmf zbar-tools dnsmasq-base lvm2 > /dev/null
+          sudo chmod 666 /dev/kvm; wait; df -h / /mnt; free -m | head -2; nproc
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          sparse-checkout: platform/deploy
+      - run: ls -d /opt/hostedtoolcache/node/22.*/x64/bin | tail -1 >> "$GITHUB_PATH"
+      - uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: image
+          key: stick-image-${{ needs.was.outputs.bild || github.run_id }}
+          fail-on-cache-miss: true
+      - name: Eigenes Debian 13
+        if: matrix.lauf == 'debian'
+        run: |
+          b=https://cloud.debian.org/images/cloud/trixie/latest; f=debian-13-nocloud-amd64.qcow2
+          curl -sSfLO "$b/$f"; curl -sSfL "$b/SHA512SUMS" | grep " $f\$" | sha512sum -c
+          mkdir -p teilen; zstd -dq image/platform.tar.zst -o teilen/platform.tar
+          echo "DEBIAN_IMAGE=$PWD/$f" >> "$GITHUB_ENV"
+      - name: Lauf ${{ matrix.lauf }}
+        run: |
+          T=$PWD/platform/deploy/stick/tests; sudo bash "$T/net.sh" up
+          [ ! -d teilen ] || (cd teilen; python3 -m http.server 8000 --bind 192.168.20.1 > /dev/null 2>&1 &)
+          mkdir -p arbeit; python3 "$T/runs.py" ${{ matrix.lauf }} image/bcc-server.iso arbeit
+      - if: always()
+        run: df -h / | tail -1; rm -f arbeit/ausgabe/*-vars.fd; sudo cp /tmp/bcc-test-dnsmasq.log arbeit/ausgabe/ || true; sudo chown -R "$USER" arbeit/ausgabe
+      - if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: lauf-${{ matrix.lauf }}
+          path: arbeit/ausgabe
+          retention-days: 7

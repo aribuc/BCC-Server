@@ -1,0 +1,254 @@
+#!/bin/bash
+# bcc-encrypt-nas – ONE-TIME: encrypt the NAS SSD (/srv/nas) with LUKS2 (AES-256), data stays.
+#   check   JSON for the Verwaltung: can it start? (read-only, changes nothing)
+#   run     the changeover (only via bcc-encrypt-nas.service, started from the Verwaltung):
+#           copy everything to the backup SSD -> check the copy -> wipe + encrypt the NAS SSD -> copy back -> check
+# The key file (/etc/bcc/nas.key, root only) unlocks the SSD at every start (no one has to type anything).
+# A second key, the recovery key (/etc/bcc/nas-recovery), is shown in the Verwaltung - typed by hand it opens
+# the SSD on any Linux. A stolen SSD alone can't be read.
+# Safe to run again after a crash or power cut: it continues where it stopped (marker /var/lib/bcc/encrypt-nas.step);
+# until the end, the data is on the backup SSD (copy + the nightly encrypted borg backup).
+set -uo pipefail
+export LC_ALL=C
+MNT=/srv/nas
+MAP=nas
+COPY=/srv/backup/nas-umzug
+KEY=/etc/bcc/nas.key
+RECOVERY=/etc/bcc/nas-recovery
+STATE=/var/lib/bcc/encrypt-nas.json
+STEP=/var/lib/bcc/encrypt-nas.step
+DEVFILE=/var/lib/bcc/encrypt-nas.dev
+BACKUP_STATE=/var/lib/bcc/backup.json
+START=$(date +%s)
+
+# ------------------------------------------------------------------ helpers
+state() {   # $1 = running|done|error  $2 = step text  $3 = percent
+  python3 - "$STATE" "$1" "$2" "$3" "$START" <<'PY'
+import json, os, sys, time
+path, status, text, pct, start = sys.argv[1:6]
+st = {"status": status, "step": text, "percent": int(pct), "started": int(start), "updated": int(time.time())}
+tmp = path + ".tmp"
+with open(tmp, "w") as f:
+    json.dump(st, f, ensure_ascii=False)
+os.chmod(tmp, 0o644)
+os.replace(tmp, path)
+PY
+  echo "$(date +%T) [$3%] $2"
+}
+
+fail() {
+  state error "$1" "${PCT:-0}"
+  /usr/local/sbin/bcc-notify 5 "NAS-Verschlüsselung angehalten" "$1" >/dev/null 2>&1 || true
+  # nothing destroyed yet -> bring everything back up as before
+  if [ "$(cat "$STEP" 2>/dev/null)" = "" ]; then
+    mountpoint -q "$MNT" || mount "$MNT" 2>/dev/null
+    mount -a 2>/dev/null     # family folder bind mounts in the users' folders (fstab)
+    systemctl start smbd bcc-api 2>/dev/null
+    systemctl start bcc-backup.timer 2>/dev/null
+  else
+    systemctl start bcc-api 2>/dev/null   # Verwaltung must stay reachable; NAS shows "nicht verbunden"
+  fi
+  exit 1
+}
+
+mark() { echo "$1" > "$STEP"; sync; }
+
+# mounts inside /srv/nas, deepest first: the family folder is bind-mounted into every user's folder
+# (bcc-priv, fstab). They are not copied (the family folder itself is) and must go before /srv/nas can be unmounted.
+submounts() { findmnt -rn -o TARGET -R "$MNT" 2>/dev/null | tail -n +2 | sort -r; }
+
+encrypted() { [ "$(findmnt -n -o SOURCE "$MNT" 2>/dev/null)" = "/dev/mapper/$MAP" ]; }
+
+# the block device under /srv/nas: LV -> its VG -> the only PV; refuses anything unexpected
+find_device() {
+  local src vg pvs n lvn rootdisk disk
+  src=$(findmnt -n -o SOURCE "$MNT") || { echo "NAS-Platte ist nicht eingehängt"; return 1; }
+  vg=$(lvs --noheadings -o vg_name "$src" 2>/dev/null | xargs) || true
+  [ -n "$vg" ] || { echo "NAS liegt nicht auf LVM ($src) – unerwartet"; return 1; }
+  pvs=$(pvs --noheadings -o pv_name -S "vg_name=$vg" | xargs)
+  n=$(echo "$pvs" | wc -w)
+  [ "$n" = 1 ] || { echo "Volume-Gruppe $vg hat $n Platten – unerwartet"; return 1; }
+  lvn=$(lvs --noheadings -o lv_name -S "vg_name=$vg" | wc -l)
+  [ "$lvn" = 1 ] || { echo "Auf der NAS-Platte liegen $lvn Bereiche – unerwartet"; return 1; }
+  disk=$(lsblk -no PKNAME "$pvs" | head -n1); [ -n "$disk" ] && disk=/dev/$disk || disk=$pvs
+  rootdisk=$(lsblk -no PKNAME "$(findmnt -n -o SOURCE / | sed 's|/dev/mapper/.*||')" 2>/dev/null | head -n1)
+  for m in / /var /srv /srv/backup /boot; do
+    s=$(findmnt -n -o SOURCE "$m" 2>/dev/null) || continue
+    lsblk -no PKNAME,NAME -s "$s" 2>/dev/null | grep -qw "$(basename "$disk")" && { echo "Die NAS-Platte trägt auch $m – Abbruch"; return 1; }
+  done
+  echo "$pvs $vg $disk"
+}
+
+# ------------------------------------------------------------------ check (read-only)
+cmd_check() {
+  python3 - "$MNT" "$MAP" "$BACKUP_STATE" "$STATE" "$STEP" "$(find_device 2>&1)" <<'PY'
+import json, os, shutil, subprocess, sys, time
+mnt, mapname, backup_state, state_path, step_path, dev = sys.argv[1:7]
+problems, info = [], {}
+
+def sh(*a):
+    return subprocess.run(a, capture_output=True, text=True).stdout.strip()
+
+src = sh("findmnt", "-n", "-o", "SOURCE", mnt)
+info["encrypted"] = src == f"/dev/mapper/{mapname}"
+try:
+    info["state"] = json.load(open(state_path))
+except Exception:
+    info["state"] = None
+info["resume"] = os.path.exists(step_path) and bool(open(step_path).read().strip())
+info["running"] = subprocess.run(["systemctl", "is-active", "-q", "bcc-encrypt-nas"]).returncode == 0
+if info["encrypted"]:
+    info["cipher"] = sh("bash", "-c", f"cryptsetup status {mapname} | sed -n 's/^ *cipher: *//p'")
+    print(json.dumps({"ok": False, "problems": [], **info}))
+    sys.exit(0)
+
+parts = dev.split()
+if len(parts) == 3 and parts[0].startswith("/dev/"):
+    pv, vg, disk = parts
+    info.update(device=pv, vg=vg, disk=disk, model=sh("lsblk", "-dn", "-o", "MODEL", disk),
+                size=int(sh("lsblk", "-bdn", "-o", "SIZE", pv) or 0))
+elif not info["resume"]:
+    problems.append(dev or "NAS-Platte nicht gefunden")
+
+if os.path.ismount(mnt):
+    used = shutil.disk_usage(mnt).used
+    info["used"] = used
+    if os.path.ismount("/srv/backup"):
+        free = shutil.disk_usage("/srv/backup").free
+        info["backup_free"] = free
+        if free < used * 1.1 + 2 * 1024**3:
+            problems.append("Auf der Backup-SSD ist nicht genug Platz für die Zwischenkopie")
+    else:
+        problems.append("Backup-SSD ist nicht eingehängt")
+try:
+    last_ok = json.load(open(backup_state)).get("last_ok") or 0
+except Exception:
+    last_ok = 0
+info["backup_last_ok"] = last_ok
+if time.time() - last_ok > 30 * 3600:
+    problems.append("Das letzte erfolgreiche Backup ist älter als 30 Stunden – erst ein Backup machen")
+for unit, why in (("bcc-backup", "Ein Backup läuft gerade"), ("bcc-container-update", "Updates laufen gerade")):
+    if subprocess.run(["systemctl", "is-active", "-q", unit]).returncode == 0:
+        problems.append(why)
+if not shutil.which("cryptsetup"):
+    problems.append("cryptsetup fehlt (kommt mit dem nächsten Server-Release)")
+if not any(os.path.exists(p) for p in ("/usr/lib/systemd/systemd-cryptsetup", "/lib/systemd/systemd-cryptsetup")):
+    problems.append("systemd-cryptsetup fehlt (kommt mit dem nächsten Server-Release)")
+info["aes_ni"] = " aes " in open("/proc/cpuinfo").read().replace("\n", " ")
+print(json.dumps({"ok": not problems and not info["running"], "problems": problems, **info}))
+PY
+}
+
+# ------------------------------------------------------------------ run
+cmd_run() {
+  [ "$(id -u)" = 0 ] || { echo "must run as root"; exit 1; }
+  PCT=0
+  local step dev vg disk
+  step=$(cat "$STEP" 2>/dev/null || true)
+  systemctl stop bcc-backup.timer 2>/dev/null
+
+  if [ -z "$step" ]; then
+    encrypted && { state done "Die NAS-Platte ist schon verschlüsselt." 100; exit 0; }
+    local chk; chk=$(cmd_check)
+    python3 -c 'import json,sys; d=json.loads(sys.argv[1]); sys.exit(0 if not d["problems"] else 1)' "$chk" \
+      || fail "Vorprüfung: $(python3 -c 'import json,sys; print("; ".join(json.loads(sys.argv[1])["problems"]))' "$chk")"
+    read -r dev vg disk <<<"$(find_device)" || fail "NAS-Platte nicht gefunden"
+    echo "$dev" > "$DEVFILE"
+    grep -E "[[:space:]]$MNT[[:space:]]" /etc/fstab > /var/lib/bcc/encrypt-nas.fstab || fail "Eintrag für $MNT in /etc/fstab fehlt"
+
+    local ex=() m
+    while read -r m; do [ -n "$m" ] && ex+=("--exclude=${m#"$MNT"}/**"); done < <(submounts)
+    PCT=2; state running "Kopiere alle Daten auf die Backup-SSD (der NAS läuft dabei noch) …" $PCT
+    mkdir -p "$COPY" && chmod 700 "$COPY"
+    rsync -aHAX --numeric-ids --delete --delete-excluded "${ex[@]}" "$MNT/" "$COPY/" || fail "Kopieren auf die Backup-SSD fehlgeschlagen"
+
+    PCT=40; state running "Halte NAS, Netzlaufwerk und Website für ein paar Minuten an …" $PCT
+    systemctl stop smbd bcc-api
+    sleep 2
+    PCT=42; state running "Letzter Abgleich der Kopie …" $PCT
+    rsync -aHAX --numeric-ids --delete --delete-excluded "${ex[@]}" "$MNT/" "$COPY/" || fail "Letzter Abgleich fehlgeschlagen"
+    PCT=45; state running "Prüfe die Kopie Datei für Datei (Prüfsummen) …" $PCT
+    local diff; diff=$(rsync -aHAXnc --numeric-ids --delete --delete-excluded "${ex[@]}" --itemize-changes "$MNT/" "$COPY/" | grep -v '^\.d' | wc -l)
+    [ "$diff" = 0 ] || fail "Die Kopie weicht in $diff Einträgen ab – nichts wurde verändert"
+    submounts | while read -r m; do umount "$m" 2>/dev/null || umount -l "$m"; done
+    umount "$MNT" || { findmnt -R "$MNT"; command -v fuser >/dev/null && fuser -vm "$MNT"; fail "NAS-Platte ist noch in Benutzung – nichts wurde verändert"; } 2>&1
+    systemctl start bcc-api    # Verwaltung shows the progress; NAS answers "nicht verbunden" until the end
+    cp -a /etc/fstab /etc/fstab.bak-encrypt-nas
+    sed -i -E "\|[[:space:]]$MNT[[:space:]]|d" /etc/fstab
+    systemctl daemon-reload
+    mark copied; step=copied
+  fi
+
+  dev=$(cat "$DEVFILE" 2>/dev/null) || fail "Gerät unbekannt"
+  [ -b "$dev" ] || fail "NAS-SSD ($dev) ist nicht angeschlossen – Daten liegen sicher in $COPY"
+
+  if [ "$step" = copied ]; then
+    PCT=50; state running "Verschlüssele die NAS-SSD …" $PCT
+    vg=$(pvs --noheadings -o vg_name "$dev" 2>/dev/null | xargs)
+    if [ -n "$vg" ]; then
+      vgchange -an "$vg" >/dev/null && vgremove -f -y "$vg" >/dev/null && pvremove -y "$dev" >/dev/null || fail "Alte Aufteilung ließ sich nicht entfernen – Daten liegen sicher in $COPY"
+    fi
+    wipefs -q -a "$dev"
+    install -d -m 755 /etc/bcc
+    ( umask 077
+      head -c 64 /dev/urandom > "$KEY"
+      python3 -c "import secrets,base64; k=base64.b32encode(secrets.token_bytes(25)).decode(); print('-'.join(k[i:i+5] for i in range(0,40,5)))" > "$RECOVERY" )
+    chmod 400 "$KEY"; chmod 600 "$RECOVERY"
+    cryptsetup luksFormat --type luks2 --batch-mode --cipher aes-xts-plain64 --key-size 512 --pbkdf argon2id \
+      --label bcc-nas --key-file "$KEY" "$dev" || fail "Verschlüsseln fehlgeschlagen – Daten liegen sicher in $COPY"
+    printf '%s' "$(cat "$RECOVERY")" | cryptsetup luksAddKey --batch-mode --key-file "$KEY" "$dev" - \
+      || fail "Notfallschlüssel ließ sich nicht hinzufügen – Daten liegen sicher in $COPY"
+    cryptsetup open --key-file "$KEY" --allow-discards "$dev" "$MAP" || fail "Entsperren fehlgeschlagen"
+    mkfs.ext4 -q -L nas -m 0 "/dev/mapper/$MAP" || fail "Dateisystem anlegen fehlgeschlagen"
+    local luks
+    luks=$(cryptsetup luksUUID "$dev")
+    sed -i -E "/^$MAP[[:space:]]/d" /etc/crypttab 2>/dev/null
+    echo "$MAP UUID=$luks $KEY luks,discard,nofail" >> /etc/crypttab
+    chmod 600 /etc/crypttab
+    systemctl daemon-reload
+    mark formatted; step=formatted
+  fi
+
+  if [ "$step" = formatted ]; then
+    # copy back on a side mount: /srv/nas stays unmounted (API answers "nicht verbunden", the photo index waits)
+    local tmp=/run/bcc-nas-neu
+    [ -e "/dev/mapper/$MAP" ] || cryptsetup open --key-file "$KEY" --allow-discards "$dev" "$MAP" || fail "Entsperren fehlgeschlagen – Daten liegen sicher in $COPY"
+    mkdir -p "$tmp"
+    mountpoint -q "$tmp" || mount "/dev/mapper/$MAP" "$tmp" || fail "Einhängen fehlgeschlagen – Daten liegen sicher in $COPY"
+    PCT=60; state running "Kopiere die Daten zurück auf die verschlüsselte NAS-SSD …" $PCT
+    rsync -aHAX --numeric-ids --delete "$COPY/" "$tmp/" || fail "Zurückkopieren fehlgeschlagen – Daten liegen sicher in $COPY"
+    PCT=90; state running "Prüfe die zurückkopierten Daten (Prüfsummen) …" $PCT
+    local diff; diff=$(rsync -aHAXnc --numeric-ids --delete --itemize-changes "$COPY/" "$tmp/" | grep -v '^\.d' | wc -l)
+    [ "$diff" = 0 ] || fail "Zurückkopierte Daten weichen in $diff Einträgen ab – Kopie bleibt in $COPY"
+    umount "$tmp" && rmdir "$tmp"
+    [ "$(systemctl show -p LoadState --value "systemd-cryptsetup@$MAP.service")" = loaded ] \
+      || fail "Automatisches Entsperren beim Start ist nicht eingerichtet (crypttab) – Kopie bleibt in $COPY"
+    local opts
+    opts=$(awk '{print $4}' /var/lib/bcc/encrypt-nas.fstab)
+    [ -n "$opts" ] || opts=defaults,noatime
+    case ",$opts," in *,nofail,*) ;; *) opts="$opts,nofail" ;; esac
+    sed -i -E "\|[[:space:]]$MNT[[:space:]]|d" /etc/fstab
+    echo "/dev/mapper/$MAP $MNT ext4 $opts 0 2" >> /etc/fstab
+    systemctl daemon-reload
+    mount "$MNT" || fail "Einhängen von $MNT fehlgeschlagen – Kopie bleibt in $COPY"
+    mark done; step=done
+  fi
+
+  PCT=97; state running "Starte NAS und Netzlaufwerk wieder …" $PCT
+  mountpoint -q "$MNT" || mount "$MNT" || fail "Einhängen von $MNT fehlgeschlagen – Kopie bleibt in $COPY"
+  # the family folder is bind-mounted into every user's folder: mount those again (fstab)
+  mount -a 2>/dev/null
+  systemctl restart bcc-api
+  systemctl start smbd
+  systemctl start bcc-backup.timer
+  rm -rf --one-file-system "$COPY"
+  rm -f "$STEP" "$DEVFILE" /var/lib/bcc/encrypt-nas.fstab
+  state done "Fertig: Die NAS-Platte ist verschlüsselt (LUKS2, AES-256). Notfallschlüssel jetzt anzeigen und aufbewahren." 100
+  /usr/local/sbin/bcc-notify 3 "NAS-Platte verschlüsselt" "Alles ist zurück. Bitte in der Verwaltung den Notfallschlüssel anzeigen und aufbewahren." >/dev/null 2>&1 || true
+}
+
+case "${1:-}" in
+  check) cmd_check ;;
+  run) cmd_run ;;
+  *) echo "usage: bcc-encrypt-nas check|run" >&2; exit 2 ;;
+esac

@@ -1,0 +1,124 @@
+<!doctype html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="theme-color" content="#6231dd">
+<title>Gerät verbinden</title>
+<style>
+  :root { --bg:#f8f7fd; --card:#fff; --text:#22202b; --muted:#484653; --line:#e0dee9; --accent:#6231dd; --on:#fff; }
+  @media (prefers-color-scheme: dark) { :root { --bg:#16131e; --card:#211e2b; --text:#eae9ee; --muted:#c4c3cb; --line:#353240; --accent:#cdbbff; --on:#2b0d77; } }
+  * { box-sizing: border-box; }
+  body { margin:0; font-family: system-ui, -apple-system, "Segoe UI", sans-serif; background: var(--bg); color: var(--text); }
+  main { max-width: 460px; margin: 0 auto; padding: 40px 16px; }
+  .mark { width:64px; height:64px; border-radius:20px; display:grid; place-items:center; margin:0 auto 14px; color:var(--on); font-weight:800;
+          background: var(--accent); }
+  h1 { text-align:center; margin:0 0 6px; font-size:1.6rem; letter-spacing:-.02em; }
+  p.sub { text-align:center; color:var(--muted); margin:0 0 26px; }
+  .card { background:var(--card); border:1px solid var(--line); border-radius:26px; padding:20px; margin-bottom:14px; }
+  .card h2 { margin:0 0 6px; font-size:1.1rem; }
+  .card p { margin:0 0 14px; color:var(--muted); font-size:.92rem; line-height:1.45; }
+  .btn { display:block; text-align:center; text-decoration:none; color:var(--on); font-weight:600; padding:13px; border-radius:24px;
+          background: var(--accent); }
+  .btn.secondary { background: transparent; color: var(--accent); border:1px solid var(--line); }
+  button.btn { width:100%; border:0; font:inherit; cursor:pointer; }
+  a.btn, button.btn { margin-top:10px; }
+  .card .count { margin:0 0 6px; font-size:.85rem; }
+  .card .step { color:var(--text); font-size:1.05rem; }
+  .card .hint { font-size:.85rem; margin:14px 0 0; }
+  .dots { display:flex; gap:6px; margin:0 0 16px; }
+  .dots i { flex:1; height:5px; border-radius:3px; background:var(--line); }
+  .dots i.on { background:var(--accent); }
+  .ok { text-align:center; }
+  .ok svg { width:72px; height:72px; margin:4px 0 8px; }
+  label { display:block; text-align:center; color:var(--muted); font-size:.9rem; margin:22px 0 0; }
+  select { font:inherit; color:var(--text); background:var(--card); border:1px solid var(--line); border-radius:12px; padding:8px 10px; margin-left:6px; }
+  [hidden] { display:none !important; }
+</style>
+</head>
+<body>
+<main>
+  <div class="mark">BCC</div>
+  <h1>Gerät verbinden</h1>
+  <p class="sub">Nur einmal pro Gerät, dauert ein paar Minuten.</p>
+
+  <div class="card" id="app" hidden>
+    <h2>BCC-App laden</h2>
+    <p>Mit der App brauchst du sonst nichts auf diesem Handy. Öffne die geladene Datei. Fragt dein Handy, erlaube „Aus dieser Quelle installieren“.</p>
+    <a class="btn" href="/bcc.apk" download="BCC.apk">App herunterladen</a>
+  </div>
+
+  <div class="card" id="cert" aria-live="polite">
+    <h2 id="title">Diesem Gerät den Server vorstellen</h2>
+    <p>Danach öffnet der Browser deinen Server ohne Warnung.</p>
+    <div class="dots" id="dots" aria-hidden="true"></div>
+    <p class="count" id="count"></p>
+    <p class="step" id="step"></p>
+    <a class="btn" id="load" href="/bcc-root-ca.crt">Zertifikat laden</a>
+    <button class="btn" id="next" type="button">Weiter</button>
+    <button class="btn secondary" id="back" type="button">Zurück</button>
+    <p class="hint" id="wait">Hier erscheint von selbst ein grüner Haken, sobald es geklappt hat. Wenn nicht: Schließ den Browser ganz und öffne diese Seite noch einmal.</p>
+  </div>
+
+  <div class="card ok" id="done" role="status" hidden>
+    <svg viewBox="0 0 72 72" aria-hidden="true"><circle cx="36" cy="36" r="34" fill="#1f9d55"/><path d="M22 37l10 10 19-21" fill="none" stroke="#fff" stroke-width="6" stroke-linecap="round" stroke-linejoin="round"/></svg>
+    <h2>Geschafft</h2>
+    <p>Dieses Gerät kennt jetzt deinen Server.</p>
+    <a class="btn" id="home">Zur Startseite</a>
+  </div>
+
+  <label>Dein Gerät:
+    <select id="kind">
+      <option value="android">Android</option><option value="apple">iPhone oder iPad</option><option value="windows">Windows</option><option value="mac">Mac</option><option value="linux">Linux</option>
+    </select>
+  </label>
+</main>
+<script>
+// the only place that explains the certificate; the setup, the Verwaltung and the invitations all lead here
+var STEPS = {
+  android: ["Lade das Zertifikat. Öffnen musst du es nicht.", "Öffne die Einstellungen deines Handys und suche dort nach „Zertifikat“. Tippe auf „CA-Zertifikat installieren“ (oder „CA-Zertifikat“).",
+    "Dein Handy warnt dich, dass andere mitlesen könnten. Das gilt für fremde Zertifikate, dieses hier ist von deinem eigenen Server. Tippe auf „Trotzdem installieren“.", "Wähle die Datei „bcc-root-ca.crt“ aus. Danach komm hierher zurück."],
+  apple: ["Lade das Zertifikat mit Safari und tippe auf „Zulassen“.", "Öffne die Einstellungen. Ganz oben steht „Profil geladen“. Tippe darauf und dann auf „Installieren“.",
+    "Geh in den Einstellungen auf „Allgemein“, dann „Info“ und ganz unten auf „Zertifikatsvertrauenseinstellungen“. Schalte „Caddy Local Authority“ ein. Danach komm hierher zurück."],
+  windows: ["Lade das Zertifikat und öffne die Datei.", "Klicke auf „Zertifikat installieren“, wähle „Lokaler Computer“ und dann „Weiter“.",
+    "Wähle „Alle Zertifikate in folgendem Speicher speichern“, klicke auf „Durchsuchen“ und nimm „Vertrauenswürdige Stammzertifizierungsstellen“.", "Klicke auf „Weiter“ und „Fertig stellen“. Danach komm hierher zurück."],
+  mac: ["Lade das Zertifikat und öffne die Datei. Die Schlüsselbundverwaltung geht auf.", "Suche in der Liste „Caddy Local Authority“ und doppelklicke darauf.",
+    "Klappe „Vertrauen“ auf, wähle oben „Immer vertrauen“ und schließ das Fenster. Danach komm hierher zurück."],
+  linux: ["Lade das Zertifikat.", "Öffne die Einstellungen deines Browsers und suche dort nach „Zertifikate“.", "Importiere die Datei bei „Zertifizierungsstellen“ und erlaube, dass sie Websites bestätigen darf. Danach komm hierher zurück."]
+};
+function $(id) { return document.getElementById(id); }
+var u = navigator.userAgent, at = 0, over = false;
+$("kind").value = /Android/i.test(u) ? "android" : /iPhone|iPad|iPod/i.test(u) || (/Macintosh/.test(u) && navigator.maxTouchPoints > 1) ? "apple" :
+  /Windows/i.test(u) ? "windows" : /Macintosh/.test(u) ? "mac" : "linux";
+$("home").href = "https://" + location.hostname + "/";
+function draw() {
+  var kind = $("kind").value, list = STEPS[kind];
+  $("app").hidden = kind !== "android";
+  $("title").textContent = kind === "android" ? "Auch im Browser nutzen (nicht nötig für die App)" : "Diesem Gerät den Server vorstellen";
+  $("dots").innerHTML = list.map(function (_, i) { return i <= at ? "<i class=on></i>" : "<i></i>"; }).join("");
+  $("count").textContent = "Schritt " + (at + 1) + " von " + list.length;
+  $("step").textContent = list[at];
+  $("load").hidden = at > 0;
+  $("load").className = kind === "android" ? "btn secondary" : "btn";
+  if (kind === "apple") $("load").removeAttribute("download"); else $("load").download = "bcc-root-ca.crt";   // an iPhone needs it opened, not saved
+  $("next").hidden = at === list.length - 1;
+  $("next").className = at ? "btn" : "btn secondary";
+  $("back").hidden = !at;
+  $("wait").hidden = at < list.length - 1;
+}
+// the browser only gets an answer once it trusts the certificate
+function check() {
+  if (over || document.hidden) return;
+  fetch("https://" + location.hostname + "/geraet-ok", { cache: "no-store" }).then(function (r) {
+    if (r.ok) { over = true; $("cert").hidden = true; $("done").hidden = false; }
+  }).catch(function () {});
+}
+$("kind").onchange = function () { at = 0; draw(); };
+$("next").onclick = function () { at++; draw(); };
+$("back").onclick = function () { at--; draw(); };
+document.addEventListener("visibilitychange", check);
+setInterval(check, 3000);
+draw(); check();
+</script>
+</body>
+</html>

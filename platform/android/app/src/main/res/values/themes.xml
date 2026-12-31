@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <style name="BccTheme" parent="@android:style/Theme.DeviceDefault.DayNight">
+        <item name="android:windowActionBar">false</item>
+        <item name="android:windowNoTitle">true</item>
+        <item name="android:colorAccent">#6231DD</item>
+        <item name="android:windowBackground">@color/bcc_bg</item>
+        <item name="android:statusBarColor">@color/bcc_bg</item>
+        <item name="android:navigationBarColor">@color/bcc_bg</item>
+        <item name="android:windowLightStatusBar">@bool/bcc_light_bars</item>
+        <item name="android:windowLightNavigationBar">@bool/bcc_light_bars</item>
+    </style>
+</resources>

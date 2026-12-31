@@ -1,0 +1,188 @@
+#!/usr/bin/env bash
+# BCC VPN for Arch Linux: the FRITZ!Box WireGuard profile as NetworkManager connection "BCC-VPN",
+# switched off at home and on away from home (like the BCC app on the phone and bcc-vpn.ps1 on Windows).
+#
+#   sudo bcc-vpn einrichten <profil.conf>   import the profile from the FRITZ!Box
+#   bcc-vpn status                          at home? VPN on?
+#   sudo bcc-vpn entfernen                  remove connection and learned router
+#   bcc-vpn pruefen                         switch on/off (run by NetworkManager and the timer, as root)
+#
+# At home = the default gateway has the MAC learned before. It is learned only when the gateway is in
+# 192.168.178.* and the BCC server answers with the BCC certificate (so a foreign 192.168.178.x network never counts).
+set -u
+CONN="BCC-VPN"
+IFACE="bcc-vpn"
+URL="https://192.168.178.89/updates/apps.json"
+STATE="${BCC_VPN_STATE:-/var/lib/bcc-vpn}"
+CA="${BCC_VPN_CA:-/usr/share/bcc-vpn/bcc-root-ca.crt}"
+LOCK="${BCC_VPN_LOCK:-/run/bcc-vpn.lock}"
+SETTLE="${BCC_VPN_SETTLE:-3}"
+GW_FILE="$STATE/home-gateway"
+
+log() { logger -t bcc-vpn "$*" 2>/dev/null || true; }
+need_root() {
+  [ "${BCC_VPN_TEST:-}" = 1 ] && return 0
+  [ "$(id -u)" = 0 ] || { echo "Bitte mit sudo starten: sudo bcc-vpn $*" >&2; exit 1; }
+}
+exists() { nmcli -t -f NAME connection show 2>/dev/null | grep -qx "$CONN"; }
+active() { nmcli -t -f NAME connection show --active 2>/dev/null | grep -qx "$CONN"; }
+
+# "<gateway> <device>" of the best default route that does not run through the VPN itself
+# ("- <device>" for a route without router, e.g. a USB modem: that always counts as away)
+gateway() {
+  ip -4 route show default 2>/dev/null | awk -v vpn="$IFACE" '
+    $1 == "default" {
+      via = "-"; dev = ""; metric = 0
+      for (i = 2; i <= NF; i++) {
+        if ($i == "via") via = $(i + 1)
+        if ($i == "dev") dev = $(i + 1)
+        if ($i == "metric") metric = $(i + 1) + 0
+      }
+      if (dev != "" && dev != vpn && (best == "" || metric < bestm)) { best = via " " dev; bestm = metric }
+    }
+    END { if (best != "") print best }'
+}
+
+# MAC of the gateway (pings it when it is not in the neighbour table yet), empty when unknown
+gateway_mac() {
+  local gw=$1 dev=$2 mac i
+  for i in 1 2 3 4 5; do
+    mac=$(ip neigh show "$gw" dev "$dev" 2>/dev/null | awk '/lladdr/ && !/FAILED|INCOMPLETE/ { for (i = 1; i < NF; i++) if ($i == "lladdr") print tolower($(i + 1)) }' | head -n 1)
+    if [ -n "$mac" ] && [ "$mac" != "00:00:00:00:00:00" ]; then echo "$mac"; return; fi
+    ping -c 1 -W 1 -I "$dev" "$gw" >/dev/null 2>&1   # -I: not through the VPN (FRITZ!Box profiles route 192.168.178.0/24 into it)
+    [ "${BCC_VPN_TEST:-}" = 1 ] || sleep 1
+  done
+}
+
+# the learning attempt for this router failed less than 30 minutes ago
+learn_failed_recently() {
+  local m t
+  read -r m t < "$STATE/learn-failed" 2>/dev/null || return 1
+  [ "$m" = "$1" ] && [ $(( $(date +%s) - ${t:-0} )) -lt 1800 ]
+}
+
+vpn_up() {
+  if nmcli connection up "$CONN" >/dev/null 2>&1; then
+    mkdir -p "$STATE" && date +%s > "$STATE/started"; return 0
+  fi
+  return 1
+}
+
+# VPN is on but no traffic gets through (new FRITZ!Box IP, after standby): restart it
+heal() {
+  command -v wg >/dev/null 2>&1 || return 0
+  local now started hs
+  now=$(date +%s); started=$(cat "$STATE/started" 2>/dev/null || echo 0)
+  [ $(( now - started )) -gt 180 ] || return 0
+  hs=$(wg show "$IFACE" latest-handshakes 2>/dev/null | awk '{ if ($2 > m) m = $2 } END { print m + 0 }')
+  [ $(( now - hs )) -gt 180 ] || return 0
+  # an idle tunnel has no fresh handshake either: send something through it first (the FRITZ!Box is always on)
+  ping -c 2 -W 3 -I "$IFACE" 192.168.178.1 >/dev/null 2>&1 && return 0
+  log "VPN hängt (kein Handshake): neu verbinden"
+  nmcli connection down "$CONN" >/dev/null 2>&1
+  vpn_up || log "VPN ließ sich nicht neu verbinden"
+}
+
+check() {
+  exists || exit 0   # not set up
+  mkdir -p "$(dirname "$LOCK")" 2>/dev/null
+  exec 9>"$LOCK"
+  flock -w 60 9 || exit 0
+  sleep "$SETTLE"   # let the new network settle (DHCP, gateway)
+
+  local route gw dev mac known at_home=0
+  route=$(gateway)
+  [ -n "$route" ] || exit 0   # no network: change nothing
+  gw=${route% *}; dev=${route#* }
+  mac=""
+  [ "$gw" != "-" ] && mac=$(gateway_mac "$gw" "$dev")
+  known=$(cat "$GW_FILE" 2>/dev/null)
+  [ -n "$mac" ] && [ -n "$known" ] && [ "$mac" = "$known" ] && at_home=1
+
+  if [ -z "$known" ] && [ -n "$mac" ] && [[ "$gw" == 192.168.178.* ]] && ! learn_failed_recently "$mac"; then
+    # --interface: ask the local network, not through the VPN (the VPN stays as it is)
+    if curl -fsS --max-time 6 --interface "$dev" --cacert "$CA" -o /dev/null "$URL" 2>/dev/null; then
+      mkdir -p "$STATE" && echo "$mac" > "$GW_FILE" && chmod 644 "$GW_FILE"
+      rm -f "$STATE/learn-failed"
+      log "Heimnetz gelernt (Router $gw, $mac)"
+      at_home=1
+    else
+      mkdir -p "$STATE" && echo "$mac $(date +%s)" > "$STATE/learn-failed"
+    fi
+  fi
+
+  if [ "$at_home" = 1 ]; then
+    if active; then nmcli connection down "$CONN" >/dev/null 2>&1; log "zu Hause: VPN aus"; fi
+  else
+    if ! active; then
+      if vpn_up; then log "unterwegs (Router $gw): VPN an"
+      else log "unterwegs (Router $gw): VPN ließ sich nicht einschalten"; fi
+    else
+      heal
+    fi
+  fi
+}
+
+setup() {
+  need_root einrichten "$@"
+  local src=${1:-}
+  if [ -z "$src" ] || [ ! -f "$src" ]; then
+    echo "So geht's: sudo bcc-vpn einrichten <profil.conf>  (WireGuard-Profil aus der FRITZ!Box)" >&2; exit 1
+  fi
+  if ! grep -q '^\[Interface\]' "$src" || ! grep -q '^\[Peer\]' "$src"; then
+    echo "Das ist kein WireGuard-Profil aus der FRITZ!Box: $src" >&2; exit 1
+  fi
+  local tmp out uuid
+  tmp=$(mktemp -d) || exit 1
+  install -m 600 "$src" "$tmp/$IFACE.conf"   # the file name becomes the interface name
+  exists && nmcli connection delete "$CONN" >/dev/null 2>&1
+  out=$(nmcli connection import type wireguard file "$tmp/$IFACE.conf" 2>&1); local rc=$?
+  rm -rf "$tmp"
+  uuid=$(nmcli -g connection.uuid connection show "$IFACE" 2>/dev/null | head -n 1)
+  if [ $rc -ne 0 ] || [ -z "$uuid" ]; then echo "Import fehlgeschlagen: $out" >&2; exit 1; fi
+  nmcli connection modify "$uuid" connection.id "$CONN" connection.interface-name "$IFACE" connection.autoconnect no
+  rm -f "$GW_FILE"
+  log "eingerichtet"
+  echo "BCC-VPN ist eingerichtet. Zu Hause ist es aus, unterwegs schaltet es sich selbst ein."
+  grep -iE '^\s*AllowedIPs' "$src" | grep -q '::/0' || \
+    echo "Hinweis: Das Profil leitet nur IPv4 durchs VPN (kein ::/0). Für IPv6 in der FRITZ!Box „Gesamten Netzwerkverkehr“ wählen."
+  local answer="n"
+  if [ -t 0 ]; then
+    read -r -p "Die Datei enthält den Schlüssel. Jetzt löschen? [J/n] " answer || answer="n"
+    [ -z "$answer" ] && answer="j"
+  fi
+  case "$answer" in
+    [jJyY]*) shred -u "$src" 2>/dev/null || rm -f "$src"; echo "Datei gelöscht: $src" ;;
+    *) echo "Bitte die heruntergeladene Datei löschen, sie enthält den Schlüssel: $src" ;;
+  esac
+  ( SETTLE=0; check ) || true
+}
+
+status() {
+  if ! exists; then echo "BCC-VPN ist nicht eingerichtet (sudo bcc-vpn einrichten <profil.conf>)."; return; fi
+  local route known mac=""
+  known=$(cat "$GW_FILE" 2>/dev/null)
+  route=$(gateway)
+  [ -n "$route" ] && mac=$(gateway_mac "${route% *}" "${route#* }")
+  echo "Heim-Router: ${known:-noch nicht gelernt (passiert im Heimnetz von selbst)}"
+  if [ -z "$route" ]; then echo "Netz: keins"
+  elif [ -n "$known" ] && [ "$mac" = "$known" ]; then echo "Netz: zu Hause"
+  else echo "Netz: unterwegs"; fi
+  if active; then echo "VPN: an"; else echo "VPN: aus"; fi
+}
+
+remove() {
+  need_root entfernen
+  exists && nmcli connection delete "$CONN" >/dev/null 2>&1
+  rm -f "$GW_FILE"
+  log "entfernt"
+  echo "BCC-VPN ist entfernt."
+}
+
+case "${1:-}" in
+  einrichten) shift; setup "$@" ;;
+  status) status ;;
+  entfernen) remove ;;
+  pruefen|prüfen) need_root pruefen; check ;;
+  *) sed -n '5,8p' "$0" | sed 's/^# \{0,1\}//'; exit 1 ;;
+esac

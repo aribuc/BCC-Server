@@ -1,0 +1,18 @@
+_bcc_enable() {
+  systemctl daemon-reload 2>/dev/null || true
+  systemctl enable --now NetworkManager-dispatcher.service >/dev/null 2>&1 || \
+    echo "Warnung: NetworkManager-dispatcher.service ließ sich nicht einschalten (Netzwechsel werden erst nach 5 Minuten bemerkt)."
+  systemctl enable --now bcc-vpn.timer >/dev/null 2>&1 || \
+    echo "Warnung: bcc-vpn.timer ließ sich nicht einschalten."
+}
+post_install() {
+  _bcc_enable
+  echo "BCC VPN installiert. Jetzt einrichten mit: sudo bcc-vpn einrichten <profil.conf>"
+}
+post_upgrade() {
+  _bcc_enable
+}
+pre_remove() {
+  systemctl disable --now bcc-vpn.timer 2>/dev/null || true
+  /usr/bin/bcc-vpn entfernen >/dev/null 2>&1 || true
+}

@@ -1,0 +1,574 @@
+// Dateien: Verschieben/Kopieren, Umbenennen, Automatisch sortieren, Exportieren, Duplikate.
+
+import { ScrollView } from "std-widgets.slint";
+import { Theme } from "theme.slint";
+import { Icon, Icons } from "icons.slint";
+import { Button, Segmented } from "widgets.slint";
+import { Chip } from "filters.slint";
+import { Organize, Files, Selection, Library, DupItem } from "library.slint";
+import { DialogFrame, Field, SmallLabel } from "organize.slint";
+
+// Zielordner mit „Wählen …“ (Dialog im Hintergrund-Thread).
+component TargetPicker inherits Rectangle {
+    height: 48px;
+    border-radius: Theme.r-s;
+    background: Theme.surface;
+    border-width: 1px;
+    border-color: Files.target == "" ? Theme.accent.with-alpha(0.5) : Theme.line-strong;
+    HorizontalLayout {
+        padding-left: 16px;
+        padding-right: 6px;
+        spacing: 10px;
+        Icon {
+            y: (parent.height - self.height) / 2;
+            size: 18px;
+            commands: Icons.folder;
+            color: Theme.on-surface-variant;
+        }
+        Text {
+            text: Files.target == "" ? "Noch kein Ordner gewählt" : Files.target;
+            color: Files.target == "" ? Theme.faint : Theme.text;
+            font-size: 13px;
+            vertical-alignment: center;
+            overflow: elide;
+            horizontal-stretch: 1;
+        }
+        Button {
+            y: (parent.height - self.height) / 2;
+            compact: true;
+            label: "Wählen …";
+            busy: Files.picking;
+            enabled: !Files.picking;
+            clicked => { Files.pick-target(); }
+        }
+    }
+}
+
+component Hint inherits Text {
+    color: Theme.on-surface-variant;
+    font-size: 14px;
+    wrap: word-wrap;
+}
+
+component Warning inherits HorizontalLayout {
+    in property <string> text;
+    spacing: 8px;
+    Icon {
+        size: 18px;
+        commands: Icons.alert;
+        color: Theme.error;
+    }
+    Text {
+        text: root.text;
+        color: Theme.error;
+        font-size: 14px;
+        wrap: word-wrap;
+        horizontal-stretch: 1;
+    }
+}
+
+component Actions inherits HorizontalLayout {
+    in property <string> label;
+    in property <bool> enabled: true;
+    // Löschen: rote Bestätigen-Taste
+    in property <bool> danger;
+    callback confirm();
+    spacing: 8px;
+    alignment: end;
+    Button {
+        text-only: true;
+        label: "Abbrechen";
+        clicked => { Organize.dialog = 0; }
+    }
+    Button {
+        label: root.label;
+        primary: !root.danger;
+        danger: root.danger;
+        enabled: root.enabled;
+        clicked => { root.confirm(); }
+    }
+}
+
+// Verschieben/Kopieren (Strg+Shift+M).
+export component TransferDialog inherits DialogFrame {
+    open: Organize.dialog == 4;
+    title: Files.copy ? "Kopieren" : "Verschieben";
+    subtitle: Organize.dialog-subject;
+    icon: Files.copy ? Icons.copy : Icons.move;
+    card-width: 480px;
+    cancelled => { Organize.dialog = 0; }
+
+    SmallLabel { text: "Zielordner"; }
+    TargetPicker { }
+    if Files.outside && Files.target != "": Hint {
+        text: Files.copy
+            ? "Der Ordner liegt außerhalb der Bibliothek – die Kopien erscheinen nicht in MediaSorter."
+            : "Der Ordner liegt außerhalb der Bibliothek – die Dateien verschwinden aus MediaSorter (XMP-Daten wandern mit).";
+    }
+    SmallLabel { text: "Wenn am Ziel schon eine Datei mit gleichem Namen liegt"; }
+    Segmented {
+        options: ["Umbenennen", "Überspringen", "Überschreiben"];
+        current: Files.conflict;
+        selected(index) => { Files.conflict = index; }
+    }
+    if Files.conflict == 2: Warning {
+        text: "Vorhandene Dateien am Ziel werden ersetzt und sind danach verloren.";
+    }
+    Actions {
+        label: Files.copy ? "Kopieren" : "Verschieben";
+        enabled: Files.target != "";
+        confirm => { Files.run-transfer(); }
+    }
+}
+
+// Papierkorb (Entf), Organize.dialog 8. Bei Medien auf Gerät und NAS muss der Ort gewählt werden.
+export component TrashDialog inherits DialogFrame {
+    open: Organize.dialog == 8;
+    title: Files.trash-title;
+    icon: Icons.trash;
+    danger: true;
+    card-width: 480px;
+    cancelled => { Organize.dialog = 0; }
+
+    property <bool> possible: !Files.trash-choice || Files.trash-scope >= 0;
+    // Knopf oder Enter
+    public function run() {
+        if (possible) {
+            Files.run-trash();
+            Organize.dialog = 0;
+        }
+    }
+
+    Hint { text: Files.confirm-text; }
+    if Files.trash-choice: Segmented {
+        options: ["Nur dieser PC", "Nur auf dem NAS", "Überall"];
+        current: Files.trash-scope;
+        selected(index) => { Files.trash-scope = index; }
+    }
+    if Files.trash-choice && Files.trash-scope == 2: Warning {
+        text: "Die Dateien verschwinden von diesem Gerät und vom NAS.";
+    }
+    Actions {
+        label: Files.trash-label;
+        danger: true;
+        enabled: root.possible;
+        confirm => { root.run(); }
+    }
+}
+
+// Nach Kopieren oder Hochladen: Originale löschen anbieten (Organize.dialog 15).
+export component OfferDeleteDialog inherits DialogFrame {
+    open: Organize.dialog == 15;
+    title: Files.offer-title;
+    icon: Icons.trash;
+    danger: true;
+    card-width: 480px;
+    cancelled => { Organize.dialog = 0; }
+
+    Hint { text: Files.offer-text; }
+    Actions {
+        label: Files.trash-label;
+        danger: true;
+        confirm => {
+            Files.run-offer();
+            Organize.dialog = 0;
+        }
+    }
+}
+
+// Umbenennen (F2).
+export component RenameDialog inherits DialogFrame {
+    open: Organize.dialog == 5;
+    title: "Umbenennen";
+    subtitle: Organize.dialog-subject;
+    icon: Icons.pencil;
+    card-width: 420px;
+    cancelled => { Organize.dialog = 0; }
+    public function focus-field() {
+        field.focus-input();
+    }
+
+    field := Field {
+        text <=> Files.rename-text;
+        placeholder: "Neuer Dateiname";
+        edited(text) => { Files.rename-edited(text); }
+        accepted(text) => {
+            if (Files.rename-error == "") {
+                Files.run-rename(text);
+            }
+        }
+        escape => { Organize.dialog = 0; }
+    }
+    if Files.rename-error != "": Warning {
+        text: Files.rename-error;
+    }
+    Actions {
+        label: "Umbenennen";
+        enabled: Files.rename-text != "" && Files.rename-error == "";
+        confirm => { Files.run-rename(Files.rename-text); }
+    }
+}
+
+// Muster für „Automatisch sortieren“, gezeigt am Beispiel.
+struct SortPreset {
+    label: string,
+    template: string,
+}
+
+// Automatisch sortieren: Muster wählen, Vorschau der Ordner, Ausführen.
+export component SortDialog inherits DialogFrame {
+    open: Organize.dialog == 6;
+    title: "Automatisch sortieren";
+    subtitle: "Verschiebt Fotos und Videos nach Aufnahmedatum in Ordner.";
+    icon: Icons.sort;
+    card-width: 560px;
+    cancelled => { Organize.dialog = 0; }
+
+    property <[SortPreset]> presets: [
+        { label: "2026 / 03 / 08", template: "{jahr}/{monat}/{tag}" },
+        { label: "2026 / 03", template: "{jahr}/{monat}" },
+        { label: "2026 / März", template: "{jahr}/{monatsname}" },
+        { label: "2026", template: "{jahr}" },
+        { label: "2026 / Ort", template: "{jahr}/{ort}" },
+    ];
+    property <bool> known: Files.template == presets[0].template || Files.template == presets[1].template
+        || Files.template == presets[2].template || Files.template == presets[3].template || Files.template == presets[4].template;
+    property <bool> own;
+    property <bool> custom: own || !known;
+
+    public function reset() {
+        own = false;
+    }
+
+    if Selection.count > 0: Segmented {
+        options: ["Ausgewählte (" + Selection.count + ")", "Alle angezeigten (" + Library.visible-count + ")"];
+        current: Files.scope;
+        selected(index) => {
+            Files.scope = index;
+            Files.plan();
+        }
+    }
+    VerticalLayout {
+        spacing: 8px;
+        SmallLabel { text: "Zielordner"; }
+        TargetPicker { }
+    }
+    VerticalLayout {
+        spacing: 8px;
+        SmallLabel { text: "Unterordner"; }
+        FlexboxLayout {
+            spacing: 8px;
+            for preset in root.presets: Chip {
+                label: preset.label;
+                on: !root.custom && Files.template == preset.template;
+                toggled => {
+                    // Das Textfeld verschwindet gleich, die Tasten (Esc) braucht dann der Dialog.
+                    Organize.focus-dialog();
+                    root.own = false;
+                    Files.template = preset.template;
+                    Library.view-changed();
+                    Files.plan();
+                }
+            }
+            Chip {
+                label: "Eigenes Muster";
+                on: root.custom;
+                toggled => { root.own = true; }
+            }
+        }
+        if root.custom: Field {
+            text <=> Files.template;
+            placeholder: "{jahr}/{monat}/{tag}";
+            edited => {
+                // auch wenn es gerade einem fertigen Muster gleicht: das Feld bleibt stehen
+                root.own = true;
+                Library.view-changed();
+                Files.plan();
+            }
+            escape => { Organize.dialog = 0; }
+        }
+        if root.custom: Hint { text: "Möglich sind {jahr} {monat} {monatsname} {tag} {ort} {kamera}, „/“ trennt die Ordner."; }
+    }
+    VerticalLayout {
+        spacing: 8px;
+        Text {
+            text: Files.planning ? "Vorschau wird berechnet …" : Files.plan-summary;
+            color: Theme.on-surface;
+            font-size: 14px;
+            font-weight: 600;
+            wrap: word-wrap;
+        }
+        if Files.plan-folders.length > 0: Rectangle {
+            height: min(168px, Files.plan-folders.length * 28px + 16px);
+            border-radius: Theme.r-m;
+            background: Theme.surface-container;
+            clip: true;
+            ScrollView {
+                VerticalLayout {
+                    padding: 8px;
+                    padding-left: 14px;
+                    padding-right: 18px;
+                    alignment: start;
+                    for row in Files.plan-folders: HorizontalLayout {
+                        height: 28px;
+                        spacing: 10px;
+                        Icon {
+                            y: (parent.height - self.height) / 2;
+                            size: 16px;
+                            commands: Icons.folder;
+                            color: Theme.on-surface-variant;
+                        }
+                        Text {
+                            text: row.label;
+                            color: Theme.on-surface;
+                            font-size: 13px;
+                            vertical-alignment: center;
+                            overflow: elide;
+                            horizontal-stretch: 1;
+                        }
+                        Text {
+                            text: row.count;
+                            color: Theme.on-surface-variant;
+                            font-size: 13px;
+                            vertical-alignment: center;
+                        }
+                    }
+                }
+            }
+        }
+        for line in Files.plan-skipped: Text {
+            text: line;
+            color: Theme.on-surface-variant;
+            font-size: 12px;
+            overflow: elide;
+        }
+    }
+    Actions {
+        label: Files.plan-count == 1 ? "1 Datei sortieren" : (Files.plan-count > 1 ? Files.plan-count + " Dateien sortieren" : "Sortieren");
+        enabled: Files.target != "" && Files.plan-count > 0 && !Files.planning;
+        confirm => { Files.run-sort(); }
+    }
+}
+
+// Exportieren (Strg+E): Ziel und Größe; alles Weitere unter „Mehr Optionen“.
+export component ExportDialog inherits DialogFrame {
+    open: Organize.dialog == 7;
+    title: "Exportieren";
+    subtitle: Organize.dialog-subject;
+    icon: Icons.export;
+    card-width: 520px;
+    cancelled => { Organize.dialog = 0; }
+    property <bool> more;
+
+    VerticalLayout {
+        spacing: 8px;
+        SmallLabel { text: "Zielordner"; }
+        TargetPicker { }
+    }
+    VerticalLayout {
+        spacing: 8px;
+        SmallLabel { text: "Größe (lange Seite in Pixeln)"; }
+        Segmented {
+            options: ["Original", "3840", "2048", "1600", "1024"];
+            current: Files.size == 0 ? 0 : 5 - Files.size;
+            selected(index) => { Files.size = index == 0 ? 0 : 5 - index; }
+        }
+    }
+    HorizontalLayout {
+        alignment: start;
+        Button {
+            text-only: true;
+            compact: true;
+            icon: root.more ? Icons.chevron-up : Icons.chevron-down;
+            label: root.more ? "Weniger Optionen" : "Mehr Optionen";
+            clicked => {
+                // Beim Einklappen verschwinden Textfelder, die Tasten (Esc) braucht dann der Dialog.
+                Organize.focus-dialog();
+                root.more = !root.more;
+            }
+        }
+    }
+    if root.more: VerticalLayout {
+        spacing: 8px;
+        SmallLabel { text: "JPEG-Qualität"; }
+        Segmented {
+            options: ["70", "80", "90", "95", "100"];
+            current: Files.quality;
+            selected(index) => { Files.quality = index; }
+        }
+        Rectangle { height: 4px; }
+        SmallLabel { text: "Dateiname"; }
+        Field {
+            text <=> Files.name-template;
+            placeholder: "{name}";
+            escape => { Organize.dialog = 0; }
+        }
+        Hint { text: "Möglich sind {name}, {datum} und {n} für eine laufende Nummer."; }
+        Rectangle { height: 4px; }
+        SmallLabel { text: "Wasserzeichen"; }
+        Field {
+            text <=> Files.wm-text;
+            placeholder: "Text, z. B. © Name 2026";
+            escape => { Organize.dialog = 0; }
+        }
+        if Files.wm-text != "": HorizontalLayout {
+            spacing: 12px;
+            Segmented {
+                horizontal-stretch: 3;
+                options: ["↖", "↗", "↙", "↘", "Mitte"];
+                current: Files.wm-pos;
+                selected(index) => { Files.wm-pos = index; }
+            }
+            Segmented {
+                horizontal-stretch: 2;
+                options: ["30 %", "60 %", "90 %"];
+                current: Files.wm-opacity;
+                selected(index) => { Files.wm-opacity = index; }
+            }
+        }
+        Rectangle { height: 4px; }
+        HorizontalLayout {
+            alignment: start;
+            Chip {
+                label: "Mit Bearbeitungen";
+                on: Files.apply-edits;
+                toggled => { Files.apply-edits = !Files.apply-edits; }
+            }
+        }
+    }
+    Actions {
+        label: "Exportieren";
+        enabled: Files.target != "";
+        confirm => { Files.run-export(); }
+    }
+}
+
+// Eine Datei einer Duplikat-Gruppe; Klick = diese behalten.
+component DupCard inherits Rectangle {
+    in property <DupItem> item;
+    callback clicked();
+    accessible-role: button;
+    accessible-label: item.name + (item.keep ? ", bleibt" : ", in den Papierkorb");
+    accessible-action-default => { root.clicked(); }
+
+    picture := Rectangle {
+        y: 0;
+        height: 132px;
+        border-radius: Theme.r-m;
+        background: Theme.surface-container-high;
+        clip: true;
+        Image {
+            width: 100%;
+            height: 100%;
+            source: root.item.thumb;
+            image-fit: cover;
+            opacity: root.item.loaded ? (root.item.keep ? 1 : (touch.has-hover ? 0.75 : 0.45)) : 0;
+            animate opacity { duration: Theme.normal; }
+        }
+        // Rahmen über dem Bild
+        Rectangle {
+            border-radius: Theme.r-m;
+            border-width: root.item.keep ? 3px : 0px;
+            border-color: Theme.primary;
+        }
+        Rectangle {
+            x: 10px;
+            y: 10px;
+            width: 28px;
+            height: 28px;
+            border-radius: 14px;
+            background: root.item.keep ? Theme.primary : Theme.photo-scrim;
+            Icon {
+                size: 16px;
+                thickness: root.item.keep ? 2.6px : 2px;
+                commands: root.item.keep ? Icons.check : Icons.trash;
+                color: root.item.keep ? Theme.on-primary : Theme.on-photo;
+            }
+        }
+    }
+    Text {
+        y: 140px;
+        width: 100%;
+        text: root.item.name;
+        color: Theme.on-surface;
+        font-size: 13px;
+        font-weight: 500;
+        overflow: elide;
+    }
+    Text {
+        y: 159px;
+        width: 100%;
+        text: root.item.folder;
+        color: Theme.on-surface-variant;
+        font-size: 12px;
+        overflow: elide;
+    }
+    touch := TouchArea {
+        mouse-cursor: pointer;
+        clicked => { root.clicked(); }
+    }
+}
+
+// Duplikate-Ansicht (Seitenleiste „Duplikate“): nur exakte Kopien (wie BCC Gallerie).
+export component DuplicatesView inherits Rectangle {
+    property <length> card-w: 176px;
+    property <length> card-h: 178px;
+    property <length> gap: 16px;
+    property <int> cols: max(1, floor((scroll.visible-width - 56px + root.gap) / (root.card-w + root.gap)));
+    background: Theme.surface;
+    VerticalLayout {
+        HorizontalLayout {
+            padding-left: 28px;
+            padding-right: 28px;
+            padding-top: 4px;
+            padding-bottom: 12px;
+            spacing: 16px;
+            Text {
+                text: Files.dup-summary;
+                color: Theme.on-surface-variant;
+                font-size: 14px;
+                vertical-alignment: center;
+                wrap: word-wrap;
+                horizontal-stretch: 1;
+            }
+            Button {
+                y: (parent.height - self.height) / 2;
+                label: "Aufräumen";
+                icon: Icons.trash;
+                clicked => { Files.trash-duplicates(); }
+            }
+        }
+        scroll := ScrollView {
+            vertical-stretch: 1;
+            VerticalLayout {
+                width: scroll.visible-width;
+                padding-left: 28px;
+                padding-right: 28px;
+                padding-top: 4px;
+                padding-bottom: 28px;
+                spacing: 28px;
+                for group[gi] in Files.groups: Rectangle {
+                    property <int> rows: ceil(group.items.length / root.cols);
+                    height: 32px + self.rows * (root.card-h + root.gap) - root.gap;
+                    Text {
+                        y: 0;
+                        width: 100%;
+                        text: group.title;
+                        color: Theme.on-surface;
+                        font-size: 14px;
+                        font-weight: 600;
+                        overflow: elide;
+                    }
+                    for item[ii] in group.items: DupCard {
+                        x: mod(ii, root.cols) * (root.card-w + root.gap);
+                        y: 32px + floor(ii / root.cols) * (root.card-h + root.gap);
+                        width: root.card-w;
+                        height: root.card-h;
+                        item: item;
+                        clicked => { Files.keep(gi, ii); }
+                    }
+                }
+            }
+        }
+    }
+}

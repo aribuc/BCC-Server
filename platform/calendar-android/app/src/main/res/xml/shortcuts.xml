@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="utf-8"?>
+<shortcuts xmlns:android="http://schemas.android.com/apk/res/android">
+    <shortcut
+        android:enabled="true"
+        android:icon="@drawable/ic_notify"
+        android:shortcutId="new_event"
+        android:shortcutShortLabel="@string/shortcut_new">
+        <intent
+            android:action="de.bccfamilie.kalender.NEW"
+            android:targetClass="de.bccfamilie.kalender.MainActivity"
+            android:targetPackage="de.bccfamilie.kalender" />
+    </shortcut>
+</shortcuts>

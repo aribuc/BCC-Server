@@ -1,0 +1,28 @@
+# Services that stay off while the computer runs from the stick (iso.sh masks them in the layer that is only used there)
+
+# parts of the finished server
+docker.service
+docker.socket
+containerd.service
+dnsmasq.service
+smbd.service
+nmbd.service
+fail2ban.service
+smartmontools.service
+ssh.service
+ssh.socket
+# would lock out keyboards and network cards on USB
+usbguard.service
+usbguard-dbus.service
+
+# care for an installed system
+unattended-upgrades.service
+apt-daily.timer
+apt-daily-upgrade.timer
+dpkg-db-backup.timer
+e2scrub_all.timer
+e2scrub_reap.service
+fstrim.timer
+man-db.timer
+logrotate.timer
+systemd-firstboot.service

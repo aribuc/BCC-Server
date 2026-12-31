@@ -1,0 +1,14 @@
+{
+ "calendar": {
+  "id": "c0ffee00c0ffee00c0ffee00c0ffee00",
+  "key": "AAECAwQFBgcICQoLDA0ODxAREhMUFRYXGBkaGxwdHh8",
+  "wrap": "BOJTCcJzyisbQbjUCTu2Cnwh8kfMXvcBLs6-JblNCCg21jp8zFiKsHtafG-KVWXDZPaZpDWFJ14QGZ7T_sdfLSJVh3QeZI-NhBd8R3OZSJFlT1YZTMHPI4MLY_Vnb1LddhQ4Wo955etuUWPdPsmKe-gyfiKNiVATSa94-qA",
+  "blob": "Js6KxfHGfRGSXWTsvFBkh9t6V6CHU8bt46kRAC93j5ITDFBS34ocQdHkHHhx6fS2Uu0rhvqmUGWSQm0NagIZKe0ftgGtbOa-SmKBigscAco3G3dbF6n6rAiI5w",
+  "meta_plain": "{\"v\": 1, \"name\": \"Familie\", \"color\": -16728876, \"family\": true}"
+ },
+ "event": {
+  "id": "e0e0e0e0e0e0e0e0e0e0e0e0e0e0e0e0",
+  "blob": "20Vqha8LAAgKNqDL24KytI4gPduCoKSiGf58ArjA9Kvb_llsWrB3wOYUo1rYIPaNQoKRBsnwdlztZPnHnq955JtfXBZjSiGbfQBm1kIRrwBXV2wTsdstEPUNwf3pofsARyCBWgNyKT6jSkHXqtBltQxtJo2KIxOL2abQMu22WGlAflE_352BTwzO3IW2yg0II_C8nEiaFgf9lf8LCaXohNZzl_bjZWKpbZ9SqPJ502CukfYLGnC5Y6kTGmRSjNlV4bCHEiqwifbr0E__nVjy_Q_Zg31rKx-DiGvdYhWF0dlJCn_wnJGrlsLgzyyJ6iIWpKsTxgMPBMHpA9EbcNncEzSpSd8yCy6pGnbIk7YfTJSwEA319g-OQjVEiim6HTGd",
+  "plain": "{\"v\": 1, \"title\": \"Zahnarzt üöä\", \"desc\": \"\", \"loc\": \"Praxis\", \"allDay\": false, \"start\": 1795000000000, \"end\": 1795003600000, \"tz\": \"Europe/Berlin\", \"rrule\": \"FREQ=WEEKLY;BYDAY=MO,WE;COUNT=4\", \"reminders\": [10], \"created\": 1, \"updated\": 2, \"future\": \"kept\"}"
+ }
+}

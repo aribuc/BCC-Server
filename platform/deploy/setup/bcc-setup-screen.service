@@ -1,0 +1,11 @@
+[Unit]
+Description=BCC: what the server's screen shows during the setup
+After=systemd-vconsole-setup.service
+ConditionPathExists=/dev/tty1
+StartLimitIntervalSec=0
+[Service]
+ExecStart=/usr/bin/python3 -I /opt/bcc-setup/deploy/setup/screen.py /dev/tty1
+Restart=always
+RestartSec=2
+[Install]
+WantedBy=multi-user.target

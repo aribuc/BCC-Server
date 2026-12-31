@@ -1,0 +1,18 @@
+# Diesen Code übersetzt Android vorab (Baseline-Profil). Ohne das läuft die App nach jedem Update erst einmal ohne übersetzten
+# Code und ruckelt, bis Android nachts beim Laden selbst aufräumt.
+HSPLde/bcc/fotos/**->**(**)**
+HSPLandroidx/compose/**->**(**)**
+HSPLandroidx/collection/**->**(**)**
+HSPLandroidx/navigation/**->**(**)**
+HSPLandroidx/lifecycle/**->**(**)**
+HSPLandroidx/activity/**->**(**)**
+HSPLandroidx/savedstate/**->**(**)**
+HSPLcoil3/**->**(**)**
+HSPLokio/**->**(**)**
+HSPLokhttp3/**->**(**)**
+HSPLkotlin/**->**(**)**
+HSPLkotlinx/coroutines/**->**(**)**
+Lde/bcc/fotos/**;
+Landroidx/compose/**;
+Landroidx/navigation/**;
+Lcoil3/**;

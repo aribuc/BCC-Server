@@ -1,0 +1,90 @@
+// Jahresleiste rechts neben dem Raster (statt einer Bildlaufleiste): die Jahre stehen dort, wo sie im
+// Zeitstrahl liegen. Klicken und Ziehen scrollt, eine Blase zeigt dabei den Monat.
+
+import { Theme } from "theme.slint";
+import { Library } from "library.slint";
+
+export component YearScrubber inherits Rectangle {
+    // Stelle der Ansicht: 0 = ganz oben, 1 = ganz unten
+    in property <float> at;
+    callback scroll-to(at: float);
+    callback wheel(delta: length);
+
+    // wie YEAR_BAR_PADDING in Rust
+    property <length> pad: 18px;
+    property <length> reach: max(1px, self.height - 2 * pad);
+    property <bool> active: touch.has-hover || touch.pressed;
+    property <length> handle-y: pad + max(0, min(1, at)) * reach;
+
+    accessible-role: slider;
+    accessible-label: "Zeitleiste";
+    accessible-value: Library.scrub-label;
+    accessible-value-minimum: 0;
+    accessible-value-maximum: 1;
+
+    for mark in Library.years: Text {
+        x: 0;
+        width: parent.width - 28px;
+        height: 20px;
+        y: root.pad + mark.at * root.reach - self.height / 2;
+        text: mark.year;
+        color: Theme.on-surface-variant;
+        opacity: root.active ? 1 : 0.75;
+        font-size: 12px;
+        font-weight: 500;
+        horizontal-alignment: right;
+        vertical-alignment: center;
+        animate opacity { duration: Theme.fast; }
+    }
+
+    // Griff
+    Rectangle {
+        x: parent.width - self.width - 4px;
+        y: root.handle-y - self.height / 2;
+        width: root.active ? 20px : 14px;
+        height: 4px;
+        border-radius: 2px;
+        background: Theme.primary;
+        animate width { duration: 260ms; easing: cubic-bezier(0.34, 1.45, 0.64, 1); }
+    }
+
+    // Blase mit dem Monat
+    if root.active && Library.scrub-label != "": Rectangle {
+        x: parent.width - self.width - 32px;
+        y: max(0px, min(root.height - self.height, root.handle-y - self.height / 2));
+        width: label.preferred-width + 28px;
+        height: 32px;
+        border-radius: 16px;
+        background: Theme.primary;
+        drop-shadow-color: Theme.shadow;
+        drop-shadow-blur: 8px;
+        drop-shadow-offset-y: 2px;
+        label := Text {
+            text: Library.scrub-label;
+            color: Theme.on-primary;
+            font-size: 13px;
+            font-weight: 600;
+        }
+    }
+
+    touch := TouchArea {
+        mouse-cursor: pointer;
+        function go() {
+            root.scroll-to(max(0, min(1, (self.mouse-y - root.pad) / root.reach)));
+        }
+        pointer-event(event) => {
+            if (event.kind == PointerEventKind.down && event.button == PointerEventButton.left) {
+                self.go();
+            }
+        }
+        moved => {
+            if (self.pressed) {
+                self.go();
+            }
+        }
+        scroll-event(event) => {
+            root.wheel(event.delta-y);
+            return accept;
+        }
+    }
+}

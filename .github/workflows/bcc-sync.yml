@@ -1,0 +1,25 @@
+# Probiert BCC-Sync auf einem echten Windows aus: Verschlüsselung und was als gelöscht gilt.
+# Läuft nur, wenn man es von Hand startet:  gh workflow run bcc-sync.yml -R aribuc/BCC-Server
+# Gebaut und veröffentlicht wird BCC-Sync weiter auf dem Server.
+name: BCC-Sync prüfen
+on: workflow_dispatch
+permissions:
+  contents: read
+defaults:
+  run:
+    shell: bash
+    working-directory: platform/windows
+jobs:
+  tests:
+    runs-on: windows-2025
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - name: Zertifikat nur zum Bauen
+        run: MSYS_NO_PATHCONV=1 openssl req -x509 -newkey rsa:2048 -nodes -keyout "$RUNNER_TEMP/k.pem" -out bcc_root.crt -subj /CN=Test -days 2
+      - name: Was als gelöscht gilt
+        shell: pwsh          # nicht bash: das schaltet Sonderrechte ein, mit denen auch gesperrte Ordner lesbar sind
+        run: dotnet run --project tests/sync
+      - name: Verschlüsselung
+        working-directory: platform/windows/tests
+        run: dotnet run

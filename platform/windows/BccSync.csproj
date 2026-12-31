@@ -1,0 +1,30 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!-- BCC-Sync: Windows tray program that mirrors PC folders into the BCC NAS.
+       .NET Framework 4.8 is part of Windows 10/11 -> one small exe, nothing to install. -->
+  <PropertyGroup>
+    <OutputType>WinExe</OutputType>
+    <TargetFramework>net48</TargetFramework>
+    <LangVersion>latest</LangVersion>
+    <AssemblyName>BCC-Sync</AssemblyName>
+    <RootNamespace>BccSync</RootNamespace>
+    <ApplicationManifest>app.manifest</ApplicationManifest>
+    <Version>1.0.0</Version>
+    <Product>BCC-Sync</Product>
+    <Company>BCC Familie</Company>
+    <Description>Synchronisiert PC-Ordner mit dem BCC-NAS</Description>
+    <DebugType>none</DebugType>
+    <Optimize>true</Optimize>
+    <GenerateDocumentationFile>false</GenerateDocumentationFile>
+  </PropertyGroup>
+  <ItemGroup>
+    <PackageReference Include="Microsoft.NETFramework.ReferenceAssemblies" Version="1.0.3" PrivateAssets="all" />
+    <Reference Include="System.Windows.Forms" />
+    <Reference Include="System.Drawing" />
+    <Reference Include="System.Net.Http" />
+    <Reference Include="System.Web.Extensions" />
+    <Reference Include="System.Security" />
+    <Reference Include="System.Numerics" />
+    <Compile Remove="tests/**" />
+    <EmbeddedResource Include="bcc_root.crt" LogicalName="bcc_root.crt" />
+  </ItemGroup>
+</Project>

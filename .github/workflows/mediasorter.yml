@@ -1,0 +1,128 @@
+# Baut MediaSorter und sein Setup auf einem echten Windows und probiert beides dort aus.
+# Läuft nur, wenn man es von Hand startet:
+#   gh workflow run mediasorter.yml -R aribuc/BCC-Server                 alles
+#   gh workflow run mediasorter.yml -R aribuc/BCC-Server -f lauf=123     nur ausprobieren, mit dem Setup aus Lauf 123
+name: MediaSorter für Windows
+on:
+  workflow_dispatch:
+    inputs:
+      lauf:
+        description: Nur ausprobieren, mit dem Setup aus diesem Lauf (Nummer)
+        default: ''
+permissions:
+  contents: read
+  actions: read
+defaults:
+  run:
+    shell: bash
+    working-directory: mediasorter
+env:
+  MS_SETUP_DIST: ${{ github.workspace }}\_persist\dist\MediaSorter-win64
+  ORT_DYLIB_PATH: ${{ github.workspace }}\_persist\dist\MediaSorter-win64\onnxruntime.dll
+  CARGO_INCREMENTAL: 0
+  CARGO_PROFILE_DEV_DEBUG: 0
+jobs:
+  tests:
+    if: inputs.lauf == ''
+    runs-on: windows-2025
+    timeout-minutes: 60
+    steps:
+      # Windows soll die Zeilenenden lassen: Zertifikat und Vorlagen stecken Byte für Byte im Programm
+      - run: git config --global core.autocrlf false
+        working-directory: ${{ github.workspace }}
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: |
+            ~/.cargo/registry
+            mediasorter/target
+          key: ms-tests-${{ hashFiles('mediasorter/Cargo.lock', 'mediasorter/Cargo.toml') }}
+      - name: ONNX Runtime
+        run: ./tools/onnxruntime.sh
+      - name: Gemeinsame Prüfwerte der Verschlüsselung neben das Projekt legen
+        run: mkdir -p ../../bcc-platform/server/tests && cp -r ../platform/server/tests/vectors ../../bcc-platform/server/tests/
+      - name: Tests
+        run: cargo test --locked --no-fail-fast --config 'profile.dev.package."*".opt-level=1' --lib --bin media-sorter --test farben
+      - name: Gesichter erkennen mit den echten Modellen (gemeinfreie Fotos)
+        if: always()
+        run: cargo test --locked --config 'profile.dev.package."*".opt-level=1' --lib real_photos_detection_and_recognition -- --ignored
+  setup-tests:
+    if: inputs.lauf == ''
+    runs-on: windows-2025
+    timeout-minutes: 40
+    steps:
+      # Windows soll die Zeilenenden lassen: Zertifikat und Vorlagen stecken Byte für Byte im Programm
+      - run: git config --global core.autocrlf false
+        working-directory: ${{ github.workspace }}
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: |
+            ~/.cargo/registry
+            mediasorter/target
+          key: ms-setup-tests-${{ hashFiles('mediasorter/Cargo.lock', 'mediasorter/Cargo.toml') }}
+      - name: Tests des Setups
+        run: MS_SETUP_EMPTY=1 cargo test --locked --config 'profile.dev.package."*".opt-level=1' -p mediasorter-setup
+  bauen:
+    if: inputs.lauf == ''
+    runs-on: windows-2025
+    timeout-minutes: 80
+    steps:
+      # Windows soll die Zeilenenden lassen: Zertifikat und Vorlagen stecken Byte für Byte im Programm
+      - run: git config --global core.autocrlf false
+        working-directory: ${{ github.workspace }}
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: |
+            ~/.cargo/registry
+            mediasorter/target
+          key: ms-bauen-${{ hashFiles('mediasorter/Cargo.lock', 'mediasorter/Cargo.toml') }}
+      - name: ONNX Runtime
+        run: ./tools/onnxruntime.sh
+      - name: ONNX Runtime ist echt und dieselbe Version wie im Setup 1.0.4
+        shell: powershell
+        run: |
+          foreach ($n in 'onnxruntime.dll', 'onnxruntime_providers_shared.dll') {
+            $f = Get-Item "$env:MS_SETUP_DIST\$n"; $s = Get-AuthenticodeSignature $f.FullName
+            "$n $($f.VersionInfo.FileVersion) $($f.Length) $($s.Status) $($s.SignerCertificate.Subject) $((Get-FileHash $f.FullName).Hash)"
+            if ($s.Status -ne 'Valid' -or $s.SignerCertificate.Subject -notmatch 'CN=Microsoft Corporation' -or $f.VersionInfo.FileVersion -notlike '1.31.0.*.402979a') { throw "$n ist nicht die erwartete Datei" }
+          }
+      - name: Programm und Setup bauen
+        run: |
+          cargo build --release --locked --bin media-sorter
+          cargo build --release --locked -p mediasorter-setup
+          v=$(sed -n 's/^version = "\(.*\)"/\1/p' installer/Cargo.toml)
+          mkdir -p ../fertig; cp target/release/MediaSorter-Setup.exe "../fertig/MediaSorter-Setup-$v.exe"; ls -l ../fertig; sha256sum ../fertig/*
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: setup
+          path: fertig
+          retention-days: 10
+  ausprobieren:
+    needs: bauen
+    if: always() && (needs.bauen.result == 'success' || inputs.lauf != '')
+    runs-on: windows-2025
+    timeout-minutes: 20
+    steps:
+      # Windows soll die Zeilenenden lassen: Zertifikat und Vorlagen stecken Byte für Byte im Programm
+      - run: git config --global core.autocrlf false
+        working-directory: ${{ github.workspace }}
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - name: Neues und altes Setup holen
+        env: { GH_TOKEN: "${{ github.token }}", LAUF: "${{ inputs.lauf || github.run_id }}" }
+        run: |
+          gh run download "$LAUF" -R "$GITHUB_REPOSITORY" -D "$RUNNER_TEMP/neu"
+          gh release download mediasorter-1.0.4 -R "$GITHUB_REPOSITORY" -p '*.exe' -D "$RUNNER_TEMP/alt"
+          n=$(find "$RUNNER_TEMP/neu" -name 'MediaSorter-Setup-*.exe'); sha256sum "$n"
+          echo "MS_NEU=$(cygpath -w "$n")" >> "$GITHUB_ENV"
+          echo "MS_VERSION=$(sed -n 's/^version = "\(.*\)"/\1/p' installer/Cargo.toml)" >> "$GITHUB_ENV"
+      - name: Echt installieren, aktualisieren, starten, entfernen
+        shell: powershell
+        run: ./tools/setup_probe.ps1 -Alt "$env:RUNNER_TEMP\alt\MediaSorter-Setup-1.0.4.exe" -Neu $env:MS_NEU -Version $env:MS_VERSION -Bilder "$env:GITHUB_WORKSPACE\bilder"
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: always()
+        with:
+          name: bilder
+          path: bilder
+          retention-days: 5

@@ -1,0 +1,207 @@
+{
+	# certificates come from Caddy's own local CA (devices install bcc-root-ca.crt once)
+	local_certs
+	# clients connecting by IP send no server name (SNI) -> use the certificate for the IP
+	default_sni 192.168.178.89
+	servers {
+		# no HTTP/3 (UDP 443 stays closed in the firewall)
+		protocols h1 h2
+		# against slow/hanging connections that tie up the server (body not limited: big uploads)
+		timeouts {
+			read_header 15s
+			idle 2m
+		}
+		max_header_size 32KB
+	}
+}
+
+(secure_headers) {
+	header {
+		# "?" = only if the API did not send a stricter one (user files are sent with "sandbox")
+		?Content-Security-Policy "default-src 'self'; script-src 'self' 'wasm-unsafe-eval'; img-src 'self' blob: data:; media-src 'self' blob:; style-src 'self' 'unsafe-inline'; font-src 'self' data:; connect-src 'self'; frame-src 'self'; object-src 'none'; base-uri 'self'; form-action 'self'; frame-ancestors 'self'"
+		X-Content-Type-Options nosniff
+		X-Frame-Options SAMEORIGIN
+		Cross-Origin-Opener-Policy same-origin
+		Cross-Origin-Resource-Policy same-origin
+		Referrer-Policy no-referrer
+		Permissions-Policy "camera=(), microphone=(), geolocation=()"
+		-Server
+	}
+}
+
+# Downloads (app, Windows program, certificate) - same files over HTTP and HTTPS
+(downloads) {
+	@dl path /bcc.apk /bcc-sync.exe /bcc-sync-setup.exe /bcc-root-ca.crt /updates/* /apps/*
+	handle @dl {
+		root * /srv/site
+		@apk path /bcc.apk
+		header @apk Content-Type application/vnd.android.package-archive
+		header @apk Content-Disposition "attachment; filename=\"BCC.apk\""
+		@exe path /bcc-sync.exe
+		header @exe Content-Type application/octet-stream
+		header @exe Content-Disposition "attachment; filename=\"BCC-Sync.exe\""
+		@setup path /bcc-sync-setup.exe
+		header @setup Content-Type application/octet-stream
+		header @setup Content-Disposition "attachment; filename=\"BCC-Sync-Setup.exe\""
+		# own apps published with bcc-app-publish (e.g. the photo app). Firefox installs an extension only if it is not marked as a download
+		@appfiles {
+			path /apps/*
+			not path *.xpi
+		}
+		header @appfiles Content-Disposition attachment
+		@appapk path /apps/*.apk
+		header @appapk Content-Type application/vnd.android.package-archive
+		# browser extensions: packed for Chromium / signed for Firefox
+		@crx path /apps/*.crx
+		header @crx Content-Type application/x-chrome-extension
+		@xpi path /apps/*.xpi
+		header @xpi Content-Type application/x-xpinstall
+		# KI models for the photo editor (bcc-app-publish --model)
+		@onnx path /updates/models/*.onnx
+		header @onnx Content-Type application/octet-stream
+		@crt path /bcc-root-ca.crt
+		header @crt Content-Type application/x-x509-ca-cert
+		header @crt Content-Disposition "attachment; filename=\"bcc-root-ca.crt\""
+		header Cache-Control "no-cache"
+		file_server
+	}
+}
+
+# KI models for the photo editor on the app hosts (same files as /updates/models* on the start page, nothing else of /srv/site)
+(models) {
+	@models path /updates/models.json /updates/models/*
+	handle @models {
+		root * /srv/site
+		@onnx path /updates/models/*.onnx
+		header @onnx Content-Type application/octet-stream
+		header Cache-Control "no-cache"
+		file_server
+	}
+}
+
+# React app + API on the same host. {args[0]} = folder in /srv/www
+(app) {
+	import secure_headers
+	import models
+	encode zstd gzip
+	# server messages for the app: one long open answer, passed on line by line
+	handle /api/alerts/stream {
+		reverse_proxy host.docker.internal:8100 {
+			flush_interval -1
+		}
+	}
+	handle /api/* {
+		reverse_proxy host.docker.internal:8100
+	}
+	# only the worker in the browser can answer these; without it a download must fail instead of saving the website as "photo.jpg"
+	handle /e2e/* {
+		respond 404
+	}
+	handle {
+		root * /srv/www/{args[0]}
+		@assets path /assets/*
+		header @assets Cache-Control "public, max-age=31536000, immutable"
+		@page not path /assets/*
+		header @page Cache-Control "no-cache"
+		try_files {path} /index.html
+		file_server
+	}
+}
+
+# Start page (same files by name and by IP address)
+(home) {
+	import secure_headers
+	encode zstd gzip
+	import downloads
+	handle {
+		root * /srv/www/home
+		@assets path /assets/*
+		header @assets Cache-Control "public, max-age=31536000, immutable"
+		# always ask for the newest page, otherwise browsers keep showing the old one after an update
+		@page not path /assets/*
+		header @page Cache-Control "no-cache"
+		try_files {path} /index.html
+		file_server
+	}
+}
+
+bcc.home.arpa {
+	import home
+}
+
+# Verwaltung (admin) and NAS
+admin.bcc.home.arpa {
+	import app admin
+}
+
+nas.bcc.home.arpa {
+	import app nas
+}
+
+# Same sites by IP address – used by the BCC Android app (no DNS needed, the app trusts the BCC CA itself)
+https://192.168.178.89 {
+	# the page for new devices (http, below) asks here whether the browser trusts the certificate yet
+	handle /geraet-ok {
+		header Access-Control-Allow-Origin "http://192.168.178.89"
+		respond 204
+	}
+	import home
+}
+
+https://192.168.178.89:8443 {
+	import app nas
+}
+
+https://192.168.178.89:8444 {
+	import app admin
+}
+
+# Password manager (Vaultwarden) - Bitwarden apps: server address https://192.168.178.89:8445
+https://192.168.178.89:8445 {
+	encode zstd gzip
+	header {
+		X-Content-Type-Options nosniff
+		Referrer-Policy same-origin
+		X-Frame-Options SAMEORIGIN
+		-Server
+	}
+	# the admin panel is only used by the server itself (127.0.0.1:8095), never from the network
+	@admin path /admin /admin/*
+	respond @admin 404
+	reverse_proxy vaultwarden:80
+}
+
+# Smart home (Home Assistant) - also for the Home Assistant app: https://192.168.178.89:8446
+https://192.168.178.89:8446 {
+	encode zstd gzip
+	header {
+		X-Content-Type-Options nosniff
+		Referrer-Policy same-origin
+		-Server
+	}
+	reverse_proxy host.docker.internal:8123
+}
+
+# Root certificate download over plain HTTP (before the device trusts the CA).
+http://ca.bcc.home.arpa {
+	root * /srv/site
+	rewrite * /bcc-root-ca.crt
+	file_server
+	header Content-Type application/x-x509-ca-cert
+}
+
+# Page for new devices, by IP (no BCC DNS needed): Android app (APK) + certificate
+http://192.168.178.89 {
+	root * /srv/site
+	@apk path /bcc.apk
+	header @apk Content-Type application/vnd.android.package-archive
+	header @apk Content-Disposition "attachment; filename=\"BCC.apk\""
+	@crt path /bcc-root-ca.crt
+	header @crt Content-Type application/x-x509-ca-cert
+	header Cache-Control "no-cache"
+	try_files {path} /download.html
+	file_server
+}
+
+
+# Galerie (later): gallery.bcc.home.arpa { import app gallery }

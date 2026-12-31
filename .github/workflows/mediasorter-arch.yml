@@ -1,0 +1,92 @@
+# Baut das Arch-Paket von MediaSorter in einem frischen Arch Linux und probiert es dort aus.
+# Läuft nur, wenn man es von Hand startet:
+#   gh workflow run mediasorter-arch.yml -R aribuc/BCC-Server                 alles
+#   gh workflow run mediasorter-arch.yml -R aribuc/BCC-Server -f lauf=123     nur ausprobieren, mit dem Paket aus Lauf 123
+name: MediaSorter für Arch Linux
+on:
+  workflow_dispatch:
+    inputs:
+      lauf:
+        description: Nur ausprobieren, mit dem Paket aus diesem Lauf (Nummer)
+        default: ''
+permissions:
+  contents: read
+  actions: read
+defaults:
+  run:
+    shell: bash
+    working-directory: mediasorter
+env:
+  CARGO_HOME: /bau/cargo
+  CARGO_TARGET_DIR: /bau/target
+  CARGO_INCREMENTAL: 0
+  CARGO_PROFILE_DEV_DEBUG: 0
+jobs:
+  tests:
+    if: inputs.lauf == ''
+    runs-on: ubuntu-24.04
+    container: archlinux/archlinux:base-devel
+    timeout-minutes: 40
+    steps:
+      - run: pacman -Syu --noconfirm --needed --disable-sandbox git rust ffmpeg fontconfig onnxruntime-cpu
+        working-directory: /
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: /bau
+          key: ms-arch-tests-${{ hashFiles('mediasorter/Cargo.lock', 'mediasorter/Cargo.toml') }}
+      # Als gewöhnlicher Benutzer: root darf auch in schreibgeschützte Ordner schreiben, dann stimmen manche Tests nicht
+      - run: |
+          mkdir -p /bau ../../bcc-platform/server/tests && cp -r ../platform/server/tests/vectors ../../bcc-platform/server/tests/
+          useradd -m bau; chown -R bau /bau .
+      - name: Tests
+        run: runuser -u bau -- env HOME=/home/bau cargo test --locked --no-fail-fast --config 'profile.dev.package."*".opt-level=1' --lib --bin media-sorter --test farben
+      - name: Gesichter erkennen mit den echten Modellen (gemeinfreie Fotos) und der Bibliothek von Arch
+        if: always()
+        run: runuser -u bau -- env HOME=/home/bau cargo test --locked --config 'profile.dev.package."*".opt-level=1' --lib real_photos_detection_and_recognition -- --ignored
+  paket:
+    if: inputs.lauf == ''
+    runs-on: ubuntu-24.04
+    container: archlinux/archlinux:base-devel
+    timeout-minutes: 60
+    steps:
+      - name: Werkzeuge und alles, was das Paket braucht
+        run: pacman -Syu --noconfirm --needed --disable-sandbox git rust
+        working-directory: /
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: /bau
+          key: ms-arch-paket-${{ hashFiles('mediasorter/Cargo.lock', 'mediasorter/Cargo.toml') }}
+      - name: Paket bauen
+        run: |
+          (cd linux; source ./PKGBUILD; pacman -S --noconfirm --needed --disable-sandbox "${depends[@]}")
+          useradd -m bau; mkdir -p /bau ../fertig; chown -R bau /bau . ../fertig
+          cd linux; runuser -u bau -- env HOME=/home/bau PACKAGER=BCC PKGEXT=.pkg.tar.gz PKGDEST="$(realpath ../../fertig)" BUILDDIR=/bau/makepkg makepkg
+          cd ../../fertig; ls -l; sha256sum *; bsdtar -tvf *.pkg.tar.gz
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: paket
+          path: fertig
+          retention-days: 10
+  ausprobieren:
+    needs: paket
+    if: always() && (needs.paket.result == 'success' || inputs.lauf != '')
+    runs-on: ubuntu-24.04
+    container: archlinux/archlinux:base
+    timeout-minutes: 20
+    steps:
+      - run: pacman -Syu --noconfirm --needed --disable-sandbox git github-cli
+        working-directory: /
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - name: Installieren, benutzen, entfernen
+        env: { GH_TOKEN: "${{ github.token }}", LAUF: "${{ inputs.lauf || github.run_id }}" }
+        run: |
+          gh run download "$LAUF" -R "$GITHUB_REPOSITORY" -n paket -D /tmp/paket; sha256sum /tmp/paket/*
+          ./linux/probe.sh /tmp/paket/*.pkg.tar.gz "$GITHUB_WORKSPACE/bilder"
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: always()
+        with:
+          name: bilder
+          path: bilder
+          retention-days: 5

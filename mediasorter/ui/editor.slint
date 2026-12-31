@@ -1,0 +1,782 @@
+// Bearbeiten in der Fotoansicht: Kopfzeile, Seite mit drei Reitern und der Rahmen zum Zuschneiden.
+// Rust rechnet die Vorschau im Hintergrund (Editor.changed) und führt den Verlauf (Editor.commit).
+
+import { ScrollView } from "std-widgets.slint";
+import { Theme } from "theme.slint";
+import { Icon, Icons } from "icons.slint";
+import { Button, IconButton, Spinner, Switch } from "widgets.slint";
+import { Chip } from "filters.slint";
+import { Library } from "library.slint";
+
+// Filter mit kleinem Vorschaubild
+export struct Look {
+    label: string,
+    image: image,
+}
+
+export global Editor {
+    in-out property <bool> open;
+    // Gerechnete Vorschau und unbearbeitetes Foto, je mit Seitenverhältnis
+    in property <image> image;
+    in property <float> aspect: 1.5;
+    in property <image> original;
+    in property <float> original-aspect: 1.5;
+    in property <bool> ready;
+    in property <bool> busy;
+    // „Als Kopie speichern“ läuft noch
+    in-out property <bool> copying;
+    in property <bool> can-undo;
+    in property <bool> can-redo;
+    // Es gibt etwas zu speichern bzw. zurückzusetzen
+    in property <bool> dirty;
+    in property <bool> touched;
+    in property <[Look]> looks;
+    in-out property <bool> before;
+    // 0 Verbessern, 1 Zuschneiden, 2 Anpassen
+    in-out property <int> tab;
+    out property <bool> cropping: tab == 1;
+    // „Änderungen verwerfen?“
+    in-out property <bool> asking;
+
+    in-out property <int> rotate;
+    in-out property <bool> flip;
+    in-out property <float> straighten;
+    in-out property <float> crop-x;
+    in-out property <float> crop-y;
+    in-out property <float> crop-w: 1;
+    in-out property <float> crop-h: 1;
+    // festes Seitenverhältnis des Ausschnitts, 0 = frei
+    in-out property <float> ratio;
+    in-out property <bool> auto;
+    in-out property <float> exposure;
+    in-out property <float> contrast;
+    in-out property <float> highlights;
+    in-out property <float> shadows;
+    in-out property <float> white;
+    in-out property <float> black;
+    in-out property <float> saturation;
+    in-out property <float> warmth;
+    in-out property <float> tint;
+    in-out property <float> clarity;
+    in-out property <float> sharpen;
+    in-out property <float> denoise;
+    in-out property <float> vignette;
+    in-out property <int> filter;
+    in-out property <float> filter-amount: 1;
+
+    callback start();
+    // Wert geändert → Live-Vorschau
+    callback changed();
+    // Schritt abgeschlossen → Verlauf
+    callback commit();
+    callback undo();
+    callback redo();
+    callback reset();
+    callback save();
+    callback save-copy();
+    callback cancel();
+    callback tab-changed();
+    // Größter Ausschnitt mit dem Seitenverhältnis `ratio`
+    callback fit-crop();
+    // Griff ziehen: 0 = linke/obere Kante, 1 = rechte/untere, 2 = bleibt; Weg als Anteil des Bildes
+    callback drag-crop(hx: int, hy: int, dx: float, dy: float);
+    // Strg+R / Strg+Umschalt+R ohne Bearbeiten: sofort speichern
+    callback quick-rotate(degrees: int);
+
+    // Drehen und Spiegeln wie zu sehen; der Ausschnitt geht mit
+    callback turn(degrees: int);
+    callback mirror();
+
+    public function choose-tab(index: int) {
+        if (tab != index) {
+            tab = index;
+            tab-changed();
+        }
+    }
+    // Esc oder ×: erst fragen, wenn etwas verloren ginge
+    public function leave() {
+        if (dirty && !asking) {
+            asking = true;
+        } else {
+            cancel();
+        }
+    }
+    public function key(event: KeyEvent) -> bool {
+        if (event.text == Key.Escape) {
+            if (asking) {
+                asking = false;
+            } else {
+                leave();
+            }
+        } else if (event.text == Key.Return) {
+            if (asking) {
+                cancel();
+            } else if (cropping) {
+                choose-tab(2);
+            } else if (dirty) {
+                save();
+            }
+        } else if (event.modifiers.control && (event.text == "z" || event.text == "Z")) {
+            if (event.modifiers.shift) {
+                redo();
+            } else {
+                undo();
+            }
+        } else if (event.modifiers.control && (event.text == "y" || event.text == "Y")) {
+            redo();
+        } else if (event.modifiers.control && (event.text == "s" || event.text == "S")) {
+            save();
+        } else if (event.modifiers.control && (event.text == "r" || event.text == "R")) {
+            turn(event.modifiers.shift ? -90 : 90);
+        } else if (event.text == "1" || event.text == "2" || event.text == "3") {
+            choose-tab(event.text.to-float() - 1);
+        }
+        return true;
+    }
+}
+
+// Kopfzeile über dem Foto.
+export component EditorBar inherits HorizontalLayout {
+    padding-left: 12px;
+    padding-right: 12px;
+    spacing: 4px;
+    IconButton {
+        y: (parent.height - self.height) / 2;
+        night: true;
+        icon: Icons.close;
+        tooltip: "Abbrechen (Esc)";
+        clicked => { Editor.leave(); }
+    }
+    Text {
+        text: Editor.before ? "Original" : "Bearbeiten";
+        color: Theme.on-night;
+        font-size: 15px;
+        font-weight: 600;
+        vertical-alignment: center;
+        horizontal-stretch: 1;
+    }
+    if Editor.busy || Editor.copying: Rectangle {
+        width: 40px;
+        Spinner {
+            size: 18px;
+            tint: Theme.on-night-muted;
+        }
+    }
+    IconButton {
+        y: (parent.height - self.height) / 2;
+        night: true;
+        enabled: Editor.can-undo;
+        icon: Icons.undo;
+        tooltip: "Rückgängig (Strg + Z)";
+        clicked => { Editor.undo(); }
+    }
+    IconButton {
+        y: (parent.height - self.height) / 2;
+        night: true;
+        enabled: Editor.can-redo;
+        icon: Icons.redo;
+        tooltip: "Wiederholen (Strg + Y)";
+        clicked => { Editor.redo(); }
+    }
+    IconButton {
+        y: (parent.height - self.height) / 2;
+        night: true;
+        enabled: Editor.touched;
+        icon: Icons.eye;
+        active: Editor.before;
+        tooltip: "Gedrückt halten: Original";
+        down(on) => { Editor.before = on; }
+    }
+}
+
+component Heading inherits Text {
+    color: Theme.on-surface-variant;
+    font-size: 12px;
+    font-weight: 600;
+    height: 36px;
+    vertical-alignment: bottom;
+}
+
+// Schieberegler in unseren Farben. Gefüllt ist er ab 0, bei −1 … 1 also ab der Mitte: So sieht man, was verändert ist.
+component AdjustSlider inherits Rectangle {
+    in property <string> label;
+    in-out property <float> value;
+    in property <float> minimum;
+    in property <float> maximum;
+    in property <float> step;
+    callback changed();
+    callback released();
+
+    private property <length> grip: 4px;
+    private property <length> zero: at(max(root.minimum, min(root.maximum, 0)));
+    private property <length> pos: at(root.value);
+
+    height: 28px;
+    horizontal-stretch: 1;
+
+    accessible-role: slider;
+    accessible-label: root.label;
+    accessible-value: root.value;
+    accessible-value-minimum: root.minimum;
+    accessible-value-maximum: root.maximum;
+    accessible-value-step: root.step;
+    accessible-action-set-value(v) => { if (v.is-float()) { root.set(v.to-float()); root.released(); } }
+    accessible-action-increment => { root.set(root.value + root.step); root.released(); }
+    accessible-action-decrement => { root.set(root.value - root.step); root.released(); }
+
+    pure function at(v: float) -> length {
+        return root.grip / 2 + (root.width - root.grip) * ((v - root.minimum) / (root.maximum - root.minimum));
+    }
+    function set(v: float) {
+        // Nahe der Mitte einrasten, damit „nichts verändert“ leicht zu treffen ist
+        let near = abs(v) < (root.maximum - root.minimum) * 0.012 ? 0 : v;
+        let next = max(root.minimum, min(root.maximum, near));
+        if (next != root.value) {
+            root.value = next;
+            root.changed();
+        }
+    }
+
+    Rectangle {
+        height: 4px;
+        border-radius: 2px;
+        background: Theme.dark ? Theme.surface-container-highest : Theme.secondary-container;
+    }
+    Rectangle {
+        x: min(root.zero, root.pos);
+        width: abs(root.pos - root.zero);
+        height: 4px;
+        border-radius: 2px;
+        background: Theme.primary;
+    }
+    Rectangle {
+        x: root.pos - self.width / 2;
+        width: touch.pressed ? 6px : root.grip;
+        height: touch.has-hover || touch.pressed ? 24px : 20px;
+        border-radius: self.width / 2;
+        background: Theme.primary;
+        animate width, height { duration: 200ms; easing: cubic-bezier(0.34, 1.45, 0.64, 1); }
+    }
+
+    touch := TouchArea {
+        // Abstand zum Griff beim Anfassen: Wer ihn trifft, verstellt noch nichts
+        property <length> offset;
+        mouse-cursor: pointer;
+        pointer-event(event) => {
+            if (event.button != PointerEventButton.left) {
+                return;
+            }
+            if (event.kind == PointerEventKind.down) {
+                self.offset = abs(self.mouse-x - root.pos) <= 10px ? root.pos - self.mouse-x : 0px;
+                self.follow();
+            } else if (event.kind == PointerEventKind.up || event.kind == PointerEventKind.cancel) {
+                root.released();
+            }
+        }
+        moved => { if (self.pressed) { self.follow(); } }
+        double-clicked => {
+            root.set(0);
+            root.released();
+        }
+        function follow() {
+            if (abs(self.mouse-x + self.offset - root.pos) > 0.01px) {
+                root.set(root.minimum + (self.mouse-x + self.offset - root.grip / 2) / (root.width - root.grip) * (root.maximum - root.minimum));
+            }
+        }
+    }
+}
+
+// Regler mit Beschriftung und Wert; Doppelklick setzt ihn zurück.
+component Adjust inherits VerticalLayout {
+    in property <string> label;
+    in-out property <float> value;
+    in property <float> minimum: -1;
+    in property <float> maximum: 1;
+    in property <string> unit: "";
+    in property <float> scale: 100;
+    property <bool> used: abs(root.value * root.scale) >= 0.5;
+    padding-bottom: 6px;
+    HorizontalLayout {
+        Text {
+            text: root.label;
+            color: Theme.on-surface;
+            font-size: 13px;
+            font-weight: 500;
+            vertical-alignment: center;
+            horizontal-stretch: 1;
+        }
+        Text {
+            text: (root.minimum < 0 && root.value > 0 ? "+" : "") + round(root.value * root.scale) + root.unit;
+            visible: root.used;
+            color: Theme.primary;
+            font-size: 13px;
+            font-weight: 600;
+            vertical-alignment: center;
+        }
+    }
+    AdjustSlider {
+        label: root.label;
+        minimum: root.minimum;
+        maximum: root.maximum;
+        step: 1 / root.scale;
+        value <=> root.value;
+        changed => { Editor.changed(); }
+        released => { Editor.commit(); }
+    }
+}
+
+component TabButton inherits Rectangle {
+    in property <string> icon;
+    in property <string> label;
+    in property <int> index;
+    property <bool> on: Editor.tab == root.index;
+    horizontal-stretch: 1;
+    accessible-role: tab;
+    accessible-label: root.label;
+    accessible-action-default => { Editor.choose-tab(root.index); }
+    Rectangle {
+        y: 10px;
+        width: 60px;
+        height: 32px;
+        border-radius: 16px;
+        background: root.on ? Theme.secondary-container : (touch.has-hover ? Theme.on-surface.with-alpha(0.08) : transparent);
+        animate background { duration: Theme.fast; }
+        Icon {
+            size: 20px;
+            commands: root.icon;
+            color: root.on ? Theme.on-secondary-container : Theme.on-surface-variant;
+        }
+    }
+    Text {
+        y: 46px;
+        text: root.label;
+        color: root.on ? Theme.on-surface : Theme.on-surface-variant;
+        font-size: 12px;
+        font-weight: root.on ? 700 : 500;
+    }
+    touch := TouchArea {
+        mouse-cursor: pointer;
+        clicked => { Editor.choose-tab(root.index); }
+    }
+}
+
+component LookCard inherits Rectangle {
+    in property <Look> look;
+    in property <bool> on;
+    callback clicked();
+    width: 100px;
+    height: 104px;
+    accessible-role: button;
+    accessible-label: root.look.label;
+    accessible-action-default => { root.clicked(); }
+    Rectangle {
+        y: 0;
+        height: 78px;
+        border-radius: Theme.r-s;
+        background: Theme.surface-container-high;
+        Image {
+            x: 3px;
+            y: 3px;
+            width: parent.width - 6px;
+            height: parent.height - 6px;
+            source: root.look.image;
+            image-fit: cover;
+        }
+        // runde Ecken als Rahmen in der Farbe des Hintergrunds
+        Rectangle {
+            border-width: 3px;
+            border-radius: Theme.r-s;
+            border-color: root.on ? Theme.primary : Theme.surface;
+        }
+    }
+    Text {
+        y: 83px;
+        width: 100%;
+        text: root.look.label;
+        horizontal-alignment: center;
+        color: root.on ? Theme.primary : Theme.on-surface;
+        font-size: 12px;
+        font-weight: root.on ? 700 : 500;
+        overflow: elide;
+    }
+    TouchArea {
+        mouse-cursor: pointer;
+        clicked => { root.clicked(); }
+    }
+}
+
+component ToolButton inherits Rectangle {
+    in property <string> icon;
+    in property <string> label;
+    in property <bool> on;
+    callback clicked();
+    height: 72px;
+    horizontal-stretch: 1;
+    border-radius: Theme.r-m;
+    background: root.on ? Theme.secondary-container : (touch.has-hover ? Theme.surface-container-high : Theme.surface-container);
+    animate background { duration: Theme.fast; }
+    accessible-role: button;
+    accessible-label: root.label;
+    accessible-action-default => { root.clicked(); }
+    Icon {
+        y: 15px;
+        size: 20px;
+        commands: root.icon;
+        color: root.on ? Theme.on-secondary-container : Theme.on-surface;
+    }
+    Text {
+        y: 44px;
+        text: root.label;
+        color: root.on ? Theme.on-secondary-container : Theme.on-surface;
+        font-size: 12px;
+        font-weight: 500;
+    }
+    touch := TouchArea {
+        mouse-cursor: pointer;
+        clicked => { root.clicked(); }
+    }
+}
+
+export component EditorPanel inherits Rectangle {
+    background: Theme.surface;
+    TouchArea { }
+
+    VerticalLayout {
+        HorizontalLayout {
+            height: 76px;
+            padding-left: 12px;
+            padding-right: 12px;
+            TabButton { index: 0; icon: Icons.sparkles; label: "Verbessern"; }
+            TabButton { index: 1; icon: Icons.crop; label: "Zuschneiden"; }
+            TabButton { index: 2; icon: Icons.sliders; label: "Anpassen"; }
+        }
+        Rectangle {
+            height: 1px;
+            background: Theme.line;
+        }
+
+        scroll := ScrollView {
+            vertical-stretch: 1;
+            content-width: self.visible-width;
+            content-height: values.preferred-height;
+            values := VerticalLayout {
+                width: scroll.visible-width;
+                padding-left: 24px;
+                padding-right: 24px;
+                padding-top: 16px;
+                padding-bottom: 20px;
+                alignment: start;
+
+                // ---- Verbessern ----
+                if Editor.tab == 0: VerticalLayout {
+                    spacing: 6px;
+                    Rectangle {
+                        height: 64px;
+                        border-radius: Theme.r-m;
+                        background: auto-touch.has-hover ? Theme.surface-container-high : Theme.surface-container;
+                        animate background { duration: Theme.fast; }
+                        HorizontalLayout {
+                            padding-left: 16px;
+                            padding-right: 12px;
+                            spacing: 14px;
+                            Icon {
+                                y: (parent.height - self.height) / 2;
+                                size: 20px;
+                                commands: Icons.wand;
+                                color: Theme.primary;
+                            }
+                            VerticalLayout {
+                                alignment: center;
+                                horizontal-stretch: 1;
+                                Text {
+                                    text: "Automatisch";
+                                    color: Theme.on-surface;
+                                    font-size: 14px;
+                                    font-weight: 600;
+                                }
+                                Text {
+                                    text: "Licht und Farben ausgleichen";
+                                    color: Theme.on-surface-variant;
+                                    font-size: 12px;
+                                }
+                            }
+                            Switch {
+                                y: (parent.height - self.height) / 2;
+                                on: Editor.auto;
+                                toggled => { auto-touch.clicked(); }
+                            }
+                        }
+                        auto-touch := TouchArea {
+                            mouse-cursor: pointer;
+                            clicked => {
+                                Editor.auto = !Editor.auto;
+                                Editor.changed();
+                                Editor.commit();
+                            }
+                        }
+                    }
+                    Heading { text: "Filter"; }
+                    FlexboxLayout {
+                        spacing: 6px;
+                        for look[index] in Editor.looks: LookCard {
+                            look: look;
+                            on: Editor.filter == index;
+                            clicked => {
+                                Editor.filter = index;
+                                Editor.filter-amount = 1;
+                                Editor.changed();
+                                Editor.commit();
+                            }
+                        }
+                    }
+                    if Editor.filter > 0: Adjust {
+                        label: "Stärke";
+                        value <=> Editor.filter-amount;
+                        minimum: 0;
+                    }
+                }
+
+                // ---- Zuschneiden ----
+                if Editor.tab == 1: VerticalLayout {
+                    HorizontalLayout {
+                        spacing: 8px;
+                        ToolButton {
+                            icon: Icons.rotate-ccw;
+                            label: "Links";
+                            clicked => { Editor.turn(-90); }
+                        }
+                        ToolButton {
+                            icon: Icons.rotate-cw;
+                            label: "Rechts";
+                            clicked => { Editor.turn(90); }
+                        }
+                        ToolButton {
+                            icon: Icons.flip;
+                            label: "Spiegeln";
+                            on: Editor.flip;
+                            clicked => { Editor.mirror(); }
+                        }
+                    }
+                    Rectangle { height: 18px; }
+                    Adjust {
+                        label: "Begradigen";
+                        value <=> Editor.straighten;
+                        minimum: -20;
+                        maximum: 20;
+                        scale: 1;
+                        unit: "°";
+                    }
+                    Heading { text: "Format"; }
+                    Rectangle { height: 8px; }
+                    FlexboxLayout {
+                        spacing: 8px;
+                        for preset in [
+                            { label: "Frei", ratio: 0 },
+                            { label: "Original", ratio: -1 },
+                            { label: "Quadrat", ratio: 1 },
+                            { label: "4 : 3", ratio: 4 / 3 },
+                            { label: "3 : 4", ratio: 3 / 4 },
+                            { label: "3 : 2", ratio: 3 / 2 },
+                            { label: "2 : 3", ratio: 2 / 3 },
+                            { label: "16 : 9", ratio: 16 / 9 },
+                            { label: "9 : 16", ratio: 9 / 16 },
+                        ]: Chip {
+                            property <float> wanted: preset.ratio >= 0 ? preset.ratio
+                                : (mod(Editor.rotate, 180) == 90 ? 1 / Editor.original-aspect : Editor.original-aspect);
+                            label: preset.label;
+                            // Hat das Foto selbst eines dieser Formate, leuchtet nur „Original“
+                            property <float> own: mod(Editor.rotate, 180) == 90 ? 1 / Editor.original-aspect : Editor.original-aspect;
+                            on: abs(Editor.ratio - self.wanted) < 0.001 && (preset.ratio <= 0 || abs(Editor.ratio - self.own) >= 0.001);
+                            toggled => {
+                                Editor.ratio = self.wanted;
+                                // „Frei“ löst nur das feste Format, der Ausschnitt bleibt
+                                if (self.wanted > 0) {
+                                    Editor.fit-crop();
+                                    Editor.commit();
+                                }
+                            }
+                        }
+                    }
+                }
+
+                // ---- Anpassen ----
+                if Editor.tab == 2: VerticalLayout {
+                    Adjust { label: "Helligkeit"; value <=> Editor.exposure; }
+                    Adjust { label: "Kontrast"; value <=> Editor.contrast; }
+                    Adjust { label: "Lichter"; value <=> Editor.highlights; }
+                    Adjust { label: "Schatten"; value <=> Editor.shadows; }
+                    Adjust { label: "Weiß"; value <=> Editor.white; }
+                    Adjust { label: "Schwarz"; value <=> Editor.black; }
+                    Heading { text: "Farbe"; }
+                    Rectangle { height: 6px; }
+                    Adjust { label: "Sättigung"; value <=> Editor.saturation; }
+                    Adjust { label: "Wärme"; value <=> Editor.warmth; }
+                    Adjust { label: "Farbton"; value <=> Editor.tint; }
+                    Heading { text: "Details"; }
+                    Rectangle { height: 6px; }
+                    Adjust { label: "Klarheit"; value <=> Editor.clarity; }
+                    Adjust { label: "Schärfe"; value <=> Editor.sharpen; minimum: 0; }
+                    Adjust { label: "Rauschen mindern"; value <=> Editor.denoise; minimum: 0; }
+                    Adjust { label: "Vignette"; value <=> Editor.vignette; }
+                }
+            }
+        }
+
+        Rectangle {
+            height: 1px;
+            background: Theme.line;
+        }
+        // ---- Speichern bzw. Rückfrage beim Abbrechen ----
+        HorizontalLayout {
+            height: 72px;
+            padding-left: 16px;
+            padding-right: 16px;
+            spacing: 8px;
+            if !Editor.asking: Button {
+                y: (parent.height - self.height) / 2;
+                visible: Editor.touched;
+                text-only: true;
+                compact: true;
+                label: "Zurücksetzen";
+                clicked => { Editor.reset(); }
+            }
+            if Editor.asking: Text {
+                text: "Änderungen verwerfen?";
+                color: Theme.on-surface;
+                font-size: 13px;
+                font-weight: 600;
+                wrap: word-wrap;
+                vertical-alignment: center;
+                horizontal-stretch: 1;
+            }
+            if !Editor.asking: Rectangle {
+                horizontal-stretch: 1;
+            }
+            if !Editor.asking: IconButton {
+                y: (parent.height - self.height) / 2;
+                enabled: Editor.touched && !Editor.copying;
+                icon: Icons.copy;
+                tooltip: "Als Kopie speichern";
+                clicked => { Editor.save-copy(); }
+            }
+            if !Editor.asking: Button {
+                y: (parent.height - self.height) / 2;
+                primary: true;
+                enabled: Editor.dirty && !Editor.copying;
+                label: "Speichern";
+                clicked => { Editor.save(); }
+            }
+            if Editor.asking: Button {
+                y: (parent.height - self.height) / 2;
+                text-only: true;
+                compact: true;
+                label: "Zurück";
+                clicked => { Editor.asking = false; }
+            }
+            if Editor.asking: Button {
+                y: (parent.height - self.height) / 2;
+                danger: true;
+                compact: true;
+                label: "Verwerfen";
+                clicked => { Editor.cancel(); }
+            }
+        }
+    }
+}
+
+// Griff zum Zuschneiden: Ecke (Winkel) oder Kante (Strich).
+component CropHandle inherits Rectangle {
+    // 0 = links/oben, 1 = rechts/unten, 2 = Kante bleibt
+    in property <int> hx;
+    in property <int> hy;
+    in property <length> frame-width;
+    in property <length> frame-height;
+    // Größe des ganzen Bildes (für den Weg als Anteil)
+    in property <length> image-width: 1px;
+    in property <length> image-height: 1px;
+    property <bool> corner: root.hx != 2 && root.hy != 2;
+    width: root.hx == 2 ? max(20px, root.frame-width - 64px) : 32px;
+    height: root.hy == 2 ? max(20px, root.frame-height - 64px) : 32px;
+    if root.corner: Rectangle {
+        x: root.hx == 0 ? 13px : -5px;
+        y: root.hy == 0 ? 13px : 16px;
+        width: 24px;
+        height: 3px;
+        background: white;
+    }
+    if root.corner: Rectangle {
+        x: root.hx == 0 ? 13px : 16px;
+        y: root.hy == 0 ? 13px : -5px;
+        width: 3px;
+        height: 24px;
+        background: white;
+    }
+    if !root.corner: Rectangle {
+        width: root.hx == 2 ? 28px : 3px;
+        height: root.hy == 2 ? 28px : 3px;
+        background: white;
+    }
+    TouchArea {
+        mouse-cursor: root.hx == 2 ? ns-resize : (root.hy == 2 ? ew-resize : (root.hx == root.hy ? nwse-resize : nesw-resize));
+        moved => {
+            Editor.drag-crop(root.hx, root.hy, (self.mouse-x - self.pressed-x) / root.image-width, (self.mouse-y - self.pressed-y) / root.image-height);
+        }
+        pointer-event(event) => {
+            if (event.kind == PointerEventKind.up) {
+                Editor.commit();
+            }
+        }
+    }
+}
+
+// Zuschneide-Rahmen über dem (unbeschnittenen) Vorschaubild.
+export component CropOverlay inherits Rectangle {
+    property <length> cx: Editor.crop-x * root.width;
+    property <length> cy: Editor.crop-y * root.height;
+    property <length> cw: Editor.crop-w * root.width;
+    property <length> ch: Editor.crop-h * root.height;
+
+    // Abdunkeln außerhalb des Ausschnitts
+    Rectangle { x: 0; y: 0; width: root.width; height: root.cy; background: Theme.photo-scrim; }
+    Rectangle { x: 0; y: root.cy + root.ch; width: root.width; height: root.height - root.cy - root.ch; background: Theme.photo-scrim; }
+    Rectangle { x: 0; y: root.cy; width: root.cx; height: root.ch; background: Theme.photo-scrim; }
+    Rectangle { x: root.cx + root.cw; y: root.cy; width: root.width - root.cx - root.cw; height: root.ch; background: Theme.photo-scrim; }
+
+    Rectangle {
+        x: root.cx;
+        y: root.cy;
+        width: root.cw;
+        height: root.ch;
+        border-width: 1px;
+        border-color: #ffffffb0;
+        // Drittel-Linien
+        for i in 2: Rectangle { x: parent.width * (i + 1) / 3; width: 1px; background: #ffffff50; }
+        for i in 2: Rectangle { y: parent.height * (i + 1) / 3; height: 1px; background: #ffffff50; }
+        TouchArea {
+            mouse-cursor: move;
+            moved => {
+                Editor.crop-x = clamp(Editor.crop-x + (self.mouse-x - self.pressed-x) / root.width, 0, 1 - Editor.crop-w);
+                Editor.crop-y = clamp(Editor.crop-y + (self.mouse-y - self.pressed-y) / root.height, 0, 1 - Editor.crop-h);
+            }
+            pointer-event(event) => {
+                if (event.kind == PointerEventKind.up) {
+                    Editor.commit();
+                }
+            }
+        }
+    }
+    // erst die Kanten, darüber die Ecken
+    for grip in [
+        { hx: 2, hy: 0 }, { hx: 2, hy: 1 }, { hx: 0, hy: 2 }, { hx: 1, hy: 2 },
+        { hx: 0, hy: 0 }, { hx: 1, hy: 0 }, { hx: 0, hy: 1 }, { hx: 1, hy: 1 },
+    ]: CropHandle {
+        hx: grip.hx;
+        hy: grip.hy;
+        frame-width: root.cw;
+        frame-height: root.ch;
+        image-width: root.width;
+        image-height: root.height;
+        x: root.cx + (grip.hx == 2 ? root.cw / 2 : grip.hx * root.cw) - self.width / 2;
+        y: root.cy + (grip.hy == 2 ? root.ch / 2 : grip.hy * root.ch) - self.height / 2;
+    }
+}

@@ -1,0 +1,168 @@
+<?xml version="1.0" encoding="utf-8"?>
+<manifest xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:tools="http://schemas.android.com/tools">
+
+    <!-- BCC-Schlüssel zwischen BCC-App und Gallerie teilen (nur Apps mit derselben BCC-Signatur). -->
+    <permission
+        android:name="de.bccfamilie.permission.BCC_KEY"
+        android:protectionLevel="signature" />
+    <uses-permission android:name="de.bccfamilie.permission.BCC_KEY" />
+    <uses-permission android:name="android.permission.INTERNET" />
+    <!-- gesperrter Ordner: Fingerabdruck/Handy-PIN (BiometricPrompt) -->
+    <uses-permission android:name="android.permission.USE_BIOMETRIC" />
+    <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
+    <!-- QR-Code des Servers beim Anmelden scannen, gefragt wird erst dann -->
+    <uses-permission android:name="android.permission.CAMERA" />
+    <uses-feature android:name="android.hardware.camera" android:required="false" />
+    <uses-permission android:name="android.permission.READ_MEDIA_IMAGES" />
+    <uses-permission android:name="android.permission.READ_MEDIA_VIDEO" />
+    <uses-permission android:name="android.permission.READ_MEDIA_VISUAL_USER_SELECTED" />
+    <!-- Ohne sie nimmt Android den Aufnahmeort aus jedem Foto heraus, das die App liest: Auf dem NAS würde er fehlen. -->
+    <uses-permission android:name="android.permission.ACCESS_MEDIA_LOCATION" />
+    <!-- „Medienverwaltung“: gesicherte Fotos ohne Rückfrage in den Handy-Papierkorb legen (Nutzer schaltet es selbst frei). -->
+    <uses-permission android:name="android.permission.MANAGE_MEDIA" />
+    <!-- „Als Hintergrund festlegen“ -->
+    <uses-permission android:name="android.permission.SET_WALLPAPER" />
+    <uses-permission android:name="android.permission.REQUEST_INSTALL_PACKAGES" />
+    <!-- Sicherung nach dem Öffnen der App im Hintergrund weiterlaufen lassen, mit sichtbarer Benachrichtigung. -->
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE_DATA_SYNC" />
+    <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
+    <uses-permission
+        android:name="android.permission.READ_EXTERNAL_STORAGE"
+        android:maxSdkVersion="32" />
+
+    <!-- „Bearbeiten“ öffnet andere Apps: Android muss sie dafür sehen dürfen. -->
+    <queries>
+        <intent>
+            <action android:name="android.intent.action.EDIT" />
+            <data android:mimeType="image/*" />
+        </intent>
+        <intent>
+            <action android:name="android.intent.action.EDIT" />
+            <data android:mimeType="video/*" />
+        </intent>
+        <!-- BCC Store installiert: Updates kommen dann nur über den Store. -->
+        <package android:name="de.bccfamilie.store" />
+        <!-- BCC-App: von dort kommt der BCC-Schlüssel, wenn sie auf dem Handy schon entsperrt ist. -->
+        <package android:name="de.bccfamilie.app" />
+        <!-- BCC Kalender: teilt den BCC-Schlüssel ebenfalls. -->
+        <package android:name="de.bccfamilie.kalender" />
+    </queries>
+
+    <application
+        android:name=".App"
+        android:allowBackup="false"
+        android:dataExtractionRules="@xml/data_extraction_rules"
+        android:fullBackupContent="false"
+        android:icon="@mipmap/ic_launcher"
+        android:label="@string/app_name"
+        android:networkSecurityConfig="@xml/network_security_config"
+        android:supportsRtl="true"
+        android:theme="@style/Theme.BccGallerie">
+        <activity
+            android:name=".MainActivity"
+            android:exported="true"
+            android:windowSoftInputMode="adjustResize">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+            <!-- „Galerie öffnen“ in anderen Apps -->
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <category android:name="android.intent.category.APP_GALLERY" />
+            </intent-filter>
+            <intent-filter>
+                <action android:name="android.intent.action.VIEW" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <data android:mimeType="vnd.android.cursor.dir/image" />
+                <data android:mimeType="vnd.android.cursor.dir/video" />
+            </intent-filter>
+            <!-- Andere Apps holen Fotos aus der Gallerie („Datei“/„Durchsuchen“ → BCC Gallerie): nur die ausgewählten, nur lesend. -->
+            <intent-filter>
+                <action android:name="android.intent.action.GET_CONTENT" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <category android:name="android.intent.category.OPENABLE" />
+                <data android:mimeType="image/*" />
+                <data android:mimeType="video/*" />
+            </intent-filter>
+            <intent-filter>
+                <action android:name="android.intent.action.PICK" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <data android:mimeType="image/*" />
+                <data android:mimeType="video/*" />
+            </intent-filter>
+        </activity>
+        <!-- Zeigt ein Bild oder Video für eine andere App (Dateien, Messenger, Kamera); „Zurück“ führt wieder dorthin. -->
+        <activity
+            android:name=".ViewActivity"
+            android:autoRemoveFromRecents="true"
+            android:exported="true"
+            android:taskAffinity=""
+            android:theme="@style/Theme.BccGallerie.View"
+            android:windowSoftInputMode="adjustResize">
+            <intent-filter>
+                <action android:name="android.intent.action.VIEW" />
+                <action android:name="android.provider.action.REVIEW" />
+                <action android:name="com.android.camera.action.REVIEW" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <data android:scheme="content" />
+                <data android:mimeType="image/*" />
+                <data android:mimeType="video/*" />
+            </intent-filter>
+        </activity>
+        <!-- Kamera auf dem Sperrbildschirm: nur die übergebenen Bilder, sonst nichts von der App. -->
+        <activity
+            android:name=".SecureViewActivity"
+            android:excludeFromRecents="true"
+            android:exported="true"
+            android:showWhenLocked="true"
+            android:taskAffinity=""
+            android:theme="@style/Theme.BccGallerie.View">
+            <intent-filter>
+                <action android:name="android.provider.action.REVIEW_SECURE" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <data android:scheme="content" />
+                <data android:mimeType="image/*" />
+                <data android:mimeType="video/*" />
+            </intent-filter>
+        </activity>
+        <provider
+            android:name="androidx.core.content.FileProvider"
+            android:authorities="${applicationId}.files"
+            android:exported="false"
+            android:grantUriPermissions="true">
+            <meta-data
+                android:name="android.support.FILE_PROVIDER_PATHS"
+                android:resource="@xml/file_paths" />
+        </provider>
+        <provider
+            android:name=".e2e.KeyShareProvider"
+            android:authorities="${applicationId}.bcckey"
+            android:exported="true"
+            android:permission="de.bccfamilie.permission.BCC_KEY" />
+        <!-- NAS-Fotos in der Android-Fotoauswahl (statt Google Fotos). Nur das System (MediaProvider) darf zugreifen. -->
+        <provider
+            android:name=".cloud.BccCloudMediaProvider"
+            android:authorities="${applicationId}.cloudmedia"
+            android:enabled="@bool/cloud_media"
+            android:exported="true"
+            android:permission="com.android.providers.media.permission.MANAGE_CLOUD_MEDIA_PROVIDERS">
+            <intent-filter>
+                <action android:name="android.content.action.CLOUD_MEDIA_PROVIDER" />
+            </intent-filter>
+        </provider>
+        <!-- onnxruntime bringt Microsoft-Telemetrie mit: Start-Provider raus (sendet sonst Daten nach aussen). -->
+        <provider
+            android:name="ai.onnxruntime.TelemetryInitializer"
+            android:authorities="${applicationId}.onnxruntime_telemetry_initializer"
+            tools:node="remove" />
+        <service
+            android:name="androidx.work.impl.foreground.SystemForegroundService"
+            android:foregroundServiceType="dataSync"
+            tools:node="merge" />
+        <activity android:name=".QrScanActivity" android:exported="false" android:screenOrientation="portrait" android:theme="@android:style/Theme.Material.NoActionBar.Fullscreen" />
+    </application>
+</manifest>

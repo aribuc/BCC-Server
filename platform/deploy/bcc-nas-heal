@@ -1,0 +1,91 @@
+#!/bin/bash
+# Brings the NAS disk back by itself when the USB SSD dropped out (happened 2026-12-07 23:06:
+# the SSD vanished from USB, /srv/nas gave I/O errors until someone re-plugged it).
+# Runs every 2 min (bcc-nas-heal.timer). Steps: re-plug the USB port in software, unlock (LUKS),
+# mount, mount the family bind mounts, restart Samba + API. Never formats or writes to the disk itself.
+set -uo pipefail
+MNT=/srv/nas
+MAP=nas
+KEY=/etc/bcc/nas.key
+STATE=/var/lib/bcc/nas-heal
+mkdir -p "$STATE"
+log() { echo "$*"; }
+notify() { /usr/local/sbin/bcc-notify "$1" "$2" "$3" >/dev/null 2>&1 || true; }
+
+# the changeover to encryption unmounts the disk on purpose
+systemctl is-active -q bcc-encrypt-nas && exit 0
+
+healthy() { mountpoint -q "$MNT" && timeout 15 ls "$MNT" >/dev/null 2>&1 && timeout 15 stat -t "$MNT/." >/dev/null 2>&1; }
+
+# block device of the NAS (encrypted: LUKS partition from crypttab, else the fstab source)
+luks_src() { awk -v m="$MAP" '$1==m {print $2}' /etc/crypttab 2>/dev/null; }
+fstab_src() { awk -v m="$MNT" '$2==m {print $1}' /etc/fstab; }
+device() {
+  local s
+  s=$(luks_src); [ -n "$s" ] || s=$(fstab_src)
+  [ -n "$s" ] || return 1
+  findfs "$s" 2>/dev/null || { [ -b "$s" ] && echo "$s"; }
+}
+
+if healthy; then
+  # remember the USB port of the disk while all is well: needed to re-plug it after a drop-out
+  d=$(device) && p=$(udevadm info -q path -n "$d" 2>/dev/null | grep -oE '/usb[0-9]+/[0-9]+-[0-9.]+' | head -n 1)
+  [ -n "${p:-}" ] && printf '%s\n' "${p##*/}" > "$STATE/port" && printf '%s\n' "$(echo "$p" | cut -d/ -f2)" > "$STATE/bus"
+  rm -f "$STATE/fails" "$STATE/suspect"
+  exit 0
+fi
+
+# one slow answer is no drop-out: act only when the disk fails twice in a row (2 min apart)
+if [ ! -e "$STATE/suspect" ]; then touch "$STATE/suspect"; exit 0; fi
+
+# don't hammer: after 5 failed tries only every 30 min
+fails=$(cat "$STATE/fails" 2>/dev/null || echo 0)
+if [ "$fails" -ge 5 ] && [ $(( $(date +%s) - $(stat -c %Y "$STATE/fails") )) -lt 1800 ]; then exit 0; fi
+
+log "NAS-Platte nicht erreichbar - Reparatur startet (Versuch $((fails + 1)))"
+
+# 1. stale mounts of a vanished disk go first (lazy: open files keep the old handle)
+if mountpoint -q "$MNT"; then
+  findmnt -rn -o TARGET -R "$MNT" | tail -n +2 | sort -r | while read -r m; do umount -l "$m" 2>/dev/null; done
+  umount -l "$MNT" 2>/dev/null
+fi
+if [ -n "$(luks_src)" ] && [ -e "/dev/mapper/$MAP" ] && ! timeout 10 dd if="/dev/mapper/$MAP" of=/dev/null bs=4096 count=1 status=none 2>/dev/null; then
+  cryptsetup close "$MAP" 2>/dev/null || dmsetup remove --force "$MAP" 2>/dev/null
+fi
+
+# 2. disk gone from USB: re-plug its port in software, then the whole USB 3 bus as a last resort
+replug() {   # $1 = sysfs name (2-1 or usb2)
+  local a=/sys/bus/usb/devices/$1/authorized
+  [ -w "$a" ] || return 1
+  log "USB $1 wird neu angemeldet"
+  echo 0 > "$a"; sleep 2; echo 1 > "$a"
+  for _ in $(seq 20); do device >/dev/null && return 0; sleep 1; done
+  return 1
+}
+if ! device >/dev/null; then
+  port=$(cat "$STATE/port" 2>/dev/null); bus=$(cat "$STATE/bus" 2>/dev/null)
+  { [ -n "$port" ] && replug "$port"; } || { [ -n "$bus" ] && replug "$bus"; } || true
+fi
+
+ok=false
+if dev=$(device); then
+  # 3. unlock + mount
+  if [ -n "$(luks_src)" ] && [ ! -e "/dev/mapper/$MAP" ]; then
+    cryptsetup open --key-file "$KEY" --allow-discards "$dev" "$MAP" || log "Entsperren fehlgeschlagen"
+  fi
+  mountpoint -q "$MNT" || mount "$MNT" || log "Einhängen fehlgeschlagen"
+  mount -a 2>/dev/null   # family folder bind mounts (fstab)
+  healthy && ok=true
+fi
+
+if $ok; then
+  systemctl restart smbd bcc-api >/dev/null 2>&1 || true
+  rm -f "$STATE/fails" "$STATE/suspect"
+  log "NAS-Platte wieder da"
+  notify 3 "BCC: NAS-Platte wieder verbunden" "Die NAS-SSD war kurz weg (USB) und wurde automatisch wieder eingebunden. Bitte das USB-Kabel prüfen, falls das öfter passiert."
+  exit 0
+fi
+echo $((fails + 1)) > "$STATE/fails"
+[ "$fails" = 0 ] && notify 4 "BCC: NAS-Platte fehlt" "Die NAS-SSD ist nicht erreichbar und ließ sich nicht automatisch wieder einbinden. Bitte das USB-Kabel der SSD aus- und wieder einstecken."
+log "Reparatur fehlgeschlagen"
+exit 1

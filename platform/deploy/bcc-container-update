@@ -1,0 +1,73 @@
+#!/bin/bash
+# Weekly, verified updates of the Docker services (Caddy, Vaultwarden, Home Assistant).
+#
+# For every service:
+#  1. pull the newest image of the SAME tag over TLS from the registry; Docker checks the content digest
+#     (the image is content-addressed: what was downloaded is exactly what the registry published)
+#  2. cooling-off: an image published less than 3 days ago is not used yet (bad releases are usually
+#     withdrawn within days) - the next run takes it
+#  3. start it and check that the service really works (HTTP checks + Docker health state)
+#  4. on any problem: automatic rollback to the previous image, message to the phone (BCC app)
+# Result: /var/lib/bcc/container-updates.json (shown in the Verwaltung).
+set -uo pipefail
+STATE=/var/lib/bcc/container-updates.json
+MIN_AGE_DAYS=3
+results=()
+. /usr/local/share/bcc/features.sh      # parts that are switched off are left alone
+
+check() {   # service health after (re)start
+  case "$1" in
+    caddy)       [ "$(curl -sk -o /dev/null -w '%{http_code}' https://192.168.178.89/)" = 200 ] &&
+                 [ "$(curl -sk -o /dev/null -w '%{http_code}' https://192.168.178.89:8443/api/health)" = 200 ] ;;
+    homeassistant) curl -sf -o /dev/null http://127.0.0.1:8123/manifest.json ;;
+    vaultwarden) [ "$(curl -s -o /dev/null -w '%{http_code}' http://127.0.0.1:8095/alive)" = 200 ] &&
+                 [ "$(docker inspect -f '{{.State.Health.Status}}' vaultwarden 2>/dev/null)" != unhealthy ] ;;
+  esac
+}
+
+wait_ok() { for _ in $(seq 1 30); do check "$1" && return 0; sleep 3; done; return 1; }
+
+add() { results+=("{\"service\":\"$1\",\"result\":\"$2\",\"detail\":\"$3\"}"); }
+
+for svc in caddy vaultwarden homeassistant; do
+  [ "$svc" = caddy ] || feature "$svc" || continue
+  dir=/srv/stacks/$svc
+  [ -f "$dir/docker-compose.yml" ] || continue
+  image=$(sed -n 's/^ *image: *//p' "$dir/docker-compose.yml" | head -1)
+  old=$(docker inspect -f '{{.Image}}' "$svc" 2>/dev/null) || { add "$svc" fehler "Container läuft nicht"; continue; }
+  docker tag "$old" "bcc-rollback/$svc:prev" >/dev/null
+
+  if ! docker pull -q "$image" >/dev/null 2>&1; then
+    add "$svc" fehler "Download fehlgeschlagen (kein Internet?)"; continue
+  fi
+  new=$(docker image inspect -f '{{.Id}}' "$image")
+  if [ "$new" = "$old" ]; then add "$svc" aktuell "keine neue Version"; continue; fi
+
+  created=$(docker image inspect -f '{{.Created}}' "$image")
+  age_days=$(( ( $(date +%s) - $(date -d "$created" +%s) ) / 86400 ))
+  digest=$(docker image inspect -f '{{index .RepoDigests 0}}' "$image" | sed 's/.*@//' | cut -c1-19)
+  if [ "$age_days" -lt "$MIN_AGE_DAYS" ]; then
+    docker tag "bcc-rollback/$svc:prev" "$image"            # keep running the old one for now
+    add "$svc" wartet "neue Version erst $age_days Tag(e) alt – wird nach $MIN_AGE_DAYS Tagen übernommen"; continue
+  fi
+
+  (cd "$dir" && docker compose up -d >/dev/null 2>&1)
+  [ "$svc" = caddy ] && /usr/local/sbin/bcc-docker-firewall >/dev/null 2>&1 || true
+  if wait_ok "$svc"; then
+    add "$svc" aktualisiert "neue Version $digest geprüft und aktiv"
+  else
+    docker tag "bcc-rollback/$svc:prev" "$image"
+    (cd "$dir" && docker compose up -d --force-recreate >/dev/null 2>&1)
+    if wait_ok "$svc"; then
+      add "$svc" zurueckgerollt "neue Version $digest lief nicht richtig – alte Version wieder aktiv"
+    else
+      add "$svc" fehler "läuft auch mit der alten Version nicht – bitte prüfen"
+    fi
+    /usr/local/sbin/bcc-notify 4 "BCC: Update von $svc zurückgenommen" "Die neue Version lief nicht richtig, die vorherige ist wieder aktiv." || true
+  fi
+done
+
+docker image prune -f >/dev/null 2>&1 || true
+printf '{"time": %s, "services": [%s]}\n' "$(date +%s)" "$(IFS=,; echo "${results[*]}")" \
+  | install -m 660 -o nas -g nas /dev/stdin "$STATE" || true      # replaces the file, never follows a link (the folder belongs to the API)
+cat "$STATE"

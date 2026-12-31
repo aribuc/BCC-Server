@@ -1,0 +1,70 @@
+# Debian packages the BCC server needs: the ONE list for both ways to a new server
+#   - the installation stick: already in the image (build/system.sh reads this file)
+#   - a Debian 13 somebody installed himself: the setup wizard installs them
+# One package per line, "#" starts a comment. Read it with:  sed 's/#.*//' packages-server.list | xargs
+# Not in here on purpose: everything deploy/install.sh removes again (ffmpeg, LibreOffice, exiftool, Pillow, HEIF …).
+
+# basics
+sudo
+curl
+ca-certificates
+openssl
+git
+rsync
+sqlite3
+iproute2
+iputils-ping
+linux-sysctl-defaults
+less
+nano
+logrotate
+
+# server (deploy/install.sh)
+python3
+python3-fastapi
+python3-uvicorn
+python3-pydantic
+python3-argon2
+python3-psutil
+python3-cryptography
+python3-numpy
+python3-onnxruntime
+
+# containers: Caddy, Vaultwarden, Home Assistant
+docker.io
+docker-cli
+docker-compose
+apparmor
+
+# network, access, protection
+openssh-server
+ufw
+iptables
+fail2ban
+python3-systemd           # fail2ban reads the journal
+dnsmasq
+dns-root-data
+systemd-timesyncd
+libpam-systemd
+libnss-systemd
+dbus
+usbguard
+unattended-upgrades
+
+# disks, network drive, backup
+lvm2
+cryptsetup-bin
+systemd-cryptsetup
+e2fsprogs
+fdisk
+parted
+gdisk
+dosfstools
+smartmontools
+samba
+borgbackup
+python3-pyfuse3           # "borg mount": look into a backup
+fuse3
+
+# setup wizard
+qrencode

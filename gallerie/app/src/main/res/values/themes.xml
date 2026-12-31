@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <style name="Theme.BccGallerie" parent="android:Theme.Material.Light.NoActionBar">
+        <item name="android:windowBackground">@color/window_bg</item>
+    </style>
+    <!-- Bild für eine andere App: von Anfang an schwarz wie die große Ansicht -->
+    <style name="Theme.BccGallerie.View">
+        <item name="android:windowBackground">@android:color/black</item>
+    </style>
+</resources>

@@ -1,0 +1,81 @@
+#!/bin/bash
+# Runs every 15 min (bcc-healthcheck.timer). Alerts only when the problem list changes,
+# and repeats an unresolved problem once a day. The list is also shown in the Verwaltung.
+set -uo pipefail
+STATE=/var/lib/bcc/health.state
+BACKUP=/var/lib/bcc/backup.json
+mkdir -p /var/lib/bcc
+problems=()
+# parts that are switched off, and a server without a backup disk, are no problem
+. /usr/local/share/bcc/features.sh
+planned() { grep -q "^[^#].*[[:space:]]$1[[:space:]]" /etc/fstab; }
+
+# NAS disk is being encrypted: unmounted NAS and stopped smbd are expected, bcc-encrypt-nas reports itself
+ENCRYPTING=false
+systemctl is-active -q bcc-encrypt-nas && ENCRYPTING=true
+
+# disks mounted? (NAS = 1 TB USB SSD, backup = 500 GB SATA SSD)
+if ! $ENCRYPTING; then
+  if ! mountpoint -q /srv/nas; then problems+=("NAS-Platte ist nicht verbunden/eingehängt")
+  # mounted but the USB SSD is gone: every read fails (bcc-nas-heal repairs it)
+  elif ! timeout 15 ls /srv/nas >/dev/null 2>&1; then problems+=("NAS-Platte gibt Lesefehler (USB-Verbindung weg?)")
+  fi
+fi
+# (a backup was made here before: then the disk belongs to this server, however it is mounted)
+{ planned /srv/backup || [ -d /var/lib/bcc/borg-base ]; } && ! mountpoint -q /srv/backup && problems+=("Backup-Platte ist nicht eingehängt")
+
+# disk usage
+while read -r use mnt; do
+  pct=${use%\%}
+  [ "$pct" -ge 85 ] && problems+=("Speicher fast voll: $mnt ${pct}%")
+done < <(for m in / /var /srv /srv/nas /srv/backup; do mountpoint -q "$m" && df --output=pcent,target "$m" | tail -n 1; done)
+
+# backup must fit: NAS data larger than ~90 % of the backup disk will not fit any more
+if mountpoint -q /srv/nas && mountpoint -q /srv/backup; then
+  nas_used=$(df --output=used -B1 /srv/nas | tail -n 1)
+  bak_size=$(df --output=size -B1 /srv/backup | tail -n 1)
+  [ "$nas_used" -gt $(( bak_size * 9 / 10 )) ] && problems+=("NAS fast größer als die Backup-Platte – Backup passt bald nicht mehr")
+fi
+
+# last successful backup
+if [ -f "$BACKUP" ]; then
+  last_ok=$(python3 -c 'import json,sys; print(json.load(open(sys.argv[1])).get("last_ok") or 0)' "$BACKUP" 2>/dev/null || echo 0)
+  [ $(( $(date +%s) - last_ok )) -gt $(( 36 * 3600 )) ] && problems+=("Letztes erfolgreiches Backup ist älter als 36 Stunden")
+fi
+
+# SMART health of all disks (USB bridges need -d sat)
+for dev in $(lsblk -dn -o NAME,TYPE | awk '$2=="disk"{print "/dev/"$1}'); do
+  opt=""; [ "$(lsblk -dn -o TRAN "$dev")" = usb ] && opt="-d sat"
+  smartctl $opt -H "$dev" >/dev/null 2>&1
+  rc=$?
+  # bit 3 = disk failing, bit 4 = prefail attrs below threshold
+  if (( rc & 24 )); then problems+=("SMART-Warnung für $dev"); fi
+done
+
+# services
+for svc in docker dnsmasq fail2ban ssh bcc-api smbd; do
+  [ "$svc" = smbd ] && { $ENCRYPTING || ! feature samba; } && continue
+  systemctl is-active --quiet "$svc" || problems+=("Dienst $svc läuft nicht")
+done
+for c in caddy vaultwarden homeassistant; do
+  [ "$c" = caddy ] || feature "$c" || continue
+  [ "$(docker inspect -f '{{.State.Running}}' "$c" 2>/dev/null)" = "true" ] || problems+=("Container $c läuft nicht")
+done
+
+[ "$(cat /run/bcc-netwatch.state 2>/dev/null)" = wlan ] && problems+=("Server läuft über WLAN-Fallback – LAN-Kabel prüfen")
+# bcc-autoreboot restarts at night; only report when that keeps failing for 3 days
+[ -f /var/run/reboot-required ] && [ $(( $(date +%s) - $(stat -c %Y /var/run/reboot-required) )) -gt $(( 3 * 86400 )) ]   && problems+=("Neustart nach Updates seit 3 Tagen nötig – automatischer Neustart klappt nicht")
+
+now=$(printf '%s\n' "${problems[@]+"${problems[@]}"}")
+old=$(cat "$STATE" 2>/dev/null)
+age=$(( $(date +%s) - $(stat -c %Y "$STATE" 2>/dev/null || echo 0) ))
+
+if [ "$now" != "$old" ] || { [ -n "$now" ] && [ "$age" -gt 86400 ]; }; then
+  if [ -n "$now" ]; then
+    /usr/local/sbin/bcc-notify 4 "BCC: Problem" "$now"
+  elif [ -n "$old" ]; then
+    /usr/local/sbin/bcc-notify 2 "BCC: wieder OK" "Alle Prüfungen sind wieder in Ordnung."
+  fi
+  # "install" replaces the file, ">" and chmod would follow a link (the folder belongs to the API)
+  printf '%s' "$now" | install -m 644 /dev/stdin "$STATE"
+fi

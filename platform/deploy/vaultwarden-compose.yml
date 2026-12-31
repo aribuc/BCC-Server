@@ -1,0 +1,17 @@
+# Password manager (Bitwarden compatible). Reached through Caddy: https://192.168.178.89:8445 (home network only)
+services:
+  vaultwarden:
+    image: vaultwarden/server:latest
+    container_name: vaultwarden
+    restart: unless-stopped
+    env_file: vaultwarden.env
+    volumes:
+      - ./data:/data
+    ports:
+      - "127.0.0.1:8095:80"   # only for bcc-api on the server itself (keeps accounts in step)
+    networks:
+      - proxy
+
+networks:
+  proxy:
+    external: true

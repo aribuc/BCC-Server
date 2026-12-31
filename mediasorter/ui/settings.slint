@@ -1,0 +1,155 @@
+// Einstellungen (Strg + ,): Ordner, NAS, Hintergrund-Aufgaben. Was zu einer Ansicht gehört, steht dort (Ansicht-Menü,
+// Diashow, „Automatisch sortieren“).
+// Gespeichert wird in Catalog::setting (Rust: save_settings bzw. Discover.set-feature).
+
+import { Theme } from "theme.slint";
+import { Icons } from "icons.slint";
+import { Button, Ripple, Switch } from "widgets.slint";
+import { Library, Nav, Organize, Discover } from "library.slint";
+import { DialogFrame, SmallLabel, ListRow, Group, IconCircle } from "organize.slint";
+import { NasSection } from "nas.slint";
+
+// Einstellungszeile: Icon im Kreis, Titel, Untertitel, Schalter; die ganze Zeile ist klickbar.
+component SwitchRow inherits Rectangle {
+    in property <string> icon;
+    in property <string> title;
+    in property <string> text;
+    in property <bool> on;
+    callback toggled();
+    height: max(64px, row.preferred-height);
+    clip: true;
+    Ripple {
+        hover: touch.has-hover;
+        pressed: touch.pressed;
+        px: touch.pressed-x;
+        py: touch.pressed-y;
+        tint: Theme.on-surface;
+    }
+    touch := TouchArea {
+        mouse-cursor: pointer;
+        clicked => { root.toggled(); }
+    }
+    row := HorizontalLayout {
+        padding-left: 16px;
+        padding-right: 16px;
+        padding-top: 12px;
+        padding-bottom: 12px;
+        spacing: 16px;
+        IconCircle {
+            y: (parent.height - self.height) / 2;
+            icon: root.icon;
+        }
+        VerticalLayout {
+            spacing: 2px;
+            horizontal-stretch: 1;
+            alignment: center;
+            Text {
+                text: root.title;
+                color: Theme.on-surface;
+                font-size: 15px;
+                font-weight: 500;
+                wrap: word-wrap;
+            }
+            Text {
+                text: root.text;
+                color: Theme.on-surface-variant;
+                font-size: 13px;
+                wrap: word-wrap;
+            }
+        }
+        Switch {
+            y: (parent.height - self.height) / 2;
+            on: root.on;
+            toggled => { root.toggled(); }
+        }
+    }
+}
+
+export component SettingsDialog inherits DialogFrame {
+    open: Organize.dialog == 13;
+    title: "Einstellungen";
+    subtitle: "Alles bleibt auf diesem Gerät – außer Online-Karte und NAS.";
+    icon: Icons.gear;
+    card-width: 560px;
+    cancelled => { Organize.dialog = 0; }
+
+    VerticalLayout {
+        spacing: 8px;
+        SmallLabel { text: "Ordner"; }
+        Group {
+            for item in Nav.roots: ListRow {
+                icon: Icons.folder;
+                label: item.name;
+                extra: item.path;
+                removable: true;
+                remove-label: "Aus der Bibliothek nehmen";
+                remove => {
+                    Nav.confirm-name = item.name;
+                    Nav.confirm-root = item.id;
+                }
+            }
+            HorizontalLayout {
+                alignment: start;
+                padding: 6px;
+                Button {
+                    text-only: true;
+                    icon: Icons.plus;
+                    label: "Ordner hinzufügen";
+                    clicked => { Library.choose-folder(); }
+                }
+            }
+        }
+    }
+    NasSection { }
+    VerticalLayout {
+        spacing: 8px;
+        SmallLabel { text: "Suche und Karte"; }
+        Group {
+            SwitchRow {
+                icon: Icons.search;
+                title: "Nach Bildinhalt suchen";
+                text: "Findet, was auf den Fotos zu sehen ist, mit „inhalt:“. Ohne Internet.";
+                on: Discover.semantic-on;
+                toggled => { Discover.set-feature(3, !Discover.semantic-on); }
+            }
+            SwitchRow {
+                icon: Icons.pin;
+                title: "Orte bestimmen";
+                text: "Ortsnamen aus dem Standort der Fotos. Ohne Internet.";
+                on: Discover.geo-on;
+                toggled => { Discover.set-feature(4, !Discover.geo-on); }
+            }
+            // Gesichtserkennung abgeschaltet seit 2026-12-10.
+            if false: SwitchRow {
+                icon: Icons.users;
+                title: "Gesichter erkennen";
+                text: "Gesichter auf diesem Gerät finden und nach Personen ordnen. Fragt vorher einmal nach.";
+                on: Discover.faces-on;
+                toggled => { Discover.set-feature(2, !Discover.faces-on); }
+            }
+            SwitchRow {
+                icon: Icons.cloud;
+                title: "Online-Karte";
+                text: "Lädt die Karte von OpenStreetMap. Aus: nur schon geladene Teile.";
+                on: Discover.map-online;
+                toggled => { Discover.set-feature(1, !Discover.map-online); }
+            }
+        }
+    }
+    VerticalLayout {
+        spacing: 8px;
+        SmallLabel { text: "Dateien"; }
+        Group {
+            SwitchRow {
+                icon: Icons.file;
+                title: "Infos neben dem Foto speichern";
+                text: "Sterne, Tags, Beschreibung und Bearbeitungen auch als XMP-Datei ablegen, für andere Programme.";
+                on: Organize.xmp-write;
+                toggled => {
+                    Organize.xmp-write = !Organize.xmp-write;
+                    Organize.xmp-changed(Organize.xmp-write);
+                }
+            }
+        }
+    }
+}

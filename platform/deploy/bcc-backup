@@ -1,0 +1,145 @@
+#!/bin/bash
+# bcc-backup – nightly compressed, versioned backup onto the 500 GB SSD (/srv/backup) with borg.
+# Keeps: 7 daily, 4 weekly, 6 monthly versions. Status for the Verwaltung: /var/lib/bcc/backup.json
+# "bcc-backup copy" (every hour): only the accounts, onto the encrypted data disk - see below.
+# What is saved and how a whole server comes back from it: docs/wiederherstellen.md, deploy/setup/restore.sh
+set -uo pipefail
+# encrypted (AES-256 + BLAKE2): the key is stored in the repository, protected by the passphrase in
+# /etc/bcc/borg-passphrase (root only). The passphrase is the emergency key - shown in the Verwaltung.
+export BORG_REPO=/srv/backup/borg-v2
+export BORG_PASSCOMMAND="cat /etc/bcc/borg-passphrase"
+export BORG_RELOCATED_REPO_ACCESS_IS_OK=yes
+export BORG_BASE_DIR=/var/lib/bcc/borg-base
+STATE=/var/lib/bcc/backup.json
+START=$(date +%s)
+
+write_state() {   # $1 = ok|warning|error  $2 = message
+  python3 - "$STATE" "$1" "$2" "$START" <<'PY'
+import json, os, subprocess, sys, time
+path, result, message, start = sys.argv[1], sys.argv[2], sys.argv[3], int(sys.argv[4])
+try:
+    old = json.load(open(path))
+except Exception:
+    old = {}
+st = {"last_run": int(time.time()), "result": result, "message": message,
+      "duration": int(time.time()) - start, "last_ok": old.get("last_ok")}
+if result in ("ok", "warning"):
+    st["last_ok"] = int(time.time())
+    try:
+        info = json.loads(subprocess.run(["borg", "info", "--json", "--last", "1"], capture_output=True, text=True).stdout)
+        a = info["archives"][-1]["stats"]
+        st["original_size"] = a["original_size"]
+        st["compressed_size"] = a["compressed_size"]
+        lst = json.loads(subprocess.run(["borg", "list", "--json"], capture_output=True, text=True).stdout)
+        st["versions"] = len(lst.get("archives", []))
+        st["oldest"] = lst["archives"][0]["time"] if lst.get("archives") else None
+    except Exception:
+        pass
+for k in ("original_size", "compressed_size", "versions", "oldest"):
+    st.setdefault(k, old.get(k))
+try:
+    s = os.statvfs("/srv/backup")
+    st["disk_total"] = s.f_blocks * s.f_frsize
+    st["disk_used"] = (s.f_blocks - s.f_bfree) * s.f_frsize
+except OSError:
+    pass
+tmp = path + ".tmp"
+with open(tmp, "w") as f:
+    json.dump(st, f)
+os.chmod(tmp, 0o644)
+os.replace(tmp, path)
+PY
+}
+
+fail() {
+  write_state error "$1"
+  /usr/local/sbin/bcc-notify 4 "BCC: Backup fehlgeschlagen" "$1"
+  exit 1
+}
+
+# complete copy of a database that is in use: copy_db FROM TO
+copy_db() {
+  rm -f "$2.neu"        # half a copy from a power cut
+  python3 -c 'import os, sqlite3, sys
+s, d = sqlite3.connect(f"file:{sys.argv[1]}?mode=rw", uri=True), sqlite3.connect(sys.argv[2] + ".neu")
+s.backup(d); d.close(); s.close()
+os.replace(sys.argv[2] + ".neu", sys.argv[2])' "$1" "$2" || { rm -f "$2.neu"; return 1; }
+}
+# passwords of the network drive (hashes): Samba keeps them in a database of its own. Only root may read the file.
+samba_users() { command -v pdbedit >/dev/null && pdbedit -L -w > "$1.neu" 2>/dev/null && mv "$1.neu" "$1" || rm -f "$1.neu"; }
+VAULT=/srv/stacks/vaultwarden/data
+
+# "copy": if only the system disk dies, the new server finds accounts and passwords on the old data disk as they were an hour
+# ago, not only as of last night (restore.sh run --nas keep). Only if that disk is encrypted: a thief must not get them.
+if [ "${1:-}" = copy ]; then
+  mountpoint -q /srv/nas && [ "$(lsblk -dno TYPE "$(findmnt -no SOURCE /srv/nas)")" = crypt ] || exit 0
+  umask 077
+  T=/srv/nas/.server
+  install -d -m 700 -o root -g root "$T" && cp /etc/passwd /etc/group "$T/" || exit 1
+  samba_users "$T/samba-users"
+  [ ! -f $VAULT/db.sqlite3 ] || copy_db $VAULT/db.sqlite3 "$T/vault.sqlite3" || exit 1
+  copy_db /var/lib/bcc/bcc.db "$T/bcc.db"        # last: its time says how fresh the copy is
+  exit
+fi
+
+# NAS disk is being encrypted: the copy on the backup SSD must not be touched, NAS is unmounted on purpose
+if systemctl is-active -q bcc-encrypt-nas; then
+  echo "NAS-Verschlüsselung läuft – Backup übersprungen"; exit 0
+fi
+[ -s /var/lib/bcc/encrypt-nas.step ] && fail "Die NAS-Verschlüsselung ist angehalten – bitte in der Verwaltung fortsetzen. Die Daten liegen solange als Kopie auf der Backup-SSD."
+mountpoint -q /srv/backup || fail "Die Backup-Platte ist nicht eingehängt."
+mountpoint -q /srv/nas || fail "Die NAS-Platte ist nicht verbunden – nichts gesichert."
+mkdir -p "$BORG_BASE_DIR"
+[ -s /etc/bcc/borg-passphrase ] || fail "Backup-Schlüssel fehlt (/etc/bcc/borg-passphrase)."
+[ -d "$BORG_REPO" ] || borg init --encryption=repokey-blake2 "$BORG_REPO" || fail "Backup-Archiv konnte nicht angelegt werden."
+
+# a lock left behind by a server that died during its backup (borg only clears the ones of its own computer by itself)
+pgrep -x borg >/dev/null || borg break-lock
+
+# consistent copy of the account database (it is in use while we back up)
+copy_db /var/lib/bcc/bcc.db /var/lib/bcc/bcc.db.backup || fail "Datenbank konnte nicht gesichert werden."
+# consistent copy of the password vault database (the live file may be in the middle of a write)
+HINT=""
+if [ -f $VAULT/db.sqlite3 ]; then
+  copy_db $VAULT/db.sqlite3 $VAULT/db-backup.sqlite3 || HINT="Gesichert – nur beim Passwort-Manager hat es nicht richtig geklappt."
+fi
+( umask 077; mkdir -p /root/.bcc-backup; samba_users /root/.bcc-backup/samba-users )
+
+SAVE=(/srv/nas /var/lib/bcc /etc /srv/stacks /srv/git /var/lib/bcc-deploy/keys /var/lib/bcc-deploy/requests /usr/local/sbin /root)
+# for a new server: SSH keys of the admin, what was published up to now, the installed release
+for p in /home/bccsysusr/.ssh /var/lib/bcc-deploy/{logs,state.json} /opt/bcc/src/{server,helper,deploy,dist}; do
+  [ -e "$p" ] && SAVE+=("$p")
+done
+# facts for restore.sh: space the files need, and which computer this is (only a hash)
+NOTE="nas=$(df -B1 --output=used /srv/nas | tail -n 1 | tr -d ' ')"
+NOTE="$NOTE board=$(cd /sys/class/dmi/id 2>/dev/null && cat product_uuid sys_vendor product_name board_name 2>/dev/null | sha256sum | cut -c1-12)"
+borg create --compression auto,zstd,6 --exclude-caches \
+  --exclude 'fm:/srv/nas/users/*/Familie' \
+  --exclude 'fm:/srv/stacks/caddy/data/logs' \
+  --exclude 'fm:/srv/stacks/homeassistant/config/home-assistant_v2.db*' \
+  --exclude 'fm:/srv/stacks/homeassistant/config/*.log*' \
+  --exclude 'fm:/var/lib/bcc/borg-base' \
+  --exclude 'pp:/srv/nas/.server' --exclude 'pp:/srv/nas/.nach-dem-backup' \
+  --comment "$NOTE" "::{hostname}-{now:%Y-%m-%d_%H-%M-%S}" "${SAVE[@]}"
+rc=$?
+[ $rc -ge 2 ] && fail "borg create meldet Fehler $rc – siehe journalctl -u bcc-backup."
+
+borg prune --keep-daily 7 --keep-weekly 4 --keep-monthly 6 || fail "Alte Versionen konnten nicht aufgeräumt werden."
+borg compact >/dev/null 2>&1 || true
+
+# the old unencrypted archive (before 2026-11-15) is removed once the encrypted one works
+[ -d /srv/backup/borg ] && rm -rf /srv/backup/borg
+
+# every Sunday: can the archive still be read? 5 minutes at most, the next time it goes on from there
+if [ "$(date +%u)" = 7 ] && ! borg check --repository-only --max-duration 300; then
+  HINT="Gesichert – aber beim Prüfen der Backup-Platte gab es Fehler. Sie geht vielleicht bald kaputt: Bitte bau bald eine neue ein."
+fi
+
+if [ -n "$HINT" ]; then
+  write_state warning "$HINT"
+  /usr/local/sbin/bcc-notify 4 "BCC: Backup" "$HINT"
+elif [ $rc -eq 1 ]; then
+  write_state warning "Gesichert – einzelne Dateien haben sich während der Sicherung geändert."
+else
+  write_state ok "Gesichert."
+fi

@@ -1,0 +1,17 @@
+#!/bin/bash
+# At every start: does the server still have the address it was set up for? The router may hand out a new
+# one (nothing is fixed on the router). Then the kept release (/opt/bcc/src) sets everything up again for it.
+set -uo pipefail
+. /opt/bcc/src/deploy/net.sh
+[ -s "$BCC_NET_FILE" ] || exit 0
+. "$BCC_NET_FILE"
+old=$BCC_IP
+for _ in $(seq 30); do bcc_net_detect && break; sleep 2; done      # wait up to a minute for DHCP
+[ -n "${BCC_IP:-}" ] || { echo "bcc-netcheck: no network yet"; exit 0; }
+bcc_ip_present "$old" && exit 0
+echo "bcc-netcheck: address changed $old -> $BCC_IP, setting up again"
+bcc_net_save
+# another home network: SSH from there, and the home names on this card (both were written by the setup)
+ufw allow from "$BCC_LAN" to any port 22 proto tcp comment 'SSH (LAN)' >/dev/null
+grep -qsx bind-dynamic /etc/dnsmasq.d/bcc.conf && sed -i -e "s#^interface=.*#interface=$BCC_IFACE#" -e "s#^server=[0-9.]*\$#server=$BCC_GW#" /etc/dnsmasq.d/bcc.conf
+bash /opt/bcc/src/deploy/install.sh /opt/bcc/src

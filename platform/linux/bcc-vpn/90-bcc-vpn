@@ -1,0 +1,12 @@
+#!/bin/sh
+# NetworkManager dispatcher: check the BCC VPN after every network change (not for the VPN itself).
+[ "${CONNECTION_ID:-}" = "BCC-VPN" ] && exit 0
+[ "${1:-}" = "bcc-vpn" ] && exit 0
+case "${2:-}" in
+  up|down|connectivity-change|dhcp4-change) ;;
+  *) exit 0 ;;
+esac
+# as its own systemd job (same one the timer starts), so NetworkManager does not wait for it
+if [ -n "${BCC_VPN_BIN:-}" ]; then ( "$BCC_VPN_BIN" pruefen >/dev/null 2>&1 & )   # tests only
+else systemctl start --no-block bcc-vpn.service >/dev/null 2>&1; fi
+exit 0

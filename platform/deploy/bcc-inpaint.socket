@@ -1,0 +1,16 @@
+[Unit]
+Description=BCC Radierer (Socket für bcc-api)
+# the model needs about 1 GB: a computer with less than 4 GB leaves erasing to the phones (bcc-api then answers 503)
+ConditionMemory=>=3500M
+
+[Socket]
+ListenStream=/run/bcc-inpaint/sock
+SocketUser=root
+SocketGroup=nas
+SocketMode=0660
+# the folder must be enterable by bcc-api (user nas); the socket itself (0660, group nas) is the gate
+DirectoryMode=0755
+Accept=no
+
+[Install]
+WantedBy=sockets.target

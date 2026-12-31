@@ -1,0 +1,607 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">BCC Gallerie</string>
+
+    <!-- Navigation -->
+    <string name="tab_photos">Fotos</string>
+    <string name="tab_albums">Alben</string>
+    <string name="tab_search">Suche</string>
+    <string name="settings">Einstellungen</string>
+    <string name="back">Zurück</string>
+
+    <!-- Fehler -->
+    <string name="offline">Server nicht erreichbar – zuhause im WLAN oder mit eingeschaltetem VPN in der BCC-App versuchen.</string>
+    <string name="error_tls">Der Server konnte nicht als BCC-Server bestätigt werden.</string>
+    <string name="error_generic">Etwas ist schiefgelaufen. Bitte noch einmal versuchen.</string>
+    <string name="offline_title">Keine Verbindung</string>
+    <string name="retry">Erneut versuchen</string>
+
+    <!-- Anmeldung -->
+    <string name="login_title">Willkommen</string>
+    <string name="login_text">Melde dich mit deinem BCC-Namen und deinem Passwort an.</string>
+    <string name="login_scan">QR-Code vom Server scannen</string>
+    <string name="login_scan_text">Er steht in der Verwaltung unter „Einstellungen“ → „Geräte verbinden“. Oder tippe die Adresse ein.</string>
+    <string name="login_scan_other">Das ist nicht der QR-Code eines BCC-Servers.</string>
+    <string name="login_server">Server-Adresse</string>
+    <string name="login_user">Name</string>
+    <string name="login_pin">Passwort</string>
+    <string name="login_button">Anmelden</string>
+    <string name="login_show_pin">Passwort zeigen</string>
+    <string name="login_hide_pin">Passwort verbergen</string>
+    <string name="login_skip">Ohne Anmeldung weiter</string>
+    <string name="login_skip_text">Dann siehst du nur die Fotos auf diesem Handy.</string>
+    <string name="server_new_title">Neuer Server</string>
+    <string name="server_new_text">Diesen Server kennt die App noch nicht. Gib den Server-Code ein. Er steht in der Verwaltung unter „Geräte verbinden“ und am Ende der Einrichtung.</string>
+    <string name="server_code">Server-Code</string>
+    <string name="server_code_ok">Weiter</string>
+    <string name="server_code_wrong">Der Code passt nicht zu diesem Server.</string>
+    <string name="phone_only_title">Ohne Anmeldung</string>
+    <string name="phone_only_text">Du siehst nur die Fotos auf diesem Handy. Nach dem Anmelden kommen die Fotos vom NAS dazu, und neue werden dort gesichert.</string>
+
+    <!-- Fotos -->
+    <string name="today">Heute</string>
+    <string name="yesterday">Gestern</string>
+    <string name="empty_photos_title">Noch keine Fotos</string>
+    <string name="empty_photos_text">Fotos vom NAS und von diesem Handy erscheinen hier.</string>
+    <string name="empty_photos_phone">Fotos von diesem Handy erscheinen hier.</string>
+    <string name="permission_title">Fotos vom Handy zeigen</string>
+    <string name="permission_text">Erlaube den Zugriff, damit auch die Fotos dieses Handys hier erscheinen und gesichert werden können.</string>
+    <string name="permission_text_phone">Erlaube den Zugriff, damit die Fotos dieses Handys hier erscheinen.</string>
+    <string name="permission_button">Zugriff erlauben</string>
+    <string name="video">Video</string>
+    <string name="favorite">Favorit</string>
+    <string name="only_on_phone">Nur auf diesem Handy</string>
+
+    <!-- Ansicht -->
+    <string name="info">Details</string>
+    <string name="add_favorite">Zu Favoriten</string>
+    <string name="remove_favorite">Aus Favoriten entfernen</string>
+    <string name="delete">Löschen</string>
+    <string name="cancel">Abbrechen</string>
+    <string name="undo">Rückgängig</string>
+    <string name="play">Abspielen</string>
+    <string name="video_position">Stelle im Video</string>
+    <string name="video_error">Das Video lässt sich gerade nicht abspielen.</string>
+    <string name="video_error_net">Das NAS ist gerade nicht erreichbar.</string>
+    <string name="video_error_format">Dieses Videoformat geht auf dem Handy nicht.</string>
+    <string name="video_error_broken">Die Videodatei ist beschädigt oder unvollständig.</string>
+    <string name="video_error_codec">Dieses Video ist im Format „%1$s“ gespeichert. Das kann das Handy nicht abspielen.</string>
+    <string name="video_silent">Ohne Ton: „%1$s“ kann das Handy nicht abspielen.</string>
+    <string name="video_silent_any">Den Ton dieses Videos kann das Handy nicht abspielen.</string>
+    <string name="info_date">Aufgenommen</string>
+    <string name="info_file">Datei</string>
+    <string name="info_camera">Kamera</string>
+    <string name="info_place">Ort</string>
+    <string name="info_edit">Infos bearbeiten</string>
+    <string name="partner_title">Partnerfreigabe</string>
+    <string name="partner_pick">Wer soll deine Fotos sehen? Auch alle neuen kommen von selbst dazu (gesperrte und archivierte nicht). Beenden: das Album löschen.</string>
+    <string name="partner_start">Starten</string>
+    <string name="partner_started">Partnerfreigabe mit %1$s gestartet. Deine Fotos kommen nach und nach dazu.</string>
+    <string name="motion_play">Bewegung abspielen</string>
+    <string name="info_desc">Beschreibung</string>
+    <string name="info_taken">Aufgenommen am (TT.MM.JJJJ HH:MM)</string>
+    <string name="info_bad_date">Bitte ein gültiges Datum eingeben, z. B. 24.12.2025 18:30.</string>
+    <string name="info_save">Speichern</string>
+    <string name="info_folder">Ordner</string>
+    <string name="info_storage">Gespeichert</string>
+    <string name="info_on_nas">Auf dem NAS</string>
+    <string name="info_on_both">Auf dem NAS und auf diesem Handy</string>
+    <string name="info_extern">Kommt aus einer anderen App</string>
+    <string name="no_preview">Keine Vorschau</string>
+    <string name="picture_broken">Das Bild lässt sich nicht öffnen.</string>
+
+    <!-- Alben -->
+    <string name="favorites">Favoriten</string>
+    <plurals name="album_count">
+        <item quantity="one">%1$d Element</item>
+        <item quantity="other">%1$d Elemente</item>
+    </plurals>
+    <string name="empty_albums_title">Noch keine Alben</string>
+    <string name="empty_albums_text">Alben, die du in der Foto-App am PC anlegst, erscheinen hier.</string>
+    <string name="empty_album_title">Album ist leer</string>
+    <string name="empty_folder_text">In diesem Ordner sind keine Fotos mehr.</string>
+    <string name="empty_album_text">In diesem Album sind noch keine Fotos.</string>
+
+    <!-- Suche -->
+    <string name="search_hint">Ort, Datum, Kamera oder Name</string>
+    <string name="filter_favorites">Favoriten</string>
+    <string name="filter_videos">Videos</string>
+    <string name="filter_place">Mit Ort</string>
+    <string name="search_years">Jahre</string>
+    <string name="search_cameras">Kameras</string>
+    <string name="search_none_title">Nichts gefunden</string>
+    <string name="search_none_text">Versuche ein anderes Wort, z. B. „Mai 2024“ oder den Namen einer Kamera.</string>
+
+    <!-- Einstellungen -->
+    <string name="group_account">Konto</string>
+    <string name="group_backup">Sicherung</string>
+    <string name="group_about">Über</string>
+    <string name="logout">Abmelden</string>
+    <string name="logout_text">Fotos auf dem NAS bleiben erhalten. Zum Wiederkommen brauchst du dein Passwort.</string>
+    <string name="logout_sub">Von diesem Handy abmelden</string>
+    <string name="logout_locked_checking">Prüfe den gesperrten Ordner …</string>
+    <string name="logout_locked_keep">Der Schlüssel dieses Handys für den gesperrten Ordner bleibt auf dem Handy, damit du nach dem Anmelden wieder hineinkommst.</string>
+    <string name="logout_locked_forget">Dieses Gerät vergessen (Schlüssel für den gesperrten Ordner löschen)</string>
+    <string name="logout_locked_only">Einziges Gerät, keine Notfallkopie: Ohne den Schlüssel dieses Handys wären die gesperrten Fotos für immer verloren. Speichere zuerst eine Notfallkopie oder gib ein weiteres Gerät frei – erst dann lässt sich dieses Gerät vergessen.</string>
+    <string name="logout_locked_unknown">Ob dieses Handy das einzige Gerät für den gesperrten Ordner ist, ließ sich nicht prüfen. Sein Schlüssel bleibt deshalb auf dem Handy.</string>
+    <string name="backup_title">Fotos sichern</string>
+    <string name="backup_sub">Neue Fotos und Videos dieses Handys werden automatisch auf das NAS kopiert.</string>
+    <string name="wifi_title">Nur im WLAN</string>
+    <string name="wifi_sub">Sichert nur, wenn das Handy im WLAN ist – spart mobile Daten.</string>
+    <string name="backup_now">Jetzt sichern</string>
+    <string name="backup_channel">Sicherung</string>
+    <string name="backup_notification">Fotos werden gesichert</string>
+    <string name="backup_checking">Neue Fotos werden gesucht …</string>
+    <string name="backup_running">Wird gesichert: %1$d von %2$d</string>
+    <string name="backup_waiting">Wartet auf WLAN oder genug Akku</string>
+    <string name="backup_done">Alles gesichert</string>
+    <string name="backup_failed">Sicherung fehlgeschlagen – bitte neu anmelden oder später versuchen.</string>
+    <string name="backup_idle">Sichert neue Fotos ungefähr alle 6 Stunden.</string>
+    <string name="backup_off">Die automatische Sicherung ist aus.</string>
+    <string name="about_version">Version %1$s</string>
+    <string name="about_text">Fotos vom BCC-NAS und von diesem Handy an einem Ort.</string>
+
+    <!-- Sammlungen, Auswahl, Bearbeiten (andere Apps) -->
+    <string name="tab_collections">Sammlungen</string>
+    <string name="share">Teilen</string>
+    <string name="edit">Bearbeiten</string>
+    <string name="edit_other_app">Mit anderer App bearbeiten</string>
+    <string name="revert_edit">Original wiederherstellen</string>
+    <string name="copy_edit">Bearbeitung kopieren</string>
+    <string name="copied_edit">Bearbeitung kopiert</string>
+    <string name="paste_edit">Bearbeitung einfügen</string>
+    <string name="collage">Collage</string>
+    <string name="collage_saved">Collage gespeichert</string>
+    <string name="revert_edit_q">Original wiederherstellen?</string>
+    <string name="revert_edit_text">Die bearbeitete Fassung kommt in den Papierkorb, das Original ist wieder da.</string>
+    <string name="edit_with">Bearbeiten mit …</string>
+    <string name="edit_saved">Bearbeitete Fassung in der Gallerie gespeichert</string>
+    <string name="edit_saved_phone">Als Kopie auf dem Handy gespeichert (Bilder › BCC Gallerie)</string>
+    <string name="more">Mehr</string>
+    <string name="no_editor">Auf diesem Handy ist keine App zum Bearbeiten installiert.</string>
+    <string name="preparing">Wird vorbereitet …</string>
+    <string name="add_to_album">Zu Album hinzufügen</string>
+    <string name="new_album">Neues Album</string>
+    <string name="album_name">Name des Albums</string>
+    <string name="ok">OK</string>
+    <string name="album_shared_short">Familie</string>
+    <string name="album_shared">Mit der Familie teilen</string>
+    <string name="rename">Umbenennen</string>
+    <string name="delete_album">Album löschen</string>
+    <string name="delete_album_title">„%1$s“ löschen?</string>
+    <string name="delete_album_text">Nur das Album wird gelöscht. Die Fotos bleiben in der Zeitleiste.</string>
+    <string name="remove_from_album">Aus Album entfernen</string>
+    <plurals name="album_added_skipped">
+        <item quantity="one">Zu „%1$s“ hinzugefügt. %2$d Foto ist nur auf dem Handy und wurde übersprungen.</item>
+        <item quantity="other">Zu „%1$s“ hinzugefügt. %2$d Fotos sind nur auf dem Handy und wurden übersprungen.</item>
+    </plurals>
+    <string name="archive">Archivieren</string>
+    <string name="unarchive">Aus dem Archiv holen</string>
+    <string name="archive_title">Archiv</string>
+    <string name="videos">Videos</string>
+    <string name="trash_title">Papierkorb</string>
+    <string name="on_this_phone">Auf diesem Handy</string>
+    <string name="restore">Wiederherstellen</string>
+    <string name="trash_empty_title">Papierkorb ist leer</string>
+    <string name="trash_empty_text">Was du löschst, liegt hier 30 Tage. So lange kannst du es zurückholen.</string>
+    <string name="trash_hint">Fotos und Videos bleiben hier 30 Tage. So lange kannst du sie zurückholen, danach sind sie für immer weg.</string>
+    <string name="trash_nas_away">Das NAS ist gerade nicht erreichbar. Hier siehst du nur den Papierkorb des Handys.</string>
+    <string name="trash_nas_locked">Dieses Handy ist noch nicht gekoppelt. Darum fehlt hier der Papierkorb des NAS.</string>
+    <string name="trash_old_android">Dieses Handy hat keinen eigenen Papierkorb, den gibt es erst ab Android 11. Hier liegt nur, was du auf dem NAS gelöscht hast.</string>
+    <string name="trash_pick">Elemente auswählen</string>
+    <string name="trash_on_phone">Auf dem Handy gelöscht</string>
+    <string name="trash_on_nas">Auf dem NAS gelöscht</string>
+    <string name="trash_kept">Auf dem NAS noch da</string>
+    <string name="trash_where_both">Handy und NAS</string>
+    <string name="trash_where_phone">Handy</string>
+    <string name="trash_where_nas">NAS</string>
+    <string name="trash_where_kept">Handy, auf dem NAS noch da</string>
+    <string name="delete_forever">Endgültig löschen</string>
+    <string name="trash_empty_action">Leeren</string>
+    <string name="trash_purge_confirm_title">Endgültig löschen?</string>
+    <string name="trash_empty_confirm_title">Papierkorb leeren?</string>
+    <string name="purge_final">Das lässt sich nicht rückgängig machen.</string>
+    <string name="purge_android_asks">Android fragt gleich noch einmal nach.</string>
+    <string name="purge_nas_stays">Das NAS ist gerade nicht erreichbar. Sein Papierkorb bleibt, wie er ist.</string>
+    <string name="purge_half">Auf dem Handy ist es für immer weg. Das NAS ist gerade nicht erreichbar, dort liegt es noch im Papierkorb.</string>
+    <string name="restore_nothing">Abgebrochen. Es liegt alles noch im Papierkorb.</string>
+    <string name="restore_half">Auf dem Handy ist alles wieder da. Das NAS ist gerade nicht erreichbar, dort liegt es noch im Papierkorb.</string>
+    <string name="trash_purge_needs_update">Endgültig löschen geht erst nach dem nächsten Server-Update.</string>
+    <string name="empty_archive_title">Archiv ist leer</string>
+    <string name="empty_archive_text">Archivierte Fotos verschwinden aus der Zeitleiste, bleiben aber hier.</string>
+    <string name="empty_favorites_title">Noch keine Favoriten</string>
+    <string name="empty_favorites_text">Tippe in der Ansicht auf den Stern, um ein Foto zu merken.</string>
+    <string name="empty_videos_title">Keine Videos</string>
+    <string name="empty_videos_text">Videos vom NAS und vom Handy erscheinen hier.</string>
+    <string name="move_to_trash">In den Papierkorb</string>
+    <string name="delete_both">Gelöscht wird auf dem NAS und auf dem Handy.</string>
+    <string name="delete_android10">Achtung: Dieses Handy hat keinen Papierkorb, den gibt es erst ab Android 11. Was auf dem Handy liegt, ist sofort für immer weg.</string>
+    <string name="delete_nothing">Abgebrochen. Es wurde nichts gelöscht.</string>
+    <string name="delete_nothing_nas">Es wurde nichts gelöscht. %1$s</string>
+    <string name="manage_title">Weniger Fragen beim Löschen</string>
+    <string name="manage_text">Android fragt sonst bei jedem Löschen noch einmal nach. Wenn du das nicht möchtest, erlaube der Gallerie die „Medienverwaltung“.</string>
+    <string name="manage_sub">Android fragt bei jedem Löschen noch einmal nach. Tippen und „Medienverwaltung“ erlauben.</string>
+    <string name="manage_allow">Erlauben</string>
+    <string name="manage_no">Nein danke</string>
+    <string name="wallpaper">Als Hintergrund festlegen</string>
+    <string name="wallpaper_home">Startbildschirm</string>
+    <string name="wallpaper_lock">Sperrbildschirm</string>
+    <string name="wallpaper_both">Beide</string>
+    <string name="wallpaper_other">Mit anderer App</string>
+    <string name="wallpaper_done">Hintergrund festgelegt</string>
+    <string name="wallpaper_failed">Der Hintergrund ließ sich nicht festlegen.</string>
+    <string name="move_folder">In anderen Handy-Ordner</string>
+    <string name="new_folder">Neuer Ordner</string>
+    <string name="folder_name">Name des Ordners</string>
+    <string name="folder_moved_none">Es wurde nichts verschoben.</string>
+    <string name="slideshow">Diashow</string>
+    <string name="save_to_device">Auf dem Handy speichern</string>
+    <string name="saved_to_device">Auf dem Handy gespeichert (Bilder › BCC Gallerie)</string>
+    <string name="item_selected">Ausgewählt</string>
+    <string name="free_up_row_sub">Fotos vom Handy entfernen, die sicher auf dem NAS liegen</string>
+    <string name="free_up_low" formatted="false">Der Handy-Speicher wird knapp (unter 10 % frei). Tippen, um Platz zu schaffen.</string>
+    <string name="free_up_intro">Diese Fotos und Videos liegen vollständig und verschlüsselt auf dem NAS und bleiben in der Gallerie sichtbar. Wähle hier ab, was auf dem Handy bleiben soll. „Löschen“ entfernt den Rest.</string>
+    <string name="free_up_older">Nur älter als 30 Tage</string>
+    <string name="free_up_older_sub">Favoriten bleiben immer auf dem Handy.</string>
+    <string name="free_up_select_all">Alle</string>
+    <string name="free_up_select_none">Keine</string>
+    <string name="free_up_delete">Löschen (%1$d, %2$s)</string>
+    <string name="free_up_empty_title">Nichts zum Freigeben</string>
+    <string name="free_up_empty_text">Es gibt keine Handy-Fotos, die schon vollständig auf dem NAS liegen und nicht geschützt sind.</string>
+    <string name="free_up_needs_store">Speicher freigeben geht erst, wenn die verschlüsselte Gallerie bereit ist.</string>
+    <plurals name="free_up_summary">
+        <item quantity="one">%1$d von %2$d Foto ausgewählt, %3$s</item>
+        <item quantity="other">%1$d von %2$d Fotos ausgewählt, %3$s</item>
+    </plurals>
+    <plurals name="free_up_done_n">
+        <item quantity="one">%1$d Foto vom Handy entfernt</item>
+        <item quantity="other">%1$d Fotos vom Handy entfernt</item>
+    </plurals>
+    <string name="free_up_title">Speicherplatz freigeben</string>
+    <string name="free_up_confirm_title">Vom Handy löschen?</string>
+    <plurals name="free_up_confirm_text">
+        <item quantity="one">%1$d Foto (%2$s) wird vom Handy entfernt. Auf dem NAS bleibt es erhalten.</item>
+        <item quantity="other">%1$d Fotos (%2$s) werden vom Handy entfernt. Auf dem NAS bleiben sie erhalten.</item>
+    </plurals>
+    <string name="free_up_confirm_trash">Die Kopien liegen noch 30 Tage im Papierkorb. Erst danach wird der Platz ganz frei.</string>
+    <string name="free_up_confirm_permanent">Dieses Handy hat keinen Papierkorb, den gibt es erst ab Android 11. Die Kopien sind sofort für immer weg.</string>
+    <plurals name="free_up_changed">
+        <item quantity="one">%1$d Foto liegt nicht mehr nachweislich auf dem NAS und bleibt auf dem Handy.</item>
+        <item quantity="other">%1$d Fotos liegen nicht mehr nachweislich auf dem NAS und bleiben auf dem Handy.</item>
+    </plurals>
+    <string name="free_up_none">Alle Fotos auf diesem Handy sind noch nicht gesichert oder schon gelöscht.</string>
+    <plurals name="selected_n">
+        <item quantity="one">%1$d ausgewählt</item>
+        <item quantity="other">%1$d ausgewählt</item>
+    </plurals>
+    <plurals name="archived_n">
+        <item quantity="one">Archiviert</item>
+        <item quantity="other">%1$d Fotos archiviert</item>
+    </plurals>
+    <plurals name="unarchived_n">
+        <item quantity="one">Aus dem Archiv geholt</item>
+        <item quantity="other">%1$d Fotos aus dem Archiv geholt</item>
+    </plurals>
+    <plurals name="album_added">
+        <item quantity="one">Zu „%2$s“ hinzugefügt</item>
+        <item quantity="other">%1$d Fotos zu „%2$s“ hinzugefügt</item>
+    </plurals>
+    <plurals name="purge_on_phone_n">
+        <item quantity="one">%1$d Element auf dem Handy</item>
+        <item quantity="other">%1$d Elemente auf dem Handy</item>
+    </plurals>
+    <plurals name="purge_on_nas_n">
+        <item quantity="one">%1$d Element auf dem NAS</item>
+        <item quantity="other">%1$d Elemente auf dem NAS</item>
+    </plurals>
+    <plurals name="purge_kept_all_n">
+        <item quantity="one">Das Original auf dem NAS bleibt.</item>
+        <item quantity="other">Die Originale auf dem NAS bleiben.</item>
+    </plurals>
+    <plurals name="purge_kept_n">
+        <item quantity="one">Bei %1$d davon hat das NAS noch das Original. Es bleibt dort.</item>
+        <item quantity="other">Bei %1$d davon hat das NAS noch die Originale. Sie bleiben dort.</item>
+    </plurals>
+    <plurals name="purge_family_n">
+        <item quantity="one">%1$d davon ist aus dem Familienordner und dann für alle weg.</item>
+        <item quantity="other">%1$d davon sind aus dem Familienordner und dann für alle weg.</item>
+    </plurals>
+    <plurals name="purged_n">
+        <item quantity="one">Endgültig gelöscht</item>
+        <item quantity="other">%1$d Elemente endgültig gelöscht</item>
+    </plurals>
+    <plurals name="restored_n">
+        <item quantity="one">Wiederhergestellt</item>
+        <item quantity="other">%1$d Elemente wiederhergestellt</item>
+    </plurals>
+    <plurals name="delete_title_n">
+        <item quantity="one">In den Papierkorb?</item>
+        <item quantity="other">%1$d Elemente in den Papierkorb?</item>
+    </plurals>
+    <plurals name="trash_left_n">
+        <item quantity="one">%1$d Element liegt noch im Papierkorb.</item>
+        <item quantity="other">%1$d Elemente liegen noch im Papierkorb.</item>
+    </plurals>
+    <plurals name="trash_failed_n">
+        <item quantity="one">%1$d Element liegt noch im Papierkorb des NAS. Es ist gerade nicht erreichbar.</item>
+        <item quantity="other">%1$d Elemente liegen noch im Papierkorb des NAS. Es ist gerade nicht erreichbar.</item>
+    </plurals>
+    <plurals name="delete_forever_title_n">
+        <item quantity="one">Endgültig löschen?</item>
+        <item quantity="other">%1$d Elemente endgültig löschen?</item>
+    </plurals>
+    <plurals name="delete_keeps_n">
+        <item quantity="one">Es liegt dann 30 Tage im Papierkorb. So lange kannst du es zurückholen.</item>
+        <item quantity="other">Sie liegen dann 30 Tage im Papierkorb. So lange kannst du sie zurückholen.</item>
+    </plurals>
+    <plurals name="delete_copy_n">
+        <item quantity="one">Gelöscht wird nur die Kopie auf dem Handy. Das Original auf dem NAS bleibt.</item>
+        <item quantity="other">Gelöscht werden nur die Kopien auf dem Handy. Die Originale auf dem NAS bleiben.</item>
+    </plurals>
+    <plurals name="delete_copy_part_n">
+        <item quantity="one">Von %1$d bleibt das Original auf dem NAS.</item>
+        <item quantity="other">Von %1$d bleiben die Originale auf dem NAS.</item>
+    </plurals>
+    <plurals name="deleted_copy_n">
+        <item quantity="one">Vom Handy gelöscht. Das Original auf dem NAS bleibt.</item>
+        <item quantity="other">%1$d Elemente vom Handy gelöscht. Die Originale auf dem NAS bleiben.</item>
+    </plurals>
+    <plurals name="deleted_forever_n">
+        <item quantity="one">Endgültig gelöscht</item>
+        <item quantity="other">%1$d Elemente endgültig gelöscht</item>
+    </plurals>
+    <plurals name="delete_refused_n">
+        <item quantity="one">%1$d ist noch da.</item>
+        <item quantity="other">%1$d sind noch da.</item>
+    </plurals>
+    <plurals name="delete_stuck_n">
+        <item quantity="one">%1$d davon liegt im Papierkorb des NAS und lässt sich dort zurückholen.</item>
+        <item quantity="other">%1$d davon liegen im Papierkorb des NAS und lassen sich dort zurückholen.</item>
+    </plurals>
+    <plurals name="days_short">
+        <item quantity="one">%1$d Tag</item>
+        <item quantity="other">%1$d Tage</item>
+    </plurals>
+    <plurals name="folder_moved_n">
+        <item quantity="one">In „%2$s“ verschoben</item>
+        <item quantity="other">%1$d Elemente in „%2$s“ verschoben</item>
+    </plurals>
+    <plurals name="deleted_n">
+        <item quantity="one">In den Papierkorb verschoben</item>
+        <item quantity="other">%1$d Elemente in den Papierkorb verschoben</item>
+    </plurals>
+    <plurals name="years_ago">
+        <item quantity="one">Vor %1$d Jahr</item>
+        <item quantity="other">Vor %1$d Jahren</item>
+    </plurals>
+    <plurals name="days_left">
+        <item quantity="one">noch %1$d Tag</item>
+        <item quantity="other">noch %1$d Tage</item>
+    </plurals>
+    <plurals name="free_up_sub">
+        <item quantity="one">%1$d gesichertes Foto vom Handy entfernen</item>
+        <item quantity="other">%1$d gesicherte Fotos vom Handy entfernen – sie bleiben auf dem NAS</item>
+    </plurals>
+    <string name="signed_in">Angemeldet</string>
+    <string name="storage_own">Dein Speicher</string>
+    <string name="storage_family">Familienordner</string>
+    <string name="storage_of">%1$s von %2$s</string>
+    <string name="storage_full">voll</string>
+    <string name="storage_almost">fast voll</string>
+    <string name="all_backed_up">Alle Fotos sind auf dem NAS</string>
+    <string name="auto_delete_title">Nach dem Sichern vom Handy löschen</string>
+    <string name="auto_delete_sub">Fotos, die sicher auf dem NAS sind, kommen automatisch in den Papierkorb des Handys</string>
+    <string name="no_access">Die Gallerie darf die Fotos auf diesem Handy noch nicht sehen und kann sie deshalb nicht sichern. Tippen, um es zu erlauben.</string>
+    <string name="no_access_title">Kein Zugriff auf die Fotos</string>
+    <string name="partial_access">Die App darf nur einzelne ausgewählte Fotos sehen – alle anderen werden nicht gesichert. Tippen, um alle Fotos zu erlauben.</string>
+    <string name="move_to_phone">Aufs Handy verschieben</string>
+    <string name="move_title">Aufs Handy verschieben?</string>
+    <string name="move_text">Die Fotos werden auf dieses Handy geladen und auf dem NAS in den Papierkorb gelegt (30 Tage wiederherstellbar). Sie werden danach nicht wieder hochgeladen.</string>
+    <string name="move_confirm">Verschieben</string>
+    <string name="geo_attribution">Ortsdaten: GeoNames (geonames.org), CC BY 4.0</string>
+    <string name="search_places">Orte</string>
+    <string name="search_times">Zeit</string>
+    <plurals name="not_backed_up">
+        <item quantity="one">%d Foto noch nicht gesichert</item>
+        <item quantity="other">%d Fotos noch nicht gesichert</item>
+    </plurals>
+    <plurals name="moved_n">
+        <item quantity="one">%d Foto aufs Handy verschoben</item>
+        <item quantity="other">%d Fotos aufs Handy verschoben</item>
+    </plurals>
+    <string name="duplicates_title">Duplikate</string>
+    <string name="duplicates_none_title">Keine Duplikate</string>
+    <string name="duplicates_none_text">Jedes Foto liegt nur einmal auf dem NAS.</string>
+    <string name="duplicates_delete_all">Alle löschen</string>
+    <string name="duplicates_tab_content">Gleicher Inhalt</string>
+    <string name="duplicates_tab_name">Gleicher Name</string>
+    <string name="samename_none_title">Keine gleichen Namen</string>
+    <string name="samename_none_text">Kein Dateiname kommt mit anderem Inhalt doppelt vor.</string>
+    <string name="samename_hint">Gleicher Name, aber anderer Inhalt – das sind verschiedene Fotos. Hier wird nichts automatisch gelöscht.</string>
+    <string name="duplicates_confirm_text">Von jedem Foto bleibt eine Kopie (Favoriten zuerst). Die anderen kommen in den Papierkorb und lassen sich von dort wiederherstellen.</string>
+    <plurals name="duplicates_confirm">
+        <item quantity="one">%d doppelte Kopie löschen?</item>
+        <item quantity="other">%d doppelte Kopien löschen?</item>
+    </plurals>
+    <plurals name="duplicates_deleted">
+        <item quantity="one">%d Duplikat in den Papierkorb verschoben</item>
+        <item quantity="other">%d Duplikate in den Papierkorb verschoben</item>
+    </plurals>
+    <string name="family_readonly">Fotos aus dem Familienordner kann man in der Gallerie nur ansehen, nicht löschen.</string>
+    <string name="keys_title">BCC-Schlüssel</string>
+    <string name="keys_ready">Deine Fotos sind Ende-zu-Ende verschlüsselt – nur deine Geräte können sie sehen. Tippen: Wiederherstellungs-Code</string>
+    <string name="keys_locked">Dieses Handy ist noch nicht gekoppelt – tippen zum Koppeln</string>
+    <string name="keys_loading">Wird geladen …</string>
+    <string name="keys_error">Gerade nicht erreichbar</string>
+    <string name="family_title">Familienordner zeigen</string>
+    <string name="family_sub">Fotos und Videos der Familie in der Zeitleiste (nur ansehen)</string>
+    <string name="import_title">Aus BCC-App holen</string>
+    <string name="import_tile">Aus BCC-App</string>
+    <string name="import_action">In die Gallerie holen</string>
+    <string name="import_all">Alle holen</string>
+    <string name="import_none_title">Nichts zu holen</string>
+    <string name="import_none_text">Alle deine Fotos vom NAS sind schon in der Gallerie.</string>
+    <string name="import_text">Die Fotos ziehen auf dem NAS in die Gallerie um. Danach siehst du sie nur noch hier, nicht mehr in der BCC-App und auf der NAS-Website. Favoriten und Alben bleiben. Der Familienordner bleibt, wie er ist.</string>
+    <plurals name="import_confirm">
+        <item quantity="one">%d Foto in die Gallerie holen?</item>
+        <item quantity="other">%d Fotos in die Gallerie holen?</item>
+    </plurals>
+    <plurals name="imported_n">
+        <item quantity="one">%d Foto in die Gallerie geholt</item>
+        <item quantity="other">%d Fotos in die Gallerie geholt</item>
+    </plurals>
+    <string name="update_title">Update verfügbar</string>
+    <string name="update_text">Version %1$s ist da. Jetzt herunterladen und installieren? Deine Fotos und Einstellungen bleiben erhalten.</string>
+    <string name="update_ready">Heruntergeladen und geprüft. Jetzt installieren – die App startet danach neu.</string>
+    <string name="update_whats_new">Was ist neu</string>
+    <string name="update_now">Aktualisieren</string>
+    <string name="update_install">Installieren</string>
+    <string name="update_later">Später</string>
+
+    <!-- gesperrter Ordner -->
+    <string name="locked_title">Gesperrt</string>
+    <string name="locked_move">In gesperrten Ordner</string>
+    <string name="locked_take_out">Herausholen</string>
+    <string name="locked_lock_now">Jetzt sperren</string>
+    <string name="locked_unlock">Entsperren</string>
+    <string name="locked_closed_title">Gesperrter Ordner</string>
+    <string name="locked_closed_text">Fotos hier sieht nur, wer dieses Handy mit Fingerabdruck oder Handy-PIN entsperrt. Sie sind Ende-zu-Ende verschlüsselt und erscheinen nirgends sonst.</string>
+    <string name="locked_setup">Einrichten</string>
+    <string name="locked_setup_title">Gesperrten Ordner einrichten?</string>
+    <string name="locked_setup_text">Nur freigeschaltete Geräte können den Ordner öffnen – mit Fingerabdruck oder Handy-PIN. Weitere Geräte gibst du von hier aus frei. Speichere danach eine Notfallkopie mit deinem Wiederherstellungs-Code.</string>
+    <string name="locked_setup_warning">Ohne freigeschaltetes Gerät und ohne Wiederherstellungs-Code sind gesperrte Fotos verloren.</string>
+    <string name="locked_setup_update">Bitte vorher auf jedem Handy die BCC Gallerie und die BCC-App aktualisieren – ältere Versionen laden gesperrte Fotos sonst wieder hoch.</string>
+    <string name="locked_register">Dieses Handy anmelden</string>
+    <string name="locked_register_text">Den gesperrten Ordner gibt es schon. Melde dieses Handy an und gib es dann auf einem freigeschalteten Gerät frei – oder öffne ihn mit deinem Wiederherstellungs-Code.</string>
+    <string name="locked_pending_text">Dieses Handy wartet auf die Freigabe. Öffne den gesperrten Ordner auf einem freigeschalteten Gerät und gib es dort frei – oder nimm deinen Wiederherstellungs-Code.</string>
+    <string name="locked_check_again">Erneut prüfen</string>
+    <string name="locked_still_pending">Dieses Handy ist noch nicht freigegeben.</string>
+    <string name="locked_anew">Neu einrichten</string>
+    <string name="locked_anew_text">Im gesperrten Ordner liegt gerade nichts. Am einfachsten richtest du ihn auf diesem Handy neu ein. Deine anderen Geräte brauchen danach einmal eine neue Freigabe.</string>
+    <string name="locked_anew_not">Lieber von einem anderen Gerät freigeben lassen</string>
+    <string name="locked_code_old">Nimm hier den Code, der vor deinem neuen galt.</string>
+    <string name="locked_code_busy">Wird geprüft …</string>
+    <string name="locked_old_recovery">Die Notfallkopie gehört noch zu deinem alten Wiederherstellungs-Code. Speichere sie mit dem neuen, dann gilt er auch hier.</string>
+    <string name="locked_register_text_plain">Den gesperrten Ordner gibt es schon. Melde dieses Handy an und gib es dann auf einem freigeschalteten Gerät frei.</string>
+    <string name="locked_pending_text_plain">Dieses Handy wartet auf die Freigabe. Öffne den gesperrten Ordner auf einem freigeschalteten Gerät und gib es dort frei.</string>
+    <string name="locked_use_code">Mit Wiederherstellungs-Code</string>
+    <string name="locked_code_title">Wiederherstellungs-Code</string>
+    <string name="locked_code_hint">Code eingeben</string>
+    <string name="locked_save_recovery">Notfallkopie speichern</string>
+    <string name="locked_save_recovery_text">Mit deinem Wiederherstellungs-Code lässt sich der Ordner auch ohne freigeschaltetes Gerät öffnen. Der Code wird nicht gespeichert.</string>
+    <string name="locked_no_recovery">Noch keine Notfallkopie: ohne freigeschaltetes Gerät wären die Fotos verloren.</string>
+    <string name="locked_devices">Geräte</string>
+    <string name="locked_device_waiting">wartet auf Freigabe</string>
+    <string name="locked_device_this">dieses Handy</string>
+    <string name="locked_approve">Freigeben</string>
+    <string name="locked_my_fp">Prüfzeichen dieses Handys: %1$s
+Gib nur frei, wenn das freigebende Gerät genau dieses Prüfzeichen zeigt.</string>
+    <string name="locked_fp">Prüfzeichen %1$s</string>
+    <string name="locked_approve_title">„%1$s“ freigeben?</string>
+    <string name="locked_approve_text">Prüfzeichen: %1$s
+
+Vergleiche es mit dem Prüfzeichen, das das wartende Gerät selbst zeigt. Gib nur frei, wenn beide genau gleich sind – sonst bekäme ein fremdes Gerät Zugang.</string>
+    <string name="locked_approve_ok">Stimmt – freigeben</string>
+    <string name="locked_code_show">Code zeigen</string>
+    <string name="locked_code_hide">Code verbergen</string>
+    <string name="locked_remove">Entfernen</string>
+    <string name="locked_remove_title">„%1$s“ entfernen?</string>
+    <string name="locked_remove_text">„%1$s“ kann den gesperrten Ordner danach nicht mehr öffnen.</string>
+    <string name="locked_remove_this">Dieses Handy („%1$s“) verliert damit den Zugang zum gesperrten Ordner. Öffnen lässt er sich danach nur noch über ein anderes freigeschaltetes Gerät oder mit dem Wiederherstellungs-Code.</string>
+    <string name="locked_remove_last">„%1$s“ ist das letzte freigeschaltete Gerät, und es gibt keine Notfallkopie. Ohne dieses Gerät wären die gesperrten Fotos für immer verloren. Speichere zuerst eine Notfallkopie mit deinem Wiederherstellungs-Code oder gib ein weiteres Gerät frei.</string>
+    <string name="locked_empty_title">Noch nichts gesperrt</string>
+    <string name="locked_empty_text">Wähle in der Zeitleiste Fotos aus und tippe im Menü auf „In gesperrten Ordner“.</string>
+    <string name="locked_needs_store">Der gesperrte Ordner braucht den verschlüsselten Speicher und den BCC-Schlüssel.</string>
+    <string name="locked_not_setup">Bitte zuerst den gesperrten Ordner unter Sammlungen einrichten.</string>
+    <string name="locked_own_only">Nur eigene Fotos auf dem NAS lassen sich sperren.</string>
+    <string name="locked_video_hint">Videos lassen sich hier nur als Vorschau ansehen. Zum Abspielen herausholen.</string>
+    <string name="locked_delete_phone_title">Auch vom Handy löschen?</string>
+    <string name="locked_delete_phone_text">Die Fotos liegen noch offen auf diesem Handy.</string>
+    <string name="locked_delete_phone_sure">Die gesperrte Kopie auf dem NAS ist geprüft und vollständig. Darum werden die Dateien endgültig vom Handy gelöscht und tauchen in keinem Papierkorb auf.</string>
+    <string name="locked_checking">Die gesperrte Kopie auf dem NAS wird geprüft …</string>
+    <string name="locked_phone_gone">Vom Handy gelöscht</string>
+    <string name="locked_delete_phone">Vom Handy löschen</string>
+    <string name="locked_keep_phone">Behalten</string>
+    <plurals name="locked_delete_phone_unsure">
+        <item quantity="one">Bei %1$d ließ sich die gesperrte Kopie gerade nicht prüfen. Die Datei kommt nur in den Papierkorb des Handys, dort ist sie noch 30 Tage zu sehen.</item>
+        <item quantity="other">Bei %1$d ließ sich die gesperrte Kopie gerade nicht prüfen. Die Dateien kommen nur in den Papierkorb des Handys, dort sind sie noch 30 Tage zu sehen.</item>
+    </plurals>
+    <plurals name="locked_delete_phone_stays">
+        <item quantity="one">Bei %1$d ließ sich die gesperrte Kopie gerade nicht prüfen. Die Datei bleibt darum auf dem Handy.</item>
+        <item quantity="other">Bei %1$d ließ sich die gesperrte Kopie gerade nicht prüfen. Die Dateien bleiben darum auf dem Handy.</item>
+    </plurals>
+    <plurals name="locked_phone_left_n">
+        <item quantity="one">%1$d Datei liegt noch offen auf dem Handy.</item>
+        <item quantity="other">%1$d Dateien liegen noch offen auf dem Handy.</item>
+    </plurals>
+    <plurals name="locked_moved_n">
+        <item quantity="one">%d Foto gesperrt</item>
+        <item quantity="other">%d Fotos gesperrt</item>
+    </plurals>
+    <plurals name="locked_out_n">
+        <item quantity="one">%d Foto herausgeholt</item>
+        <item quantity="other">%d Fotos herausgeholt</item>
+    </plurals>
+    <string name="cleanup_title">Aufräumen</string>
+    <string name="cleanup_tab_screens">Screenshots (%1$d)</string>
+    <string name="cleanup_tab_blurry">Unscharf (%1$d)</string>
+    <string name="cleanup_tab_bursts">Serien (%1$d)</string>
+    <string name="cleanup_hint">Vorschläge zum Aufräumen, nichts wird automatisch gelöscht. Wähle Fotos aus und lege sie in den Papierkorb (30 Tage wiederherstellbar), archiviere sie oder tippe auf „Behalten“, dann schlagen wir sie nicht mehr vor. Langes Drücken öffnet ein Foto.</string>
+    <string name="cleanup_checking">Unschärfe wird noch geprüft (%1$d offen) …</string>
+    <string name="cleanup_kept_failed">Die gemerkten Fotos konnten nicht geladen werden (%1$s). Aufräumen ist gesperrt, bis das klappt.</string>
+    <string name="cleanup_keep">Behalten</string>
+    <string name="cleanup_trash">In den Papierkorb</string>
+    <string name="cleanup_kept_done">Gemerkt.</string>
+    <string name="cleanup_selected">%1$d ausgewählt</string>
+    <string name="cleanup_burst_n">%1$d Fotos in Folge</string>
+    <string name="cleanup_empty_title">Nichts zum Aufräumen</string>
+    <string name="cleanup_empty_text">Keine Screenshots, unscharfen Fotos oder Serienbilder gefunden.</string>
+    <!-- Rückblicke + Teilen (nur Familie) -->
+    <string name="mem_pause">Pause</string>
+    <string name="mem_close">Schließen</string>
+    <plurals name="memory_count">
+        <item quantity="one">%1$d Foto</item>
+        <item quantity="other">%1$d Fotos</item>
+    </plurals>
+    <string name="memories_title">Rückblicke zeigen</string>
+    <string name="memories_sub">Oben in der Zeitleiste: vor einem Jahr, Reisen, dein Jahr</string>
+    <plurals name="share_hint">
+        <item quantity="one">%1$d Foto · nur mit Familienmitgliedern, Ende-zu-Ende verschlüsselt</item>
+        <item quantity="other">%1$d Fotos · nur mit Familienmitgliedern, Ende-zu-Ende verschlüsselt</item>
+    </plurals>
+    <string name="share_persons_failed">Die Familie ließ sich gerade nicht laden.</string>
+    <string name="share_nobody">Noch niemand aus der Familie hat die Verschlüsselung eingerichtet.</string>
+    <string name="share_nobody_more">Niemand weiter aus der Familie.</string>
+    <string name="share_album_name">Name des Albums</string>
+    <string name="share_existing">Bestehende geteilte Alben</string>
+    <string name="share_other_app">Mit anderer App senden</string>
+    <string name="shared_by_owner">von %1$s</string>
+    <string name="shared_with">mit %1$s</string>
+    <string name="shared_nobody_left">nur du</string>
+    <string name="shared_title">Geteilt</string>
+    <string name="shared_done">Geteilt mit %1$s</string>
+    <string name="shared_from">Geteilt von %1$s</string>
+    <string name="add_people">Personen hinzufügen</string>
+    <string name="remove_person">Person entfernen</string>
+    <string name="person_removed">%1$s ist nicht mehr im Album</string>
+    <string name="leave_album">Album verlassen</string>
+    <string name="leave_album_title">„%1$s“ verlassen?</string>
+    <string name="leave_album_text">Das Album verschwindet bei dir. Die anderen sehen es weiter.</string>
+    <string name="delete_shared_text">Das Album verschwindet für alle. Die Originale bleiben.</string>
+    <string name="add">Hinzufügen</string>
+    <string name="remove">Entfernen</string>
+    <string name="close">Schließen</string>
+    <string name="pick">Auswählen</string>
+    <string name="pick_hint">Tippe an, was du auswählen möchtest, dann oben auf ✓.</string>
+    <string name="pick_wrong_type">Diese Art von Datei nimmt die andere App nicht an.</string>
+    <string name="cloud_title">Fotos in anderen Apps</string>
+    <string name="cloud_current">An: deine NAS-Fotos stehen in der Android-Fotoauswahl.</string>
+    <string name="cloud_allowed">Bereit: in Android noch „BCC Gallerie“ als Cloud-Medien-App wählen.</string>
+    <string name="cloud_blocked">Noch aus: Android muss die Gallerie einmal freigeben.</string>
+    <string name="cloud_text">Wenn du in WhatsApp, Signal und anderen Apps Fotos auswählst, erscheinen deine NAS-Fotos mit drin – wie sonst bei Google Fotos. Entschlüsselt wird nur hier auf dem Handy, und nur das Foto, das du antippst.</string>
+    <string name="cloud_adb">Android lässt das nur Apps auf seiner Freigabeliste. Einmal am PC mit USB-Debugging eingeben (danach Handy neu starten, dann die letzte Zeile):</string>
+    <string name="cloud_adb_old">Android 13 und 14: „put“ statt „override“.</string>
+    <string name="cloud_other_way">Geht immer, auch ohne Freigabe: in der anderen App „Datei“ oder „Durchsuchen“ wählen, dann „BCC Gallerie“.</string>
+    <string name="cloud_copy">Befehle kopieren</string>
+    <string name="cloud_open_settings">In Android wählen</string>
+</resources>

@@ -1,0 +1,227 @@
+// Diashow: Vollbild-Überlagerung mit Überblendung und leichtem Ken-Burns-Zoom.
+// Rust blättert (Show.step) über die Großansicht-Daten (Library.preview).
+
+import { Theme } from "theme.slint";
+import { Icon, Icons } from "icons.slint";
+import { IconButton } from "widgets.slint";
+import { Library } from "library.slint";
+
+export global Show {
+    in-out property <bool> open;
+    in-out property <bool> paused;
+    // Sekunden pro Bild
+    in-out property <int> interval: 4;
+    callback start();
+    callback step(delta: int);
+    callback stop();
+}
+
+export component Slideshow inherits Rectangle {
+    property <float> o: Show.open ? 1 : 0;
+    animate o { duration: 400ms; easing: cubic-bezier(0.2, 0, 0, 1); }
+    // sofort sichtbar: Was unsichtbar ist, bekommt keine Tasten
+    visible: Show.open || o > 0.001;
+    background: black.with-alpha(root.o);
+
+    // Überblendung: altes Bild blendet aus, neues ein; Ken Burns läuft über die Standzeit.
+    property <image> previous;
+    property <bool> snap;
+    property <float> fade: 1;
+    property <float> kb;
+    animate fade { duration: root.snap ? 0ms : 900ms; easing: cubic-bezier(0.2, 0, 0, 1); }
+    animate kb { duration: root.snap ? 0ms : Show.interval * 1s + 900ms; easing: linear; }
+
+    property <bool> controls: true;
+
+    function restart-motion() {
+        snap = true;
+        fade = 0;
+        kb = 0;
+        // Lesen erzwingt die Auswertung im Snap-Zustand.
+        if (front.opacity < 0 || front.width < 0) {
+            debug("unreachable");
+        }
+        snap = false;
+        fade = 1;
+        kb = 1;
+    }
+
+    public function advance(delta: int) {
+        previous = Library.preview.image;
+        restart-motion();
+        Show.step(delta);
+        // restart() würde einen pausierten Timer wieder anwerfen.
+        if (!Show.paused) {
+            ticker.restart();
+        }
+    }
+
+    function show-controls() {
+        controls = true;
+        // start() startet nur einen stehenden Timer, restart() setzt einen laufenden zurück.
+        hide.start();
+        hide.restart();
+    }
+
+    changed open => {
+        if (open) {
+            previous = Library.preview.image;
+            restart-motion();
+            show-controls();
+            keys.focus();
+        }
+    }
+    property <bool> open: Show.open;
+
+    ticker := Timer {
+        interval: Show.interval * 1s;
+        running: Show.open && !Show.paused;
+        triggered => { root.advance(1); }
+    }
+    hide := Timer {
+        interval: 2500ms;
+        running: false;
+        triggered => {
+            self.stop();
+            if (!bar-area.has-hover) {
+                root.controls = false;
+            }
+        }
+    }
+
+    Image {
+        width: root.width;
+        height: root.height;
+        source: root.previous;
+        image-fit: contain;
+        opacity: (1 - root.fade) * root.o;
+    }
+    front := Image {
+        width: root.width;
+        height: root.height;
+        source: Library.preview.image;
+        image-fit: contain;
+        opacity: root.fade * root.o;
+        transform-scale: 1 + 0.05 * root.kb;
+    }
+
+    TouchArea {
+        mouse-cursor: root.controls ? default : none;
+        moved => { root.show-controls(); }
+        pointer-event(event) => {
+            if (event.kind == PointerEventKind.move) {
+                root.show-controls();
+            }
+        }
+        clicked => { Show.paused = !Show.paused; root.show-controls(); }
+    }
+
+    keys := FocusScope {
+        key-pressed(event) => {
+            if (event.text == Key.Escape || event.text == Key.F11) {
+                Show.stop();
+            } else if (event.text == " ") {
+                Show.paused = !Show.paused;
+                root.show-controls();
+            } else if (event.text == Key.LeftArrow || event.text == Key.UpArrow) {
+                root.advance(-1);
+            } else if (event.text == Key.RightArrow || event.text == Key.DownArrow) {
+                root.advance(1);
+            } else if (event.text == "+" || event.text == "=") {
+                Show.interval = min(30, Show.interval + 1);
+                root.show-controls();
+            } else if (event.text == "-") {
+                Show.interval = max(2, Show.interval - 1);
+                root.show-controls();
+            }
+            accept
+        }
+    }
+
+    // Steuerleiste unten; blendet bei Mausbewegung ein.
+    bar := Rectangle {
+        property <float> p: root.controls && Show.open ? 1 : 0;
+        animate p { duration: 320ms; easing: cubic-bezier(0.2, 0, 0, 1); }
+        width: bar-layout.preferred-width;
+        height: 56px;
+        x: (root.width - self.width) / 2;
+        y: root.height - self.height - 28px + (1 - self.p) * 16px;
+        opacity: self.p;
+        visible: self.p > 0.01;
+        border-radius: Theme.r-xl;
+        background: Theme.photo-scrim;
+        border-width: 1px;
+        border-color: Theme.on-photo-line;
+        bar-area := TouchArea { }
+        bar-layout := HorizontalLayout {
+            padding-left: 14px;
+            padding-right: 14px;
+            spacing: 6px;
+            alignment: center;
+            Text {
+                text: (Library.preview.index + 1) + " / " + Library.visible-count;
+                color: Theme.on-photo;
+                font-family: Theme.mono-font;
+                font-size: 12px;
+                vertical-alignment: center;
+                min-width: 70px;
+            }
+            IconButton {
+                night: true;
+                y: (parent.height - self.height) / 2;
+                icon: Icons.chevron-left;
+                tooltip: "Zurück (←)";
+                clicked => { root.advance(-1); }
+            }
+            IconButton {
+                night: true;
+                y: (parent.height - self.height) / 2;
+                icon: Show.paused ? Icons.play : Icons.pause;
+                tooltip: Show.paused ? "Fortsetzen (Leertaste)" : "Pause (Leertaste)";
+                active: Show.paused;
+                clicked => { Show.paused = !Show.paused; }
+            }
+            IconButton {
+                night: true;
+                y: (parent.height - self.height) / 2;
+                icon: Icons.chevron-right;
+                tooltip: "Weiter (→)";
+                clicked => { root.advance(1); }
+            }
+            Rectangle { width: 10px; }
+            IconButton {
+                night: true;
+                y: (parent.height - self.height) / 2;
+                size: 28px;
+                icon: Icons.minus;
+                tooltip: "Kürzer (−)";
+                clicked => { Show.interval = max(2, Show.interval - 1); }
+            }
+            Text {
+                text: Show.interval + " s";
+                color: white;
+                font-family: Theme.mono-font;
+                font-size: 12px;
+                vertical-alignment: center;
+                horizontal-alignment: center;
+                min-width: 34px;
+            }
+            IconButton {
+                night: true;
+                y: (parent.height - self.height) / 2;
+                size: 28px;
+                icon: Icons.plus;
+                tooltip: "Länger (+)";
+                clicked => { Show.interval = min(30, Show.interval + 1); }
+            }
+            Rectangle { width: 10px; }
+            IconButton {
+                night: true;
+                y: (parent.height - self.height) / 2;
+                icon: Icons.close;
+                tooltip: "Beenden (Esc)";
+                clicked => { Show.stop(); }
+            }
+        }
+    }
+}

@@ -1,0 +1,21 @@
+# Smart home (Home Assistant). Reached through Caddy: https://192.168.178.89:8446 (home network only).
+# Host network: HA must see the devices in the home network (discovery, mDNS, Chromecast, Hue ...).
+# Its own port 8123 is closed in the firewall except for Caddy.
+services:
+  homeassistant:
+    image: ghcr.io/home-assistant/home-assistant:stable
+    container_name: homeassistant
+    restart: unless-stopped
+    network_mode: host
+    security_opt:
+      - no-new-privileges:true
+    environment:
+      - TZ=Europe/Berlin
+    volumes:
+      - ./config:/config
+      - /etc/localtime:/etc/localtime:ro
+    # Bluetooth is off on the server (power saving). For Bluetooth devices: install bluez, radio on (deploy/power.sh),
+    # then add here:  cap_add: [NET_ADMIN, NET_RAW]  and the volume  /run/dbus:/run/dbus:ro
+    # Zigbee/Z-Wave stick later: allow it in Verwaltung > Sicherheit (USB), then add e.g.
+    # devices:
+    #   - /dev/serial/by-id/usb-...:/dev/ttyUSB0

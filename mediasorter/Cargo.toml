@@ -1,0 +1,64 @@
+[package]
+name = "media-sorter"
+version = "0.1.0"
+edition = "2021"
+build = "build.rs"
+default-run = "media-sorter"
+
+[lib]
+name = "media_sorter_lib"
+
+[dependencies]
+anyhow = "1"
+chrono = { version = "0.4", features = ["serde"] }
+exif = { package = "kamadak-exif", version = "0.6" }
+image = { version = "0.25", default-features = false, features = ["bmp", "gif", "jpeg", "png", "tiff", "webp"] }
+imagesize = "0.13"
+rfd = { version = "0.17.2", default-features = false, features = ["xdg-portal", "wayland"] }
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+slint = { version = "1.18.1", features = ["software-renderer-path", "software-renderer-systemfonts"] }
+tokio = { version = "1", features = ["fs", "macros", "rt-multi-thread", "sync"] }
+rusqlite = { version = "0.41.1", features = ["bundled"] }
+notify-debouncer-full = "0.7.0"
+same-file = "1.0.6"
+trash = "=5.2.9"
+quick-xml = "0.42.0"
+ureq = "3.5.0"
+directories = "6.0.0"
+walkdir = "2.5.0"
+ort = "=2.0.0-rc.15"
+ab_glyph = "=0.2.32"
+sha2 = "=0.10.9"
+p256 = { version = "=0.13.2", features = ["ecdh"] }
+aes-gcm = "=0.10.3"
+hkdf = "=0.12.4"
+hmac = "=0.12.1"
+pbkdf2 = { version = "=0.12.2", default-features = false, features = ["hmac"] }
+num-bigint = "=0.4.6"
+base64 = "=0.22.1"
+rand_core = { version = "=0.6.4", features = ["getrandom"] }
+
+# Für windows-gnu gibt es keine fertige ONNX Runtime zum Linken: die onnxruntime.dll
+# (Microsoft-Release, passend zu ort 2.0.0-rc.15 = ORT 1.31) liegt neben der .exe und wird zur Laufzeit geladen.
+# Linux: genauso, aber aus dem Paket der Distribution (Arch: onnxruntime).
+[target.'cfg(any(windows, target_os = "linux"))'.dependencies]
+ort = { version = "=2.0.0-rc.15", features = ["load-dynamic"] }
+
+[build-dependencies]
+slint-build = "1.18.1"
+
+[profile.dev]
+# Eigener Code (Bildbearbeitung, Suche) sonst zu langsam für flüssige Live-Vorschau.
+opt-level = 1
+
+[profile.dev.package."*"]
+# Bilddekodierung ist im Debug-Build sonst quälend langsam.
+opt-level = 2
+
+[profile.release]
+lto = "thin"
+codegen-units = 1
+
+[workspace]
+members = [".", "installer"]

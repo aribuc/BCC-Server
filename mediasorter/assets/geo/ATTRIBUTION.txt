@@ -1,0 +1,17 @@
+Ortsdaten / Place data (assets/geo/places.bin)
+==============================================
+
+Diese Datei enthält aufbereitete Daten von GeoNames (https://www.geonames.org/):
+  - cities1000.txt         (Orte mit mindestens 1000 Einwohnern bzw. Verwaltungssitze)
+  - admin1CodesASCII.txt   (Bundesländer, Regionen, Provinzen)
+  - alternateNamesV2.txt   (nur deutschsprachige Namen, für Orts- und Regionsnamen)
+
+GeoNames-Daten stehen unter der Creative Commons Attribution 4.0 License (CC BY 4.0):
+  https://creativecommons.org/licenses/by/4.0/
+Quellenangabe: "Ortsdaten: GeoNames (geonames.org), CC BY 4.0".
+Die Daten wurden verändert (gefiltert, Stadtteile ihrer Stadt zugeordnet, binär kodiert).
+
+Ländergrenzen (nur für die Länder-Zuordnung ohne nahen Ort, gerastert auf 0,1°):
+  Natural Earth, ne_10m_admin_0_countries (https://www.naturalearthdata.com/) – Public Domain.
+
+Erzeugt mit tools/geo_preprocess.py aus dem GeoNames-Export vom 2026-11-13.

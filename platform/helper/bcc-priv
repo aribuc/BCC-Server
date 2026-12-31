@@ -1,0 +1,870 @@
+#!/usr/bin/python3 -I
+"""bcc-priv – the only thing bcc-api may run as root (via sudo).
+
+Fixed sub-commands, strict argument checks. (Accounts/passwords live in bcc-api's database.)
+  user-create <name>    stdin: PIN        own folder, trash, backup folder, family mount, network drive login
+  user-passwd <name>    stdin: PIN        network drive (Samba) password = PIN
+  user-delete <name>                      own folder, trash, backups (family stays), system + Samba account
+  backup-now                              start the backup job now
+  smb-status                              network drive connections (JSON)
+  schedule-get | schedule-set < json      night mode (switch off at night, wake in the morning)
+  autooff-test                            wake alarm in 3 min + power off
+  device-create <name>  stdin: PIN        family device (network drive only) + folder in Familie
+  device-delete <name>                    remove a family device login (its folder stays)
+  device-shares <name...>                 (re)write the per-device network shares, migrate old devices
+  unban                                   lift all fail2ban bans
+  bans                                    JSON: banned IPs per jail
+  smart                                   JSON: SMART data of all disks
+  docker                                  JSON: containers
+  journal                                 JSON: errors of the last 24 h
+  power <reboot|poweroff>                 restart / shut down the server (after 3 s)
+  power-until <unix time>                 shut down now, the wake-up alarm starts the server again at that time
+  service-restart <id>                    restart one of the whitelisted services
+  container-restart <name>                restart one of the whitelisted containers
+  notify-test                             send a test push message
+  ssh-info                                JSON: allowed keys, recent logins, sshd settings
+  ssh-key-add <name>    stdin: public key add a key for the login user
+  ssh-key-remove <fingerprint>            remove a key (never the last one)
+  devkey-info                             JSON: keys of the chat access (git only)
+  devkey-add <name>     stdin: public key add a chat key (only git + bcc-dev, only from the home network)
+  devkey-remove <fingerprint>             remove a chat key
+  deploy-approve <id> <admin>             start a waiting server release (Verwaltung > Freigaben)
+  deploy-reject <id> <admin>              reject it
+  encrypt-check                           JSON: NAS disk encrypted? can the changeover start? progress
+  encrypt-start                           start the one-time NAS disk encryption (bcc-encrypt-nas.service)
+  nas-key                                 JSON: recovery key of the encrypted NAS disk
+"""
+import grp
+import json
+import os
+import pwd
+import re
+import shutil
+import subprocess
+import sys
+import tempfile
+import time
+
+USERS = "/srv/nas/users"
+FAMILY = "/srv/nas/familie"
+TRASH = "/srv/nas/trash"
+BACKUPS = "/srv/nas/backups"
+NAME_RE = re.compile(r"^[a-z][a-z0-9-]{1,30}$")
+RESERVED = {"root", "nas", "admin", "fbadmin", "bccsysusr", "users", "familie", "trash"}
+
+
+def die(msg, code=1):
+    print(msg, file=sys.stderr)
+    sys.exit(code)
+
+
+def sh(*cmd, input=None, check=True):
+    p = subprocess.run(cmd, input=input, capture_output=True, text=True)
+    if check and p.returncode != 0:
+        die((p.stderr or p.stdout).strip() or f"{cmd[0]} failed")
+    return p
+
+
+def name_arg(argv):
+    if len(argv) != 1 or not NAME_RE.match(argv[0]) or argv[0] in RESERVED:
+        die("invalid name")
+    return argv[0]
+
+
+def in_group(name, group):
+    try:
+        return name in grp.getgrnam(group).gr_mem
+    except KeyError:
+        return False
+
+
+def is_nas_user(name):
+    """System account created by BCC: a person (group nas) or a family device (group nasdev)."""
+    try:
+        u = pwd.getpwnam(name)
+    except KeyError:
+        return False
+    return u.pw_uid >= 1000 and (in_group(name, "nas") or in_group(name, "nasdev"))
+
+
+def nas_ids():
+    u = pwd.getpwnam("nas")
+    return u.pw_uid, u.pw_gid
+
+
+def fam_target(name):
+    return f"{USERS}/{name}/Familie"
+
+
+def fstab_lines():
+    with open("/etc/fstab") as f:
+        return f.read().splitlines()
+
+
+def write_fstab(lines):
+    with open("/etc/fstab.bcc-tmp", "w") as f:
+        f.write("\n".join(lines) + "\n")
+    os.chmod("/etc/fstab.bcc-tmp", 0o644)  # sudo inherits the service's strict umask
+    os.replace("/etc/fstab.bcc-tmp", "/etc/fstab")
+    sh("systemctl", "daemon-reload", check=False)
+
+
+def is_mount(path):
+    return subprocess.run(["mountpoint", "-q", path]).returncode == 0
+
+
+def nas_dir(d):
+    """Folder of the NAS that belongs to the API's user. What lies above it belongs to that user as well: with a link in its place
+    root would hand over some other folder of the server."""
+    if os.path.realpath(d) != d:
+        die("link instead of a folder: " + d)
+    os.makedirs(d, exist_ok=True)
+    fd = os.open(d, os.O_RDONLY | os.O_DIRECTORY | os.O_NOFOLLOW)
+    try:
+        os.fchown(fd, *nas_ids())
+        os.fchmod(fd, 0o2770)
+    finally:
+        os.close(fd)
+
+
+def fam_mount(name):
+    t = fam_target(name)
+    nas_dir(t)
+    lines = fstab_lines()
+    if not any(l.split()[1:3] == [t, "none"] for l in lines if l.strip() and not l.startswith("#")):
+        lines.append(f"{FAMILY} {t} none bind,nofail,x-systemd.requires-mounts-for=/srv/nas 0 0")
+        write_fstab(lines)
+    if not is_mount(t):
+        sh("mount", t)
+
+
+def fam_umount(name):
+    t = fam_target(name)
+    if is_mount(t):
+        if sh("umount", t, check=False).returncode != 0:
+            sh("umount", "-l", t)
+    lines = [l for l in fstab_lines() if not (l.strip() and not l.startswith("#") and l.split()[1:3] == [t, "none"])]
+    write_fstab(lines)
+    if is_mount(t):
+        die("family folder still mounted – nothing deleted")
+
+
+def own_dir(name):
+    # own files (NAS website), trash, and the Android phone backups (not shown in the NAS view)
+    for d in (f"{USERS}/{name}", f"{TRASH}/{name}", f"{BACKUPS}/{name}"):
+        nas_dir(d)
+
+
+def read_pw():
+    pw = sys.stdin.readline().rstrip("\n")
+    if not pw or len(pw) > 256 or "\r" in pw:
+        die("invalid password")
+    return pw
+
+
+def samba_account(name, pw, group=None):
+    """System account (no login shell) + Samba password = the user's PIN.
+    group: 'nas' = person (may open the whole family share), 'nasdev' = family device (only its own share).
+    None = keep the existing group (PIN change)."""
+    try:
+        pwd.getpwnam(name)
+        if not is_nas_user(name):
+            die("name belongs to a system account")
+    except KeyError:
+        sh("useradd", "--no-create-home", "--home-dir", "/nonexistent", "--shell", "/usr/sbin/nologin",
+           "-G", group or "nas", name)
+    if shutil.which("smbpasswd"):
+        sh("smbpasswd", "-a", "-s", name, input=f"{pw}\n{pw}\n")
+
+
+def cmd_user_create(argv):
+    name = name_arg(argv)
+    pw = read_pw()
+    samba_account(name, pw)
+    own_dir(name)
+    fam_mount(name)
+
+
+def cmd_user_passwd(argv):
+    """Set the network drive password (also creates the system account for older users)."""
+    name = name_arg(argv)
+    person = os.path.isdir(f"{USERS}/{name}")
+    if not person and not is_nas_user(name):
+        die("unknown user")
+    samba_account(name, read_pw())
+    if person:
+        own_dir(name)
+
+
+# ---------------------------------------------------------------- family devices (e.g. the family laptop)
+def device_folder(name):
+    """familien-laptop -> /srv/nas/familie/Familien-Laptop"""
+    return os.path.join(FAMILY, "-".join(p.capitalize() for p in name.split("-")))
+
+
+DEVICE_SHARES = "/etc/samba/bcc-devices.conf"
+
+
+def write_device_shares():
+    """One share per family device that points straight at its own folder in Familie
+    (\\\\server\\familien-laptop -> Familie/Familien-Laptop). Devices never see the rest of Familie."""
+    try:
+        members = sorted(grp.getgrnam("nasdev").gr_mem)
+    except KeyError:
+        members = []
+    parts = ["# generated by bcc-priv – one share per BCC family device\n"]
+    for n in members:
+        if not NAME_RE.match(n):
+            continue
+        parts.append(f"""
+[{n}]
+   comment = {os.path.basename(device_folder(n))} (Familienordner)
+   path = {device_folder(n)}
+   valid users = {n}
+   read only = no
+   force user = nas
+   force group = nas
+   create mask = 0660
+   directory mask = 2770
+   veto files = /.DS_Store/._*/Thumbs.db/
+   delete veto files = yes
+""")
+    tmp = DEVICE_SHARES + ".tmp"
+    with open(tmp, "w") as f:
+        f.write("".join(parts))
+    os.chmod(tmp, 0o644)
+    os.replace(tmp, DEVICE_SHARES)
+    if shutil.which("smbcontrol"):
+        sh("smbcontrol", "smbd", "reload-config", check=False)
+
+
+def device_dir(name):
+    d = device_folder(name)
+    nas_dir(d)
+    return d
+
+
+def cmd_device_create(argv):
+    """Network-drive-only account: no own NAS folder, its share shows only its own folder in Familie
+    (also the sync target of the desktop program)."""
+    name = name_arg(argv)
+    if os.path.isdir(f"{USERS}/{name}"):
+        die("a person with this name exists")
+    samba_account(name, read_pw(), group="nasdev")
+    d = device_dir(name)
+    write_device_shares()
+    print(json.dumps({"folder": os.path.relpath(d, FAMILY), "share": name}))
+
+
+def cmd_device_shares(argv):
+    """Move existing devices into group nasdev and (re)write their shares. Safe to run repeatedly.
+    argv: names of the family devices according to the account database."""
+    for n in argv:
+        if not NAME_RE.match(n) or os.path.isdir(f"{USERS}/{n}") or not is_nas_user(n):
+            continue
+        sh("groupadd", "-f", "--system", "nasdev")
+        if in_group(n, "nas"):
+            sh("gpasswd", "-d", n, "nas", check=False)
+        if not in_group(n, "nasdev"):
+            sh("usermod", "-aG", "nasdev", n)
+        device_dir(n)
+    write_device_shares()
+
+
+def cmd_device_delete(argv):
+    """Remove the login only – the folder in Familie keeps the family's files."""
+    name = name_arg(argv)
+    if os.path.isdir(f"{USERS}/{name}"):
+        die("unknown device")
+    if is_nas_user(name):      # no longer there: a second try after the account database was busy - must not fail for ever
+        if shutil.which("smbpasswd"):
+            sh("smbpasswd", "-x", name, check=False)
+        sh("userdel", name, check=False)
+    write_device_shares()
+
+
+def cmd_user_delete(argv):
+    name = name_arg(argv)
+    d = f"{USERS}/{name}"      # nothing left of it: a second try after the account database was busy - must not fail for ever
+    if os.path.isdir(d):
+        fam_umount(name)  # MUST happen first, otherwise the family files would be deleted
+        mounts = sh("findmnt", "-rn", "-o", "TARGET").stdout.splitlines()
+        if any(m == d or m.startswith(d + "/") for m in mounts):
+            die("something is still mounted below the folder – nothing deleted")
+    if is_nas_user(name):
+        if shutil.which("smbpasswd"):
+            sh("smbpasswd", "-x", name, check=False)
+        sh("userdel", name, check=False)
+    for p in (d, f"{TRASH}/{name}", f"{BACKUPS}/{name}"):
+        if os.path.isdir(p) and os.path.realpath(p) == p and p.count("/") == 4:
+            shutil.rmtree(p)
+
+
+def cmd_smb_status(args):
+    """Network drive connections (who, from where, encrypted?) for the Verwaltung."""
+    r = subprocess.run(["smbstatus", "-j"], capture_output=True, text=True, timeout=20)
+    try:
+        data = json.loads(r.stdout or "{}")
+    except ValueError:
+        data = {}
+    out = []
+    for sess in (data.get("sessions") or {}).values():
+        enc = sess.get("encryption") or {}
+        sig = sess.get("signing") or {}
+        out.append({"user": sess.get("username", ""), "machine": sess.get("remote_machine", ""), "ip": sess.get("hostname", ""),
+                    "protocol": sess.get("session_dialect", ""), "encrypted": bool(enc.get("cipher")) and enc.get("cipher") != "-",
+                    "cipher": enc.get("cipher", ""), "signed": bool(sig.get("cipher")) and sig.get("cipher") != "-"})
+    shares = {}
+    for t in (data.get("tcons") or {}).values():
+        shares.setdefault(t.get("session_id"), []).append(t.get("service", ""))
+    for sid, sess in zip((data.get("sessions") or {}).keys(), out):
+        sess["shares"] = sorted(set(shares.get(sid, [])))
+    print(json.dumps({"sessions": out}))
+
+
+def cmd_backup_now(argv):
+    sh("systemctl", "start", "--no-block", "bcc-backup.service")
+
+
+def cmd_unban(argv):
+    sh("fail2ban-client", "unban", "--all")
+
+
+def cmd_bans(argv):
+    out = {}
+    jails = sh("fail2ban-client", "status").stdout
+    m = re.search(r"Jail list:\s*(.*)", jails)
+    for j in [x.strip() for x in (m.group(1) if m else "").split(",") if x.strip()]:
+        st = sh("fail2ban-client", "status", j, check=False).stdout
+        b = re.search(r"Banned IP list:\s*(.*)", st)
+        out[j] = (b.group(1).split() if b else [])
+    print(json.dumps(out))
+
+
+def cmd_smart(argv):
+    disks = []
+    lsblk = json.loads(sh("lsblk", "-J", "-d", "-o", "NAME,TYPE,SIZE,MODEL").stdout)
+    for d in lsblk.get("blockdevices", []):
+        if d.get("type") != "disk":
+            continue
+        r = sh("smartctl", "-j", "-a", f"/dev/{d['name']}", check=False)
+        try:
+            j = json.loads(r.stdout)
+        except ValueError:
+            j = {}
+        nv = j.get("nvme_smart_health_information_log", {})
+        ata = {a.get("name"): a for a in j.get("ata_smart_attributes", {}).get("table", [])}
+        wear = None
+        if nv:
+            wear = nv.get("percentage_used")
+        elif "Wear_Leveling_Count" in ata:
+            wear = max(0, 100 - int(ata["Wear_Leveling_Count"].get("value", 100)))
+        disks.append({
+            "device": d["name"],
+            "model": j.get("model_name") or d.get("model"),
+            "size": d.get("size"),
+            "passed": j.get("smart_status", {}).get("passed"),
+            "temperature": j.get("temperature", {}).get("current"),
+            "power_on_hours": j.get("power_on_time", {}).get("hours"),
+            "wear_percent": wear,
+        })
+    print(json.dumps(disks))
+
+
+def cmd_docker(argv):
+    r = sh("docker", "ps", "-a", "--format", "{{json .}}", check=False)
+    out = []
+    for line in r.stdout.splitlines():
+        try:
+            j = json.loads(line)
+        except ValueError:
+            continue
+        out.append({"name": j.get("Names"), "image": j.get("Image"), "state": j.get("State"), "status": j.get("Status")})
+    print(json.dumps(out))
+
+
+def cmd_journal(argv):
+    r = sh("journalctl", "-p", "0..3", "--since", "-24h", "-o", "json", "-n", "200", "--no-pager", check=False)
+    out = []
+    for line in r.stdout.splitlines():
+        try:
+            j = json.loads(line)
+        except ValueError:
+            continue
+        msg = j.get("MESSAGE")
+        if isinstance(msg, list):
+            msg = bytes(msg).decode("utf-8", "replace")
+        out.append({"ts": int(j.get("__REALTIME_TIMESTAMP", "0")) // 1_000_000,
+                    "unit": j.get("_SYSTEMD_UNIT") or j.get("SYSLOG_IDENTIFIER") or "",
+                    "priority": int(j.get("PRIORITY", 3)), "message": (msg or "")[:400]})
+    print(json.dumps(out))
+
+
+# services the Verwaltung may restart; True = delayed (restarting it would cut the running request)
+SERVICES = {"ssh": False, "docker": True, "dnsmasq": False, "smbd": False,
+            "fail2ban": False, "bcc-api": True, "unattended-upgrades": False, "smartmontools": False}
+CONTAINERS = {"caddy", "vaultwarden", "homeassistant"}
+
+
+def delayed(*cmd, seconds=3):
+    sh("systemd-run", "--quiet", f"--on-active={seconds}", "--timer-property=AccuracySec=100ms", *cmd)
+
+
+SCHEDULE_CONF = "/etc/bcc/power-schedule.json"
+SCHEDULE_STATE = "/var/lib/bcc/power-schedule-state.json"
+WAKEALARM = "/sys/class/rtc/rtc0/wakealarm"
+DAY_NAMES = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"]
+TIME_RE = re.compile(r"^([01]\d|2[0-3]):[0-5]\d$")
+
+
+def _read_schedule():
+    """{"rules": [{"name", "enabled", "off", "on", "days"}]} (old single-rule files are converted)."""
+    try:
+        with open(SCHEDULE_CONF) as f:
+            c = json.load(f)
+    except (OSError, ValueError):
+        c = {}
+    if "rules" not in c:
+        c = {"rules": [{"name": "Jede Nacht", "enabled": bool(c.get("enabled")), "off": c.get("off", "23:30"),
+                        "on": c.get("on", "06:30"), "days": c.get("days", [0, 1, 2, 3, 4, 5, 6])}]} if c else {"rules": []}
+    return c
+
+
+def _timer_name(i):
+    return f"bcc-autooff-{i}.timer"
+
+
+def cmd_schedule_get(argv):
+    """Night mode rules + next planned switch-off per rule + whether the RTC alarm exists."""
+    conf = _read_schedule()
+    for i, r in enumerate(conf["rules"]):
+        r["next"] = subprocess.run(["systemctl", "show", _timer_name(i), "-p", "NextElapseUSecRealtime", "--value"],
+                                   capture_output=True, text=True).stdout.strip() if r.get("enabled") else ""
+    try:
+        state = json.load(open(SCHEDULE_STATE))
+    except (OSError, ValueError):
+        state = None
+    print(json.dumps({**conf, "rtc": os.path.exists(WAKEALARM), "last": state}))
+
+
+def cmd_schedule_set(argv):
+    """stdin: {"rules": [{"name": str, "enabled": bool, "off": "HH:MM", "on": "HH:MM", "days": [0..6 = nights Mon..Sun]}]}"""
+    try:
+        c = json.loads(sys.stdin.read())
+    except ValueError:
+        die("invalid json")
+    rules = []
+    for r in (c.get("rules") or [])[:10]:
+        name = re.sub(r"[^\w äöüÄÖÜß.+-]", "", str(r.get("name", "")))[:40].strip() or f"Regel {len(rules) + 1}"
+        off, on = str(r.get("off", "")), str(r.get("on", ""))
+        days = sorted({int(d) for d in r.get("days", []) if str(d).isdigit() and 0 <= int(d) <= 6})
+        if not TIME_RE.match(off) or not TIME_RE.match(on):
+            die(f"{name}: Uhrzeit bitte als HH:MM")
+        enabled = bool(r.get("enabled"))
+        if enabled and not days:
+            die(f"{name}: mindestens eine Nacht auswählen")
+        rules.append({"name": name, "enabled": enabled, "off": off, "on": on, "days": days})
+    os.makedirs("/etc/bcc", exist_ok=True)
+    with open(SCHEDULE_CONF + ".tmp", "w") as f:
+        json.dump({"rules": rules}, f)
+    os.replace(SCHEDULE_CONF + ".tmp", SCHEDULE_CONF)
+    os.chmod(SCHEDULE_CONF, 0o644)
+    # remove the timers of before, then one timer per active rule
+    for old in os.listdir("/etc/systemd/system"):
+        if re.fullmatch(r"bcc-autooff(-\d+)?\.timer", old):
+            subprocess.run(["systemctl", "disable", "--now", old], capture_output=True)
+            os.remove(os.path.join("/etc/systemd/system", old))
+    for i, r in enumerate(rules):
+        if not r["enabled"]:
+            continue
+        # starts 5 minutes early (warning on the phone); "night of Monday" with a time before noon = Tuesday morning
+        h, m = map(int, r["off"].split(":"))
+        shift = 1 if h < 12 else 0
+        total = h * 60 + m - 5
+        shift += -1 if total < 0 else 0
+        total %= 24 * 60
+        cal_days = ",".join(DAY_NAMES[(d + shift) % 7] for d in r["days"])
+        with open(os.path.join("/etc/systemd/system", _timer_name(i)), "w") as f:
+            f.write(f"[Unit]\nDescription=BCC night mode: {r['name']}\n[Timer]\n"
+                    f"OnCalendar={cal_days} *-*-* {total // 60:02d}:{total % 60:02d}:00\n"
+                    f"Unit=bcc-autooff@{i}.service\nPersistent=false\n[Install]\nWantedBy=timers.target\n")
+    sh("systemctl", "daemon-reload")
+    for i, r in enumerate(rules):
+        if r["enabled"]:
+            sh("systemctl", "enable", "--now", _timer_name(i))
+    print(json.dumps({"rules": rules}))
+
+
+def cmd_autooff_test(argv):
+    """Test: wake-up alarm in 3 minutes, then power off (graceful)."""
+    if not os.path.exists(WAKEALARM):
+        die("Diese Hardware hat keinen Weck-Zeitgeber.")
+    sh("rtcwake", "-m", "no", "-u", "-s", "180")
+    remind(int(time.time()) + 180)
+    delayed("/usr/bin/systemctl", "poweroff", seconds=5)
+
+
+def cmd_backup_key(argv):
+    """Emergency key of the encrypted backup (for the Verwaltung, admin password checked there)."""
+    try:
+        key = open("/etc/bcc/borg-passphrase").read().strip()
+    except OSError:
+        die("Kein Backup-Schlüssel vorhanden.")
+    print(json.dumps({"passphrase": key, "repo": "/srv/backup/borg-v2", "encryption": "repokey-blake2"}))
+
+
+def cmd_usb_list(argv):
+    """USB devices with their status (allowed / blocked) for the Verwaltung."""
+    r = subprocess.run(["usbguard", "list-devices"], capture_output=True, text=True, timeout=15)
+    out = []
+    for line in r.stdout.splitlines():
+        m = re.match(r'^(\d+): (allow|block|reject) id (\S+)(?: serial "([^"]*)")? name "([^"]*)"', line)
+        if m:
+            out.append({"id": int(m.group(1)), "status": m.group(2), "usb_id": m.group(3), "serial": m.group(4) or "",
+                        "name": m.group(5).strip() or "ohne Namen", "keyboard": "03:01:01" in line})
+    print(json.dumps({"active": r.returncode == 0, "devices": out}))
+
+
+def cmd_usb_allow(argv):
+    """Allow a blocked device permanently (adds a rule)."""
+    if len(argv) != 1 or not argv[0].isdigit():
+        die("usage: usb-allow <id>")
+    sh("usbguard", "allow-device", "-p", argv[0])
+
+
+def cmd_power(argv):
+    if argv not in (["reboot"], ["poweroff"]):
+        die("usage: power reboot|poweroff")
+    delayed("/usr/bin/systemctl", argv[0])
+
+
+# jobs that must not be cut off by switching the server off; None = every unit of that name
+UNINTERRUPTED = {"bcc-backup.service": "Backup", "bcc-encrypt-nas.service": "Verschlüsselung der NAS-Platte",
+                 "bcc-container-update.service": "Update", "apt-daily-upgrade.service": "Update",
+                 "bcc-deploy@*.service": "Installation einer neuen Version"}
+
+
+def running_job():
+    """Name of a job that is running right now. One-shot jobs are "activating" while they run, never "active"."""
+    for unit, label in UNINTERRUPTED.items():
+        r = subprocess.run(["systemctl", "list-units", "--no-legend", "--plain", "--state=active,activating,reloading,deactivating", unit],
+                           capture_output=True, text=True)
+        if r.stdout.strip():
+            return label
+    return None
+
+
+def remind(wake):
+    """Calendar reminders that would ring while the server is off go out now. Must never keep it from switching off."""
+    try:
+        subprocess.run(["/usr/local/sbin/bcc-remind", str(wake)], capture_output=True, timeout=40)
+    except (OSError, subprocess.SubprocessError):
+        pass
+
+
+def cmd_power_until(argv):
+    """Shut down now and start again at the given time (Verwaltung > Übersicht). Without a sure alarm the server stays on."""
+    if len(argv) != 1 or not re.fullmatch(r"[0-9]{10}", argv[0]):
+        die("usage: power-until <unix time>")
+    wake, now = int(argv[0]), time.time()
+    if not now + 4 * 60 <= wake <= now + 25 * 3600:
+        die("Der Zeitpunkt muss mindestens 5 Minuten und höchstens einen Tag entfernt sein.")
+    if not os.path.exists(WAKEALARM):
+        die("Diese Hardware hat keinen Weck-Zeitgeber.")
+    job = running_job()
+    if job:
+        die(f"Gerade läuft: {job}. Bitte versuche es in ein paar Minuten noch einmal.")
+    # the night mode may be counting down right now: the time chosen by hand wins
+    subprocess.run(["systemctl", "stop", "bcc-autooff@*.service"], capture_output=True)
+    subprocess.run(["rtcwake", "-m", "no", "-u", "-t", str(wake)], capture_output=True)
+    try:
+        with open(WAKEALARM) as f:
+            alarm = int(f.read())
+    except (OSError, ValueError):
+        alarm = 0
+    if abs(alarm - wake) > 60:      # its clock may be off by a second or so
+        die("Der Wecker ließ sich nicht stellen. Zur Sicherheit bleibt der Server an.")
+    try:
+        # a new file in its place: the folder belongs to the API, a link in it must not lead root anywhere
+        fd, tmp = tempfile.mkstemp(dir=os.path.dirname(SCHEDULE_STATE))
+        with os.fdopen(fd, "w") as f:
+            json.dump({"time": int(now), "result": "von Hand ausgeschaltet, Wecker " + time.strftime("%d.%m. %H:%M", time.localtime(wake))}, f)
+            os.fchown(f.fileno(), *nas_ids())
+            os.fchmod(f.fileno(), 0o660)
+        os.replace(tmp, SCHEDULE_STATE)
+    except (OSError, KeyError):
+        pass                        # only the note on the automations page
+    remind(wake)
+    delayed("/usr/bin/systemctl", "poweroff")
+    print(json.dumps({"wake": wake}))
+
+
+def cmd_service_restart(argv):
+    if len(argv) != 1 or argv[0] not in SERVICES:
+        die("service not allowed")
+    if SERVICES[argv[0]]:
+        delayed("/usr/bin/systemctl", "restart", argv[0], seconds=2)
+    else:
+        sh("systemctl", "restart", argv[0])
+
+
+def cmd_container_restart(argv):
+    if len(argv) != 1 or argv[0] not in CONTAINERS:
+        die("container not allowed")
+    if argv[0] == "caddy":
+        delayed("/usr/bin/docker", "restart", "caddy", seconds=2)  # caddy carries this very request
+    else:
+        sh("docker", "restart", argv[0])
+
+
+def cmd_notify_test(argv):
+    sh("/usr/local/sbin/bcc-notify", "3", "BCC: Testnachricht",
+       "Das ist eine Testnachricht aus der Verwaltung. Benachrichtigungen funktionieren.")
+
+
+# ---------------------------------------------------------------- SSH keys
+SSH_USER = "bccsysusr"
+KEY_TYPES = ("ssh-ed25519", "ecdsa-sha2-nistp256", "ecdsa-sha2-nistp384", "ecdsa-sha2-nistp521",
+             "sk-ssh-ed25519@openssh.com", "sk-ecdsa-sha2-nistp256@openssh.com", "ssh-rsa")
+FP_RE = re.compile(r"^SHA256:[A-Za-z0-9+/]{43}$")
+
+
+def auth_keys_path():
+    return os.path.join(pwd.getpwnam(SSH_USER).pw_dir, ".ssh", "authorized_keys")
+
+
+def key_info(line):
+    """-> dict with fingerprint etc., or None if the line is not a valid public key"""
+    p = subprocess.run(["ssh-keygen", "-lf", "-"], input=line + "\n", capture_output=True, text=True)
+    m = re.match(r"^(\d+) (SHA256:\S+) (.*) \((\w+)\)$", p.stdout.strip())
+    if p.returncode != 0 or not m:
+        return None
+    return {"bits": int(m.group(1)), "fingerprint": m.group(2), "comment": m.group(3), "type": m.group(4)}
+
+
+def read_keys():
+    try:
+        with open(auth_keys_path()) as f:
+            lines = [l.strip() for l in f if l.strip() and not l.strip().startswith("#")]
+    except FileNotFoundError:
+        lines = []
+    out = []
+    for l in lines:
+        info = key_info(l)
+        out.append({**(info or {"fingerprint": None, "type": "?", "bits": 0, "comment": l[:40]}), "line": l})
+    return out
+
+
+def write_keys(lines):
+    path = auth_keys_path()
+    u = pwd.getpwnam(SSH_USER)
+    os.makedirs(os.path.dirname(path), mode=0o700, exist_ok=True)
+    tmp = path + ".bcc-tmp"
+    fd = os.open(tmp, os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o600)
+    with os.fdopen(fd, "w") as f:
+        f.write("".join(l + "\n" for l in lines))
+    os.chown(tmp, u.pw_uid, u.pw_gid)
+    os.replace(tmp, path)
+
+
+def cmd_ssh_info(argv):
+    keys = [{k: v for k, v in x.items() if k != "line"} for x in read_keys()]
+    names = {k["fingerprint"]: k["comment"] for k in keys if k["fingerprint"]}
+    logins, failed = [], 0
+    r = sh("journalctl", "-u", "ssh.service", "--since", "-30d", "-o", "json", "--no-pager", check=False)
+    for line in r.stdout.splitlines():
+        try:
+            j = json.loads(line)
+        except ValueError:
+            continue
+        msg = j.get("MESSAGE") or ""
+        if isinstance(msg, list):
+            msg = bytes(msg).decode("utf-8", "replace")
+        ts = int(j.get("__REALTIME_TIMESTAMP", "0")) // 1_000_000
+        m = re.match(r"Accepted (\S+) for (\S+) from (\S+) port \d+ ssh2(?:: \S+ (SHA256:\S+))?", msg)
+        if m:
+            logins.append({"ts": ts, "method": m.group(1), "user": m.group(2), "ip": m.group(3),
+                           "key": names.get(m.group(4), m.group(4) or "")})
+        elif msg.startswith(("Failed ", "Invalid user")):
+            failed += 1
+    cfg = {}
+    for l in sh("sshd", "-T", check=False).stdout.splitlines():
+        k, _, v = l.partition(" ")
+        if k in ("port", "permitrootlogin", "passwordauthentication", "pubkeyauthentication"):
+            cfg[k] = v
+    print(json.dumps({"user": SSH_USER, "keys": keys, "logins": logins[-40:][::-1], "failed_30d": failed, "config": cfg}))
+
+
+def cmd_ssh_key_add(argv):
+    if len(argv) != 1 or not re.match(r"^[A-Za-z0-9][A-Za-z0-9._@-]{0,39}$", argv[0]):
+        die("invalid name")
+    raw = sys.stdin.read().strip()
+    if "\n" in raw or "\r" in raw or len(raw) > 16000:
+        die("Bitte genau einen öffentlichen Schlüssel (eine Zeile) einfügen.")
+    parts = raw.split()
+    if len(parts) < 2 or parts[0] not in KEY_TYPES:
+        die("Das ist kein unterstützter öffentlicher SSH-Schlüssel (z. B. ssh-ed25519 AAAA…).")
+    line = f"{parts[0]} {parts[1]} {argv[0]}"   # options like command="…" are never accepted
+    info = key_info(line)
+    if not info:
+        die("Der Schlüssel ist ungültig.")
+    if info["type"] == "RSA" and info["bits"] < 3072:
+        die("RSA-Schlüssel müssen mindestens 3072 Bit haben – besser ssh-ed25519 verwenden.")
+    keys = read_keys()
+    if any(k["fingerprint"] == info["fingerprint"] for k in keys):
+        die("Dieser Schlüssel ist schon eingetragen.")
+    write_keys([k["line"] for k in keys] + [line])
+    print(json.dumps({k: v for k, v in info.items()}))
+
+
+def cmd_ssh_key_remove(argv):
+    if len(argv) != 1 or not FP_RE.match(argv[0]):
+        die("invalid fingerprint")
+    keys = read_keys()
+    rest = [k for k in keys if k["fingerprint"] != argv[0]]
+    if len(rest) == len(keys):
+        die("Schlüssel nicht gefunden.")
+    if not any(k["fingerprint"] for k in rest):
+        die("Das ist der letzte Schlüssel – ohne ihn könnte sich niemand mehr per SSH anmelden.")
+    write_keys([k["line"] for k in rest])
+
+
+# ---------------------------------------------------------------- chat access (git only)
+DEV_KEYS = "/srv/git/.ssh/authorized_keys"
+
+
+def home_net():
+    """Home network of this server (deploy/net.sh)."""
+    try:
+        with open("/etc/bcc/net.conf") as f:
+            return re.search(r"^BCC_LAN=([0-9]{1,3}(?:\.[0-9]{1,3}){3}/[0-9]{1,2})\s*$", f.read(), re.M)[1]
+    except (OSError, TypeError):
+        return "192.168.178.0/24"
+
+
+DEV_OPTS = f'restrict,from="{home_net()}"'
+DEV_LINE = re.compile(r'restrict,from="[0-9./]+" ')          # also written while the home network was another one
+
+
+def read_dev_keys():
+    try:
+        with open(DEV_KEYS) as f:
+            lines = [l.strip() for l in f if l.strip() and not l.startswith("#")]
+    except FileNotFoundError:
+        lines = []
+    out = []
+    for l in lines:
+        key = DEV_LINE.sub("", l, count=1) if DEV_LINE.match(l) else l
+        info = key_info(key)
+        out.append({**(info or {"fingerprint": None, "type": "?", "bits": 0, "comment": key[:40]}), "line": l})
+    return out
+
+
+def write_dev_keys(lines):
+    os.makedirs(os.path.dirname(DEV_KEYS), mode=0o755, exist_ok=True)
+    tmp = DEV_KEYS + ".bcc-tmp"
+    with open(tmp, "w") as f:
+        f.write("".join(l + "\n" for l in lines))
+    os.chmod(tmp, 0o644)
+    os.chown(tmp, 0, 0)
+    os.replace(tmp, DEV_KEYS)
+
+
+def cmd_devkey_info(argv):
+    print(json.dumps({"keys": [{k: v for k, v in x.items() if k != "line"} for x in read_dev_keys()]}))
+
+
+def cmd_devkey_add(argv):
+    if len(argv) != 1 or not re.match(r"^[A-Za-z0-9][A-Za-z0-9._@-]{0,39}$", argv[0]):
+        die("invalid name")
+    raw = sys.stdin.read().strip()
+    parts = raw.split()
+    if "\n" in raw or len(parts) < 2 or parts[0] not in KEY_TYPES:
+        die("Das ist kein unterstützter öffentlicher SSH-Schlüssel (z. B. ssh-ed25519 AAAA…).")
+    key = f"{parts[0]} {parts[1]} {argv[0]}"
+    info = key_info(key)
+    if not info or (info["type"] == "RSA" and info["bits"] < 3072):
+        die("Der Schlüssel ist ungültig (RSA mindestens 3072 Bit, besser ssh-ed25519).")
+    keys = read_dev_keys()
+    if any(k["fingerprint"] == info["fingerprint"] for k in keys + read_keys()):
+        die("Dieser Schlüssel ist schon eingetragen.")
+    write_dev_keys([k["line"] for k in keys] + [f"{DEV_OPTS} {key}"])
+    print(json.dumps(info))
+
+
+def cmd_devkey_remove(argv):
+    if len(argv) != 1 or not FP_RE.match(argv[0]):
+        die("invalid fingerprint")
+    keys = read_dev_keys()
+    rest = [k for k in keys if k["fingerprint"] != argv[0]]
+    if len(rest) == len(keys):
+        die("Schlüssel nicht gefunden.")
+    write_dev_keys([k["line"] for k in rest])
+
+
+ENCRYPT_NAS = "/usr/local/sbin/bcc-encrypt-nas"
+
+
+def cmd_encrypt_check(argv):
+    """State of the NAS disk encryption (read-only)."""
+    r = subprocess.run([ENCRYPT_NAS, "check"], capture_output=True, text=True, timeout=60)
+    if r.returncode != 0 or not r.stdout.strip():
+        die(r.stderr.strip() or "Prüfung fehlgeschlagen")
+    print(r.stdout.strip())
+
+
+def cmd_encrypt_start(argv):
+    """Start the one-time changeover - only when the check finds no problem (or to resume after a stop)."""
+    r = subprocess.run([ENCRYPT_NAS, "check"], capture_output=True, text=True, timeout=60)
+    try:
+        st = json.loads(r.stdout)
+    except ValueError:
+        die("Prüfung fehlgeschlagen")
+    if st.get("running"):
+        die("Die Verschlüsselung läuft schon.")
+    if st.get("encrypted") and not st.get("resume"):
+        die("Die NAS-Platte ist schon verschlüsselt.")
+    if not st.get("resume") and st.get("problems"):
+        die("; ".join(st["problems"]))
+    sh("systemctl", "start", "--no-block", "bcc-encrypt-nas.service")
+
+
+def cmd_nas_key(argv):
+    """Recovery key of the encrypted NAS disk (for the Verwaltung, admin password checked there)."""
+    try:
+        key = open("/etc/bcc/nas-recovery").read().strip()
+    except OSError:
+        die("Die NAS-Platte ist noch nicht verschlüsselt.")
+    print(json.dumps({"key": key, "label": "bcc-nas", "type": "LUKS2"}))
+
+
+def cmd_deploy(argv, what):
+    if len(argv) != 2 or not re.match(r"^\d{8}-\d{6}-[a-z0-9]{4}$", argv[0]) or not re.match(r"^[a-z][a-z0-9-]{1,30}$", argv[1]):
+        die("usage: deploy-approve|deploy-reject <id> <admin>")
+    env = {k: v for k, v in os.environ.items() if not k.startswith("SUDO_")}
+    r = subprocess.run(["/usr/local/sbin/bcc-dev", what, argv[0], argv[1]], capture_output=True, text=True, env=env)
+    if r.returncode != 0:
+        die(r.stderr.strip().removeprefix("bcc-dev: ") or "fehlgeschlagen")
+
+
+COMMANDS = {
+    "devkey-info": cmd_devkey_info, "devkey-add": cmd_devkey_add, "devkey-remove": cmd_devkey_remove,
+    "deploy-approve": lambda a: cmd_deploy(a, "approve"), "deploy-reject": lambda a: cmd_deploy(a, "reject"),
+    "ssh-info": cmd_ssh_info, "ssh-key-add": cmd_ssh_key_add, "ssh-key-remove": cmd_ssh_key_remove,
+    "power": cmd_power, "power-until": cmd_power_until, "service-restart": cmd_service_restart, "container-restart": cmd_container_restart,
+    "notify-test": cmd_notify_test,
+    "user-create": cmd_user_create, "user-passwd": cmd_user_passwd, "user-delete": cmd_user_delete,
+    "backup-now": cmd_backup_now, "backup-key": cmd_backup_key, "device-create": cmd_device_create, "device-delete": cmd_device_delete,
+    "device-shares": cmd_device_shares, "smb-status": cmd_smb_status, "usb-list": cmd_usb_list, "usb-allow": cmd_usb_allow,
+    "schedule-get": cmd_schedule_get, "schedule-set": cmd_schedule_set, "autooff-test": cmd_autooff_test,
+    "unban": cmd_unban, "bans": cmd_bans, "smart": cmd_smart,
+    "docker": cmd_docker, "journal": cmd_journal,
+    "encrypt-check": cmd_encrypt_check, "encrypt-start": cmd_encrypt_start, "nas-key": cmd_nas_key,
+}
+
+if __name__ == "__main__":
+    if os.geteuid() != 0:
+        die("must run as root")
+    if len(sys.argv) < 2 or sys.argv[1] not in COMMANDS:
+        die(__doc__)
+    COMMANDS[sys.argv[1]](sys.argv[2:])

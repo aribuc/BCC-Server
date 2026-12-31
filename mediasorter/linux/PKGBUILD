@@ -1,0 +1,28 @@
+# MediaSorter für Arch Linux. Selbst bauen und installieren: in diesem Ordner `makepkg -si`.
+# Das fertige Paket baut GitHub in einem frischen Arch (mediasorter-arch.yml), damit es auf jedem PC läuft.
+pkgname=mediasorter
+pkgver=$(sed -n 's/^version = "\(.*\)"/\1/p' ../installer/Cargo.toml)
+pkgrel=1
+pkgdesc='Fotos und Videos ansehen, sortieren und bearbeiten'
+arch=('x86_64')
+url='https://192.168.178.89'
+license=('AGPL-3.0-only')
+depends=('ffmpeg' 'fontconfig' 'hicolor-icon-theme' 'libglvnd' 'libxcursor' 'libxi' 'libxkbcommon-x11' 'onnxruntime' 'ttf-font' 'wayland' 'xdg-desktop-portal' 'xdg-utils')   # ohne irgendeine Schrift im System startet es nicht
+makedepends=('cargo')
+optdepends=('vlc: Videos öffnen (sonst mit dem Standard-Programm)')
+options=('!lto' '!debug')   # lto: verträgt sich nicht mit dem C-Code (SQLite) im Rust-Programm
+
+build() {
+  cd "$startdir/.."
+  cargo build --release --locked --bin media-sorter
+}
+
+package() {
+  cd "$startdir/.."
+  install -Dm755 "${CARGO_TARGET_DIR:-target}/release/media-sorter" "$pkgdir/usr/bin/mediasorter"
+  install -Dm644 linux/mediasorter.desktop -t "$pkgdir/usr/share/applications/"
+  install -Dm644 icons/icon.svg "$pkgdir/usr/share/icons/hicolor/scalable/apps/mediasorter.svg"
+  install -Dm644 icons/icon.png "$pkgdir/usr/share/icons/hicolor/256x256/apps/mediasorter.png"
+  install -Dm644 installer/assets/bcc_root.crt "$pkgdir/usr/share/mediasorter/bcc-root-ca.crt"
+  install -Dm644 assets/geo/ATTRIBUTION.txt assets/fonts/NotoSans-OFL.txt assets/fonts/GoogleSansFlex-OFL.txt -t "$pkgdir/usr/share/licenses/mediasorter/"
+}
