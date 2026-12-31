@@ -8,12 +8,14 @@ SRC="${1:-/tmp/bcc-deploy}"
 . "$SRC/deploy/net.sh"        # own address + home network, found by itself (/etc/bcc/net.conf)
 bcc_net_resolve || { echo "Kein Netzwerk gefunden (keine Standard-Route) - Kabel/WLAN prüfen"; exit 1; }
 export BCC_IFACE BCC_IP BCC_LAN BCC_GW
-# Starts the containers of a folder. What goes wrong stays readable in the log. A power cut can leave half-made containers behind:
-# then they are thrown away and made again, their data lies in folders outside of them.
+# Starts the containers of a folder. What goes wrong stays readable in the log. After a power cut docker can take a port for used
+# that is free ("port is already allocated"), until it starts again. The containers are made new then, their data lies outside of them.
 up() {
   (cd "$1" && docker compose --progress quiet up -d) && return
   echo "containers of $1 did not start, making them again"
-  (cd "$1" && docker compose --progress quiet down && docker compose --progress quiet up -d) || return    # "return": the line that called shows up as FAILED
+  (cd "$1" && docker compose --progress quiet down) || true
+  systemctl restart docker
+  (cd "$1" && docker compose --progress quiet up -d) || return    # "return": the line that called shows up as FAILED
 }
 echo "== network: $BCC_IP in $BCC_LAN (router $BCC_GW, $BCC_IFACE) =="
 FIRST_RUN=false

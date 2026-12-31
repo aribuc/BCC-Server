@@ -514,7 +514,8 @@ def eine() -> None:
     v.pull_plug()
     say("eine: Strom weg mitten im Einrichten")
     live_log(v)
-    for moment in (0.2, 0.7, 1.5, 0.4, 1.0, 2.5) * 4:     # while the web server starts: after the restart nothing may be in its way
+    # while the web server starts: after the restart nothing may be in its way. Every second time it gets the time to heal itself
+    for moment in (0.2, 15, 0.4, 15, 0.5, 15, 0.7, 15) * 3:
         v.start(); v.ready = 0; v.wait_ready(0, 240)
         v.run("setsid bash -c 'tail -n 3 -F /var/log/bcc-setup.log | while IFS= read -r x; do printf \"%s\\n\" \"$x\" > /dev/udp/192.168.20.1/5514; done' > /dev/null 2>&1 &")
         end = time.time() + 300
