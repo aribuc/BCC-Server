@@ -191,7 +191,8 @@ def server_ok(v: VM, sheet: dict, parts: dict, backup: bool, admin: str | None =
             break
         time.sleep(4)
     places = {"Startseite": "/", "NAS": ":8443/", "Verwaltung": ":8444/", "Programme": "/updates/apps.json", "BCC-App": "/updates/android.json"}
-    if not parts.get("apps", True):          # a copy of the repository has no apps
+    # a copy of the repository has no apps, a stick only once they are released
+    if not parts.get("apps", True) or v.run("grep -ac 'no apps in this payload' /var/log/bcc-setup.log", check=False).strip() not in ("", "0"):
         del places["Programme"], places["BCC-App"]
     if parts.get("vaultwarden", True):
         places["Passwort-Manager"] = ":8445/alive"
@@ -519,14 +520,71 @@ def eine() -> None:
     v.off()
 
 
+# An update made from the version that runs, signed with a key of this machine. curl hands out the files instead of GitHub.
+UPDATE = r"""set -e
+G=/root/github; mkdir -p $G
+if [ ! -f /root/key ]; then
+  ssh-keygen -q -t ed25519 -N '' -f /root/key
+  echo "bcc-update namespaces=\"bcc-update\" $(cut -d' ' -f1,2 /root/key.pub)" > /usr/local/share/bcc/update-signers
+  cat > /usr/local/bin/curl <<'C'
+#!/bin/bash
+for a; do case $a in https://api.github.com/*) f=list ;; https://github.com/*/bcc-update.*) f=${a##*/} ;; esac; done
+[ -n "$f" ] || exec /usr/bin/curl "$@"
+while [ "$1" != -o ]; do shift; done
+cp "/root/github/$f" "$2"
+C
+  chmod 755 /usr/local/bin/curl
+fi
+v=$(( $(sed -n '1s/ .*//p' /opt/bcc/src/deploy/release) + 1 ))
+T=$(mktemp -d); cp -r /opt/bcc/src/. $T; echo "$v probe" > $T/deploy/release; cp /usr/local/share/bcc/update-signers $T/deploy/
+[ "$1" != broken ] || echo 'raise SystemExit("broken on purpose")' >> $T/server/bcc/main.py
+tar -C $T -czf $G/bcc-update.tar.gz .; rm -rf $T
+echo "[{\"tag_name\": \"server-$v\", \"prerelease\": false}]" > $G/list
+echo "{\"version\": $v, \"sha\": \"probe\", \"notes\": \"Probe\", \"size\": $(stat -c %s $G/bcc-update.tar.gz), \"sha256\": \"$(sha256sum $G/bcc-update.tar.gz | cut -d' ' -f1)\"}" > $G/bcc-update.json
+rm -f $G/*.sig; ssh-keygen -q -Y sign -f /root/key -n bcc-update $G/bcc-update.json
+echo $v
+"""
+
+
+def updates(v: VM) -> None:
+    """One update that works and one whose server does not start, both through the Verwaltung."""
+    ca = f"{WORK}/{v.name}-ca.crt"
+    api, more = f"https://{v.ip}:8444/api/admin/deploy", ("-H", "X-BCC-Request: 1", "-H", "Content-Type: application/json", "-d")
+    v.put("/root/update.sh", UPDATE.encode())
+    old = int(v.run("sed -n '1s/ .*//p' /opt/bcc/src/deploy/release"))
+    for kind, state in (("good", "done"), ("broken", "failed")):
+        new = int(v.run(f"bash /root/update.sh {kind}").split()[-1])
+        jar = sign_in(v, ca, "admin", "admin", ME["admin"])
+        code, body = curl(ca, f"{api}/check", "-b", jar, *more, "{}")
+        waiting = json.loads(body)["waiting"] if code == 200 else []
+        check([r["version"] for r in waiting] == [new], f"{v.name}: Update ({kind}) wird angeboten", (code, body[:400]))
+        if not waiting:
+            return
+        rid = waiting[0]["id"]
+        code, body = curl(ca, f"{api}/{rid}/approve", "-b", jar, *more, json.dumps({"password": ME["admin"]}))
+        check(code == 200, f"{v.name}: Update ({kind}) freigegeben", (code, body[:400]))
+        begin, r = time.time(), {}
+        while time.time() - begin < 1500 and r.get("status") not in ("done", "failed"):
+            time.sleep(8)
+            r = json.loads(v.run(f"cat /var/lib/bcc-deploy/requests/{rid}.json"))
+        log = v.run(f"tail -n 60 /var/lib/bcc-deploy/logs/{rid}.log", check=False)
+        check(r["status"] == state, f"{v.name}: Update ({kind}) endet mit {state} nach {time.time() - begin:.0f} s: {r.get('result')}", log)
+        old = new if kind == "good" else old
+        now = v.run("sed -n '1s/ .*//p' /opt/bcc/src/deploy/release; curl -s -o /dev/null -w '%{http_code}' http://127.0.0.1:8100/api/health; echo; ls /var/lib/bcc-deploy/work | wc -l").split()
+        check(now == [str(old), "200", "0"], f"{v.name}: danach läuft die richtige Version, nichts bleibt liegen", (old, now, log))
+    no_failed(v, "nach den Updates")
+
+
 def glatt() -> None:
-    """The most ordinary computer: one disk, and nothing goes wrong."""
+    """The most ordinary computer: one disk, and nothing goes wrong. Then two updates."""
     v = machine("glatt", "uefi", [D("g1", 70, "sata", "SATA0009")], 1)
     v.start(); v.ready = 0
     say(f"glatt: System antwortet nach {v.wait_ready(0, 240):.0f} s")
     url = v.qr(120)
     follow(v)
-    finish(v, Person(v, url), backup=False)
+    sheet = finish(v, Person(v, url), backup=False)
+    updates(v)
+    server_ok(v, sheet, {}, False)
     v.off()
 
 

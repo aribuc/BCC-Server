@@ -568,7 +568,11 @@ def cmd_update_check(argv):
         try:
             u = newest_update()
         except (RuntimeError, ValueError, KeyError) as e:
-            die(str(e) if isinstance(e, RuntimeError) else "GitHub hat etwas Unerwartetes geantwortet")
+            text = str(e) if isinstance(e, RuntimeError) else "GitHub hat etwas Unerwartetes geantwortet"
+            if again:
+                die(text)
+            print(text)                      # no Internet tonight is no failed service
+            return
         if not u or u["version"] <= installed_version():
             return
         if any(r["version"] == u["version"] and (r["status"] == "waiting" or not again) for r in known):

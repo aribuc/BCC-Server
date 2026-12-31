@@ -78,6 +78,9 @@ def main(argv: list[str]) -> int:
     os.makedirs(folder, exist_ok=True)
     pages = json.loads(gh("api", "--paginate", "--slurp", f"repos/{repo}/releases?per_page=100"))
     releases = [r for page in pages for r in page]
+    if not any(newest(releases, tag, pattern) for *_, tag, pattern in APPS):
+        print("No app is released yet: this stick comes without apps (setup/steps/apps.py says so while setting up).")
+        return 0
     out, total = [], 0
     for app, platform, name, tag, pattern in APPS:
         found = newest(releases, tag, pattern)

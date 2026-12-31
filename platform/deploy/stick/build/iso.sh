@@ -30,7 +30,7 @@ ln -sfn ../run/systemd/resolve/stub-resolv.conf "$S/etc/resolv.conf"
 mkdir -p "$S/opt/bcc-setup"
 cp -r "$PAYLOAD/." "$S/opt/bcc-setup/"
 find "$S/opt/bcc-setup" -name __pycache__ -prune -exec rm -rf {} +
-for need in server/bcc helper deploy/install.sh deploy/stick/to-disk.sh dist/home/index.html dist/admin/index.html dist/nas/index.html apps/apps.json; do
+for need in server/bcc helper deploy/install.sh deploy/stick/to-disk.sh dist/home/index.html dist/admin/index.html dist/nas/index.html; do
   [ -e "$S/opt/bcc-setup/$need" ] || { echo "the payload has no $need"; exit 1; }
 done
 units=$(find "$S/opt/bcc-setup/deploy/setup" -maxdepth 1 -name 'bcc-setup*.service')

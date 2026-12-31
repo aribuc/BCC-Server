@@ -131,6 +131,7 @@ def test_nothing_is_offered_without_the_right_signature(hub, tmp_path, wrong):
         hub.put(said=NEW - 5)
     with pytest.raises(SystemExit):
         hub.cmd_update_check(["--again"])
+    hub.cmd_update_check([])                        # at night it only goes into the log
     assert hub.requests() == []
 
 
