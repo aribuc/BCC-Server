@@ -1,10 +1,13 @@
 [Desktop Entry]
 Type=Application
 Name=MediaSorter
-GenericName=Fotos und Videos
-Comment=Fotos und Videos ansehen, sortieren und bearbeiten
+GenericName=Photos and videos
+GenericName[de]=Fotos und Videos
+Comment=View, sort and edit photos and videos
+Comment[de]=Fotos und Videos ansehen, sortieren und bearbeiten
 Exec=mediasorter %f
 Icon=mediasorter
 Categories=Graphics;Photography;Viewer;
-Keywords=Foto;Fotos;Bilder;Video;Galerie;Sortieren;Alben;
+Keywords=Photo;Photos;Pictures;Video;Gallery;Sort;Albums;
+Keywords[de]=Foto;Fotos;Bilder;Video;Galerie;Sortieren;Alben;
 StartupWMClass=mediasorter

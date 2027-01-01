@@ -11,5 +11,5 @@ class VideoEffectsTest {
         assertEquals(1, fx.size)
         assertTrue(fx[0] is Presentation)
     }
-    // Drehen/Zuschneiden brauchen android.graphics.Matrix: im Emulator geprüft (Task 6).
+    // Turning/cropping need android.graphics.Matrix: checked in the emulator.
 }

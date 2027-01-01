@@ -21,5 +21,5 @@ platform/web/package-lock.json
 *.keystore
 .env
 
-# Notizen für KI-Assistenten, nur auf dem eigenen PC
+# Notes for AI assistants, only on your own PC
 .claude/

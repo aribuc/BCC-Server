@@ -25,7 +25,7 @@ import type { Keys } from "./e2e/keys";
 import { login } from "./e2e/login";
 import { idbDel, idbGet } from "./e2e/idb";
 
-// Fotos und Kalender erst laden, wenn man sie öffnet: die Dateien-Seite startet schneller.
+// Load photos and calendar only when they are opened: the files page starts faster.
 const Photos = lazy(() => import("./photos/Photos"));
 const CalendarPage = lazy(() => import("./cal/Calendar"));
 

@@ -1,0 +1,2 @@
+# Which runs the branch "installer" makes (see workflows/server-stick.yml). A change here starts them. Number 17
+start two one three debian

@@ -29,7 +29,7 @@ import javax.crypto.spec.SecretKeySpec
  * End-to-end encryption of the BCC store. Same building blocks and format as the calendar (so one person has one
  * "BCC-Schlüssel" for all apps): P-256 ECDH, AES-256-GCM, HKDF-SHA256, PBKDF2-HMAC-SHA256, base64url without padding,
  * AES-GCM = nonce(12) || ct+tag, ECIES = ephemeral public key (65) || nonce || ct+tag.
- * Formats: platform/docs/verschluesselung.md; reference vectors: server/tests/vectors/store.json.
+ * Formats: platform/docs/encryption.md; reference vectors: server/tests/vectors/store.json.
  * Pure JVM code (no Android classes) so unit tests cover it.
  */
 object E2e {

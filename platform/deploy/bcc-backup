@@ -2,7 +2,7 @@
 # bcc-backup – nightly compressed, versioned backup onto the 500 GB SSD (/srv/backup) with borg.
 # Keeps: 7 daily, 4 weekly, 6 monthly versions. Status for the Verwaltung: /var/lib/bcc/backup.json
 # "bcc-backup copy" (every hour): only the accounts, onto the encrypted data disk - see below.
-# What is saved and how a whole server comes back from it: docs/wiederherstellen.md, deploy/setup/restore.sh
+# What is saved and how a whole server comes back from it: docs/restore.md, deploy/setup/restore.sh
 set -uo pipefail
 # encrypted (AES-256 + BLAKE2): the key is stored in the repository, protected by the passphrase in
 # /etc/bcc/borg-passphrase (root only). The passphrase is the emergency key - shown in the Verwaltung.

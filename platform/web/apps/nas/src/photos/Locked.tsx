@@ -244,7 +244,7 @@ function Devices() {
     lk?.overview().then(async (o) => {
       setList(o.devices); setHasRc(o.hasRecovery);
       const out: Record<string, string> = {};
-      // "" = Prüfzeichen nicht berechenbar (kaputter Schlüssel): dann nie freigeben lassen
+      // "" = check characters cannot be computed (broken key): then never let it be approved
       for (const x of o.devices) out[x.id] = await deviceFingerprint(x.pub).catch(() => "");
       setFps(out);
     }).catch(() => setList([]));

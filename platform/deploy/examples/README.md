@@ -1,10 +1,10 @@
-# Beispiel-Dateien
+# Example files
 
-| Datei | Gehört nach | Wofür |
+| File | Belongs to | What for |
 |---|---|---|
-| [`features`](features) | `/etc/bcc/features` | Welche Teile laufen (Netzlaufwerk, Passwort-Manager, Smart Home, Nachtmodus, DNS-Filter). Normal setzt das der Installer. |
-| [`power-schedule.json`](power-schedule.json) | `/etc/bcc/power-schedule.json` | Nachtmodus: wann der Server schläft und aufwacht. `days` = Nächte, 0 = Montag … 6 = Sonntag. Normal stellt man das in der Verwaltung › Strom ein. |
+| [`features`](features) | `/etc/bcc/features` | Which parts run (network drive, password manager, smart home, night mode, DNS filter). Normally the installer sets this. |
+| [`power-schedule.json`](power-schedule.json) | `/etc/bcc/power-schedule.json` | Night mode: when the server sleeps and wakes up. `days` = nights, 0 = Monday … 6 = Sunday. Normally set in the administration › “Strom” (power). |
 
-**Keine Beispiele** gibt es für die Schlüssel-Dateien in `/etc/bcc/`
-(`*-key`, `*.token`, `nas.key`, `borg-passphrase` …). Die erzeugt der Installer
-auf jedem Server neu und zufällig. Sie dürfen nie ins Repo.
+There are **no examples** for the key files in `/etc/bcc/`
+(`*-key`, `*.token`, `nas.key`, `borg-passphrase` …). The installer creates them
+new and random on every server. They must never end up in the repository.

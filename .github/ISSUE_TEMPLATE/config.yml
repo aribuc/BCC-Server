@@ -1,5 +1,5 @@
 blank_issues_enabled: false
 contact_links:
-  - name: 🔒 Sicherheitslücke melden
+  - name: 🔒 Report a security hole
     url: https://github.com/aribuc/BCC-Server/security/advisories/new
-    about: Nicht öffentlich. Nur wer das Projekt betreut, kann es lesen.
+    about: Not public. Only the people who look after the project can read it.

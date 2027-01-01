@@ -1,7 +1,7 @@
 """End-to-end encrypted storage (/api/store/*): own files, phone backups, gallery and the family folder.
 
 The server only sees encrypted blocks: names, photo data and contents are encrypted on the devices (design:
-platform/docs/verschluesselung.md). It checks rights (space membership), limits and quota,
+platform/docs/encryption.md). It checks rights (space membership), limits and quota,
 keeps the change feed, the trash and groups files with the same secret fingerprint (duplicates).
 
 Spaces: "own:<person>" (only that person) and "family" (all persons + approved family devices).
@@ -44,7 +44,7 @@ B64_RE = re.compile(r"^[A-Za-z0-9_-]+={0,2}$")
 FP_RE = re.compile(r"^[A-Za-z0-9_-]{16,88}$")
 DEVICE_RE = re.compile(r"^[A-Za-z0-9_-]{4,64}$")
 PREF_RE = re.compile(r"^[a-z0-9-]{1,40}$")
-MAX_PREF = 1024 * 1024  # "backup-skip" der Gallerie: eine SHA-256 je gesperrtem Foto, versiegelt
+MAX_PREF = 1024 * 1024  # "backup-skip" of the Gallerie: one SHA-256 per locked photo, sealed
 
 SCHEMA = """
 CREATE TABLE IF NOT EXISTS spaces (

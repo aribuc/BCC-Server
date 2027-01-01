@@ -3,5 +3,5 @@
 #   restore.sh find                                             which backups are on the disks of this machine (JSON)
 #   restore.sh check --source ID                                key + versions + needed space (JSON), key on stdin
 #   restore.sh run --source ID --version NAME --nas new|keep    puts everything back, key on stdin (PROGRESS/INFO/ERROR lines)
-# The work is done in restore.py (same folder); what is saved and how it comes back: docs/wiederherstellen.md
+# The work is done in restore.py (same folder); what is saved and how it comes back: docs/restore.md
 exec python3 -I "$(dirname "$(readlink -f "$0")")/restore.py" "$@"

@@ -247,7 +247,7 @@ private fun NativeField(hint: String, password: Boolean, onChange: (String) -> U
             importantForAutofill = View.IMPORTANT_FOR_AUTOFILL_YES
             if (password) {
                 inputType = InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_VARIATION_PASSWORD
-                typeface = Typeface.DEFAULT // Android stellt Passwortfelder sonst auf Schreibmaschinenschrift
+                typeface = Typeface.DEFAULT // Otherwise Android shows password fields in a typewriter font
                 setAutofillHints(View.AUTOFILL_HINT_PASSWORD)
                 imeOptions = EditorInfo.IME_ACTION_DONE
                 setOnEditorActionListener { _, action, _ -> if (action == EditorInfo.IME_ACTION_DONE) { onDone(); true } else false }

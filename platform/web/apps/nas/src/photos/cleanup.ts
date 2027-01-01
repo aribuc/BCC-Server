@@ -1,5 +1,5 @@
 /**
- * Aufräum-Vorschläge: Screenshots, unscharfe Fotos, Serienbilder. Pure logic (tested in Node);
+ * Suggestions for tidying up: screenshots, blurry photos, bursts. Pure logic (tested in Node);
  * the pixels come from the 256px preview and are measured in cleanup.worker.ts.
  */
 import type { Photo } from "./gallery";

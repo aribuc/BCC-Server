@@ -1,5 +1,5 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- Die App spricht nur mit dem BCC-Server: kein Klartext-HTTP. Welche Zertifikate gelten, entscheidet ServerTrust. -->
+<!-- The app only talks to the BCC server: no plain HTTP. ServerTrust decides which certificates count. -->
 <network-security-config>
     <base-config cleartextTrafficPermitted="false">
         <trust-anchors>

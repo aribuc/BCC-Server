@@ -1,83 +1,83 @@
-# BCC Browser-Sync (Erweiterung für Firefox und Chromium)
+# BCC Browser-Sync (extension for Firefox and Chromium)
 
-Gleicht Lesezeichen, Verlauf (90 Tage) und offene Tabs zwischen den Browsern einer Person ab. Nachfolger des Abgleichs von
-BCC Surf. Passwörter gehören nicht dazu (Vaultwarden/Bitwarden), Cookies und Einstellungen gibt kein Browser an Erweiterungen heraus.
+Keeps bookmarks, history (90 days) and open tabs the same in all browsers of a person. Successor of the sync in
+BCC Surf. Passwords are not part of it (Vaultwarden/Bitwarden), and no browser hands cookies and settings to extensions.
 
 | | |
 |---|---|
-| Code | `web/apps/browser` (Erweiterung), `server/bcc/routes_browser.py` (Server) |
-| Bauen | `cd web && BCC_SERVER=https://<NAS>:8443 npm run build:browser` → `dist/browser/{chromium,firefox}` und je ein ZIP (braucht `rsvg-convert`, `python3`) |
-| Tests | `npm test` (Zufallstest mit drei Geräten, nachgebautes Firefox/Chromium), `server/tests/test_browser.py` |
+| Code | `web/apps/browser` (extension), `server/bcc/routes_browser.py` (server) |
+| Building | `cd web && BCC_SERVER=https://<NAS>:8443 npm run build:browser` → `dist/browser/{chromium,firefox}` and one ZIP each (needs `rsvg-convert`, `python3`) |
+| Tests | `npm test` (random test with three devices, imitated Firefox/Chromium), `server/tests/test_browser.py` |
 
-**Verschlüsselung.** Beide Schlüssel kommen per HKDF aus dem eigenen Speicher-Schlüssel (`own:<person>`): `bcc-browser-v1` für die Einträge
-(AES-GCM, Zusatzdaten `browser:<id>`), `bcc-browser-id-v1` für die Kennungen im Verlauf (HMAC der Adresse). Der Server sieht die Art eines Eintrags
-(`b:` Lesezeichen, `h:` Verlauf, `t:` Tabs), eine Kennung, die ungefähre Größe und die Zeit. Der Hauptschlüssel wird nach dem Freigeben
-wieder gelöscht, im Browser bleiben nur diese beiden Schlüssel, nicht auslesbar in IndexedDB.
+**Encryption.** Both keys are derived with HKDF from the person's own storage key (`own:<person>`): `bcc-browser-v1` for the entries
+(AES-GCM, additional data `browser:<id>`), `bcc-browser-id-v1` for the ids in the history (HMAC of the address). The server sees the kind of an entry
+(`b:` bookmarks, `h:` history, `t:` tabs), an id, the rough size and the time. The master key is deleted again after the approval,
+only these two keys stay in the browser, in IndexedDB and not readable.
 
-**Anmeldung.** SRP mit `app: "browser"`. Diese Sitzung darf nur `/api/browser/*`, `/api/keys/me`, Schlüssel eintragen und koppeln. Keine Dateien.
+**Sign-in.** SRP with `app: "browser"`. This session may only use `/api/browser/*`, `/api/keys/me`, register keys and pair. No files.
 
-**Schnittstelle.** `GET /api/browser/changes?since=N` (Änderungen seit N), `POST /api/browser/push` (`base` = bekannte Nummer des Eintrags, sonst Konflikt),
-`GET /api/browser/key`, `DELETE /api/browser` (alles löschen, neue `epoch`: andere Geräte fragen, bevor sie neu hochladen), `POST /api/browser/logout`.
+**Interface.** `GET /api/browser/changes?since=N` (changes since N), `POST /api/browser/push` (`base` = known number of the entry, otherwise a conflict),
+`GET /api/browser/key`, `DELETE /api/browser` (delete everything, new `epoch`: other devices ask before they upload again), `POST /api/browser/logout`.
 
-**Regeln beim Abgleich.** Es wird nie auf Browser-Ereignisse vertraut, sondern mit dem Stand vom letzten Mal verglichen. Beide haben geändert: das Gerät,
-das gerade abgleicht, gewinnt. Geändert schlägt gelöscht. Fehlen auf einmal über 30 % (mindestens 16) der Lesezeichen, fragt die Erweiterung erst.
-Chromium kann Besuchen keine Uhrzeit geben: Dort kommen nur Besuche der letzten 24 Stunden in den Browser-Verlauf, alle stehen auf der Seite der Erweiterung.
+**Rules for syncing.** It never relies on browser events but compares with the state of the last time. Both changed something: the device
+that is syncing right now wins. Changed beats deleted. If more than 30 % of the bookmarks (at least 16) are suddenly missing, the extension asks first.
+Chromium cannot give visits a time: only visits of the last 24 hours go into the browser history there, all of them are on the page of the extension.
 
-**Offene Tabs (seit 1.1.0, `tabs.ts` = Regeln, `open.ts` = Browser).** Beim Start des Browsers öffnen sich die Tabs der anderen Geräte im Hintergrund
-(höchstens 30, abschaltbar). Welche Start-Einstellung gilt, verrät kein Browser: Die Erweiterung wartet, bis die Tabs ruhig sind, und vergleicht sie mit der
-letzten Sitzung. Kam die zurück, holt sie die zuletzt auf einem anderen Gerät angesehene Seite nach vorn. Jeder Tab trägt den Zeitpunkt, zu dem jemand
-dorthin ging (`o`); wer ihn danach hier geschlossen hat, bekommt ihn nicht wieder. Geschlossen wird auf anderen Geräten nie etwas. Läuft der Browser schon,
-springt nichts auf. Der Start wird doppelt erkannt: `onStartup` und „keiner der alten Tabs ist mehr da“.
+**Open tabs (since 1.1.0, `tabs.ts` = rules, `open.ts` = browser).** When the browser starts, the tabs of the other devices open in the background
+(30 at most, can be switched off). No browser tells which start setting is used: the extension waits until the tabs are quiet and compares them with the
+last session. If that one came back, it brings the page that was last looked at on another device to the front. Every tab carries the time at which somebody
+went there (`o`); whoever closed it here after that does not get it again. Nothing is ever closed on other devices. If the browser is already running,
+nothing pops up. The start is detected in two ways: `onStartup` and “none of the old tabs is there any more”.
 
-**Unterwegs.** Die Erweiterung hat kein eigenes VPN: Dafür müsste ein Port der FRITZ!Box offen sein oder ein Hilfsprogramm auf jeden PC (beides vom Nutzer
-am 21.12.2026 abgelehnt). Sie gleicht ab, sobald das NAS erreichbar ist, also zu Hause oder mit dem WireGuard-VPN der FRITZ!Box im Betriebssystem.
+**On the go.** The extension has no VPN of its own: that would need an open port on the FRITZ!Box or a helper program on every PC (both decided against
+on 21 December 2026). It syncs as soon as the NAS can be reached, so at home or with the WireGuard VPN of the FRITZ!Box in the operating system.
 
-**Verteilen und Updates (seit 1.2.0).** `publish-app browser-sync browser <version> BCC-Browser-Sync-<version>-chromium.zip`, die Version muss die aus dem
-Manifest sein und höher als die letzte. Das Werkzeug (`deploy/bcc-app-publish`) unterschreibt die Erweiterung und legt ab:
+**Distribution and updates (since 1.2.0).** `publish-app browser-sync browser <version> BCC-Browser-Sync-<version>-chromium.zip`, the version has to be the one in the
+manifest and higher than the last one. The tool (`deploy/bcc-app-publish`) signs the extension and stores:
 
-| Datei auf dem Server | Zweck |
+| File on the server | Purpose |
 |---|---|
-| `/apps/browser-sync/browser/browser-sync-<v>.crx` | unterschriebenes Paket für den PC |
-| `/apps/browser-sync/browser/browser-sync-<v>-android.zip` | dasselbe Paket unter einem gewöhnlichen Namen, denn ein `.crx` von einer Webseite weist der Browser ab |
-| `/apps/browser-sync/browser/browser-sync-<v>.zip` | zum Laden von Hand (Chrome und Edge), gleiche Kennung durch `key` im Manifest |
-| `/updates/browser/browser-sync.xml` | Liste, die der Browser selbst abfragt (`update_url` im Manifest) |
-| `/updates/apps/browser-sync-browser.json` | liest die Erweiterung für ihre Zeile „Version …“ und die Startseite |
+| `/apps/browser-sync/browser/browser-sync-<v>.crx` | signed package for the PC |
+| `/apps/browser-sync/browser/browser-sync-<v>-android.zip` | the same package under an ordinary name, because the browser refuses a `.crx` from a web page |
+| `/apps/browser-sync/browser/browser-sync-<v>.zip` | to load by hand (Chrome and Edge), same id because of `key` in the manifest |
+| `/updates/browser/browser-sync.xml` | list that the browser asks for by itself (`update_url` in the manifest) |
+| `/updates/apps/browser-sync-browser.json` | read by the extension for its version line, and by the start page |
 
-Der Browser schaut beim Start und etwa alle fünf Stunden nach, die Erweiterung zusätzlich einmal pro Stunde beim Abgleich (`update.ts`) und stößt ihn dann an.
-Eingebaut wird, sobald die Erweiterung gerade nichts tut und keine ihrer Seiten offen ist (gemessen: nach 30 bis 50 Sekunden). Anmeldung, Schlüssel und
-Einstellungen bleiben. Beschädigte, fremd unterschriebene und ältere Pakete lehnt der Browser ab. Braucht eine neue Fassung **mehr Rechte** (`permissions`),
-schaltet der Browser sie ab, bis die Person zustimmt: nur erweitern, wenn es sein muss.
+The browser checks when it starts and about every five hours, the extension also once an hour while syncing (`update.ts`) and then nudges the browser.
+The update is installed as soon as the extension is not doing anything and none of its pages is open (measured: after 30 to 50 seconds). Sign-in, keys and
+settings stay. The browser refuses packages that are damaged, signed by someone else or older. If a new version needs **more rights** (`permissions`),
+the browser switches it off until the person agrees: only extend them if it has to be.
 
-**Der Schlüssel** entsteht beim ersten Veröffentlichen in `/var/lib/bcc-deploy/keys/browser/browser-sync.pem` und liegt wie der Schlüssel der App im
-verschlüsselten Backup. Aus ihm folgt die Kennung der Erweiterung, und an der hängt alles Gespeicherte. Er wird nie ersetzt: Fehlt er, bricht das Werkzeug ab,
-dann muss er aus der Sicherung zurück. Bekommt der Server eine andere Adresse, fragen installierte Fassungen weiter bei der alten; nach dem neuen Anmelden zeigt ihr
-Fenster den Weg zur neuen, die man einmal darüber installiert.
+**The key** is created with the first release in `/var/lib/bcc-deploy/keys/browser/browser-sync.pem` and is in the encrypted backup, like the key of the
+app. The id of the extension follows from it, and everything that is stored depends on that id. It is never replaced: if it is missing, the tool stops,
+and it has to come back from the backup. If the server gets a different address, installed versions keep asking the old one; after signing in again their
+window shows the way to the new version, which is installed over the old one once.
 
-**Einmal installieren am PC.** Helium, Chromium, Brave, Vivaldi: `.crx` mit „Link speichern unter …“ speichern, `chrome://extensions` → Entwicklermodus →
-Datei hineinziehen, am einfachsten aus der Download-Liste des Browsers (Anleitung: Startseite `#erweiterung`). Danach darf der Entwicklermodus wieder aus. Ein
-Klick auf den Link reicht nicht: Von Webseiten nimmt Chromium nur Pakete aus dem Store (`CRX_REQUIRED_PROOF_MISSING`) und löscht die Datei wieder. Das
-entscheidet es nach der Endung `.crx`, deshalb hilft auch kein anderer Dateityp und kein Download aus JavaScript (alles in Helium ausprobiert).
-Unter Linux geht es auch mit einer kleinen Datei, dann ist sie nach dem nächsten Start da (nimmt man die Datei wieder weg, entfernt der Browser die Erweiterung):
+**Installing it once on a PC.** Helium, Chromium, Brave, Vivaldi: save the `.crx` with “Save link as …”, `chrome://extensions` → developer mode →
+drag the file in, easiest from the download list of the browser (guide: start page `#erweiterung`). After that developer mode may be switched off again. A
+click on the link is not enough: from web pages Chromium only takes packages from the store (`CRX_REQUIRED_PROOF_MISSING`) and deletes the file again. It
+decides that by the ending `.crx`, so a different file type or a download from JavaScript does not help either (all tried in Helium).
+On Linux it also works with a small file, then the extension is there after the next start (if the file is removed again, the browser removes the extension):
 ```bash
 D="$HOME/.config/net.imput.helium/External Extensions"      # Chromium: ~/.config/chromium/…
-mkdir -p "$D" && echo '{"external_update_url": "https://192.168.178.89/updates/browser/browser-sync.xml"}' > "$D/<Kennung>.json"
+mkdir -p "$D" && echo '{"external_update_url": "https://192.168.178.89/updates/browser/browser-sync.xml"}' > "$D/<id>.json"
 ```
-Die Kennung steht als `id` in `/updates/apps/browser-sync-browser.json`. Chrome und Edge behalten unter Windows und macOS nur Erweiterungen aus ihrem eigenen
-Store. Dort bleibt es beim Laden von Hand (der Entwicklermodus muss an bleiben), und das Fenster der Erweiterung sagt, wenn es eine neue gibt.
+The id is `id` in `/updates/apps/browser-sync-browser.json`. On Windows and macOS, Chrome and Edge only keep extensions from their own
+store. There it stays with loading by hand (developer mode has to stay on), and the window of the extension says when there is a new one.
 
-**Wechsel von 1.1 und älter.** Diese Fassungen haben eine andere Kennung, für den Browser sind es zwei Erweiterungen. Reihenfolge: neue installieren, anmelden,
-alte entfernen. Solange beide da sind, bekommt die alte vom Server 410 und macht Pause (`_active` in `routes_browser.py`: gleiche Person, gleiche Geräteadresse,
-in der letzten Viertelstunde benutzt), sonst stünde jedes neue Lesezeichen doppelt da. Zu erkennen ist die neue daran, dass sie ihre Version nennt (`changes?v=`).
-Sie zeigt dann den Hinweis, dass man die alte entfernen kann, und öffnet beim nächsten Start nicht noch einmal alle Tabs der anderen Geräte.
+**Changing from 1.1 and older.** Those versions have a different id, for the browser they are two extensions. Order: install the new one, sign in,
+remove the old one. As long as both are there, the server answers the old one with 410 and it pauses (`_active` in `routes_browser.py`: same person, same device address,
+used in the last quarter of an hour), otherwise every new bookmark would be there twice. The new one can be told by the fact that it names its version (`changes?v=`).
+It then shows the note that the old one can be removed, and does not open all tabs of the other devices again at the next start.
 
-**Android.** Chrome nimmt auf dem Handy keine Erweiterungen, Firefox gibt ihnen dort weder Lesezeichen noch Verlauf. Es geht mit Titanium
-(`io.github.jqssun.helium`, Chromium): Erweiterungen → Titanium → Optionen → „Install from file“ mit der `-android.zip`. Titanium erkennt am Inhalt das
-unterschriebene Paket und lässt es, wie es ist: gleiche Kennung, die Anmeldung bleibt. Ein gewöhnliches ZIP unterschreibt es jedes Mal mit einem neuen
-Schlüssel, deshalb musste man sich bis 1.1 nach jeder neuen Version neu anmelden. Der Updater von Chromium läuft laut Quellcode auch dort. Tut er es nicht,
-steht nach einem Tag in der Zeile mit der Version „installieren“; aus einer Seite der Erweiterung heraus nimmt Titanium das `.crx` direkt.
+**Android.** Chrome takes no extensions on phones, and Firefox gives them neither bookmarks nor history there. It works with Titanium
+(`io.github.jqssun.helium`, Chromium): extensions → Titanium → options → “Install from file” with the `-android.zip`. Titanium recognises the
+signed package by its content and leaves it as it is: same id, the sign-in stays. It signs an ordinary ZIP with a new key
+every time, which is why up to 1.1 you had to sign in again after every new version. According to the source code Chromium's updater runs there too. If it does not,
+the line with the version says “installieren” (install) after a day; from a page of the extension Titanium takes the `.crx` directly.
 
-**Firefox (vorbereitet).** Firefox nimmt dauerhaft nur Erweiterungen, die Mozilla signiert hat. Dafür braucht es ein kostenloses Konto auf addons.mozilla.org,
-„nicht gelistet“ reicht. Dann: mit `BCC_SERVER` bauen (die Adresse für Updates kommt ins Manifest), `dist/browser/BCC-Browser-Sync-<version>-firefox.zip` dort signieren
-lassen, die `.xpi` mit `publish-app browser-sync firefox <version> <datei>.xpi` veröffentlichen. Die Startseite zeigt dann einen Knopf dafür, spätere Versionen
-holt Firefox selbst (`/updates/browser/browser-sync-firefox.json`). Firefox muss dem BCC-Zertifikat vertrauen; Nightly und Developer Edition verlangen für Updates ein
-öffentliches (`extensions.update.requireBuiltInCerts`), das normale Firefox nicht. Ohne Signatur geht es nur bis zum nächsten Neustart (`about:debugging`).
+**Firefox (prepared).** Firefox only keeps extensions that Mozilla has signed. That needs a free account on addons.mozilla.org,
+“unlisted” is enough. Then: build with `BCC_SERVER` (the address for updates goes into the manifest), have `dist/browser/BCC-Browser-Sync-<version>-firefox.zip` signed
+there, publish the `.xpi` with `publish-app browser-sync firefox <version> <file>.xpi`. The start page then shows a button for it, Firefox gets later versions
+by itself (`/updates/browser/browser-sync-firefox.json`). Firefox has to trust the BCC certificate; Nightly and Developer Edition require a
+public one for updates (`extensions.update.requireBuiltInCerts`), the normal Firefox does not. Without a signature it only works until the next restart (`about:debugging`).

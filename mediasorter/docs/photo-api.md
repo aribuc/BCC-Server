@@ -1,99 +1,98 @@
-# BCC Foto-API (Foto-App: Sortieren + Ersatz für Google Fotos)
+# BCC photo API (photo app: sorting + replacement for Google Photos)
 
-Die API gehört zum BCC-Heimserver. Die Foto-App (Windows, Linux, später Android) führt damit
-**alle Fotos vom NAS und vom Gerät in einer Bibliothek zusammen**: eine Zeitleiste, Alben, Favoriten, Suche nach Datum und Ort.
-Sie kann die Fotos sortieren und wahlweise auf dem Gerät oder auf dem NAS speichern.
+The API belongs to the BCC home server. With it the photo app (Windows, Linux, later Android) brings
+**all photos from the NAS and from the device together in one library**: one timeline, albums, favourites, search by date and place.
+It can sort the photos and store them on the device or on the NAS.
 
-**Zwei Ebenen:**
-* **Bibliothek** (`/library`, `/media/{id}`, `/albums`, …): Jedes Foto und Video auf dem NAS hat eine feste **id** und ein
-  Aufnahmedatum (EXIF), Maße, Ort (GPS), Kamera, Videolänge und **SHA-256**. Die App hält davon eine Kopie und gleicht nur die Änderungen ab.
-* **Dateien** (`/list`, `/tree`, `/upload`, `/move`, …): Ordner und Dateien wie im NAS. Jede Änderung hier landet automatisch in der Bibliothek.
+**Two levels:**
+* **Library** (`/library`, `/media/{id}`, `/albums`, …): Every photo and video on the NAS has a fixed **id** and a
+  date taken (EXIF), dimensions, place (GPS), camera, video length and **SHA-256**. The app keeps a copy of it and only syncs the changes.
+* **Files** (`/list`, `/tree`, `/upload`, `/move`, …): folders and files as on the NAS. Every change here ends up in the library automatically.
 
-## Verbindung
+## Connection
 
 | | |
 |---|---|
-| Basis-URL | `https://192.168.178.89:8443` |
-| Erreichbar | nur im Heimnetz oder über das FRITZ!Box-VPN |
-| TLS | Zertifikat der eigenen BCC-CA. Die App vertraut **nur** dieser CA (Pinning). Download: `https://192.168.178.89/bcc-root-ca.crt` (PEM). Das Server-Zertifikat gilt für die IP `192.168.178.89`. |
-| Format | JSON (UTF-8), außer beim Upload (rohe Bytes) und bei Downloads |
+| Base URL | `https://192.168.178.89:8443` |
+| Reachable | only in the home network or through the FRITZ!Box VPN |
+| TLS | Certificate of the server's own BCC CA. The app **only** trusts this CA (pinning). Download: `https://192.168.178.89/bcc-root-ca.crt` (PEM). The server certificate is valid for the IP `192.168.178.89`. |
+| Format | JSON (UTF-8), except for uploads (raw bytes) and downloads |
 
-**Pflicht-Header bei POST/PUT:** `X-BCC-Request: 1` (sonst 403). Am einfachsten immer mitschicken.
-**Anmeldung:** `Authorization: Bearer <token>`. Keine Cookies.
-**Fehler:** Status ≠ 2xx, Body `{"detail": "<deutscher Text>"}`. Der Text kann direkt angezeigt werden.
+**Required header for POST/PUT:** `X-BCC-Request: 1` (otherwise 403). The easiest way is to always send it.
+**Sign-in:** `Authorization: Bearer <token>`. No cookies.
+**Errors:** status ≠ 2xx, body `{"detail": "<German text>"}`. The text can be shown as it is.
 
-| Status | Bedeutung |
+| Status | Meaning |
 |---|---|
-| 400 | ungültige Eingabe |
-| 401 | nicht (mehr) angemeldet → neu einloggen |
-| 403 | kein Zugriff (Pfad außerhalb, geschützter Ordner, Handy-Backup als Ziel, fehlender Header) |
-| 404 | nicht gefunden |
-| 409 | Konflikt |
-| 429 | zu viele Anfragen/falsche PINs, kurz warten |
-| 503 | NAS-Platte nicht verbunden |
-| 507 | Speicher voll |
+| 400 | invalid input |
+| 401 | not signed in (any more) → sign in again |
+| 403 | no access (path outside, protected folder, phone backup as the target, missing header) |
+| 404 | not found |
+| 409 | conflict |
+| 429 | too many requests/wrong PINs, wait a moment |
+| 503 | NAS disk not connected |
+| 507 | storage full |
 
-**Grenzen:** ca. 40 Anfragen/s je Gerät (Spitzen bis 400), darüber 429. `/move` nimmt bis zu 1000 Pfade. Uploads ohne Größengrenze.
+**Limits:** about 40 requests/s per device (peaks up to 400), above that 429. `/move` takes up to 1000 paths. Uploads have no size limit.
 
-## Pfade
+## Paths
 
-Relativ, `/`-getrennt, ohne führenden `/`, Groß-/Kleinschreibung zählt.
+Relative, separated by `/`, without a leading `/`, upper and lower case matter.
 
-| Pfad | Bereich | Rechte |
+| Path | Area | Rights |
 |---|---|---|
-| `""` | oberster Ordner der Person | lesen, schreiben |
-| `Urlaub/2024/bild.jpg` | eigene Dateien | lesen, schreiben |
-| `Familie/...` | Familienordner | lesen, schreiben |
-| `Handy-Backup/<Handy>/Fotos/JJJJ/MM/TT/...` | Handy-Sicherung | lesen, herausverschieben, löschen. **Nichts hinein.** |
+| `""` | top folder of the person | read, write |
+| `Urlaub/2024/bild.jpg` | own files | read, write |
+| `Familie/...` | family folder | read, write |
+| `Handy-Backup/<phone>/Fotos/YYYY/MM/DD/...` | phone backup | read, move out, delete. **Nothing goes in.** |
 
-* `..`, absolute Pfade, Symlinks nach draußen → 403.
-* Oberster Ordner, `Familie`, `Handy-Backup` und die Handy-Ordner darunter: nicht verschieb-/umbenenn-/löschbar (403).
-* Dateiname: kein `/`, `\`, Nullzeichen; max. 255 Zeichen.
-* Eigene Dateien + Handy-Backup zählen zum eigenen Anteil, `Familie/` zum Familienanteil (507 wenn voll).
+* `..`, absolute paths, symlinks leading outside → 403.
+* Top folder, `Familie`, `Handy-Backup` and the phone folders below it: cannot be moved/renamed/deleted (403).
+* File name: no `/`, `\`, null character; max. 255 characters.
+* Own files + phone backup count towards the own share, `Familie/` towards the family share (507 when full).
 
-## Endpunkte
+## Endpoints
 
-**Login:** `POST /api/photos/login` `{"name": "mia", "password": "1234"}` → `{"user", "token"}`.
-Token gilt nur für `/api/photos/*`, 30 Tage, verlängert sich bei Nutzung. Sicher speichern (Windows: DPAPI). PIN **nicht** speichern.
-10 falsche PINs in 10 min → 15 min gesperrt (429). Familien-Geräte können sich nicht anmelden.
-**Logout:** `POST /api/photos/logout` → `{"ok": true}`.
+**Sign-in:** `POST /api/photos/login` `{"name": "mia", "password": "1234"}` → `{"user", "token"}`.
+The token is only valid for `/api/photos/*`, 30 days, extended with use. Store it safely (Windows: DPAPI). Do **not** store the PIN.
+10 wrong PINs in 10 min → blocked for 15 min (429). Family devices cannot sign in.
+**Sign-out:** `POST /api/photos/logout` → `{"ok": true}`.
 
-**Info:** `GET /api/photos/info` → `{"user","handy_backup","family","quota","used","family_quota","family_used","parts"}` (Bytes).
+**Info:** `GET /api/photos/info` → `{"user","handy_backup","family","quota","used","family_quota","family_used","parts"}` (bytes).
 
-**Ordner:** `GET /api/photos/list?path=Urlaub` → `{"path","items":[{"name","type":"dir|file","size","mtime","mime","path","id"?}]}`.
-Ordner zuerst, dann alphabetisch. Medien in der Bibliothek haben `id`. `mtime` Unix-Sekunden (bei Handy-Fotos = Aufnahmezeit).
+**Folder:** `GET /api/photos/list?path=Urlaub` → `{"path","items":[{"name","type":"dir|file","size","mtime","mime","path","id"?}]}`.
+Folders first, then alphabetical. Media in the library have an `id`. `mtime` in Unix seconds (for phone photos = time taken).
+**Tree:** `GET /api/photos/tree?path=…` → `{"files":[{"path","size","mtime"}],"dirs":[…],"truncated":bool}` (truncated from 200,000 files on).
 
-**Baum:** `GET /api/photos/tree?path=…` → `{"files":[{"path","size","mtime"}],"dirs":[…],"truncated":bool}` (truncated ab 200 000 Dateien).
-
-**Datei/Vorschau/Prüfsumme:**
-* `GET /api/photos/file?path=…` Original, mit Range.
-* `GET /api/photos/thumb?path=…&size=256` JPEG (128/256/512/1024/2048, längste Kante), auch HEIC/AVIF/RAW/Video. 7 Tage cachebar, Schlüssel `path + mtime`. Sonst Platzhalterbild.
+**File/preview/checksum:**
+* `GET /api/photos/file?path=…` original, with Range.
+* `GET /api/photos/thumb?path=…&size=256` JPEG (128/256/512/1024/2048, longest edge), also HEIC/AVIF/RAW/video. Can be cached for 7 days, key `path + mtime`. Otherwise a placeholder picture.
 * `GET /api/photos/hash?path=…` → `{"path","size","sha256"}`.
 
-**Upload:** `PUT /api/photos/upload?path=<Ordner>&name=<Datei>&mtime=<unix>&conflict=rename&sha256=<hex>`,
-Body = rohe Bytes, `Content-Type: application/octet-stream`, korrekte `Content-Length`.
-Fehlende Ordner werden angelegt. `mtime` setzt die Dateizeit. `conflict`: `rename` (Standard, „IMG_1 (2).jpg“) · `replace` · `skip` (gleicher Name + Größe → `skipped: true`, sonst umbenennen) · `fail` (409).
-Ziel unter `Handy-Backup/` → 403. Atomar (temporäre Datei + Umbenennen). `sha256` (64 Hex, klein) → Server prüft, 400 bei Abweichung. Empfohlen.
+**Upload:** `PUT /api/photos/upload?path=<folder>&name=<file>&mtime=<unix>&conflict=rename&sha256=<hex>`,
+body = raw bytes, `Content-Type: application/octet-stream`, correct `Content-Length`.
+Missing folders are created. `mtime` sets the time of the file. `conflict`: `rename` (default, “IMG_1 (2).jpg”) · `replace` · `skip` (same name + size → `skipped: true`, otherwise rename) · `fail` (409).
+Target below `Handy-Backup/` → 403. Atomic (temporary file + rename). `sha256` (64 hex, lower case) → the server checks it, 400 if it differs. Recommended.
 → `{"name","type","size","mtime","mime","path","skipped","id","sha256"}`.
 
-**Ordner anlegen:** `POST /api/photos/mkdir` `{"path": "Sortiert/2024/Italien"}` (idempotent).
+**Create a folder:** `POST /api/photos/mkdir` `{"path": "Sortiert/2024/Italien"}` (idempotent).
 
-**Verschieben:** `POST /api/photos/move` `{"paths":[…], "dest":"Sortiert/Mai", "conflict":"rename"}` → `{"moved", "items":[{"from","path","skipped"}]}`.
-`dest` = Ordner (wird angelegt), Dateien und Ordner, max. 1000. `conflict`: rename · replace (alte in Papierkorb) · skip · fail.
-Aus Handy-Backup heraus erlaubt (Handy lädt nicht erneut hoch), hinein → 403.
+**Move:** `POST /api/photos/move` `{"paths":[…], "dest":"Sortiert/Mai", "conflict":"rename"}` → `{"moved", "items":[{"from","path","skipped"}]}`.
+`dest` = folder (is created), files and folders, max. 1000. `conflict`: rename · replace (old one goes to the bin) · skip · fail.
+Out of the phone backup is allowed (the phone does not upload again), into it → 403.
 
-**Umbenennen:** `POST /api/photos/rename` `{"path","name"}` (nicht in Handy-Backup).
+**Rename:** `POST /api/photos/rename` `{"path","name"}` (not in the phone backup).
 
-**Löschen:** `POST /api/photos/delete` `{"paths":[…]}` → `{"deleted"}`. NAS-Papierkorb, 30 Tage. Fehlende Pfade still übersprungen.
+**Delete:** `POST /api/photos/delete` `{"paths":[…]}` → `{"deleted"}`. NAS bin, 30 days. Missing paths are skipped silently.
 
-## Bibliothek
+## Library
 
-Enthält eigene Dateien, `Handy-Backup/…`, `Familie/…`.
-Bilder: jpg, jpeg, png, heic, heif, avif, webp, gif, tif, tiff, bmp, dng, cr2, cr3, nef, arw, orf, rw2, raf.
+Contains own files, `Handy-Backup/…`, `Familie/…`.
+Pictures: jpg, jpeg, png, heic, heif, avif, webp, gif, tif, tiff, bmp, dng, cr2, cr3, nef, arw, orf, rw2, raf.
 Videos: mp4, mov, m4v, 3gp, mkv, webm, avi, mts, m2ts, mpg, mpeg, wmv.
-Aufnahme: über API sofort, NAS-Website/BCC-App/PC-Sync nach Sekunden, Netzlaufwerk nach max. 15 min.
+When something gets in: through the API at once, NAS website/BCC app/PC sync after seconds, network drive after 15 min at most.
 
-**Eintrag:**
+**Entry:**
 ```json
 {"id": 4711, "path": "Handy-Backup/Pixel 7/Fotos/2025/01/01/PXL_20250101_120000000.jpg", "space": "phone",
  "name": "PXL_20250101_120000000.jpg", "size": 3456789, "mtime": 1765831735, "sha256": "9f2c…",
@@ -101,80 +100,80 @@ Aufnahme: über API sofort, NAS-Website/BCC-App/PC-Sync nach Sekunden, Netzlaufw
  "width": 3472, "height": 4624, "duration": null, "lat": 52.5200, "lon": 13.4050, "camera": "Pixel 7",
  "added": 1794776472, "favorite": false, "archived": false}
 ```
-`id` bleibt gleich bei Verschieben/Umbenennen/Wiederherstellen. `space`: own/phone/family. `taken` UTC-Sekunden (`taken_src` exif|file, `tz` falls bekannt) → zum Sortieren der Zeitleiste.
-`width/height` angezeigt (Drehung berücksichtigt). `duration` Sekunden. `favorite/archived` pro Person (`archived` = nicht in Zeitleiste). `added` = Aufnahme ins NAS.
+`id` stays the same when moving/renaming/restoring. `space`: own/phone/family. `taken` in UTC seconds (`taken_src` exif|file, `tz` if known) → for sorting the timeline.
+`width/height` as shown (rotation included). `duration` in seconds. `favorite/archived` per person (`archived` = not in the timeline). `added` = when it came to the NAS.
 
-**Abgleich:** `GET /api/photos/library?since=0&limit=2000` → `{"items":[…],"removed":[ids],"cursor","more"}`.
-Ab `since=0` blättern bis `more=false`, `cursor` speichern, später mit `since=<cursor>`. **Erst `removed`, dann `items`** (nach id ersetzen). limit max. 5000.
+**Sync:** `GET /api/photos/library?since=0&limit=2000` → `{"items":[…],"removed":[ids],"cursor","more"}`.
+Page from `since=0` until `more=false`, store `cursor`, later use `since=<cursor>`. **First `removed`, then `items`** (replace by id). limit max. 5000.
 
-**Was hat das NAS schon:** `POST /api/photos/exists` `{"sha256":[…]}` (max. 5000) → `{"found":{"<sha>":[{"id","path"}]}}`. SHA-256 über die Originaldatei.
+**What the NAS already has:** `POST /api/photos/exists` `{"sha256":[…]}` (max. 5000) → `{"found":{"<sha>":[{"id","path"}]}}`. SHA-256 over the original file.
 
-**Per id:** `GET /api/photos/media/{id}` · `/media/{id}/file` (Range, Video-Streaming) · `/media/{id}/thumb?size=512`.
+**By id:** `GET /api/photos/media/{id}` · `/media/{id}/file` (Range, video streaming) · `/media/{id}/thumb?size=512`.
 
-**Favoriten/Archiv:** `POST /api/photos/media/flags` `{"ids":[…],"favorite":true}` bzw. `"archived"` → `{"changed"}`.
+**Favourites/archive:** `POST /api/photos/media/flags` `{"ids":[…],"favorite":true}` or `"archived"` → `{"changed"}`.
 
-**Alben (virtuell):**
-* `GET /api/photos/albums` → `{"albums":[{"id","name","owner","mine","shared","cover","count","created","updated"}]}` (`updated` ändert sich bei jeder Änderung).
-* `POST /api/photos/albums` `{"name","shared"}` · `POST /api/photos/albums/{id}` `{"name","shared","cover"}` · `POST /api/photos/albums/{id}/delete` (nur Ersteller).
+**Albums (virtual):**
+* `GET /api/photos/albums` → `{"albums":[{"id","name","owner","mine","shared","cover","count","created","updated"}]}` (`updated` changes with every change).
+* `POST /api/photos/albums` `{"name","shared"}` · `POST /api/photos/albums/{id}` `{"name","shared","cover"}` · `POST /api/photos/albums/{id}/delete` (only the creator).
 * `GET /api/photos/albums/{id}/items` → `{"ids"}` · `POST …/add` `{"ids","copy_to_family"}` · `POST …/remove` `{"ids"}`.
-* Geteilte Alben: nur Fotos aus `Familie/` (sonst 409); `copy_to_family: true` kopiert nach `Familie/Alben/<Album>/`.
+* Shared albums: only photos from `Familie/` (otherwise 409); `copy_to_family: true` copies to `Familie/Alben/<album>/`.
 
-**Papierkorb:** `GET /api/photos/trash` → `{"items":[{"id","name","from","deleted_at","purge_at","type","size"}],"days":30}` · `POST /api/photos/trash/{id}/restore` → `{"path","id"}` (alte id).
+**Bin:** `GET /api/photos/trash` → `{"items":[{"id","name","from","deleted_at","purge_at","type","size"}],"days":30}` · `POST /api/photos/trash/{id}/restore` → `{"path","id"}` (old id).
 
-## Empfohlener Aufbau
+## Recommended structure
 
-Lokale DB: NAS-Bibliothek (aus `/library`) + lokale Fotos mit SHA-256 (neu bei geänderter Größe/Zeit). Zusammenführung per SHA-256: nur NAS · nur lokal · beides.
-1. Zeitleiste: NAS + lokal (gleiche SHA-256 einmal) nach `taken`. Vorschau lokal aus Datei, NAS über `/media/{id}/thumb`.
-2. Sichern: `/exists` in Paketen, fehlende per `PUT /upload?…&sha256=…&mtime=<Aufnahmezeit>&conflict=skip` (z. B. `Fotos/2025/12`). Antwort enthält `id`. Handy-Fotos (BCC-App) werden per Prüfsumme erkannt, nicht doppelt hochgeladen.
-3. Auf Gerät speichern: `/media/{id}/file`.
-4. Platz freigeben: lokal nur löschen, wenn `/exists` die SHA-256 bestätigt.
-5. Sortieren: `POST /move`; Alben `/albums/{id}/add`; Familie: nach `Familie/…` oder geteiltes Album.
-6. Löschen: `POST /delete` + lokal; rückgängig `/trash/{id}/restore`.
-7. Aktuell bleiben: beim Öffnen und alle paar Minuten `/library?since=<cursor>`, `/albums` neu laden bei geändertem `updated`.
+Local database: NAS library (from `/library`) + local photos with SHA-256 (new when size/time changed). Brought together by SHA-256: only NAS · only local · both.
+1. Timeline: NAS + local (same SHA-256 once) by `taken`. Previews of local photos from the file, of NAS photos through `/media/{id}/thumb`.
+2. Back up: `/exists` in packages, missing ones with `PUT /upload?…&sha256=…&mtime=<time taken>&conflict=skip` (e.g. `Fotos/2025/12`). The answer contains `id`. Phone photos (BCC app) are recognised by their checksum and not uploaded twice.
+3. Save on the device: `/media/{id}/file`.
+4. Free up space: only delete locally when `/exists` confirms the SHA-256.
+5. Sort: `POST /move`; albums `/albums/{id}/add`; family: to `Familie/…` or a shared album.
+6. Delete: `POST /delete` + locally; undo with `/trash/{id}/restore`.
+7. Stay up to date: when opening and every few minutes `/library?since=<cursor>`, load `/albums` again when `updated` changed.
 
-Nicht auf dem Server: Gesichts-/Objekterkennung, Ortsnamen, Teilen per Link → macht die App selbst (offline).
-Bei 401: neu einloggen (PIN abfragen), Schritt wiederholen. Pfade in URLs kodieren (`%20`), im JSON normal.
+Not on the server: recognising faces/objects, place names, sharing by link → the app does that itself (offline).
+On 401: sign in again (ask for the PIN), repeat the step. Encode paths in URLs (`%20`), normal in JSON.
 
-## Verteilen der App (aus ANLEITUNG.md des BCC-Repos)
+## Distributing the app
 
-Veröffentlichen über den BCC-Release-Dienst (Host `bcc-git`, nur im Heimnetz):
+Released through the BCC release service (host `bcc-git`, only in the home network):
 ```bash
-ssh bcc-git 'publish-app fotos windows 1.2.0 BCC-Fotos-Setup-1.2.0.exe --name "BCC Fotos" --notes "Was ist neu"' < dist/BCC-Fotos-Setup-1.2.0.exe
+ssh bcc-git 'publish-app fotos windows 1.2.0 BCC-Fotos-Setup-1.2.0.exe --name "BCC Fotos" --notes "What is new"' < dist/BCC-Fotos-Setup-1.2.0.exe
 ```
-Plattformen: android | windows | linux. Eigene Apps müssen selbst nach Updates schauen; das Format steht in `docs/photo-api.md`
-des BCC-Repos, Abschnitt „Verteilen und Updates“ (in dieser Kopie **nicht enthalten** – bei Bedarf nachreichen lassen).
-Notizen: 1–3 kurze deutsche Sätze, `--minor` für Kleinigkeiten. Vor dem Veröffentlichen den Nutzer fragen.
+Platforms: android | windows | linux. Your own apps have to look for updates themselves; the format is in
+[`platform/docs/own-apps.md`](../../platform/docs/own-apps.md), section “Distribution and updates”.
+Notes: 1–3 short sentences, `--minor` for small things.
 
-## Ergänzungen aus der neueren Spezifikation (2026-11-18)
+## Additions from the newer specification (2026-11-18)
 
-**Galerie (`Galerie/…`, `space: "gallery"`):** eigener Foto-Bereich der Foto-App je Person, nur über diese API sichtbar
-(nicht NAS-Website, BCC-App, Netzlaufwerk). Lesen/Schreiben/Verschieben/Umbenennen/Löschen wie eigene Dateien;
-`Galerie` selbst nicht löschbar. Vorgeschlagene Ordnung `Galerie/<JJJJ>/<MM>/<Originalname>`. Upload-Empfehlung:
-`PUT /upload?path=Galerie/<JJJJ>/<MM>&name=…&mtime=<Aufnahme>&sha256=…&conflict=skip`.
-Handy-Backup-Fotos können per `POST /move` nach `Galerie/<JJJJ>/<MM>` umziehen (ids bleiben).
+**Gallery (`Galerie/…`, `space: "gallery"`):** the photo app's own photo area per person, only visible through this API
+(not on the NAS website, in the BCC app or on the network drive). Read/write/move/rename/delete like own files;
+`Galerie` itself cannot be deleted. Suggested order `Galerie/<YYYY>/<MM>/<original name>`. Recommended upload:
+`PUT /upload?path=Galerie/<YYYY>/<MM>&name=…&mtime=<time taken>&sha256=…&conflict=skip`.
+Photos of the phone backup can move to `Galerie/<YYYY>/<MM>` with `POST /move` (ids stay).
 
-**Info:** `GET /api/photos/info` → `{user, handy_backup, family, gallery, quota, used, family_quota, family_used, parts}` (Bytes).
+**Info:** `GET /api/photos/info` → `{user, handy_backup, family, gallery, quota, used, family_quota, family_used, parts}` (bytes).
 
-**Dateiebene:** `GET /list?path=`, `GET /tree?path=` (`truncated` ab 200 000), `GET /file?path=`, `GET /thumb?path=&size=` (Cache-Schlüssel path+mtime, 7 Tage),
+**File level:** `GET /list?path=`, `GET /tree?path=` (`truncated` from 200,000 on), `GET /file?path=`, `GET /thumb?path=&size=` (cache key path+mtime, 7 days),
 `GET /hash?path=`, `POST /mkdir {path}`, `POST /move {paths[≤1000], dest, conflict}`, `POST /rename {path, name}`.
 
-**Löschen:** `POST /api/photos/delete {"paths": […]}` → `{"deleted": n}`. Kommt in den NAS-Papierkorb (30 Tage).
-Nicht vorhandene Pfade werden still übersprungen.
+**Delete:** `POST /api/photos/delete {"paths": […]}` → `{"deleted": n}`. Goes to the NAS bin (30 days).
+Paths that do not exist are skipped silently.
 
-**Papierkorb:** `GET /api/photos/trash` → `{items:[{id, name, from, deleted_at, purge_at, type, size}], days: 30}`;
-`POST /api/photos/trash/{id}/restore` → `{path, id}` (alte Bibliotheks-id kommt zurück).
+**Bin:** `GET /api/photos/trash` → `{items:[{id, name, from, deleted_at, purge_at, type, size}], days: 30}`;
+`POST /api/photos/trash/{id}/restore` → `{path, id}` (the old library id comes back).
 
-**Alben (schreiben):** `POST /albums {name, shared}`, `POST /albums/{id} {name?, shared?, cover?}`, `POST /albums/{id}/delete`,
-`POST /albums/{id}/add {ids, copy_to_family}`, `POST /albums/{id}/remove {ids}`. Geteilte Alben nur mit Fotos aus `Familie/` (sonst 409).
+**Albums (writing):** `POST /albums {name, shared}`, `POST /albums/{id} {name?, shared?, cover?}`, `POST /albums/{id}/delete`,
+`POST /albums/{id}/add {ids, copy_to_family}`, `POST /albums/{id}/remove {ids}`. Shared albums only with photos from `Familie/` (otherwise 409).
 
-**Archiv:** `POST /media/flags {"ids": […], "archived": true}`; `archived` = nicht in der Zeitleiste zeigen.
+**Archive:** `POST /media/flags {"ids": […], "archived": true}`; `archived` = don't show it in the timeline.
 
-**Fehlercodes zusätzlich:** 503 = NAS-Platte nicht verbunden, 507 = Speicher voll. Limit ≈ 40 Anfragen/s je Gerät (429 darüber).
+**More error codes:** 503 = NAS disk not connected, 507 = storage full. Limit ≈ 40 requests/s per device (429 above that).
 
-**Noch nicht auf dem Server (kann später kommen):** Gesichts-/Objekterkennung, Ortsnamen, Teilen per Link.
+**Not on the server yet (may come later):** recognising faces/objects, place names, sharing by link.
 
-**Updates der App:** Update-Info `https://192.168.178.89/updates/apps/fotos-<platform>.json`
-(`{app, name, platform, version, code, sha256, size, url, notes, minor, popupFrom, published}`); Update nur anbieten,
-wenn `code` und `popupFrom` > eigener `code`; SHA-256 prüfen; Windows: erst Klick auf Benachrichtigung, dann Bestätigen,
-nie automatisch installieren; Installer danach löschen. Veröffentlichen per
-`ssh bcc-git 'publish-app fotos windows <ver> <datei> --name "BCC Fotos" --notes "…"' < datei`.
+**Updates of the app:** update info `https://192.168.178.89/updates/apps/fotos-<platform>.json`
+(`{app, name, platform, version, code, sha256, size, url, notes, minor, popupFrom, published}`); only offer an update
+if `code` and `popupFrom` > own `code`; check the SHA-256; Windows: first a click on the notification, then confirm,
+never install automatically; delete the installer afterwards. Release with
+`ssh bcc-git 'publish-app fotos windows <ver> <file> --name "BCC Fotos" --notes "…"' < file`.

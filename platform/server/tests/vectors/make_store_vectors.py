@@ -1,7 +1,7 @@
 """Reference vectors for the end-to-end store format (apps on Android, web and Windows must all pass them).
 
 Run:  python server/tests/vectors/make_store_vectors.py   (needs the `cryptography` package; only for regenerating)
-Format: see platform/docs/verschluesselung.md, table "Formate".
+Format: see platform/docs/encryption.md, table "Formate".
 """
 import base64
 import hashlib

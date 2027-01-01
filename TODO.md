@@ -1,23 +1,24 @@
-# 📝 Offene Punkte
+# 📝 Open tasks
 
 ## Server
-- [ ] Einrichten auf echter Hardware ausprobieren, bisher lief es nur auf virtuellen Computern. Dabei messen, wie sparsam der Server ist
-- [ ] Updates von GitHub: Schlüssel anlegen (`platform/deploy/update-release.sh schluessel`) und das erste Update auf dem Test-Server ausprobieren.
-      Fertig gebaut und am Laptop geprüft, aber noch nie auf einem ganzen Server gelaufen. Die Android- und Windows-Apps sind darin noch nicht enthalten
-- [ ] „Gerät verbinden“ auf iPhone, Windows und Mac ansehen
+- [ ] Try the setup on real hardware, so far it only ran on virtual computers. Measure how much power the server uses while doing so
+- [ ] Updates from GitHub: try the first update on the test server.
+      Built and checked on a laptop, but it has never run on a complete server. The Android and Windows apps are not part of it yet
+- [ ] Look at “Gerät verbinden” (connect a device) on iPhone, Windows and Mac
 
-## Vor dem Verteilen fertiger Programme
-- [ ] Installations-Stick und fertige Apps als Release anbieten, erst wenn die Punkte hier drunter erledigt sind
-- [ ] BCC-Sync, MediaSorter und BCC VPN haben noch das Zertifikat und die Adresse des ersten Servers eingebaut, die Android-Apps noch das
-  Zertifikat. Für andere Server muss beides raus, ohne dass Geräte am ersten Server ihre Verbindung verlieren
-- [ ] BCC-App mit „App verbinden“ und QR-Anmeldung einmal ganz bauen und ausprobieren
+## Before finished programs are handed out
+- [ ] Offer the installation stick and the finished apps as a release, but only once the points below are done
+- [ ] BCC-Sync, MediaSorter and BCC VPN still have the certificate and the address of the first server built in, the Android apps still the
+  certificate. Both have to go for other servers, without devices of the first server losing their connection
+- [ ] Build and try the BCC app with “App verbinden” (connect app) and the QR sign-in once from start to finish
 
 ## Apps
-- [ ] Kalender 1.0.13 auf einem echten Handy ausprobieren (Monatswechsel)
-- [ ] Kalender-Erinnerung auf einem echten iPad ausprobieren
-- [ ] Browser-Erweiterung und Websites in Firefox ausprobieren, Erweiterung von Mozilla signieren lassen
-- [ ] Gallerie: Foto entwackeln, zurückgestellt. NAFNet macht es sichtbar gut, braucht auf einem Mittelklasse-Handy (SM6225) mit LiteRT aber
-  rund 67 s je 12-MP-Foto, und das Bild kam kaputt heraus (NaN). Es braucht ein schnelleres Modell
+- [ ] English texts in the apps, on the websites and in the setup
+- [ ] Try Calendar 1.0.13 on a real phone (changing months)
+- [ ] Try the calendar reminder on a real iPad
+- [ ] Try the browser extension and the websites in Firefox, have the extension signed by Mozilla
+- [ ] Gallerie: unblurring photos, postponed. NAFNet does it visibly well, but takes about 67 s per 12 MP photo on a mid-range phone (SM6225)
+  with LiteRT, and the picture came out broken (NaN). It needs a faster model
 
-## Ideen
-- [ ] Eigene Apps für iPhone und iPad. Braucht einen Mac und das Apple-Entwicklerkonto
+## Ideas
+- [ ] Own apps for iPhone and iPad. Needs a Mac and the Apple developer account

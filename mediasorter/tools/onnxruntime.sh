@@ -1,6 +1,6 @@
 #!/bin/bash
-# Holt die ONNX Runtime von Microsoft (feste Prüfsumme) und legt sie mit den Lizenzen in den Ordner für das Setup (MS_SETUP_DIST).
-# Nur für den Bau auf GitHub (mediasorter.yml).
+# Fetches the ONNX Runtime from Microsoft (fixed checksum) and puts it into the folder for the setup (MS_SETUP_DIST), with the licenses.
+# Only for building on GitHub (mediasorter.yml).
 set -euo pipefail
 cd "$(dirname "$0")/.."; T=${RUNNER_TEMP:?}; N=onnxruntime-win-x64-1.31.0
 curl -sSfL --retry 3 -o "$T/ort.zip" "https://github.com/microsoft/onnxruntime/releases/download/v1.31.0/$N.zip"

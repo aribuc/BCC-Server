@@ -1,16 +1,16 @@
-# MediaSorter für Arch Linux. Selbst bauen und installieren: in diesem Ordner `makepkg -si`.
-# Das fertige Paket baut GitHub in einem frischen Arch (mediasorter-arch.yml), damit es auf jedem PC läuft.
+# MediaSorter for Arch Linux. Build and install it yourself: `makepkg -si` in this folder.
+# GitHub builds the finished package in a fresh Arch (mediasorter-arch.yml), so that it runs on every PC.
 pkgname=mediasorter
 pkgver=$(sed -n 's/^version = "\(.*\)"/\1/p' ../installer/Cargo.toml)
 pkgrel=1
-pkgdesc='Fotos und Videos ansehen, sortieren und bearbeiten'
+pkgdesc='View, sort and edit photos and videos'
 arch=('x86_64')
 url='https://192.168.178.89'
 license=('AGPL-3.0-only')
-depends=('ffmpeg' 'fontconfig' 'hicolor-icon-theme' 'libglvnd' 'libxcursor' 'libxi' 'libxkbcommon-x11' 'onnxruntime' 'ttf-font' 'wayland' 'xdg-desktop-portal' 'xdg-utils')   # ohne irgendeine Schrift im System startet es nicht
+depends=('ffmpeg' 'fontconfig' 'hicolor-icon-theme' 'libglvnd' 'libxcursor' 'libxi' 'libxkbcommon-x11' 'onnxruntime' 'ttf-font' 'wayland' 'xdg-desktop-portal' 'xdg-utils')   # it does not start without any font in the system
 makedepends=('cargo')
-optdepends=('vlc: Videos öffnen (sonst mit dem Standard-Programm)')
-options=('!lto' '!debug')   # lto: verträgt sich nicht mit dem C-Code (SQLite) im Rust-Programm
+optdepends=('vlc: open videos (otherwise with the default program)')
+options=('!lto' '!debug')   # lto: does not get along with the C code (SQLite) in the Rust program
 
 build() {
   cd "$startdir/.."

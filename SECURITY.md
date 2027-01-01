@@ -1,8 +1,8 @@
-# Sicherheitslücke melden
+# Reporting a security hole
 
-Bitte **nicht** als öffentliche Meldung, sonst lässt sich die Lücke ausnutzen, bevor sie behoben ist.
+Please do **not** use a public issue, otherwise the hole can be used before it is fixed.
 
-Melde sie [hier nicht öffentlich](https://github.com/aribuc/BCC-Server/security/advisories/new). Schreib dazu, was jemand damit anstellen könnte und wie man es nachstellt.
-Bitte probiere es nur an deinem eigenen Server aus.
+Report it [privately here](https://github.com/aribuc/BCC-Server/security/advisories/new). Tell us what somebody could do with it and how to reproduce it.
+Please only try it on your own server.
 
-Behoben wird immer die neueste Version.
+Only the newest version gets fixes.

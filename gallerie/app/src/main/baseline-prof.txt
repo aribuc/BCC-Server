@@ -1,5 +1,5 @@
-# Diesen Code übersetzt Android vorab (Baseline-Profil). Ohne das läuft die App nach jedem Update erst einmal ohne übersetzten
-# Code und ruckelt, bis Android nachts beim Laden selbst aufräumt.
+# Android compiles this code ahead of time (baseline profile). Without it the app runs uncompiled after every update
+# and stutters until Android tidies up by itself at night while charging.
 HSPLde/bcc/fotos/**->**(**)**
 HSPLandroidx/compose/**->**(**)**
 HSPLandroidx/collection/**->**(**)**

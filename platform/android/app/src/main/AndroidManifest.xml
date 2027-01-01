@@ -2,7 +2,7 @@
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
 
     <uses-permission android:name="android.permission.INTERNET" />
-    <!-- QR-Code scannen (Gerät koppeln, VPN-Zugang) - eigener Scanner, ohne Google-Dienste -->
+    <!-- Scan a QR code (pair a device, VPN access) - own scanner, without Google services -->
     <uses-permission android:name="android.permission.CAMERA" />
     <uses-feature android:name="android.hardware.camera" android:required="false" />
     <!-- needed for "only on Wi-Fi" background jobs -->
@@ -10,7 +10,7 @@
     <!-- photo sync: read camera pictures/videos, keep their GPS data -->
     <uses-permission android:name="android.permission.READ_MEDIA_IMAGES" />
     <uses-permission android:name="android.permission.READ_MEDIA_VIDEO" />
-    <!-- Android 14+, "Fotos auswählen": never asked for, but named here Android says honestly that the app does NOT have all photos.
+    <!-- Android 14+, "select photos": never asked for, but named here Android says honestly that the app does NOT have all photos.
          Without it the few chosen ones looked like all there are: the rest counted as deleted on the phone. -->
     <uses-permission android:name="android.permission.READ_MEDIA_VISUAL_USER_SELECTED" />
     <uses-permission android:name="android.permission.READ_EXTERNAL_STORAGE" android:maxSdkVersion="32" />

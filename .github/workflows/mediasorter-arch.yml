@@ -1,13 +1,13 @@
-# Baut das Arch-Paket von MediaSorter in einem frischen Arch Linux und probiert es dort aus.
-# Läuft nur, wenn man es von Hand startet:
-#   gh workflow run mediasorter-arch.yml -R aribuc/BCC-Server                 alles
-#   gh workflow run mediasorter-arch.yml -R aribuc/BCC-Server -f lauf=123     nur ausprobieren, mit dem Paket aus Lauf 123
-name: MediaSorter für Arch Linux
+# Builds the Arch package of MediaSorter in a fresh Arch Linux and tries it there.
+# Only runs when started by hand:
+#   gh workflow run mediasorter-arch.yml -R aribuc/BCC-Server                 everything
+#   gh workflow run mediasorter-arch.yml -R aribuc/BCC-Server -f run=123      only try it, with the package from run 123
+name: MediaSorter for Arch Linux
 on:
   workflow_dispatch:
     inputs:
-      lauf:
-        description: Nur ausprobieren, mit dem Paket aus diesem Lauf (Nummer)
+      run:
+        description: Only try it, with the package from this run (number)
         default: ''
 permissions:
   contents: read
@@ -17,13 +17,13 @@ defaults:
     shell: bash
     working-directory: mediasorter
 env:
-  CARGO_HOME: /bau/cargo
-  CARGO_TARGET_DIR: /bau/target
+  CARGO_HOME: /build/cargo
+  CARGO_TARGET_DIR: /build/target
   CARGO_INCREMENTAL: 0
   CARGO_PROFILE_DEV_DEBUG: 0
 jobs:
   tests:
-    if: inputs.lauf == ''
+    if: inputs.run == ''
     runs-on: ubuntu-24.04
     container: archlinux/archlinux:base-devel
     timeout-minutes: 40
@@ -33,45 +33,45 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
-          path: /bau
+          path: /build
           key: ms-arch-tests-${{ hashFiles('mediasorter/Cargo.lock', 'mediasorter/Cargo.toml') }}
-      # Als gewöhnlicher Benutzer: root darf auch in schreibgeschützte Ordner schreiben, dann stimmen manche Tests nicht
+      # As an ordinary user: root may write to read-only folders too, and then some tests are wrong
       - run: |
-          mkdir -p /bau ../../bcc-platform/server/tests && cp -r ../platform/server/tests/vectors ../../bcc-platform/server/tests/
-          useradd -m bau; chown -R bau /bau .
+          mkdir -p /build ../../bcc-platform/server/tests && cp -r ../platform/server/tests/vectors ../../bcc-platform/server/tests/
+          useradd -m builder; chown -R builder /build .
       - name: Tests
-        run: runuser -u bau -- env HOME=/home/bau cargo test --locked --no-fail-fast --config 'profile.dev.package."*".opt-level=1' --lib --bin media-sorter --test farben
-      - name: Gesichter erkennen mit den echten Modellen (gemeinfreie Fotos) und der Bibliothek von Arch
+        run: runuser -u builder -- env HOME=/home/builder cargo test --locked --no-fail-fast --config 'profile.dev.package."*".opt-level=1' --lib --bin media-sorter --test farben
+      - name: Recognise faces with the real models (public domain photos) and the library of Arch
         if: always()
-        run: runuser -u bau -- env HOME=/home/bau cargo test --locked --config 'profile.dev.package."*".opt-level=1' --lib real_photos_detection_and_recognition -- --ignored
-  paket:
-    if: inputs.lauf == ''
+        run: runuser -u builder -- env HOME=/home/builder cargo test --locked --config 'profile.dev.package."*".opt-level=1' --lib real_photos_detection_and_recognition -- --ignored
+  package:
+    if: inputs.run == ''
     runs-on: ubuntu-24.04
     container: archlinux/archlinux:base-devel
     timeout-minutes: 60
     steps:
-      - name: Werkzeuge und alles, was das Paket braucht
+      - name: Tools and everything the package needs
         run: pacman -Syu --noconfirm --needed --disable-sandbox git rust
         working-directory: /
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
-          path: /bau
-          key: ms-arch-paket-${{ hashFiles('mediasorter/Cargo.lock', 'mediasorter/Cargo.toml') }}
-      - name: Paket bauen
+          path: /build
+          key: ms-arch-package-${{ hashFiles('mediasorter/Cargo.lock', 'mediasorter/Cargo.toml') }}
+      - name: Build the package
         run: |
           (cd linux; source ./PKGBUILD; pacman -S --noconfirm --needed --disable-sandbox "${depends[@]}")
-          useradd -m bau; mkdir -p /bau ../fertig; chown -R bau /bau . ../fertig
-          cd linux; runuser -u bau -- env HOME=/home/bau PACKAGER=BCC PKGEXT=.pkg.tar.gz PKGDEST="$(realpath ../../fertig)" BUILDDIR=/bau/makepkg makepkg
-          cd ../../fertig; ls -l; sha256sum *; bsdtar -tvf *.pkg.tar.gz
+          useradd -m builder; mkdir -p /build ../done; chown -R builder /build . ../done
+          cd linux; runuser -u builder -- env HOME=/home/builder PACKAGER=BCC PKGEXT=.pkg.tar.gz PKGDEST="$(realpath ../../done)" BUILDDIR=/build/makepkg makepkg
+          cd ../../done; ls -l; sha256sum *; bsdtar -tvf *.pkg.tar.gz
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
-          name: paket
-          path: fertig
+          name: package
+          path: done
           retention-days: 10
-  ausprobieren:
-    needs: paket
-    if: always() && (needs.paket.result == 'success' || inputs.lauf != '')
+  try:
+    needs: package
+    if: always() && (needs.package.result == 'success' || inputs.run != '')
     runs-on: ubuntu-24.04
     container: archlinux/archlinux:base
     timeout-minutes: 20
@@ -79,14 +79,14 @@ jobs:
       - run: pacman -Syu --noconfirm --needed --disable-sandbox git github-cli
         working-directory: /
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-      - name: Installieren, benutzen, entfernen
-        env: { GH_TOKEN: "${{ github.token }}", LAUF: "${{ inputs.lauf || github.run_id }}" }
+      - name: Install, use, remove
+        env: { GH_TOKEN: "${{ github.token }}", RUN: "${{ inputs.run || github.run_id }}" }
         run: |
-          gh run download "$LAUF" -R "$GITHUB_REPOSITORY" -n paket -D /tmp/paket; sha256sum /tmp/paket/*
-          ./linux/probe.sh /tmp/paket/*.pkg.tar.gz "$GITHUB_WORKSPACE/bilder"
+          gh run download "$RUN" -R "$GITHUB_REPOSITORY" -n package -D /tmp/package; sha256sum /tmp/package/*
+          ./linux/probe.sh /tmp/package/*.pkg.tar.gz "$GITHUB_WORKSPACE/pictures"
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         if: always()
         with:
-          name: bilder
-          path: bilder
+          name: pictures
+          path: pictures
           retention-days: 5

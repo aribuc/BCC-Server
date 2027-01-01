@@ -19,11 +19,11 @@ class SyncRulesTest {
     @Test fun photoTakenOutOfLockedFolderIsNotUploadedAgain() {
         // schon in Handy-Backup: dieser Eintrag
         assertEquals(STORE + "b1", existingEntry(null, "b1") { "g1" })
-        // herausgeholt (war „skip:“), liegt jetzt in Galerie/…: nicht erneut hochladen, nicht spiegel-löschen
+        // taken out (was "skip:"), now lies in Galerie/…: do not upload again, do not delete along
         assertEquals(ELSEWHERE + "g1", existingEntry(SKIPPED + "ab", null) { "g1" })
         assertFalse(mirrorable(ELSEWHERE + "g1") { true })
         assertFalse(photoTodo(ELSEWHERE + "g1" to 5L, 5, emptySet()))
-        // neues Foto: nur Handy-Backup zählt (eine Kopie in Galerie bleibt eigenständig)
+        // new photo: only the phone backup counts (a copy in Galerie stays independent)
         assertEquals(null, existingEntry(null, null) { "g1" })
         assertEquals(null, existingEntry(SKIPPED + "ab", null) { null })
     }

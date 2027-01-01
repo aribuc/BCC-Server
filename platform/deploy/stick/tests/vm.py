@@ -160,7 +160,7 @@ class VM:
         try:
             self.proc.wait(wait)
         except subprocess.TimeoutExpired:
-            self.shot("haengt-beim-ausschalten")
+            self.shot("hangs-while-switching-off")
             self.pull_plug()
             raise Stuck(f"{self.name} does not switch off") from None
 
@@ -185,7 +185,7 @@ class VM:
             if r.stdout.strip():
                 return r.stdout.strip().splitlines()[0]
             time.sleep(1)
-        self.shot("kein-qr-code")
+        self.shot("no-qr-code")
         raise Stuck(f"{self.name}: no QR code on the screen")
 
     # ------------------------------------------------------------ commands inside
@@ -214,7 +214,7 @@ class VM:
                 self._news.wait(1)
             else:
                 return time.time() - begin
-        self.shot("startet-nicht")
+        self.shot("does-not-start")
         raise Stuck(f"{self.name}: no answer after {seconds:.0f} seconds")
 
     def run(self, command: str, seconds: float = 120, check: bool = True) -> str:
@@ -240,7 +240,7 @@ class VM:
             else:
                 return self._answers.pop(me)
         if picture:
-            self.shot("keine-antwort")
+            self.shot("no-answer")
         raise Stuck(f"{self.name}: no answer within {seconds:.0f} s: {command[:300]}")
 
     def put(self, path: str, data: bytes, mode: str = "644") -> None:

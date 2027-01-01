@@ -15,7 +15,7 @@ How it stays safe:
 - Names count, not numbers: accounts may have other numbers here than on the old server.
 - A server that is already in use is never overwritten.
 Afterwards deploy/install.sh brings code and services up, as after every update. What is saved, what comes back how, and the
-format of the answers: docs/wiederherstellen.md
+format of the answers: docs/restore.md
 """
 import argparse
 import contextlib

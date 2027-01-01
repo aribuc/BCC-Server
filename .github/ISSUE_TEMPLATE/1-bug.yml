@@ -1,0 +1,63 @@
+name: 🐞 Report a bug
+description: Something does not work or looks wrong
+labels: [bug]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Thank you for taking the time! Just write it the way you would explain it. You don't need technical terms, and German is fine too.
+
+        > [!WARNING]
+        > **Everything here is public.** Please show no passwords, PINs, Server-Codes, QR codes, emergency sheet or private photos.
+  - type: dropdown
+    id: where
+    attributes:
+      label: Where is the bug?
+      options:
+        - Setup (installation stick)
+        - Server or administration
+        - Files (NAS)
+        - Gallerie
+        - Calendar
+        - BCC app or Store
+        - Program on the PC (BCC-Sync, MediaSorter)
+        - Something else
+    validations:
+      required: true
+  - type: textarea
+    id: what
+    attributes:
+      label: What happened?
+      description: If there is a message on the screen, please copy it exactly. You can simply drag a picture in here.
+      placeholder: While setting it up, the bar stopped at 42 %. It said “…”
+    validations:
+      required: true
+  - type: textarea
+    id: steps
+    attributes:
+      label: What did you do before that?
+      description: This helps to reproduce the bug. Does it happen always or only sometimes?
+      placeholder: |
+        1. Started the stick
+        2. Chose the Wi-Fi
+        3. …
+    validations:
+      required: true
+  - type: input
+    id: device
+    attributes:
+      label: Which device?
+      description: Make and model of the computer or phone, and what you opened the page with.
+      placeholder: Lenovo ThinkPad T450 · Redmi Note 13 · Firefox
+  - type: input
+    id: version
+    attributes:
+      label: Which version?
+      description: "Server: Verwaltung (administration) → Updates. Apps: press and hold the icon → App info. If you don't know, leave it empty."
+  - type: checkboxes
+    id: private
+    attributes:
+      label: Quick check
+      options:
+        - label: There is nothing private in the text and the pictures.
+          required: true

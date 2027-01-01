@@ -611,7 +611,7 @@ def test_prefs_roundtrip_and_limits(client, anna, ben):
     assert client.put("/api/store/prefs/Bad_Key", json={"blob": b("x")}, headers=anna).status_code == 400
     assert client.put("/api/store/prefs/" + "a" * 41, json={"blob": b("x")}, headers=anna).status_code == 400
     assert client.put("/api/store/prefs/ok", json={"blob": "not base64!"}, headers=anna).status_code == 400
-    # bis 1 MiB (backup-skip mit vielen tausend gesperrten Fotos), darüber "zu groß"
+    # up to 1 MiB (backup-skip with many thousand locked photos), above that "zu groß"
     assert client.put("/api/store/prefs/ok", json={"blob": "A" * (1024 * 1024 - 4)}, headers=anna).status_code == 200
     assert client.put("/api/store/prefs/ok", json={"blob": "A" * (1024 * 1024)}, headers=anna).status_code == 200
     assert client.put("/api/store/prefs/ok", json={"blob": "A" * (1024 * 1024 + 1)}, headers=anna).status_code == 413

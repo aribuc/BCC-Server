@@ -1,60 +1,60 @@
-# Baut den Installations-Stick des BCC-Servers und probiert ihn in echten virtuellen Computern aus.
-# Von Hand:      gh workflow run server-stick.yml -R aribuc/BCC-Server -f laeufe="zwei eine"
-# Beim Bauen:    wenn sich .github/stick-laeufe.txt im Zweig "installer" ändert (steht darin, welche Läufe)
-# Steht dort auch "bild=<Nummer eines Laufs>", wird nicht gebaut, sondern dessen Image genommen (spart acht Minuten).
-# Läufe: zwei (UEFI + Wiederherstellen), eine (eine Platte, altes BIOS, Stromausfälle), glatt (eine Platte, nichts geht schief), drei (drei Platten mit fremden Daten), debian (eigenes Debian 13), wlan (ein Laptop ohne Netzwerkkabel)
-# Das fertige Image liegt danach im Cache "stick-image-…" und, mit "behalten", als Artefakt da. Veröffentlicht wird hier nichts.
-name: Server-Stick
+# Builds the installation stick of the BCC server and tries it in real virtual computers.
+# By hand:       gh workflow run server-stick.yml -R aribuc/BCC-Server -f runs="two one"
+# While working: when .github/stick-runs.txt changes on the branch "installer" (it says which runs)
+# If it also says "image=<number of a run>", nothing is built, the image of that run is used (saves eight minutes).
+# Runs: two (UEFI + restoring), one (one disk, old BIOS, power cuts), plain (one disk, nothing goes wrong), three (three disks with other data on them), debian (own Debian 13), wifi (a laptop without a network cable)
+# Afterwards the finished image is in the cache "stick-image-…" and, with "keep", there as an artifact. Nothing is released here.
+name: Server stick
 on:
   workflow_dispatch:
     inputs:
-      laeufe:
-        description: Welche Läufe (zwei eine glatt drei debian wlan), leer = nur bauen
-        default: zwei eine glatt drei debian
-      behalten:
-        description: Image als Artefakt behalten (3 Tage)
+      runs:
+        description: Which runs (two one plain three debian wifi), empty = only build
+        default: two one plain three debian wifi
+      keep:
+        description: Keep the image as an artifact (3 days)
         type: boolean
         default: false
   push:
     branches: [installer]
-    paths: [.github/stick-laeufe.txt]
+    paths: [.github/stick-runs.txt]
 permissions:
   contents: read
 concurrency:
   group: server-stick-${{ github.sha }}
   cancel-in-progress: true
 jobs:
-  was:
+  what:
     runs-on: ubuntu-24.04
     timeout-minutes: 5
     outputs:
-      laeufe: ${{ steps.was.outputs.laeufe }}
-      bild: ${{ steps.was.outputs.bild }}
+      runs: ${{ steps.what.outputs.runs }}
+      image: ${{ steps.what.outputs.image }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           sparse-checkout: .github
-      - id: was
-        name: Welche Läufe, und mit welchem Image
+      - id: what
+        name: Which runs, and with which image
         env:
-          EINGABE: ${{ inputs.laeufe }}
-          VON: ${{ github.event_name }}
+          INPUT: ${{ inputs.runs }}
+          FROM: ${{ github.event_name }}
         run: |
-          [ "$VON" = workflow_dispatch ] && l=$EINGABE || l=$(sed 's/#.*//' .github/stick-laeufe.txt | xargs)
+          [ "$FROM" = workflow_dispatch ] && l=$INPUT || l=$(sed 's/#.*//' .github/stick-runs.txt | xargs)
           python3 - "$l" <<'P' | tee -a "$GITHUB_OUTPUT"
           import json, re, sys
-          print("laeufe=" + json.dumps([x for x in sys.argv[1].split() if x in ("zwei", "eine", "glatt", "drei", "debian", "schirm", "start", "wlan")]))
-          print("bild=" + "".join(re.findall(r"\bbild=(\d+)", sys.argv[1])))
+          print("runs=" + json.dumps([x for x in sys.argv[1].split() if x in ("two", "one", "plain", "three", "debian", "screen", "start", "wifi")]))
+          print("image=" + "".join(re.findall(r"\bimage=(\d+)", sys.argv[1])))
           P
   image:
-    needs: was
-    if: needs.was.outputs.bild == ''
+    needs: what
+    if: needs.what.outputs.image == ''
     runs-on: ubuntu-24.04
     timeout-minutes: 60
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - run: ls -d /opt/hostedtoolcache/node/22.*/x64/bin | tail -1 >> "$GITHUB_PATH"
-      - name: Prüfungen des Assistenten
+      - name: Checks of the wizard
         working-directory: platform
         run: |
           sudo apt-get install -y -q shellcheck > /dev/null
@@ -68,7 +68,7 @@ jobs:
         with:
           path: system
           key: stick-system-${{ hashFiles('platform/deploy/stick/build/system.sh', 'platform/deploy/stick/build/*.chroot', 'platform/deploy/stick/packages-*.list') }}
-      - name: Debian mit allen Paketen
+      - name: Debian with all packages
         if: steps.system.outputs.cache-hit != 'true'
         run: |
           sudo docker run --rm --privileged -v "$PWD:/w" -w /w debian:trixie platform/deploy/stick/build/system.sh system > /tmp/system.log 2>&1 || { tail -80 /tmp/system.log; exit 1; }
@@ -96,7 +96,7 @@ jobs:
         with:
           path: image
           key: stick-image-${{ github.run_id }}
-      - if: inputs.behalten
+      - if: inputs.keep
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: stick-image
@@ -105,17 +105,17 @@ jobs:
             image/bcc-server.iso.sha256
           retention-days: 3
           compression-level: 0
-  lauf:
-    needs: [was, image]
-    if: ${{ !cancelled() && needs.image.result != 'failure' && needs.was.outputs.laeufe != '[]' }}
+  run:
+    needs: [what, image]
+    if: ${{ !cancelled() && needs.image.result != 'failure' && needs.what.outputs.runs != '[]' }}
     runs-on: ubuntu-24.04
     timeout-minutes: 120
     strategy:
       fail-fast: false
       matrix:
-        lauf: ${{ fromJSON(needs.was.outputs.laeufe) }}
+        run: ${{ fromJSON(needs.what.outputs.runs) }}
     steps:
-      - name: Platz und Programme
+      - name: Space and programs
         run: |
           sudo rm -rf /usr/local/lib/android /usr/share/dotnet /opt/ghc /usr/local/.ghcup /opt/hostedtoolcache/CodeQL /usr/share/swift &
           sudo apt-get update -q > /dev/null
@@ -128,25 +128,25 @@ jobs:
       - uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: image
-          key: stick-image-${{ needs.was.outputs.bild || github.run_id }}
+          key: stick-image-${{ needs.what.outputs.image || github.run_id }}
           fail-on-cache-miss: true
-      - name: Eigenes Debian 13
-        if: matrix.lauf == 'debian'
+      - name: Own Debian 13
+        if: matrix.run == 'debian'
         run: |
           b=https://cloud.debian.org/images/cloud/trixie/latest; f=debian-13-nocloud-amd64.qcow2
           curl -sSfLO "$b/$f"; curl -sSfL "$b/SHA512SUMS" | grep " $f\$" | sha512sum -c
-          mkdir -p teilen; zstd -dq image/platform.tar.zst -o teilen/platform.tar
+          mkdir -p share; zstd -dq image/platform.tar.zst -o share/platform.tar
           echo "DEBIAN_IMAGE=$PWD/$f" >> "$GITHUB_ENV"
-      - name: Lauf ${{ matrix.lauf }}
+      - name: Run ${{ matrix.run }}
         run: |
           T=$PWD/platform/deploy/stick/tests; sudo bash "$T/net.sh" up
-          [ ! -d teilen ] || (cd teilen; python3 -m http.server 8000 --bind 192.168.20.1 > /dev/null 2>&1 &)
-          mkdir -p arbeit; python3 "$T/runs.py" ${{ matrix.lauf }} image/bcc-server.iso arbeit
+          [ ! -d share ] || (cd share; python3 -m http.server 8000 --bind 192.168.20.1 > /dev/null 2>&1 &)
+          mkdir -p work; python3 "$T/runs.py" ${{ matrix.run }} image/bcc-server.iso work
       - if: always()
-        run: df -h / | tail -1; rm -f arbeit/ausgabe/*-vars.fd; sudo cp /tmp/bcc-test-dnsmasq.log arbeit/ausgabe/ || true; sudo chown -R "$USER" arbeit/ausgabe
+        run: df -h / | tail -1; rm -f work/output/*-vars.fd; sudo cp /tmp/bcc-test-dnsmasq.log work/output/ || true; sudo chown -R "$USER" work/output
       - if: always()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
-          name: lauf-${{ matrix.lauf }}
-          path: arbeit/ausgabe
+          name: run-${{ matrix.run }}
+          path: work/output
           retention-days: 7

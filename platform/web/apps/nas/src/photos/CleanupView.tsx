@@ -1,4 +1,4 @@
-/** Aufräumen: Screenshots, unscharfe Fotos und Serienbilder vorschlagen (nur Vorschläge, nichts wird automatisch gelöscht). */
+/** Tidying up: suggests screenshots, blurry photos and bursts (only suggestions, nothing is deleted automatically). */
 import { useEffect, useMemo, useState } from "react";
 import type { ComponentType, ReactNode } from "react";
 import { Sparkles } from "lucide-react";

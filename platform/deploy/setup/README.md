@@ -10,7 +10,7 @@ The person answers a few questions on the phone (QR code on the server's screen)
 | `machine.py` | the real computer (`tests/pretend.py` is the pretend one) |
 | `plan.py`, `disks.py` | what may happen to which disk |
 | `steps/*.sh` | one script per step, may be run again at any time. Settings come as `SETUP_*`, secrets on stdin; answers `PROGRESS`, `INFO`, `ERROR`, the rest goes to `/var/log/bcc-setup.log` |
-| `restore.py` | brings a server back from its backup (`docs/wiederherstellen.md`) |
+| `restore.py` | brings a server back from its backup (`docs/restore.md`) |
 | `screen.py`, `web/` | the screen at the server and the page on the phone |
 
 The last step removes the wizard, its state, its firewall rule and its services (`steps/clean-up.sh`).
@@ -18,6 +18,6 @@ The last step removes the wizard, its state, its firewall rule and its services 
 ## Trying it
 
 - `python3 -m pytest deploy/setup/tests` – rules for disks and plan, the sealed channel.
-- `../bcc-wlan` – the list of WLANs. `screen.py` opens it when there is no cable. Tests: `tests/test_wlan.py`, with a made-up radio: run `wlan` in `stick/tests/runs.py`.
+- `../bcc-wlan` – the list of Wi-Fi networks. `screen.py` opens it when there is no cable. Tests: `tests/test_wlan.py`, with a made-up radio: run `wifi` in `stick/tests/runs.py`.
 - `node deploy/setup/tests/paths.mjs` – every way through the pages with a pretend computer (`--pictures <folder>` for pictures).
 - `deploy/stick/tests/runs.py` – complete installations in virtual machines, started by `.github/workflows/server-stick.yml`.

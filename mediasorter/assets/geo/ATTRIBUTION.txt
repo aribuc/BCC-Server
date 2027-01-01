@@ -1,17 +1,17 @@
-Ortsdaten / Place data (assets/geo/places.bin)
-==============================================
+Place data (assets/geo/places.bin)
+==================================
 
-Diese Datei enthält aufbereitete Daten von GeoNames (https://www.geonames.org/):
-  - cities1000.txt         (Orte mit mindestens 1000 Einwohnern bzw. Verwaltungssitze)
-  - admin1CodesASCII.txt   (Bundesländer, Regionen, Provinzen)
-  - alternateNamesV2.txt   (nur deutschsprachige Namen, für Orts- und Regionsnamen)
+This file contains converted data from GeoNames (https://www.geonames.org/):
+  - cities1000.txt         (places with at least 1000 inhabitants or seats of administration)
+  - admin1CodesASCII.txt   (states, regions, provinces)
+  - alternateNamesV2.txt   (only German names, for places and regions)
 
-GeoNames-Daten stehen unter der Creative Commons Attribution 4.0 License (CC BY 4.0):
+GeoNames data is licensed under the Creative Commons Attribution 4.0 License (CC BY 4.0):
   https://creativecommons.org/licenses/by/4.0/
-Quellenangabe: "Ortsdaten: GeoNames (geonames.org), CC BY 4.0".
-Die Daten wurden verändert (gefiltert, Stadtteile ihrer Stadt zugeordnet, binär kodiert).
+Credit: "Place data: GeoNames (geonames.org), CC BY 4.0".
+The data was changed (filtered, districts assigned to their city, encoded in binary).
 
-Ländergrenzen (nur für die Länder-Zuordnung ohne nahen Ort, gerastert auf 0,1°):
+Country borders (only to find the country where no place is near, in a 0.1° grid):
   Natural Earth, ne_10m_admin_0_countries (https://www.naturalearthdata.com/) – Public Domain.
 
-Erzeugt mit tools/geo_preprocess.py aus dem GeoNames-Export vom 2026-11-13.
+Made with tools/geo_preprocess.py from the GeoNames export of 2026-11-13.

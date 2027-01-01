@@ -1,5 +1,5 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- Nichts sichern oder übertragen (auch nicht beim Handywechsel): Schlüssel und Anmeldung gehören zu diesem Gerät. -->
+<!-- Back up or transfer nothing (not even when changing phones): keys and sign-in belong to this device. -->
 <data-extraction-rules>
     <cloud-backup>
         <exclude domain="root" />

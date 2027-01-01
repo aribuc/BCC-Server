@@ -1,8 +1,8 @@
 """BCC test server: the real server code with made-up accounts, for this computer only (127.0.0.1).
 
-  venv/bin/python run.py          start (Ctrl+C stops it)
-  venv/bin/python run.py --ohne-radierer    like a weak server: it cannot erase, the phone has to
-  venv/bin/python run.py --neu    delete all accounts, photos and sign-ins first (the server code stays the same)
+  venv/bin/python run.py              start (Ctrl+C stops it)
+  venv/bin/python run.py --no-eraser  like a weak server: it cannot erase, the phone has to
+  venv/bin/python run.py --fresh      delete all accounts, photos and sign-ins first (the server code stays the same)
 """
 import ast
 import datetime
@@ -21,14 +21,14 @@ from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
 SERVER = HERE.parent / "platform" / "server"
-DATA, STATE = HERE / "daten", HERE / "daten" / "zustand"
+DATA, STATE = HERE / "data", HERE / "data" / "state"
 SITE, WWW = DATA / "site", DATA / "www"
 # On a real server the start page is on 443. A normal user may not open that port, emulator.sh maps it for the test phone.
 NAS, ADMIN, HOME = 8443, 8444, 8442
 ACCOUNTS = {"testa": "user", "testb": "user", "admin": "admin"}
 PASSWORD = "test-1234"          # of all three; they exist only here
 
-if "--neu" in sys.argv:
+if "--fresh" in sys.argv:
     shutil.rmtree(STATE, ignore_errors=True)
 for d in ("users", "familie", "trash", "store", "deploy/requests", "deploy/logs"):
     (STATE / d).mkdir(parents=True, exist_ok=True)
@@ -149,9 +149,9 @@ for user, role in ACCOUNTS.items():
 sockets = [listen(p) for p in (NAS, ADMIN, HOME)]
 with tempfile.TemporaryDirectory(prefix="bcc-test-") as tmp:      # a short path: the name of a Unix socket has at most 107 characters
     routes_edit.SOCK = f"{tmp}/sock"
-    eraser = None if "--ohne-radierer" in sys.argv else subprocess.Popen([sys.executable, str(SERVER / "bcc" / "inpaint.py"), routes_edit.SOCK])
-    print(f"BCC Test-Server\n  Server-Code   {server_code()}\n  Konten        {', '.join(ACCOUNTS)} (Passwort in run.py)\n"
-          f"  Fotos/NAS     https://127.0.0.1:{NAS}\n  Verwaltung    https://127.0.0.1:{ADMIN}\n  Startseite    https://127.0.0.1:{HOME}", flush=True)
+    eraser = None if "--no-eraser" in sys.argv else subprocess.Popen([sys.executable, str(SERVER / "bcc" / "inpaint.py"), routes_edit.SOCK])
+    print(f"BCC test server\n  Server-Code     {server_code()}\n  Accounts        {', '.join(ACCOUNTS)} (password in run.py)\n"
+          f"  Photos/NAS      https://127.0.0.1:{NAS}\n  Administration  https://127.0.0.1:{ADMIN}\n  Start page      https://127.0.0.1:{HOME}", flush=True)
     signal.signal(signal.SIGTERM, lambda *_: sys.exit())      # else a plain `kill` skips the clean-up and leaves the eraser running
     try:
         uvicorn.Server(uvicorn.Config(front, ssl_certfile=str(DATA / "cert.pem"), ssl_keyfile=str(DATA / "key.pem"))).run(sockets=sockets)

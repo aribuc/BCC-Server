@@ -1,157 +1,161 @@
-# Den BCC-Server einrichten
+# Setting up the BCC server
 
-Stick einstecken, QR-Code scannen, ein paar Fragen am Handy beantworten. Danach richtet sich der Server von selbst ein. Linux-Wissen brauchst du nicht.
+Plug in the stick, scan the QR code, answer a few questions on your phone. The server then sets itself up. You don't need to know anything about Linux.
 
-Du brauchst dafür ungefähr eine halbe Stunde. Davon arbeitet der Server die meiste Zeit allein.
-
-## Was du brauchst
-
-- **Einen Computer**, der dein Server werden soll: ein normaler PC, ein Mini-PC oder ein alter Laptop (kein Raspberry Pi), am besten mit 4 GB Arbeitsspeicher oder mehr.
-  Ein Laptop ist eine gute Wahl: Er braucht wenig Strom, und Bildschirm und Tastatur sind schon dran. Du kannst ihn danach zuklappen, er läuft weiter. Lass das Netzteil dran.
-- **Eine Platte ab 64 GB** darin. Besser sind zwei: Auf die zweite kommt jede Nacht eine verschlüsselte Sicherung.
-- **Ein Netzwerkkabel** zum Router oder **WLAN**. Mit Kabel ist der Server schneller und fällt seltener aus. Am Router musst du nichts einstellen.
-- **Einen Bildschirm** für den Anfang. Eine Tastatur brauchst du nur, wenn der Computer nicht von selbst vom Stick startet.
-- **Einen USB-Stick** ab 2 GB. Er wird dabei gelöscht.
-- **Ein Handy** im WLAN zu Hause.
-
-> [!WARNING]
-> Auf den Platten, die du im Assistenten auswählst, wird alles gelöscht. Er zeigt vorher genau, welche das sind und was darauf liegt.
-
-## 1. Stick machen
+It takes about half an hour, and the server works on its own for most of that time.
 
 > [!NOTE]
-> Der fertige Stick steht noch nicht zum Herunterladen bereit. Bis dahin geht es [auf einem eigenen Debian 13](#auf-einem-eigenen-debian-13).
+> The setup pages and the apps are in German for now. This guide names the buttons as they appear on the screen, with the English meaning in brackets.
 
-Lade an irgendeinem Computer `bcc-server.iso` aus den [Releases](https://github.com/aribuc/BCC-Server/releases) (Name „Installations-Stick“).
-Steck den USB-Stick ein. Dann:
+## What you need
+
+- **A computer** that becomes your server: a normal PC, a mini PC or an old laptop (not a Raspberry Pi), ideally with 4 GB of memory or more.
+  A laptop is a good choice: it uses little power and already has a screen and a keyboard. You can close the lid afterwards, it keeps running. Leave the charger plugged in.
+- **A disk of at least 64 GB** in it. Two are better: an encrypted backup goes to the second one every night.
+- **A network cable** to the router or **Wi-Fi**. With a cable the server is faster and drops out less often. You don't have to change anything on the router.
+- **A screen** for the beginning. You only need a keyboard if the computer does not start from the stick by itself, or for Wi-Fi.
+- **A USB stick** of at least 2 GB. It will be erased.
+- **A phone** in your home Wi-Fi.
+
+> [!WARNING]
+> Everything on the disks you choose in the wizard is erased. It shows you exactly which ones those are and what is on them first.
+
+## 1. Make the stick
+
+> [!NOTE]
+> The finished stick is not available for download yet. Until then, use [your own Debian 13](#on-your-own-debian-13).
+
+On any computer, download `bcc-server.iso` from the [releases](https://github.com/aribuc/BCC-Server/releases) (named “Installations-Stick”).
+Plug in the USB stick. Then:
 
 <details open>
 <summary><b>Windows</b></summary>
 
-1. Lade [Rufus](https://rufus.ie) und öffne es. Installieren musst du es nicht.
-2. Oben den Stick auswählen. Bei „Startart“ auf **Auswahl** klicken und `bcc-server.iso` nehmen.
-3. Auf **Start** klicken. Fragt Rufus nach dem Modus, nimm **DD-Image**.
-4. Warte, bis „Fertig“ dasteht. Will Windows den Stick danach formatieren: **Abbrechen**.
+1. Download [Rufus](https://rufus.ie) and open it. You don't have to install it.
+2. Choose the stick at the top. Under “Boot selection”, click **Select** and take `bcc-server.iso`.
+3. Click **Start**. If Rufus asks for the mode, choose **DD Image**.
+4. Wait until it says “Ready”. If Windows then wants to format the stick: **Cancel**.
 </details>
 
 <details>
 <summary><b>Mac</b></summary>
 
-1. Lade [balenaEtcher](https://etcher.balena.io) und öffne es.
-2. **Flash from file** → `bcc-server.iso`. **Select target** → dein Stick. **Flash!**
-3. Sagt der Mac danach, dass er den Stick nicht lesen kann: **Auswerfen**. Das ist richtig so.
+1. Download [balenaEtcher](https://etcher.balena.io) and open it.
+2. **Flash from file** → `bcc-server.iso`. **Select target** → your stick. **Flash!**
+3. If the Mac then says it cannot read the stick: **Eject**. That is how it should be.
 </details>
 
 <details>
 <summary><b>Linux</b></summary>
 
-Genauso mit [balenaEtcher](https://etcher.balena.io). Oder mit dem Programm „Laufwerke“ (GNOME): Stick auswählen → Menü → **Laufwerksabbild wiederherstellen** → `bcc-server.iso`.
+The same with [balenaEtcher](https://etcher.balena.io). Or with the program “Disks” (GNOME): choose the stick → menu → **Restore Disk Image** → `bcc-server.iso`.
 </details>
 
-## 2. Vom Stick starten
+## 2. Start from the stick
 
-1. Stick, Netzwerkkabel (wenn du eins hast) und Bildschirm an den Computer, der dein Server wird. Dann einschalten.
-2. Startet er nicht vom Stick: Tastatur anstecken, neu starten und dabei mehrmals **F12** drücken (bei manchen **F11**, **F8** oder **Esc**).
-   In der Liste den Stick wählen. An den Einstellungen des Computers musst du nichts ändern.
+1. Connect the stick, the network cable (if you have one) and the screen to the computer that becomes your server. Then switch it on.
+2. If it does not start from the stick: plug in a keyboard, restart and press **F12** several times while it starts (on some computers **F11**, **F8** or **Esc**).
+   Choose the stick in the list. You don't have to change any settings of the computer.
 
-<img src="docs/bilder-installation/1-startmenue.png" width="400" alt="Startmenü des Sticks"> <img src="docs/bilder-installation/2-qr-code.png" width="400" alt="Bildschirm mit QR-Code">
+<img src="docs/installation-images/1-boot-menu.png" width="400" alt="Boot menu of the stick"> <img src="docs/installation-images/2-qr-code.png" width="400" alt="Screen with the QR code">
 
-Das Menü startet von selbst. Nach etwa einer halben Minute steht ein QR-Code auf dem Bildschirm.
+The menu starts by itself. After about half a minute there is a QR code on the screen.
 
-**Ohne Kabel** kommt vorher eine Liste der WLANs: mit den Pfeiltasten deins wählen, **Enter**, Passwort eintippen, **Enter**. Der Server merkt es sich.
-Nimm dein normales WLAN, nicht das Gast-WLAN. Die Treiber der meisten WLAN-Karten sind schon auf dem Stick.
+**Without a cable**, a list of Wi-Fi networks comes first: choose yours with the arrow keys, **Enter**, type the password, **Enter**. The server remembers it.
+Use your normal Wi-Fi, not the guest Wi-Fi. The drivers for most Wi-Fi cards are already on the stick.
 
-## 3. Fragen am Handy beantworten
+## 3. Answer the questions on your phone
 
-Scanne den Code mit der Kamera. Die Seite öffnet sich im Browser. Zeigt er „Nicht sicher“ an, ist das hier in Ordnung: Was du eintippst, wird mit dem
-Code vom Bildschirm verschlüsselt.
+Scan the code with the camera. The page opens in the browser. If it says “Not secure”, that is fine here: what you type is encrypted with the
+code from the screen.
 
 | | | |
 |---|---|---|
-| <img src="docs/bilder-installation/3-hallo.png" width="230" alt="Hallo, ich bin dein neuer Server"> | <img src="docs/bilder-installation/4-name.png" width="230" alt="Name und PIN"> | <img src="docs/bilder-installation/5-platten.png" width="230" alt="Welche Platte wofür"> |
-| **Neu einrichten** oder **Aus Backup wiederherstellen** | Dein Name und deine PIN | Der Vorschlag passt fast immer |
-| <img src="docs/bilder-installation/6-extras.png" width="230" alt="Was soll er alles können"> | <img src="docs/bilder-installation/7-pruefen.png" width="230" alt="Das passiert jetzt"> | <img src="docs/bilder-installation/8-laeuft.png" width="230" alt="Der Server richtet sich ein"> |
-| Das kannst du später ändern | Lies kurz, was mit deinen Platten passiert | Jetzt darfst du das Handy weglegen |
+| <img src="docs/installation-images/3-hello.png" width="230" alt="Hello, I am your new server"> | <img src="docs/installation-images/4-name.png" width="230" alt="Name and PIN"> | <img src="docs/installation-images/5-disks.png" width="230" alt="Which disk for what"> |
+| **Neu einrichten** (set up new) or **Aus Backup wiederherstellen** (restore from a backup) | Your name and your PIN | The suggestion is almost always right |
+| <img src="docs/installation-images/6-extras.png" width="230" alt="What should it be able to do"> | <img src="docs/installation-images/7-check.png" width="230" alt="This is what happens now"> | <img src="docs/installation-images/8-running.png" width="230" alt="The server is setting itself up"> |
+| You can change this later | Take a moment to read what happens to your disks | Now you can put the phone away |
 
-Der Computer startet dabei einmal neu. Der Stick darf stecken bleiben. Geht zwischendurch der Strom aus, schalte ihn wieder ein: Er macht weiter.
+The computer restarts once along the way. The stick can stay plugged in. If the power goes out, switch it on again: it carries on.
 
-## 4. Notfall-Zettel sichern
+## 4. Keep the emergency sheet safe
 
-Am Ende zeigt die Seite den **Notfall-Zettel**: den Backup-Schlüssel, den Schlüssel der Daten-Platte, den Server-Code, das Passwort der Verwaltung und ein Passwort für Notfälle.
-Drucke ihn aus oder speichere ihn, aber **nicht auf dem Server**. Ohne den Backup-Schlüssel kommt niemand mehr an die Sicherung, auch du nicht.
+At the end the page shows the **Notfall-Zettel** (emergency sheet): the backup key, the key of the data disk, the Server-Code, the password of the administration and a password for emergencies.
+Print it or save it, but **not on the server**. Without the backup key nobody can open the backup, not even you.
 
-## 5. Handys und Computer verbinden
+## 5. Connect phones and computers
 
-1. Scanne den QR-Code von der letzten Seite, oder öffne im WLAN zu Hause `http://` und dahinter die Adresse deines Servers. Sie steht auf dem Zettel.
-2. Die Seite „Gerät verbinden“ führt dich Schritt für Schritt, passend zu deinem Gerät. Ein grüner Haken zeigt, dass es geklappt hat. Von dort geht es zur Startseite.
-3. **Android:** Lade von der Startseite den BCC Store, er holt dir die anderen Apps. **Windows, Linux, Browser:** Die Programme stehen auch dort.
-   **iPhone, iPad, Mac:** Öffne die Seiten im Browser. Auf dem iPad kannst du sie wie eine App auf den Home-Bildschirm legen.
-4. **In den Android-Apps:** beim Anmelden auf „QR-Code vom Server scannen“ tippen. Der QR-Code steht auf der letzten Seite der Einrichtung, auf dem Notfall-Zettel und in der Verwaltung unter „Einstellungen“ → „Geräte verbinden“.
-5. Fragt eine App beim ersten Anmelden nach dem **Server-Code**: Er steht auf dem Zettel und in der Verwaltung unter „Einstellungen“ → „Geräte verbinden“.
+1. Scan the QR code from the last page, or open `http://` followed by the address of your server in your home Wi-Fi. The address is on the sheet.
+2. The page “Gerät verbinden” (connect a device) guides you step by step, matching your device. A green tick shows that it worked. From there you get to the start page.
+3. **Android:** Download the BCC Store from the start page, it gets you the other apps. **Windows, Linux, browser:** The programs are there too.
+   **iPhone, iPad, Mac:** Open the pages in the browser. On an iPad you can put them on the home screen like an app.
+4. **In the Android apps:** tap “QR-Code vom Server scannen” (scan the server's QR code) when you sign in. The QR code is on the last page of the setup, on the emergency sheet and in the administration under “Einstellungen” → “Geräte verbinden” (settings → connect devices).
+5. If an app asks for the **Server-Code** the first time you sign in: it is on the sheet and in the administration under “Einstellungen” → “Geräte verbinden”.
 
-**KI im Foto-Editor:** Nach der Einrichtung lädt der Server im Hintergrund drei KI-Modelle (322 MB von huggingface.co), je nach Internet dauert das
-ein paar Minuten. Solange fehlen „Wegradieren“, „Hintergrund unscharf“, „Porträtlicht“ und „Himmel“. Hat der Computer weniger als 4 GB Arbeitsspeicher, radiert nicht der
-Server, sondern das Handy selbst. Im Browser gibt es „Wegradieren“ dann nicht.
+**AI in the photo editor:** After the setup the server loads three AI models in the background (322 MB from huggingface.co). Depending on your internet this takes
+a few minutes. Until then “Wegradieren” (erase), “Hintergrund unscharf” (blur background), “Porträtlicht” (portrait light) and “Himmel” (sky) are missing. If the computer has less than 4 GB of memory,
+the phone erases by itself instead of the server. In the browser “Wegradieren” is then not available.
 
-Weitere Personen legst du in der Verwaltung an: `https://<Adresse>:8444`, Name `admin`. Das Passwort dafür steht auf dem Notfall-Zettel. Danach zeigt die Verwaltung eine Einladung mit QR-Codes,
-die du ausdrucken oder am Bildschirm zeigen kannst.
+You add more people in the administration: `https://<address>:8444`, name `admin`. Its password is on the emergency sheet. The administration then shows an invitation with QR codes
+that you can print or show on the screen.
 
-**Von unterwegs:** Der Server ist aus dem Internet nicht erreichbar. Mit dem VPN deiner FRITZ!Box kommst du trotzdem hinein, die Schritte stehen auf der Startseite unter
-„Von unterwegs auf den Server“.
+**When you are out:** The server cannot be reached from the internet. With the VPN of your FRITZ!Box you can still get in. The steps are on the start page under
+“Von unterwegs auf den Server” (reach the server from anywhere).
 
-## Aus dem Backup wiederherstellen
+## Restoring from the backup
 
-Ist der alte Server kaputt, steck die Backup-Platte in den neuen Computer und starte ihn mit dem Stick. Wähle **Aus Backup wiederherstellen** und gib den
-Backup-Schlüssel ein. Konten, Fotos, Dateien, Kalender, Passwort-Manager und Einstellungen kommen zurück. Deine Geräte musst du nicht neu verbinden, solange der Server dieselbe
-Adresse bekommt. Die Sicherungen auf der Backup-Platte bleiben erhalten, und der neue Server sichert dort weiter.
+If the old server is broken, put the backup disk into the new computer and start it with the stick. Choose **Aus Backup wiederherstellen** (restore from a backup) and enter the
+backup key. Accounts, photos, files, calendars, the password manager and the settings come back. You don't have to connect your devices again as long as the server gets the same
+address. The backups on the backup disk are kept, and the new server continues them.
 
-War nur die Systemplatte kaputt, lass die alte Platte mit deinen Fotos eingebaut: Der Server übernimmt sie, und du sparst dir das lange Kopieren.
+If only the system disk was broken, leave the old disk with your photos in the computer: the server takes it over, and you skip the long copying.
 
-Der Nachtmodus ist danach aus. Schalte ihn in der Verwaltung wieder an, wenn du ausprobiert hast, dass der neue Computer morgens von selbst angeht.
+Night mode is off afterwards. Switch it on again in the administration once you have checked that the new computer switches itself on in the morning.
 
-## Wenn etwas nicht klappt
+## If something does not work
 
-| Problem | Lösung |
+| Problem | Solution |
 |---|---|
-| Der Bildschirm bleibt schwarz | Neu starten und im Menü „Einrichten mit anderem Bild“ wählen |
-| „Kein Netzwerkkabel“ | Kabel an Server und Router prüfen. Es geht von selbst weiter |
-| Die WLAN-Liste kommt nicht | Dann kennt der Server die WLAN-Karte nicht. Nimm ein Kabel, am Laptop ohne Anschluss mit einem USB-Netzwerkadapter |
-| Neuer Router oder neues WLAN-Passwort | Bildschirm und Tastatur an den Server, mit „Für Notfälle direkt am Server“ vom Notfall-Zettel anmelden, dann `sudo bcc-wlan` |
-| Das Handy öffnet die Seite nicht | Ist es im WLAN zu Hause, nicht im Gast-WLAN? Mobile Daten kurz ausschalten |
-| Eine Platte fehlt in der Liste | Kabel prüfen, dann „Noch einmal suchen“ |
-| „Da hat etwas nicht geklappt“ | „Noch einmal versuchen“. Was fertig ist, bleibt fertig |
-| Der Strom war weg | Einschalten, Code auf dem Bildschirm neu scannen. Es geht dort weiter, wo es aufgehört hat |
-| Der Backup-Schlüssel ist weg | Läuft der alte Server noch, steht er in der Verwaltung unter „Einstellungen“. Sonst lässt sich die Sicherung nicht öffnen |
-| Der Server hat plötzlich eine andere Adresse | In der Geräteliste des Routers nachsehen. Dort am besten „immer die gleiche Adresse“ einschalten |
+| The screen stays black | Restart and choose “Einrichten mit anderem Bild” (set up with a different picture) in the menu |
+| “Kein Netzwerkkabel” (no network cable) | Check the cable at the server and the router. It carries on by itself |
+| The Wi-Fi list does not come up | Then the server does not know the Wi-Fi card. Use a cable, on a laptop without a socket with a USB network adapter |
+| New router or new Wi-Fi password | Connect a screen and a keyboard to the server, sign in with “Für Notfälle direkt am Server” from the emergency sheet, then `sudo bcc-wlan` |
+| The phone does not open the page | Is it in your home Wi-Fi, not in the guest Wi-Fi? Switch off mobile data for a moment |
+| A disk is missing from the list | Check the cable, then “Noch einmal suchen” (search again) |
+| “Da hat etwas nicht geklappt” (something went wrong) | “Noch einmal versuchen” (try again). What is done stays done |
+| The power was out | Switch it on and scan the code on the screen again. It carries on where it stopped |
+| The backup key is lost | If the old server still runs, the key is in the administration under “Einstellungen”. Otherwise the backup cannot be opened |
+| The server suddenly has a different address | Look at the device list of your router. It is best to switch on “always the same address” there |
 
 ## Updates
 
-Gibt es eine neue Version, steht sie in der Verwaltung unter „Updates“, und du bekommst eine Nachricht aufs Handy. Tippe auf „Installieren“ und gib
-das Verwaltungs-Passwort ein. Der Server ist dann ein paar Minuten nicht erreichbar. Startet die neue Version nicht, kommt die alte von selbst zurück.
-Fällt der Strom aus, macht er beim nächsten Einschalten weiter.
+When there is a new version, it is listed in the administration under “Updates”, and you get a message on your phone. Tap “Installieren” (install) and enter
+the administration password. The server is then unavailable for a few minutes. If the new version does not start, the old one comes back by itself.
+If the power goes out, it carries on the next time it is switched on.
 
-## Auf einem eigenen Debian 13
+## On your own Debian 13
 
-Wer Debian schon selbst installiert hat, startet denselben Assistenten so:
+If you have already installed Debian yourself, start the same wizard like this:
 
 ```bash
 git clone https://github.com/aribuc/BCC-Server.git bcc
 su -c "bash bcc/platform/deploy/setup.sh"
 ```
 
-Der QR-Code steht dann im Terminal. Die Systemplatte bleibt, wie sie ist. Die fertigen Apps sind in dieser Kopie nicht enthalten.
+The QR code then appears in the terminal. The system disk stays as it is. The finished apps are not included in this copy.
 
-## Was ausprobiert ist
+## What has been tested
 
-Stand 25.12.2026. Alles lief auf nachgebauten Computern mit einem echten Browser, samt Neustarts und Stromausfällen. Auf einem echten PC und mit einem echten USB-Stick hat es noch niemand probiert.
+As of 1 January 2027. Everything ran on virtual computers with a real browser, including restarts and power cuts. Nobody has tried it on a real PC with a real USB stick yet.
 
-| Fall | Ergebnis |
+| Case | Result |
 |---|---|
-| Stick startet: SATA-, USB- und NVMe-Platten, altes und neues Startverfahren | ✅ geht |
-| Drei Platten, auf denen schon Windows, Linux und Dateien sind | ✅ geht |
-| Zwei Platten: einrichten und verschlüsselt sichern | ✅ geht |
-| Neuer Computer: alles aus dem Backup zurück, auch nach einem Stromausfall mittendrin | ✅ geht |
-| Nur die Systemplatte ist kaputt: neue Platte, die Daten bleiben | ✅ geht |
-| Das Backup ist beschädigt | ✅ der Server kommt zurück und sagt dazu, dass etwas kaputt war |
-| Eine Platte, Strom weg mitten in der Einrichtung | ✅ geht, auch nach sechs Stromausfällen |
-| Auf einem eigenen Debian 13 | ✅ geht |
+| The stick starts: SATA, USB and NVMe disks, old and new ways of starting | ✅ works |
+| Three disks that already hold Windows, Linux and files | ✅ works |
+| Two disks: set up and back up encrypted | ✅ works |
+| Without a cable, in a simulated Wi-Fi, including restarts | ✅ works |
+| New computer: everything back from the backup, even after a power cut in the middle | ✅ works |
+| Only the system disk is broken: new disk, the data stays | ✅ works |
+| The backup is damaged | ✅ the server comes back and says that something was broken |
+| One disk, power cuts in the middle of the setup | ✅ works, even after six power cuts |
+| On your own Debian 13 | ✅ works |

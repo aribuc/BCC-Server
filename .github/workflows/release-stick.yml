@@ -1,0 +1,36 @@
+# Offers the tested installation stick for download. It is not built again.
+# Start it on the same branch as the run of server-stick.yml that built and tested it:
+#   gh workflow run release-stick.yml -R aribuc/BCC-Server -f run=<number of that run> -f name=2026-12-25
+name: Release stick
+on:
+  workflow_dispatch:
+    inputs:
+      run:
+        description: Number of the run that built the stick
+        required: true
+      name:
+        description: Date of the release (YYYY-MM-DD)
+        required: true
+permissions:
+  contents: write
+jobs:
+  release:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: image
+          key: stick-image-${{ inputs.run }}
+          fail-on-cache-miss: true
+      - env:
+          GH_TOKEN: ${{ github.token }}
+          NAME: ${{ inputs.name }}
+          TEXT: |
+            Sets up a new BCC server: write it to a USB stick, start the computer from it, scan the QR code, answer a few questions on your phone.
+
+            The whole guide with pictures: [INSTALLATION.md](https://github.com/aribuc/BCC-Server/blob/main/INSTALLATION.md).
+        run: |
+          case "$NAME" in *[!0-9.-]*|'') echo "wrong date"; exit 1;; esac
+          cd image && sha256sum -c bcc-server.iso.sha256
+          gh release create "server-stick-$NAME" bcc-server.iso bcc-server.iso.sha256 -R "$GITHUB_REPOSITORY" --prerelease --title "Installation stick $NAME" --notes "$TEXT"

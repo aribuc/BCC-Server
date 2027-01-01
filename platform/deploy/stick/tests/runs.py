@@ -2,13 +2,13 @@
 """Complete runs of the installation stick in virtual machines, driven like a person would do it: photograph the QR code on the screen,
 open the page in a browser, answer the questions, wait. Then look at everything a new server must be able to do.
 
-  runs.py <run> <iso> <work folder>        run: zwei | eine | drei | debian        needs net.sh up, /dev/kvm, node, chrome, zbarimg
-The work folder keeps pictures and logs (ausgabe/), the disks lie beside it.
+  runs.py <run> <iso> <work folder>        run: two | one | plain | three | debian | wifi | start | screen        needs net.sh up, /dev/kvm, node, chrome, zbarimg
+The work folder keeps pictures and logs (output/), the disks lie beside it.
 
-  zwei    UEFI with Secure Boot, SATA + NVMe, everything on; then: new kernel, accounts and files, the real backup - and from that
+  two     UEFI with Secure Boot, SATA + NVMe, everything on; then: new kernel, accounts and files, the real backup - and from that
           a new computer (restore, with a power cut), a new system disk with the old data disk (keep), a damaged backup and a wrong key
-  eine    old BIOS, one NVMe disk; power cut while copying and during the second half; no cable at first
-  drei    UEFI, three disks with foreign data on them (Windows, LVM, files), some parts off; the stick stays in
+  one     old BIOS, one NVMe disk; power cut while copying and during the second half; no cable at first
+  three   UEFI, three disks with foreign data on them (Windows, LVM, files), some parts off; the stick stays in
   debian  a Debian 13 somebody installed himself, deploy/setup.sh from a copy of the repository
 """
 import json
@@ -31,7 +31,7 @@ from vm import VM, Stuck, disk  # noqa: E402
 DRIVE = os.path.join(HERE, "../../setup/tests/drive.mjs")
 ME = {"name": "anna", "pin": f"{secrets.randbelow(9000) + 1000}-{secrets.token_hex(4)}"}         # looked for in logs later; "admin" = made by the server
 RUN, ISO, WORK = sys.argv[1], os.path.abspath(sys.argv[2]), os.path.abspath(sys.argv[3])
-OUT = os.path.join(WORK, "ausgabe")
+OUT = os.path.join(WORK, "output")
 os.makedirs(OUT, exist_ok=True)
 begin = time.time()
 bad: list[str] = []
@@ -41,12 +41,12 @@ machines: list[VM] = []
 def say(text: str) -> None:
     line = f"[{(time.time() - begin) / 60:5.1f}] {text}"
     print(line, flush=True)
-    with open(os.path.join(OUT, "ergebnis.txt"), "a") as f:
+    with open(os.path.join(OUT, "result.txt"), "a") as f:
         f.write(line + "\n")
 
 
 def check(ok, what: str, more="") -> bool:
-    say(("ok      " if ok else "FALSCH  ") + what + ("" if ok or not more else f"\n        {str(more)[:1500]}"))
+    say(("ok      " if ok else "WRONG   ") + what + ("" if ok or not more else f"\n        {str(more)[:1500]}"))
     if not ok:
         bad.append(what)
     return bool(ok)
@@ -73,7 +73,7 @@ class Person:
         self.log = os.path.join(OUT, f"{v.name}-browser-{Person.count}.log")
         self.f = open(self.log, "wb")
         self.p = subprocess.Popen(["node", DRIVE, url, "--name", ME["name"], "--pin", ME["pin"], "--minutes", "50",
-                                   "--pictures", f"{OUT}/seite-{v.name}-{Person.count}", "--port", str(9340 + Person.count), *more],
+                                   "--pictures", f"{OUT}/page-{v.name}-{Person.count}", "--port", str(9340 + Person.count), *more],
                                   stdout=self.f, stderr=subprocess.STDOUT)
 
     def wait(self, minutes: float = 60) -> dict:
@@ -170,16 +170,16 @@ def ai_ok(v: VM, ca: str) -> None:
             break
         time.sleep(4)
     log = v.run("systemctl status bcc-models --no-pager; journalctl -u bcc-models -u bcc-inpaint -n 20 --no-pager -o cat", check=False)
-    check({"modnet", "sky", "lama"} <= set(models), f"{v.name}: die KI-Modelle sind da", log)
+    check({"modnet", "sky", "lama"} <= set(models), f"{v.name}: the AI models are there", log)
     for name, m in models.items():
         head = curl(ca, f"https://{v.ip}/updates/models/{m['file']}", "-I")[1].lower()
-        check(f"content-length: {m['size']}" in head, f"{v.name}: Modell {name} lässt sich laden", head)
+        check(f"content-length: {m['size']}" in head, f"{v.name}: model {name} can be downloaded", head)
     strong = v.ram >= 4000
     is_on = v.run("systemctl is-active bcc-inpaint.socket", check=False).strip() == "active"
-    check(is_on == strong, f"{v.name}: Radierer auf dem Server ist {'an' if strong else 'aus'}", log)
+    check(is_on == strong, f"{v.name}: eraser on the server is {'on' if strong else 'off'}", log)
     if strong and is_on:
         out = v.run(ERASE, 180, check=False).split()
-        check(len(out) == 2 and out[0] == str(512 * 512 * 3) and abs(int(out[1]) - 128) < 30, f"{v.name}: der Server radiert", (out, log))
+        check(len(out) == 2 and out[0] == str(512 * 512 * 3) and abs(int(out[1]) - 128) < 30, f"{v.name}: the server erases", (out, log))
 
 
 def server_ok(v: VM, sheet: dict, parts: dict, backup: bool, admin: str | None = None, person=(ME["name"], ME["pin"])) -> None:
@@ -191,40 +191,40 @@ def server_ok(v: VM, sheet: dict, parts: dict, backup: bool, admin: str | None =
         if os.path.exists(ca) and curl(ca, f"https://{v.ip}/")[0] == 200 and curl(ca, f"https://{v.ip}:8443/api/health")[0] == 200:
             break
         time.sleep(4)
-    places = {"Startseite": "/", "NAS": ":8443/", "Verwaltung": ":8444/", "Programme": "/updates/apps.json", "BCC-App": "/updates/android.json"}
+    places = {"start page": "/", "NAS": ":8443/", "administration": ":8444/", "programs": "/updates/apps.json", "BCC app": "/updates/android.json"}
     # a copy of the repository has no apps, a stick only once they are released
     if not parts.get("apps", True) or v.run("grep -ac 'no apps in this payload' /var/log/bcc-setup.log", check=False).strip() not in ("", "0"):
         del places["Programme"], places["BCC-App"]
     if parts.get("vaultwarden", True):
-        places["Passwort-Manager"] = ":8445/alive"
+        places["password manager"] = ":8445/alive"
     r = subprocess.run(["curl", "-si", "--max-time", "10", "--cacert", ca, f"https://{v.ip}/geraet-ok"], capture_output=True, text=True).stdout.lower()
-    check(" 204" in r[:20] and f"access-control-allow-origin: http://{v.ip}\n" in r.replace("\r", ""), f"{v.name}: die Seite „Gerät verbinden“ sieht, ob das Zertifikat da ist", r[:400])
+    check(" 204" in r[:20] and f"access-control-allow-origin: http://{v.ip}\n" in r.replace("\r", ""), f"{v.name}: the page “Gerät verbinden” sees whether the certificate is there", r[:400])
     for what, where in places.items():
         code, body = curl(ca, f"https://{v.ip}{where}")
-        check(code == 200, f"{v.name}: {what} antwortet mit dem neuen Zertifikat", (code, body[:300]))
+        check(code == 200, f"{v.name}: {what} answers with the new certificate", (code, body[:300]))
         if what == "Programme" and code == 200:
             have = {(a["id"], p) for a in json.loads(body)["apps"] for p in a["platforms"]}
             check({("fotos", "android"), ("kalender", "android"), ("store", "android"), ("browser-sync", "browser"), ("mediasorter", "windows"), ("mediasorter", "linux")} <= have and not any(a == "bcc-vpn" for a, _ in have),
-                  f"{v.name}: alle Apps werden angeboten", have or v.run("grep -a -A40 '=== apps' /var/log/bcc-setup.log", check=False))
+                  f"{v.name}: all apps are offered", have or v.run("grep -a -A40 '=== apps' /var/log/bcc-setup.log", check=False))
     if parts.get("homeassistant", True):
         for _ in range(60):
             code, body = curl(ca, f"https://{v.ip}:8446/manifest.json")
             if code == 200:
                 break
             time.sleep(4)
-        check(code == 200, f"{v.name}: Smart Home antwortet", (code, body[:300]))
+        check(code == 200, f"{v.name}: smart home answers", (code, body[:300]))
     ai_ok(v, ca)
     jar = sign_in(v, ca, "admin", "admin", admin)
-    check(jar, f"{v.name}: Anmelden in der Verwaltung")
+    check(jar, f"{v.name}: sign-in to the administration")
     if jar:
         code, body = curl(ca, f"https://{v.ip}:8444/api/admin/server-code", "-b", jar)
-        check(code == 200 and json.loads(body)["code"] == sheet["Server-Code"] and json.loads(body)["address"] == v.ip, f"{v.name}: Server-Code stimmt", body)
+        check(code == 200 and json.loads(body)["code"] == sheet["Server-Code"] and json.loads(body)["address"] == v.ip, f"{v.name}: Server-Code is right", body)
         for page in ("status", "users", "cert-qr", "security", "automations"):
             code, body = curl(ca, f"https://{v.ip}:8444/api/admin/{page}", "-b", jar)
             if code != 404:
-                check(code == 200, f"{v.name}: Verwaltung /{page}", (code, body[:300]))
-    check(sign_in(v, ca, "nas", *person), f"{v.name}: Anmelden mit Name und PIN")
-    check(not sign_in(v, ca, "nas", person[0], "falsch-1234"), f"{v.name}: falsche PIN wird abgelehnt")
+                check(code == 200, f"{v.name}: administration /{page}", (code, body[:300]))
+    check(sign_in(v, ca, "nas", *person), f"{v.name}: sign-in with name and PIN")
+    check(not sign_in(v, ca, "nas", person[0], "falsch-1234"), f"{v.name}: a wrong PIN is refused")
 
     facts = v.run(r"""
 echo "encrypted $(findmnt -no SOURCE /srv/nas)"
@@ -243,50 +243,50 @@ echo "usbguard $(systemctl is-active usbguard)"
 echo "smb $(systemctl is-active smbd)"
 """, 180)
     f = dict((x.split(" ", 1) + [""])[:2] for x in facts.splitlines() if " " in x)
-    check(f["encrypted"] == "/dev/mapper/nas" and f["nasstate"] == "done" and f["encryptcheck"] == "True", f"{v.name}: Daten-Platte ist verschlüsselt", facts)
-    check(bool(f["backup"]) == backup, f"{v.name}: Backup-Platte {'ist da' if backup else 'gibt es keine'}", facts)
-    check(not f["left"] and f["port8099"] == "00", f"{v.name}: vom Assistenten ist nichts übrig", facts)
+    check(f["encrypted"] == "/dev/mapper/nas" and f["nasstate"] == "done" and f["encryptcheck"] == "True", f"{v.name}: data disk is encrypted", facts)
+    check(bool(f["backup"]) == backup, f"{v.name}: backup disk {'is there' if backup else 'does not exist'}", facts)
+    check(not f["left"] and f["port8099"] == "00", f"{v.name}: nothing is left of the wizard", facts)
     check({"bcc-healthcheck.timer", "bcc-container-update.timer", "bcc-nas-heal.timer"} <= set(f["timers"].split()) and ("bcc-backup.timer" in f["timers"].split()) == backup,
-          f"{v.name}: alle Zeitpläne laufen", facts)
-    check("active" in f["ufw"] and f["docker-user"] == "1", f"{v.name}: Firewall ist an und kennt das Heimnetz", facts)
-    check(f["zone"].startswith("Europe/Berlin"), f"{v.name}: Zeitzone", facts)
-    check(not f["old"], f"{v.name}: nirgends steht die Adresse des ersten Servers", f["old"])
-    check(f["usbguard"] == "active" and (f["smb"] == "active") == parts.get("samba", True), f"{v.name}: USB-Schutz an, Netzlaufwerk wie gewünscht", facts)
+          f"{v.name}: all timers run", facts)
+    check("active" in f["ufw"] and f["docker-user"] == "1", f"{v.name}: firewall is on and knows the home network", facts)
+    check(f["zone"].startswith("Europe/Berlin"), f"{v.name}: time zone", facts)
+    check(not f["old"], f"{v.name}: the address of the first server is nowhere", f["old"])
+    check(f["usbguard"] == "active" and (f["smb"] == "active") == parts.get("samba", True), f"{v.name}: USB protection on, network drive as wanted", facts)
     problems = [p for p in f["health"].split("  ") if p.strip()]
-    check(not problems or "Backup" in f["health"] and "älter" in f["health"], f"{v.name}: Selbstprüfung ohne Beschwerden", f["health"])
+    check(not problems or "Backup" in f["health"] and "älter" in f["health"], f"{v.name}: self-check has no complaints", f["health"])
     lid = v.run("busctl get-property org.freedesktop.login1 /org/freedesktop/login1 org.freedesktop.login1.Manager HandleLidSwitch HandleLidSwitchExternalPower", check=False)
-    check(lid.count('"ignore"') == 2, f"{v.name}: läuft als Laptop zugeklappt weiter", lid)
-    hidden = {"PIN": person[1], "Verwaltungs-Passwort": admin, "Backup-Schlüssel": sheet.get("Backup-Schlüssel"), "Platten-Schlüssel": sheet.get("Schlüssel der Daten-Platte"), "Server-Passwort": sheet.get("Passwort")}
+    check(lid.count('"ignore"') == 2, f"{v.name}: as a laptop it keeps running with the lid closed", lid)
+    hidden = {"PIN": person[1], "administration password": admin, "backup key": sheet.get("Backup-Schlüssel"), "disk key": sheet.get("Schlüssel der Daten-Platte"), "server password": sheet.get("Passwort")}
     for what, x in hidden.items():
         if x:
             v.put("/run/suche", x.encode() + b"\n", "600")
             hits = v.run("(grep -rlFf /run/suche /var/log --exclude-dir=journal; journalctl -o cat | grep -v 'bcc.test' | grep -Ff /run/suche | head -3; grep -lFf /run/suche /opt/bcc -r) 2>/dev/null; rm -f /run/suche", 180, check=False).strip()
-            check(not hits, f"{v.name}: {what} steht in keinem Protokoll", hits)
+            check(not hits, f"{v.name}: {what} is in no log", hits)
     if sheet.get("Passwort"):
         v.put("/run/pw", sheet["Passwort"].encode() + b"\n", "644")
         code, out = v.ask("runuser -u nobody -- su bccsysusr -c id < /run/pw; c=$?; rm -f /run/pw; exit $c")
-        check(code == 0 and "bccsysusr" in out, f"{v.name}: Server-Passwort vom Notfall-Zettel stimmt", out)
+        check(code == 0 and "bccsysusr" in out, f"{v.name}: server password from the emergency sheet is right", out)
 
 
 def no_failed(v: VM, when: str) -> None:
     v.ask("timeout 150 systemctl is-system-running --wait", 200)
     out = v.run("systemctl --failed --no-legend --plain", check=False).strip()
-    check(not out, f"{v.name}: {when}: kein Dienst ist ausgefallen", out + "\n" + v.run(f"for u in $(systemctl --failed --no-legend --plain | cut -d' ' -f1); do journalctl -u $u -n 25 --no-pager -o cat; done", check=False)[-1500:])
+    check(not out, f"{v.name}: {when}: no service has failed", out + "\n" + v.run(f"for u in $(systemctl --failed --no-legend --plain | cut -d' ' -f1); do journalctl -u $u -n 25 --no-pager -o cat; done", check=False)[-1500:])
 
 
 def finish(v: VM, person: Person, parts=None, backup=True, stick_stays=False, **kw) -> dict:
     r = person.wait()
     v.following = False
     sheet = r["sheet"]
-    say(f"{v.name}: gelöscht laut Seite: {r['erase']}")
-    check(not r["errors"], f"{v.name}: keine Fehler in der Seite", r["errors"])
+    say(f"{v.name}: erased according to the page: {r['erase']}")
+    check(not r["errors"], f"{v.name}: no errors in the page", r["errors"])
     for _ in range(40):
         if v.ask("[ ! -e /opt/bcc-setup ] && [ ! -e /var/lib/bcc-setup ] && [ ! -e /run/bcc-setup-clean-up.sh ]")[0] == 0:
             break
         time.sleep(2)
     time.sleep(3)
-    v.shot("fertig")
-    no_failed(v, "gleich nach der Einrichtung")
+    v.shot("done")
+    no_failed(v, "right after the setup")
     if backup:
         v.run("for i in $(seq 100); do systemctl is-active -q bcc-backup || [ \"$(systemctl show -P ActiveState bcc-backup)\" = activating ] || break; sleep 3; done", 400)
         out = v.run("cat /var/lib/bcc/backup.json; journalctl -u bcc-backup -n 15 --no-pager -o cat", check=False)
@@ -298,10 +298,10 @@ def finish(v: VM, person: Person, parts=None, backup=True, stick_stays=False, **
     v.start()
     before = 0
     v.ready = 0
-    say(f"{v.name}: startet {'mit' if stick_stays else 'ohne'} Stick von der Platte nach {v.wait_ready(before, 240):.0f} s")
-    no_failed(v, "nach dem Neustart")
-    v.shot("nach-neustart")
-    check(v.run("findmnt -no SOURCE /srv/nas", check=False).strip() == "/dev/mapper/nas", f"{v.name}: Daten-Platte nach dem Neustart da")
+    say(f"{v.name}: starts {'with' if stick_stays else 'without'} the stick from the disk after {v.wait_ready(before, 240):.0f} s")
+    no_failed(v, "after the restart")
+    v.shot("after-restart")
+    check(v.run("findmnt -no SOURCE /srv/nas", check=False).strip() == "/dev/mapper/nas", f"{v.name}: data disk is there after the restart")
     server_ok(v, sheet, parts or {}, backup, **kw)
     return sheet
 
@@ -309,10 +309,10 @@ def finish(v: VM, person: Person, parts=None, backup=True, stick_stays=False, **
 def scan(v: VM, seconds=240) -> str:
     v.start()
     v.ready = 0
-    say(f"{v.name}: System antwortet nach {v.wait_ready(0, seconds):.0f} s")
+    say(f"{v.name}: system answers after {v.wait_ready(0, seconds):.0f} s")
     url = v.qr(180)
     v.shot("qr-code")
-    check(re.fullmatch(rf"http://{re.escape(v.ip)}:8099/#[0-9A-HJKMNP-TV-Z]{{16}}", url), f"{v.name}: QR-Code vom Bildschirm gelesen", url.split("#")[0])
+    check(re.fullmatch(rf"http://{re.escape(v.ip)}:8099/#[0-9A-HJKMNP-TV-Z]{{16}}", url), f"{v.name}: read the QR code from the screen", url.split("#")[0])
     return url
 
 
@@ -370,66 +370,66 @@ def compare(v: VM, was: str) -> None:
     now = v.run(PRINT, 200)
     a, b = was.splitlines(), now.splitlines()
     diff = [f"vorher  {x}\n        nachher {y}" for x, y in zip(a, b) if x != y]
-    check(not diff and len(a) == len(b), f"{v.name}: Dateien, Rechte, Konten, Kalender, Schlüssel, Zertifikat, Netzlaufwerk-Passwörter wie vorher", "\n        ".join(diff) or now)
+    check(not diff and len(a) == len(b), f"{v.name}: files, rights, accounts, calendars, keys, certificate, network drive passwords as before", "\n        ".join(diff) or now)
 
 
 # ---------------------------------------------------------------- the runs
-def zwei() -> None:
-    a = machine("zwei", "secure", [D("a1", 100, "sata", "SYSTEM01"), D("a2", 90, "nvme", "BACKUP02")], 1)
+def two() -> None:
+    a = machine("two", "secure", [D("a1", 100, "sata", "SYSTEM01"), D("a2", 90, "nvme", "BACKUP02")], 1)
     url = scan(a)
     follow(a)
     sheet = finish(a, Person(a, url), backup=True, stick_stays=True)
     a.stick = None
     # updates of the kernel must keep working
     code, out = a.ask("apt-get -q update && DEBIAN_FRONTEND=noninteractive apt-get -y -q install --reinstall linux-image-$(uname -r) && update-grub", 500)
-    check(code == 0, "zwei: Kernel lässt sich über apt erneuern", out[-800:])
-    was = family(a, f"{WORK}/zwei-ca.crt")
+    check(code == 0, "two: kernel can be renewed with apt", out[-800:])
+    was = family(a, f"{WORK}/two-ca.crt")
     a.run("systemctl start --wait bcc-backup; systemctl start --wait bcc-backup-copy", 400)
-    check('"result": "ok"' in a.run("cat /var/lib/bcc/backup.json"), "zwei: Backup mit den Dateien der Familie", a.run("journalctl -u bcc-backup -n 20 --no-pager -o cat"))
+    check('"result": "ok"' in a.run("cat /var/lib/bcc/backup.json"), "two: backup with the files of the family", a.run("journalctl -u bcc-backup -n 20 --no-pager -o cat"))
     # after the backup: a file and an account more. The copy on the data disk (every hour) knows the account, the backup does not.
     a.run("mkdir -p /srv/nas/store/ff/ffffffffffffffffffffffff; echo spaeter > /srv/nas/store/ff/ffffffffffffffffffffffff/c0; chown -R nas:nas /srv/nas/store/ff")
-    say(f"zwei: startet nach dem Kernel-Tausch in {a.restart(240):.0f} s")
-    no_failed(a, "nach dem Kernel-Tausch")
+    say(f"two: starts after the kernel change in {a.restart(240):.0f} s")
+    no_failed(a, "after the kernel change")
     a.off()
     key = sheet["Backup-Schlüssel"]
     os.unlink(f"{WORK}/a1.raw")
-    subprocess.run(["cp", "--sparse=always", f"{WORK}/a2.raw", f"{WORK}/a2-kopie.raw"], check=True)
+    subprocess.run(["cp", "--sparse=always", f"{WORK}/a2.raw", f"{WORK}/a2-copy.raw"], check=True)
     space()
 
     # a new computer: other disks, other card, other address; only the backup disk comes along
-    n = machine("neu", "uefi", [D("n1", 40, "sata", "NEUSYS1"), D("n2", 80, "nvme", "NEUDAT2"), D("a2", 0, "usb", "BACKUP02")], 2, nic="virtio-net-pci")
+    n = machine("new", "uefi", [D("n1", 40, "sata", "NEUSYS1"), D("n2", 80, "nvme", "NEUDAT2"), D("a2", 0, "usb", "BACKUP02")], 2, nic="virtio-net-pci")
     url = scan(n)
     ident = json.loads(n.run("bash /opt/bcc-setup/deploy/setup/restore.sh find", 100))
-    check(len(ident) == 1, "neu: das Backup wird gefunden", ident)
+    check(len(ident) == 1, "new: the backup is found", ident)
     wrong = json.loads(n.run(f"echo AAAA-BBBB-CCCC-DDDD-EEEE-FFFF-GGGG-HHHH | bash /opt/bcc-setup/deploy/setup/restore.sh check --source {ident[0]['id']}", 200))
-    check(wrong["ok"] is False and "passt nicht" in wrong["error"], "neu: falscher Schlüssel gibt eine klare Antwort", wrong)
+    check(wrong["ok"] is False and "passt nicht" in wrong["error"], "new: a wrong key gets a clear answer", wrong)
     p = Person(n, url, "--restore", key)
     wait_percent(n, "restore", 0, person=p)
     n.pull_plug()
-    say("neu: Strom weg mitten im Wiederherstellen")
+    say("new: power cut in the middle of restoring")
     n.stick = None
     n.start(); n.ready = 0; n.wait_ready(0, 240)
     follow(n)
     done = finish(n, p, backup=True)
-    check(done["Backup-Schlüssel"] == key and done["Server-Code"] == sheet["Server-Code"], "neu: Backup-Schlüssel und Server-Code sind die alten")
+    check(done["Backup-Schlüssel"] == key and done["Server-Code"] == sheet["Server-Code"], "new: backup key and Server-Code are the old ones")
     compare(n, was)
-    ca = f"{WORK}/neu-ca.crt"
-    check(sign_in(n, ca, "nas", "ben", "ben-0815"), "neu: auch Ben kann sich mit seiner PIN anmelden")
-    check("PAUSED" not in n.run("cat /etc/bcc/power-schedule.json") and '"enabled": false' in n.run("cat /etc/bcc/power-schedule.json"), "neu: Nachtmodus wartet, bis jemand das Aufwachen probiert hat")
+    ca = f"{WORK}/new-ca.crt"
+    check(sign_in(n, ca, "nas", "ben", "ben-0815"), "new: Ben can sign in with his PIN too")
+    check("PAUSED" not in n.run("cat /etc/bcc/power-schedule.json") and '"enabled": false' in n.run("cat /etc/bcc/power-schedule.json"), "new: night mode waits until somebody has tried waking up")
     n.ask("systemctl start --wait bcc-backup", 400)
     lst = n.run("BORG_PASSCOMMAND='cat /etc/bcc/borg-passphrase' BORG_BASE_DIR=/var/lib/bcc/borg-base borg list --short /srv/backup/borg-v2", check=False)
     state = n.run("cat /var/lib/bcc/backup.json; journalctl -u bcc-backup -n 20 --no-pager -o cat")          # (of one day only the last version stays)
-    check(lst.strip() and '"result": "ok"' in state and '"message": "Gesichert' in state, "neu: sichert in dasselbe Archiv weiter", lst + state)
+    check(lst.strip() and '"result": "ok"' in state and '"message": "Gesichert' in state, "new: continues the same backup archive", lst + state)
     n.off()
     os.unlink(f"{WORK}/n1.raw")
     space()
 
     # only the system disk died: a new one, with the old data disk and the backup
-    k = machine("behalten", "bios", [D("k1", 40, "sata", "NEUSYS4"), D("n2", 0, "sata", "NEUDAT2"), D("a2", 0, "sata", "BACKUP02")], 4)
+    k = machine("keep", "bios", [D("k1", 40, "sata", "NEUSYS4"), D("n2", 0, "sata", "NEUDAT2"), D("a2", 0, "sata", "BACKUP02")], 4)
     url = scan(k)
     follow(k)
     done = finish(k, Person(k, url, "--restore", key), backup=True)
-    check(done["Server-Code"] == sheet["Server-Code"], "behalten: Server-Code ist der alte")
+    check(done["Server-Code"] == sheet["Server-Code"], "keep: Server-Code is the old one")
     compare(k, was)
     k.off()
     for x in ("k1", "n2", "a2"):
@@ -437,7 +437,7 @@ def zwei() -> None:
     space()
 
     # a backup disk with damaged places: one in every big file, because a single one may hit something that no version needs any more
-    s = machine("schaden", "uefi", [D("s1", 80, "sata", "NEUSYS3"), {"file": f"{WORK}/a2-kopie.raw", "bus": "sata", "serial": "BACKUP02"}], 3)
+    s = machine("damage", "uefi", [D("s1", 80, "sata", "NEUSYS3"), {"file": f"{WORK}/a2-copy.raw", "bus": "sata", "serial": "BACKUP02"}], 3)
     s.start(); s.ready = 0; s.wait_ready(0, 240); s.qr(180)
     s.run("systemctl stop bcc-setup; vgchange -ay backup-vg; mkdir -p /mnt/b; mount /dev/backup-vg/backup /mnt/b; for f in $(find /mnt/b/borg-v2/data -type f -size +20M); do s=$(stat -c %s $f); "
           "dd if=/dev/urandom of=$f bs=1 seek=$((s / 2)) count=64 conv=notrunc status=none; echo damaged $f $s; done; umount /mnt/b; vgchange -an backup-vg; systemctl start bcc-setup")
@@ -445,11 +445,11 @@ def zwei() -> None:
     follow(s)
     r = Person(s, url, "--restore", key).wait()
     s.following = False
-    say("schaden: " + s.run("grep -aE 'damaged|borg (list|extract|check)' /var/log/bcc-setup.log | cut -c1-300 | tail -8", check=False).replace("\n", "\n        "))
+    say("damage: " + s.run("grep -aE 'damaged|borg (list|extract|check)' /var/log/bcc-setup.log | cut -c1-300 | tail -8", check=False).replace("\n", "\n        "))
     notes = s.run("grep -a 'INFO' /var/log/bcc-setup.log | tail -8", check=False)
-    say("schaden: " + notes.replace("\n", "\n        "))
-    check("beschädigt" in notes, "schaden: die Seite sagt, dass im Backup etwas kaputt war", notes)
-    check(r["sheet"]["Server-Code"] == sheet["Server-Code"], "schaden: der Server kommt trotzdem zurück")
+    say("damage: " + notes.replace("\n", "\n        "))
+    check("beschädigt" in notes, "damage: the page says that something in the backup was broken", notes)
+    check(r["sheet"]["Server-Code"] == sheet["Server-Code"], "damage: the server comes back anyway")
     s.off()
 
 
@@ -468,31 +468,31 @@ def live_log(v: VM) -> None:
     threading.Thread(target=work, daemon=True).start()
 
 
-def eine() -> None:
+def one() -> None:
     v = machine("nvme", "bios", [D("e0", 70, "nvme", "NVME0001")], 1)
     v.start(); v.ready = 0; v.wait_ready(0, 240)
     v.shot("start")
     found = json.loads(v.run("python3 -I /opt/bcc-setup/deploy/setup/disks.py list"))
-    check(any(d["dev"] == "nvme0n1" and not d["starts"] for d in found), "nvme: alter Startmodus und NVMe-Platte passen nicht zusammen, das wird erkannt", found)
+    check(any(d["dev"] == "nvme0n1" and not d["starts"] for d in found), "nvme: old boot mode and NVMe disk do not go together, this is noticed", found)
     v.pull_plug()
-    v = machine("eine", "bios", [D("e1", 70, "sata", "SATA0001")], 1, nic="rtl8139")
+    v = machine("one", "bios", [D("e1", 70, "sata", "SATA0001")], 1, nic="rtl8139")
     v.start(); v.ready = 0
     v.qmp("set_link", name="n0", up=False)
-    say(f"eine: System antwortet nach {v.wait_ready(0, 240):.0f} s")
+    say(f"one: system answers after {v.wait_ready(0, 240):.0f} s")
     for _ in range(60):
         if setup_view(v).get("problem"):
             break
         time.sleep(2)
-    time.sleep(2); v.shot("kein-kabel")
-    check(setup_view(v).get("problem") == "cable", "eine: ohne Kabel sagt der Bildschirm Bescheid", setup_view(v))
+    time.sleep(2); v.shot("no-cable")
+    check(setup_view(v).get("problem") == "cable", "one: without a cable the screen says so", setup_view(v))
     v.qmp("set_link", name="n0", up=True)
     url = v.qr(120)
-    check(v.ip in url, "eine: Kabel eingesteckt, es geht von selbst weiter")
+    check(v.ip in url, "one: cable plugged in, it carries on by itself")
     off = "Smart Home"
     p = Person(v, url, "--off", off)
     wait_percent(v, "to-disk", 12, person=p)
     v.pull_plug(); p.stop()
-    say("eine: Strom weg mitten im Kopieren")
+    say("one: power cut in the middle of copying")
     url = scan(v)                      # the stick starts again, half a copy does not count as a server
     p = Person(v, url, "--off", off, "--dark", "1")
     follow(v)
@@ -503,16 +503,16 @@ def eine() -> None:
     time.sleep(3)
     v.following = False
     v.pull_plug()
-    say("eine: Strom weg mitten im Laden der Programme")
+    say("one: power cut in the middle of loading the programs")
     v.stick = None
     v.start(); v.ready = 0
-    say(f"eine: System antwortet wieder nach {v.wait_ready(0, 240):.0f} s")
+    say(f"one: system answers again after {v.wait_ready(0, 240):.0f} s")
     follow(v)
     wait_percent(v, "install", 10, 40, person=p)
-    say("eine: " + v.run("grep -aE 'integrity|Error|Untagged' /var/log/bcc-setup.log | tail -5", check=False).strip())
+    say("one: " + v.run("grep -aE 'integrity|Error|Untagged' /var/log/bcc-setup.log | tail -5", check=False).strip())
     v.following = False
     v.pull_plug()
-    say("eine: Strom weg mitten im Einrichten")
+    say("one: power cut in the middle of the setup")
     live_log(v)
     # while the web server starts: after the restart nothing may be in its way. Every second time it gets the time to heal itself
     for moment in (0.2, 15, 0.4, 15, 0.5, 15, 0.7, 15) * 3:
@@ -521,21 +521,21 @@ def eine() -> None:
         end = time.time() + 300
         while not v.run("pgrep -f '[c]ompose --progress quiet up' || true").strip():
             if time.time() > end:
-                raise Stuck("eine: the web server was never started")
+                raise Stuck("one: the web server was never started")
             time.sleep(0.1)
         time.sleep(moment)
         v.pull_plug()
-        say(f"eine: Strom weg {moment} s nach dem Start des Webservers")
+        say(f"one: power cut {moment} s after the start of the web server")
     v.start(); v.ready = 0
-    say(f"eine: System antwortet wieder nach {v.wait_ready(0, 240):.0f} s")
-    v.shot("nach-stromausfall")
+    say(f"one: system answers again after {v.wait_ready(0, 240):.0f} s")
+    v.shot("after-power-cut")
     follow(v)
     finish(v, p, {"homeassistant": False}, backup=False)
     with open(f"{OUT}/{v.name}-live.txt", errors="replace") as f:
         lines = f.read().splitlines()
     for i, x in enumerate(lines):
         if x.startswith("containers of "):
-            say("eine: Container neu gemacht, weil: " + " | ".join(lines[max(0, i - 3):i]))
+            say("one: containers made again, because: " + " | ".join(lines[max(0, i - 3):i]))
     v.off()
 
 
@@ -559,7 +559,7 @@ T=$(mktemp -d); cp -r /opt/bcc/src/. $T; echo "$v probe" > $T/deploy/release; cp
 [ "$1" != broken ] || echo 'raise SystemExit("broken on purpose")' >> $T/server/bcc/main.py
 tar -C $T -czf $G/bcc-update.tar.gz .; rm -rf $T
 echo "[{\"tag_name\": \"server-$v\", \"prerelease\": false}]" > $G/list
-echo "{\"version\": $v, \"sha\": \"probe\", \"notes\": \"Probe\", \"size\": $(stat -c %s $G/bcc-update.tar.gz), \"sha256\": \"$(sha256sum $G/bcc-update.tar.gz | cut -d' ' -f1)\"}" > $G/bcc-update.json
+echo "{\"version\": $v, \"sha\": \"probe\", \"notes\": \"Test\", \"size\": $(stat -c %s $G/bcc-update.tar.gz), \"sha256\": \"$(sha256sum $G/bcc-update.tar.gz | cut -d' ' -f1)\"}" > $G/bcc-update.json
 rm -f $G/*.sig; ssh-keygen -q -Y sign -f /root/key -n bcc-update $G/bcc-update.json
 echo $v
 """
@@ -576,29 +576,29 @@ def updates(v: VM) -> None:
         jar = sign_in(v, ca, "admin", "admin", ME["admin"])
         code, body = curl(ca, f"{api}/check", "-b", jar, *more, "{}")
         waiting = json.loads(body)["waiting"] if code == 200 else []
-        check([r["version"] for r in waiting] == [new], f"{v.name}: Update ({kind}) wird angeboten", (code, body[:400]))
+        check([r["version"] for r in waiting] == [new], f"{v.name}: update ({kind}) is offered", (code, body[:400]))
         if not waiting:
             return
         rid = waiting[0]["id"]
         code, body = curl(ca, f"{api}/{rid}/approve", "-b", jar, *more, json.dumps({"password": ME["admin"]}))
-        check(code == 200, f"{v.name}: Update ({kind}) freigegeben", (code, body[:400]))
+        check(code == 200, f"{v.name}: update ({kind}) approved", (code, body[:400]))
         begin, r = time.time(), {}
         while time.time() - begin < 1500 and r.get("status") not in ("done", "failed"):
             time.sleep(8)
             r = json.loads(v.run(f"cat /var/lib/bcc-deploy/requests/{rid}.json"))
         log = v.run(f"tail -n 60 /var/lib/bcc-deploy/logs/{rid}.log", check=False)
-        check(r["status"] == state, f"{v.name}: Update ({kind}) endet mit {state} nach {time.time() - begin:.0f} s: {r.get('result')}", log)
+        check(r["status"] == state, f"{v.name}: update ({kind}) ends with {state} after {time.time() - begin:.0f} s: {r.get('result')}", log)
         old = new if kind == "good" else old
         now = v.run("sed -n '1s/ .*//p' /opt/bcc/src/deploy/release; curl -s -o /dev/null -w '%{http_code}' http://127.0.0.1:8100/api/health; echo; ls /var/lib/bcc-deploy/work | wc -l").split()
-        check(now == [str(old), "200", "0"], f"{v.name}: danach läuft die richtige Version, nichts bleibt liegen", (old, now, log))
-    no_failed(v, "nach den Updates")
+        check(now == [str(old), "200", "0"], f"{v.name}: after that the right version runs, nothing is left lying around", (old, now, log))
+    no_failed(v, "after the updates")
 
 
-def glatt() -> None:
+def plain() -> None:
     """The most ordinary computer: one disk, and nothing goes wrong. Then two updates."""
-    v = machine("glatt", "uefi", [D("g1", 70, "sata", "SATA0009")], 1)
+    v = machine("plain", "uefi", [D("g1", 70, "sata", "SATA0009")], 1)
     v.start(); v.ready = 0
-    say(f"glatt: System antwortet nach {v.wait_ready(0, 240):.0f} s")
+    say(f"plain: system answers after {v.wait_ready(0, 240):.0f} s")
     url = v.qr(120)
     follow(v)
     sheet = finish(v, Person(v, url), backup=False)
@@ -640,11 +640,11 @@ touch /run/air.ok
 """
 
 
-def wlan() -> None:
+def wifi() -> None:
     """A laptop without a socket for the cable: the network comes from the list on its screen, and is still there after every restart."""
-    v = machine("wlan", "uefi", [D("w1", 70, "sata", "SATA0011")], 1)
+    v = machine("wifi", "uefi", [D("w1", 70, "sata", "SATA0011")], 1)
     v.start(); v.ready = 0
-    say(f"wlan: System antwortet nach {v.wait_ready(0, 240):.0f} s")
+    say(f"wifi: system answers after {v.wait_ready(0, 240):.0f} s")
     # the system on the disk must not use the cable for a moment before the air is there
     v.run("sed -i '/^# the WLAN chosen at the screen/i cp /etc/systemd/network/10-test.network \"$T/etc/systemd/network/\"' /opt/bcc-setup/deploy/stick/to-disk.sh; "
           "grep -q 10-test /opt/bcc-setup/deploy/stick/to-disk.sh")
@@ -664,20 +664,20 @@ def wlan() -> None:
             time.sleep(0.15)
         v.key("ret")
     conf = "/etc/wpa_supplicant/wpa_supplicant-wlan1.conf"
-    check(until("pgrep -f bcc-wlan", 40), "wlan: ohne Kabel kommt die WLAN-Liste von selbst")
-    time.sleep(8); v.shot("liste")
+    check(until("pgrep -f bcc-wlan", 40), "wifi: without a cable the list of networks comes by itself")
+    time.sleep(8); v.shot("list")
     v.key("ret"); time.sleep(1)
     type_("falsch123")
-    check(until(f"[ -e {conf} ]", 20), "wlan: Netz gewählt, Passwort getippt")
-    time.sleep(1); v.shot("verbindet")
-    check(until(f"[ ! -e {conf} ]", 100), "wlan: ein falsches Passwort wird nicht behalten")
-    time.sleep(2); v.shot("falsches-passwort")
+    check(until(f"[ -e {conf} ]", 20), "wifi: network chosen, password typed")
+    time.sleep(1); v.shot("connecting")
+    check(until(f"[ ! -e {conf} ]", 100), "wifi: a wrong password is not kept")
+    time.sleep(2); v.shot("wrong-password")
     type_("wlan12345")
-    check(until("ip -4 route show default | grep -q 'dev wlan1'", 90), "wlan: mit dem richtigen Passwort verbunden")
+    check(until("ip -4 route show default | grep -q 'dev wlan1'", 90), "wifi: connected with the right password")
     v.ip = v.run("ip -4 -o addr show dev wlan1 scope global | awk '{print $4}'").split("/")[0]
     time.sleep(6)
     url = v.qr(120)
-    check(v.ip in url, "wlan: danach kommt der QR-Code", url.split("#")[0])
+    check(v.ip in url, "wifi: after that the QR code comes", url.split("#")[0])
     v.shot("qr-code")
 
     stop, ready = threading.Event(), v.wait_ready
@@ -687,14 +687,14 @@ def wlan() -> None:
             try:
                 code, out = v.ask(AIR, 30, picture=False)
                 if code:
-                    say(f"wlan: das nachgebaute WLAN geht nicht: {out[-300:]}")
+                    say(f"wifi: the imitated Wi-Fi does not work: {out[-300:]}")
             except (Stuck, OSError):
                 pass
 
     def wait(*a) -> float:                                  # and the one after it
         took = ready(*a)
         v.run(AIR)
-        check(until("ip -4 route show default | grep -q 'dev wlan1'", 60), "wlan: nach dem Neustart von selbst wieder verbunden")
+        check(until("ip -4 route show default | grep -q 'dev wlan1'", 60), "wifi: connected again by itself after the restart")
         return took
     threading.Thread(target=air, daemon=True).start()
     v.wait_ready = wait
@@ -704,24 +704,24 @@ def wlan() -> None:
     stop.set()
     person.wait = lambda: sheet
     finish(v, person, backup=False)
-    check(v.run(f"stat -c '%a %U' {conf}").strip() == "600 root", "wlan: das WLAN-Passwort kann nur root lesen")
-    check("off" in v.run("iw dev wlan1 get power_save"), "wlan: die Karte schläft nicht ein")
-    check(v.ask("grep -rqs wlan12345 /var/log || journalctl --no-pager | grep -q wlan12345")[0] == 1, "wlan: das WLAN-Passwort steht in keinem Protokoll")
-    check(v.ask("[ -x /usr/local/sbin/bcc-wlan ]")[0] == 0, "wlan: bcc-wlan ist auf dem fertigen Server")
+    check(v.run(f"stat -c '%a %U' {conf}").strip() == "600 root", "wifi: only root can read the Wi-Fi password")
+    check("off" in v.run("iw dev wlan1 get power_save"), "wifi: the card does not fall asleep")
+    check(v.ask("grep -rqs wlan12345 /var/log || journalctl --no-pager | grep -q wlan12345")[0] == 1, "wifi: the Wi-Fi password is in no log")
+    check(v.ask("[ -x /usr/local/sbin/bcc-wlan ]")[0] == 0, "wifi: bcc-wlan is on the finished server")
     # a device whose firmware is not on the stick
     out = v.run("echo 'test: Direct firmware load for cmmb_vega_12mhz.inp failed with error -2' > /dev/kmsg; bcc-drivers; dpkg-query -W -f '${db:Status-Status}' firmware-siano", 300, check=False)
-    check(out.endswith("installed"), "wlan: fehlende Firmware wird gefunden und installiert", out[-400:])
+    check(out.endswith("installed"), "wifi: missing firmware is found and installed", out[-400:])
     v.off()
 
 
-def drei() -> None:
+def three() -> None:
     d = [D("d1", 120, "usb", "USBGROSS"), D("d2", 40, "nvme", "KLEINSSD"), D("d3", 80, "sata", "MITTEL03")]
     # foreign data: Windows on the small one, a Linux with LVM on the middle one, somebody's files on the USB disk
     subprocess.run(["sfdisk", "-q", d[1]["file"]], input="label: gpt\nsize=100MiB, type=U\nsize=16MiB, type=E3C9E316-0B5C-4DB8-817D-F92DF00215AE\nsize=30GiB, type=EBD0A0A2-B9E5-4433-87C0-68B6B72699C7\n", text=True, check=True)
     subprocess.run(["mkfs.ext4", "-q", "-F", "-L", "Urlaub", d[0]["file"]], check=True)
-    v = machine("drei", "uefi", d, 1, ram=4096)          # the only one with enough memory for the eraser
+    v = machine("three", "uefi", d, 1, ram=4096)          # the only one with enough memory for the eraser
     v.start(); v.ready = 0
-    say(f"drei: System antwortet nach {v.wait_ready(0, 240):.0f} s")
+    say(f"three: system answers after {v.wait_ready(0, 240):.0f} s")
     v.run("x=$(readlink -f /dev/disk/by-id/ata-*MITTEL03); pvcreate -q -y $x && vgcreate -q fremd $x && lvcreate -q -y -L 2G -n x fremd && mkfs.ext4 -q /dev/fremd/x; systemctl restart bcc-setup")
     time.sleep(5)
     url = v.qr(120); v.shot("qr-code")
@@ -729,38 +729,38 @@ def drei() -> None:
     v.off_parts = {"homeassistant": False, "vaultwarden": False, "samba": False, "night": False}
     finish(v, Person(v, url, "--off", "Smart Home,Passwort-Manager,Netzlaufwerk,Nachtmodus"), v.off_parts, backup=True, stick_stays=True)
     where = v.run("lsblk -no SERIAL,MOUNTPOINTS -s $(findmnt -no SOURCE /) | xargs; echo; lsblk -nso SERIAL /dev/mapper/nas | xargs; lsblk -nso SERIAL $(findmnt -no SOURCE /srv/backup) | xargs")
-    say("drei: " + where.replace("\n", " | "))
-    check("KLEINSSD" in where.splitlines()[0] and "USBGROSS" in where and "MITTEL03" in where.splitlines()[-1], "drei: jede Platte hat die Aufgabe von der Seite", where)
+    say("three: " + where.replace("\n", " | "))
+    check("KLEINSSD" in where.splitlines()[0] and "USBGROSS" in where and "MITTEL03" in where.splitlines()[-1], "three: every disk has the job from the page", where)
     # too many requests: the computer that sends them is shut out for a while
     subprocess.run(["curl", "-skZ", "--parallel-max", "60", "--max-time", "60", "-o", "/dev/null", f"https://{v.ip}:8443/api/health?n=[1-3000]"], timeout=120)
     time.sleep(5)
     jail = v.run("fail2ban-client status bcc-flood; journalctl -u bcc-api -o short --no-pager | grep -a 'RATE LIMIT' | tail -2", check=False)
-    check(re.search(r"Total failed:\s*[1-9]", jail), "drei: Flutschutz sieht zu viele Anfragen", jail)
+    check(re.search(r"Total failed:\s*[1-9]", jail), "three: flood protection sees too many requests", jail)
     v.run("fail2ban-client unban --all", check=False)
     # running the setup again on a finished server: shows the parts, erases nothing
     v.run("nohup setsid bash /opt/bcc/src/deploy/setup.sh > /dev/null 2>&1 < /dev/null & sleep 12")
     view = setup_view(v)
-    check(view.get("stage") == "ask", "drei: „setup.sh“ auf dem fertigen Server zeigt die Seite wieder", view)
-    say("drei: " + v.run("python3 -c 'import json; s = json.load(open(\"/var/lib/bcc-setup/state.json\")); print(s[\"mode\"], s[\"draft\"][\"parts\"])'"))
+    check(view.get("stage") == "ask", "three: “setup.sh” on the finished server shows the page again", view)
+    say("three: " + v.run("python3 -c 'import json; s = json.load(open(\"/var/lib/bcc-setup/state.json\")); print(s[\"mode\"], s[\"draft\"][\"parts\"])'"))
     v.off()
 
 
-def schirm() -> None:
+def screen() -> None:
     """Only the picture on the screen, with every kind of firmware."""
     for i, (fw, card) in enumerate((("secure", "std"), ("uefi", "std"), ("bios", "virtio"), ("secure", "virtio"), ("uefi", "qxl")), 1):
-        v = machine(f"schirm-{fw}-{card}", fw, [D(f"x{i}", 40, "sata", f"LEER000{i}")], 1)
+        v = machine(f"screen-{fw}-{card}", fw, [D(f"x{i}", 40, "sata", f"LEER000{i}")], 1)
         v.screen = ["-vga", card]
         v.start(); v.ready = 0
         time.sleep(4)
-        v.shot("menue")
+        v.shot("menu")
         v.wait_ready(0, 240)
         time.sleep(20)
         say(f"{fw} {card}: " + v.run("cd /sys/class/graphics/fb0 && head name virtual_size stride bits_per_pixel modes 2>&1 | xargs; stty size < /dev/tty1; dmesg | grep -iE 'framebuffer|simple|efifb|vesafb|fb0|console: sw|drm' | head -20; systemctl status bcc-setup-screen --no-pager | tail -5; ls /sys/class/drm", check=False))
-        v.shot("fertig")
+        v.shot("done")
         try:
-            check(v.ip in v.qr(5), f"{fw} {card}: QR-Code ist lesbar")
+            check(v.ip in v.qr(5), f"{fw} {card}: QR code is readable")
         except Stuck as e:
-            check(False, f"{fw} {card}: QR-Code ist lesbar", e)
+            check(False, f"{fw} {card}: QR code is readable", e)
         v.pull_plug()
 
 
@@ -777,7 +777,7 @@ def start() -> None:
         v = machine(f"start-{fw}-{bus}", fw, [d], 1)
         v.start()
         time.sleep(7)
-        v.shot("menue")
+        v.shot("menu")
         time.sleep(1)
         v.key("c")
         time.sleep(1)
@@ -785,7 +785,7 @@ def start() -> None:
             v.key(k)
         v.key("ret")
         time.sleep(4)
-        v.shot("platten")
+        v.shot("disks")
         v.pull_plug()
 
 
@@ -801,44 +801,44 @@ M=$(mktemp -d); sudo mount "${L}p1" "$M"; tr -d - < /proc/sys/kernel/random/uuid
 """, "_", f"{WORK}/g1.raw"], check=True)
     v = machine("debian", "uefi", [D("g1", 0, "virtio", "EIGENES"), D("g2", 70, "sata", "DATEN002")], 1, stick=None)
     v.start(); v.ready = 0
-    say(f"debian: antwortet nach {v.wait_ready(0, 240):.0f} s")
+    say(f"debian: answers after {v.wait_ready(0, 240):.0f} s")
     v.run("for i in $(seq 60); do ip -4 addr show scope global | grep -q inet && break; sleep 1; done; "
           "df -h / | tail -1; ip -4 addr show scope global; systemctl is-system-running", 200, check=False)
     v.run("mkdir -p /root/platform && curl -sSf http://192.168.20.1:8000/platform.tar | tar -x -C /root/platform", 200)
-    v.run("nohup setsid bash /root/platform/deploy/setup.sh > /root/schirm.txt 2>&1 < /dev/null & sleep 1; for i in $(seq 90); do [ -s /run/bcc-setup/screen.json ] && break; sleep 2; done; sleep 4", 260)
+    v.run("nohup setsid bash /root/platform/deploy/setup.sh > /root/screen.txt 2>&1 < /dev/null & sleep 1; for i in $(seq 90); do [ -s /run/bcc-setup/screen.json ] && break; sleep 2; done; sleep 4", 260)
     view = setup_view(v)
-    check(view.get("url"), "debian: der Assistent läuft", v.run("cat /root/schirm.txt | tail -c 600; journalctl -u bcc-setup -n 20 --no-pager; systemctl list-jobs; ps -ef --forest | tail -30", check=False))
-    shown = v.run("cat /root/schirm.txt", check=False)
-    check(view.get("pretty", "?") in shown and "█" in shown, "debian: QR-Code und Adresse stehen im Terminal", shown[-400:])
+    check(view.get("url"), "debian: the wizard runs", v.run("cat /root/screen.txt | tail -c 600; journalctl -u bcc-setup -n 20 --no-pager; systemctl list-jobs; ps -ef --forest | tail -30", check=False))
+    shown = v.run("cat /root/screen.txt", check=False)
+    check(view.get("pretty", "?") in shown and "█" in shown, "debian: QR code and address are in the terminal", shown[-400:])
     follow(v)
     p = Person(v, view["url"], "--off", "Smart Home")
     r = p.wait()
     v.following = False
     time.sleep(15)
-    no_failed(v, "gleich nach der Einrichtung")
+    no_failed(v, "right after the setup")
     parts = {"homeassistant": False, "apps": False}
     try:
         server_ok(v, r["sheet"], parts, backup=False)
     except Stuck as e:
-        check(False, "debian: Prüfung", e)
-    check(v.ask("[ -d /root/platform/deploy ]")[0] == 0, "debian: der eigene Ordner ist noch da")
-    say(f"debian: nach dem Neustart in {v.restart(240):.0f} s")
-    no_failed(v, "nach dem Neustart")
+        check(False, "debian: check", e)
+    check(v.ask("[ -d /root/platform/deploy ]")[0] == 0, "debian: the own folder is still there")
+    say(f"debian: after the restart in {v.restart(240):.0f} s")
+    no_failed(v, "after the restart")
     server_ok(v, r["sheet"], parts, backup=False)
     v.off()
 
 
 def main() -> int:
     try:
-        {"zwei": zwei, "eine": eine, "glatt": glatt, "drei": drei, "debian": debian, "schirm": schirm, "start": start, "wlan": wlan}[RUN]()
+        {"two": two, "one": one, "plain": plain, "three": three, "debian": debian, "screen": screen, "start": start, "wifi": wifi}[RUN]()
     except Exception as e:  # noqa: BLE001
         bad.append(str(e)[:300])
-        say("ABBRUCH " + (traceback.format_exc() if not isinstance(e, Stuck) else str(e)))
+        say("STOPPED " + (traceback.format_exc() if not isinstance(e, Stuck) else str(e)))
     for v in machines:                                     # whatever is still running tells what it knows
         v.following = False
         if v.proc and v.proc.poll() is None:
             try:
-                v.shot("am-ende")
+                v.shot("at-the-end")
                 with open(f"{OUT}/{v.name}-protokoll.txt", "w") as f:
                     f.write(v.ask("tail -c 400000 /var/log/bcc-setup.log; echo; echo =====; systemctl --failed; journalctl -b -p warning --no-pager | tail -150; lsblk; cat /etc/fstab; df -h; free -m; docker ps -a; docker logs --tail 20 caddy; journalctl -b -u docker --no-pager | tail -40", 60)[1])
                 # install.sh stops at the first error. For the developer: go through all of it once and show every line that fails.
@@ -846,11 +846,11 @@ def main() -> int:
                     code, out = v.ask("sed 's/^set -euo pipefail/set -uo pipefail/' /opt/bcc-setup/deploy/install.sh > /opt/bcc-setup/deploy/install-all.sh; "
                                       "bash /opt/bcc-setup/deploy/install-all.sh /opt/bcc-setup < /dev/null 2>&1", 1500)
                     open(f"{OUT}/{v.name}-install-alles.txt", "w").write(out)
-                    say("alle Fehler in install.sh:\n" + "\n".join(x for x in out.splitlines() if "FAILED" in x))
+                    say("all errors in install.sh:\n" + "\n".join(x for x in out.splitlines() if "FAILED" in x))
             except (Stuck, OSError) as e:
-                say(f"{v.name}: kein Protokoll ({e})")
+                say(f"{v.name}: no log ({e})")
             v.pull_plug()
-    say(f"{len(bad)} Fehler" + "".join("\n    - " + x.splitlines()[0][:200] for x in bad))
+    say(f"{len(bad)} errors" + "".join("\n    - " + x.splitlines()[0][:200] for x in bad))
     return 1 if bad else 0
 
 
