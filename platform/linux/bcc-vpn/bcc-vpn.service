@@ -1,8 +1,8 @@
 [Unit]
-Description=BCC VPN: zu Hause aus, unterwegs an
+Description=BCC VPN: off at home, on away from home
 After=NetworkManager.service
 Wants=NetworkManager.service
 
 [Service]
 Type=oneshot
-ExecStart=/usr/bin/bcc-vpn pruefen
+ExecStart=/usr/bin/bcc-vpn check

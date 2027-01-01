@@ -1,5 +1,5 @@
 [Unit]
-Description=BCC VPN alle 5 Minuten prüfen
+Description=BCC VPN: check every 5 minutes
 
 [Timer]
 OnBootSec=1min

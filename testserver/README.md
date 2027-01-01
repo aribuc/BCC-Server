@@ -48,7 +48,7 @@ Building and installing the app:
 cd gallerie && ./gradlew assembleDebug && adb -s emulator-5580 install -r app/build/outputs/apk/debug/app-debug.apk
 ```
 In the app, enter `127.0.0.1` as the address, sign in with a test account and enter the Server-Code.
-Or scan the QR code: take a screenshot of it in the administration under “Einstellungen” → “Geräte verbinden” (settings → connect devices) and start the
+Or scan the QR code: take a screenshot of it in the administration under “Settings” → “Connect devices” and start the
 test phone with it as the camera picture: `testserver/emulator.sh --window -camera-back imagefile:/path/qr.png`
 Stop it: `adb -s emulator-5580 emu kill`
 

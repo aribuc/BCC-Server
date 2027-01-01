@@ -323,7 +323,7 @@ class Machine:
                "code": server_code(read(ROOT_CA)), "backupkey": read("/etc/bcc/borg-passphrase"), "backup": os.path.ismount("/srv/backup"),
                "naskey": read("/etc/bcc/nas-recovery") if os.path.exists("/dev/mapper/nas") else "", "parts": plan["parts"], "own": plan["mode"] != "stick"}
         out["qr"] = qr_svg(f"http://{out['ip']}/")          # deploy/download.html, the page for new devices
-        out["appqr"] = qr_svg(f"bccserver:{out['ip']}/{out['code']}")          # what the apps scan, the same as in the Verwaltung
+        out["appqr"] = qr_svg(f"bccserver:{out['ip']}/{out['code']}")          # what the apps scan, the same as in the administration
         if plan["kind"] != "change":
             pw = "".join(secrets.choice("abcdefghjkmnpqrstuvwx23456789") for _ in range(16))
             p = sh("chpasswd", input=f"{SYSUSER}:{pw}\n")

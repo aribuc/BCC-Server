@@ -95,7 +95,7 @@ Print it or save it, but **not on the server**. Without the backup key nobody ca
 5. If an app asks for the **Server-Code** the first time you sign in: it is on the sheet and in the administration under “Settings” → “Connect devices”.
 
 **AI in the photo editor:** After the setup the server loads three AI models in the background (322 MB from huggingface.co). Depending on your internet this takes
-a few minutes. Until then “Wegradieren” (erase), “Hintergrund unscharf” (blur background), “Porträtlicht” (portrait light) and “Himmel” (sky) are missing. If the computer has less than 4 GB of memory,
+a few minutes. Until then “Erase”, “Blur the background”, “Portrait light” and “Sky” are missing. If the computer has less than 4 GB of memory,
 the phone erases by itself instead of the server. In the browser “Wegradieren” is then not available.
 
 You add more people in the administration: `https://<address>:8444`, name `admin`. Its password is on the emergency sheet. The administration then shows an invitation with QR codes

@@ -1,10 +1,10 @@
 # BCC VPN for Arch Linux - the FRITZ!Box WireGuard profile as NetworkManager connection "BCC-VPN",
 # off at home, on away from home. Nothing is compiled. Install: in this folder run `makepkg -si`,
-# then `sudo bcc-vpn einrichten <profil.conf>`.
+# then `sudo bcc-vpn setup <profile.conf>`.
 pkgname=bcc-vpn
 pkgver=@VER@
 pkgrel=1
-pkgdesc="BCC VPN - zu Hause aus, unterwegs an (WireGuard der FRITZ!Box über NetworkManager)"
+pkgdesc="BCC VPN - off at home, on away from home (WireGuard of the FRITZ!Box with NetworkManager)"
 arch=('any')
 url="https://192.168.178.89"
 license=('AGPL-3.0-only')

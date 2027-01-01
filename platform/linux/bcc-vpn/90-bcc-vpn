@@ -7,6 +7,6 @@ case "${2:-}" in
   *) exit 0 ;;
 esac
 # as its own systemd job (same one the timer starts), so NetworkManager does not wait for it
-if [ -n "${BCC_VPN_BIN:-}" ]; then ( "$BCC_VPN_BIN" pruefen >/dev/null 2>&1 & )   # tests only
+if [ -n "${BCC_VPN_BIN:-}" ]; then ( "$BCC_VPN_BIN" check >/dev/null 2>&1 & )   # tests only
 else systemctl start --no-block bcc-vpn.service >/dev/null 2>&1; fi
 exit 0

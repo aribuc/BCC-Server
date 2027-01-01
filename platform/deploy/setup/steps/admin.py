@@ -1,7 +1,7 @@
-"""One of the first two accounts, made exactly like the Verwaltung does it. Started as user nas; stdin: PIN or password.
+"""One of the first two accounts, made exactly like the administration does it. Started as user nas; stdin: PIN or password.
 
   <name>   the person: files, photos, calendar, network drive (PIN)
-  admin    the account of the Verwaltung (its sign-in page knows only this name)
+  admin    the account of the administration (its sign-in page knows only this name)
 May run again: an account that is there gets the PIN or password that was given now.
 """
 import sys

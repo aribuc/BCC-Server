@@ -605,11 +605,11 @@ homeassistant:
   # family logs in with BCC name + PIN (admin -> HA administrator); the HA owner account stays as fallback
   auth_providers:
     - type: command_line
-      name: BCC-Konto (Name + PIN)
+      name: BCC account (name + PIN)
       command: /config/bcc/bcc-auth.py
       meta: true
     - type: homeassistant
-      name: Home-Assistant-Konto
+      name: Home Assistant account
 
 recorder:
   purge_keep_days: 14
@@ -641,7 +641,7 @@ else:
         c.execute(f"DROP TABLE IF EXISTS {t}")
     c.commit()
     if users:
-        print("BCC Surf: Abgleichdaten geloescht (1 Konto)")
+        print("BCC Surf: synchronised data deleted (1 account)")
 PY
 rm -f /var/lib/bcc/safebrowsing.bin
 [ ! -d $CD/site/apps/surf ] || bcc-app-publish --remove surf

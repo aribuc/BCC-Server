@@ -956,7 +956,7 @@ def renew_database(path, drive):
         if "alerts" in tables:
             c.execute("UPDATE sqlite_sequence SET seq = seq + ? WHERE name = 'alerts'", (jump,))
         if not drive and any(r[1] == "smb_synced" for r in c.execute("PRAGMA table_info(users)")):
-            c.execute("UPDATE users SET smb_synced = 0")         # the Verwaltung then says who has to set the PIN again
+            c.execute("UPDATE users SET smb_synced = 0")         # the administration then says who has to set the PIN again
         c.execute("COMMIT")
     finally:
         c.close()

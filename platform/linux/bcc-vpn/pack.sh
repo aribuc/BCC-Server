@@ -2,7 +2,7 @@
 # Builds bcc-vpn-<version>.tar.gz (folder with PKGBUILD + files) for the BCC server and GitHub.
 # Usage: bash pack.sh 1.0.0   (output folder: $BCC_VPN_OUT or ./dist)
 set -euo pipefail
-VER=${1:?Version fehlt}
+VER=${1:?version is missing}
 HERE=$(cd "$(dirname "$0")" && pwd)
 OUT=${BCC_VPN_OUT:-$HERE/dist}
 CA="$HERE/../../android/app/src/main/res/raw/bcc_root.crt"

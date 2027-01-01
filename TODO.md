@@ -4,7 +4,7 @@
 - [ ] Try the setup on real hardware, so far it only ran on virtual computers. Measure how much power the server uses while doing so
 - [ ] Updates from GitHub: try the first update on the test server.
       Built and checked on a laptop, but it has never run on a complete server. The Android and Windows apps are not part of it yet
-- [ ] Look at “Gerät verbinden” (connect a device) on iPhone, Windows and Mac
+- [ ] Look at “Connect a device” on iPhone, Windows and Mac
 
 ## Before finished programs are handed out
 - [ ] Offer the installation stick and the finished apps as a release, but only once the points below are done

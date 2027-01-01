@@ -51,7 +51,7 @@ Uploads have no size limit except the free space.
 * The token is **only** valid for `/api/photos/*`, not for the NAS website, the administration or other apps. So a stolen token is of little use.
 * It is valid for 30 days and is extended with every use. The app stores it safely (Android: EncryptedSharedPreferences/Keystore, Windows: DPAPI). It does **not** store the PIN.
 * After 10 wrong PINs in 10 minutes the device is blocked for 15 minutes (429).
-* The device appears in the administration under “Geräte” (devices) as “Foto-App” and can be signed out there. After that comes 401.
+* The device appears in the administration under “Devices” as “photo app” and can be signed out there. After that comes 401.
 
 `POST /api/photos/logout` → `{"ok": true}` (the token becomes invalid)
 
@@ -79,7 +79,7 @@ ssh bcc-git 'publish-app fotos windows 1.2.0 BCC-Fotos-Setup-1.2.0.exe --name "B
   * android: `.apk`
   * windows: `.exe` or `.msi`
   * linux: `.AppImage`, `.deb`, `.pkg.tar.zst` (finished Arch package) or `.tar.gz`. The start page shows the matching
-    install command by itself under “Programme für Linux” (programs for Linux)
+    install command by itself under “Programs for Linux”
   * browser: `.zip` with an extension for Chromium (`manifest.json` directly or in a folder). The server signs it, installed versions update themselves (`docs/browser-sync.md`)
   * firefox: `.xpi`, signed by Mozilla
 * Up to 1 GB. Every release needs a new version number.

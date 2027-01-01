@@ -16,6 +16,6 @@ services:
       - /etc/localtime:/etc/localtime:ro
     # Bluetooth is off on the server (power saving). For Bluetooth devices: install bluez, radio on (deploy/power.sh),
     # then add here:  cap_add: [NET_ADMIN, NET_RAW]  and the volume  /run/dbus:/run/dbus:ro
-    # Zigbee/Z-Wave stick later: allow it in Verwaltung > Sicherheit (USB), then add e.g.
+    # Zigbee/Z-Wave stick later: allow it in Administration > Security (USB), then add e.g.
     # devices:
     #   - /dev/serial/by-id/usb-...:/dev/ttyUSB0

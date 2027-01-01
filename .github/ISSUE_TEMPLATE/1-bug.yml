@@ -53,7 +53,7 @@ body:
     id: version
     attributes:
       label: Which version?
-      description: "Server: Verwaltung (administration) → Updates. Apps: press and hold the icon → App info. If you don't know, leave it empty."
+      description: "Server: Administration → Updates. Apps: press and hold the icon → App info. If you don't know, leave it empty."
   - type: checkboxes
     id: private
     attributes:

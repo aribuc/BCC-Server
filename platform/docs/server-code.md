@@ -10,7 +10,7 @@ the first time you sign in to a new server, for example `Y0HF-PZ1V-WJ9V-XVYB`.
   `bccserver:192.168.1.20/Y0HF-PZ1V-WJ9V-XVYB`. Whoever scans it when signing in does not have to type either of them. The app compares the code
   with the certificate in the same way. Gallerie (since 1.0.43, `data/ServerCode.kt`), Calendar (since 1.0.13), Store (since 1.0.6)
   and the BCC app can do this (`NewServer.kt`, the same file in all three).
-- It is on the emergency sheet and in the administration under “Einstellungen” → “Geräte verbinden” (settings → connect devices).
+- It is on the emergency sheet and in the administration under “Settings” → “Connect devices”.
 - It stays the same, even after restoring from a backup, because the certificate is part of the backup.
 
 In the code: `server_code()` in `deploy/setup/machine.py` and `server/bcc/routes_admin.py` (both have to give the same result, see `server/tests/test_server_code.py`).
