@@ -10,7 +10,10 @@
 - [ ] Offer the installation stick and the finished apps as a release, but only once the points below are done
 - [ ] BCC-Sync, MediaSorter and BCC VPN still have the certificate and the address of the first server built in, the Android apps still the
   certificate. Both have to go for other servers, without devices of the first server losing their connection
-- [ ] Build and try the BCC app with “App verbinden” (connect app) and the QR sign-in once from start to finish
+- [ ] Licences of the installation image: the source code of every Debian package next to it in the same release, a note “based on Debian 13,
+  not affiliated with the Debian project” with THIRD_PARTY.md, every firmware licence checked one by one, the licence texts stay inside.
+  Until then images only for tests, deleted after a few days
+- [ ] Build and try the BCC app with “Connect the app” and the QR sign-in once from start to finish
 
 ## Apps
 - [ ] English texts in the apps, on the websites and in the setup

@@ -4,6 +4,7 @@ import { Bell, Copy, KeyRound, Link2, Send, Smartphone } from "lucide-react";
 import { get, post } from "@ui/api";
 import { Alert, Button, Card, Field, Input, useToast } from "@ui/components";
 import { PageHead } from "@ui/shell";
+import type { Status } from "../types";
 import { serverQr } from "../qr";
 import NetworkDriveCard from "./NetworkDrive";
 import VaultCard from "./VaultCard";
@@ -17,15 +18,17 @@ export default function Settings() {
   const [pw2, setPw2] = useState("");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [{ samba, backup_disk: backupDisk }, setHas] = useState<Pick<Status, "samba" | "backup_disk">>({ samba: false, backup_disk: false });
+  useEffect(() => { get<Status>("/api/admin/status").then(setHas).catch(() => {}); }, []);
 
   const submit = async (e: FormEvent) => {
     e.preventDefault();
-    if (pw !== pw2) return setError("Die neuen Passwörter stimmen nicht überein.");
+    if (pw !== pw2) return setError("The new passwords do not match.");
     setBusy(true);
     setError(null);
     try {
       await post("/api/admin/settings/password", { current, new: pw });
-      toast("ok", "Admin-Passwort geändert.");
+      toast("ok", "Admin password changed.");
       setCurrent(""); setPw(""); setPw2("");
     } catch (err) {
       setError((err as Error).message);
@@ -36,41 +39,41 @@ export default function Settings() {
 
   return (
     <>
-      <PageHead title="Einstellungen" />
+      <PageHead title="Settings" />
       <div className="grid grid-2" style={{ alignItems: "start" }}>
-        <Card title="Admin-Passwort" icon={<KeyRound size={18} />}>
+        <Card title="Admin password" icon={<KeyRound size={18} />}>
           <form className="stack" onSubmit={submit}>
             {error && <Alert>{error}</Alert>}
-            <Field label="Aktuelles Passwort">
+            <Field label="Current password">
               {(id) => <Input id={id} type="password" autoComplete="current-password" value={current} onChange={(e) => setCurrent(e.target.value)} required />}
             </Field>
-            <Field label="Neues Passwort" hint="Mindestens 8 Zeichen – dieses Konto kann alles auf dem Server ändern.">
+            <Field label="New password" hint="At least 8 characters. This account can change everything on the server.">
               {(id) => <Input id={id} type="password" autoComplete="new-password" value={pw} onChange={(e) => setPw(e.target.value)} required />}
             </Field>
-            <Field label="Neues Passwort wiederholen" error={pw2 && pw !== pw2 ? "Stimmt nicht überein." : null}>
+            <Field label="Repeat the new password" error={pw2 && pw !== pw2 ? "Does not match." : null}>
               {(id) => <Input id={id} type="password" autoComplete="new-password" value={pw2} onChange={(e) => setPw2(e.target.value)} required />}
             </Field>
             <p className="small faint" style={{ margin: 0 }}>
-              Andere Admin-Anmeldungen werden dabei beendet. Die Verwaltung meldet dich auch von selbst ab, wenn du den Browser schließt
-              oder 15 Minuten lang nichts machst.
+              This signs out all other admin sessions. The administration also signs you out by itself when you close the browser
+              or do nothing for 15 minutes.
             </p>
-            <div><Button variant="primary" type="submit" loading={busy}>Passwort ändern</Button></div>
+            <div><Button variant="primary" type="submit" loading={busy}>Change password</Button></div>
           </form>
         </Card>
         <NotifyCard />
       </div>
 
-      <h2 className="group-title">Geräte einrichten</h2>
+      <h2 className="group-title">Set up devices</h2>
       <div className="stack gap-lg">
         <ServerCodeCard />
         <DeviceCard />
-        <NetworkDriveCard />
+        {samba && <NetworkDriveCard />}
         <VaultCard />
       </div>
 
-      <h2 className="group-title">Speicher und Backup</h2>
+      <h2 className="group-title">Storage and backup</h2>
       <div className="grid grid-2" style={{ alignItems: "start" }}>
-        <BackupKeyCard />
+        {backupDisk && <BackupKeyCard />}
         <NasEncryptionCard />
       </div>
     </>
@@ -86,28 +89,28 @@ function ServerCodeCard() {
   const copy = async () => {
     try {
       await navigator.clipboard.writeText(data!.code);
-      toast("ok", "Server-Code kopiert.");
+      toast("ok", "Server code copied.");
     } catch {
-      toast("bad", "Kopieren klappt hier nicht. Schreib den Code bitte ab.");
+      toast("bad", "Copying does not work here. Please write the code down.");
     }
   };
   return (
-    <Card title="Geräte verbinden" icon={<Link2 size={18} />}
-      actions={data ? <Button icon={<Copy size={15} />} onClick={copy}>Code kopieren</Button> : undefined}>
+    <Card title="Connect devices" icon={<Link2 size={18} />}
+      actions={data ? <Button icon={<Copy size={15} />} onClick={copy}>Copy code</Button> : undefined}>
       {error ? <Alert>{error}</Alert> : (
         <div className="grid grid-2" style={{ alignItems: "center" }}>
-          {data ? <div className="qr-box" style={{ width: 220 }} role="img" aria-label="QR-Code mit Adresse und Server-Code" dangerouslySetInnerHTML={{ __html: serverQr(data.address, data.code) }} />
-            : <div className="small faint">Lade QR-Code…</div>}
+          {data ? <div className="qr-box" style={{ width: 220 }} role="img" aria-label="QR code with the address and the server code" dangerouslySetInnerHTML={{ __html: serverQr(data.address, data.code) }} />
+            : <div className="small faint">Loading QR code…</div>}
           <div className="stack small">
             <p className="muted" style={{ margin: 0 }}>
-              <strong>In jeder BCC-App:</strong> beim Anmelden auf „QR-Code vom Server scannen“ tippen.
+              <strong>In every BCC app:</strong> choose to scan the QR code of the server when you sign in.
             </p>
             <p className="muted" style={{ margin: 0 }}>
-              <strong>Ohne QR-Code:</strong> Adresse eintippen. Kennt eine App deinen Server noch nicht, fragt sie nach dem Server-Code. So weiß
-              sie, dass sie wirklich mit deinem Server spricht. Der Code ist kein Geheimnis und ändert sich nicht.
+              <strong>Without a QR code:</strong> type the address. If an app does not know your server yet, it asks for the server code. That way
+              it knows that it really talks to your server. The code is no secret and does not change.
             </p>
-            <div><div className="faint">Server-Adresse</div><div className="mono" style={{ fontSize: 20, fontWeight: 600 }}>{data?.address ?? "…"}</div></div>
-            <div><div className="faint">Server-Code</div><div className="mono" style={{ fontSize: 20, fontWeight: 600 }}>{data?.code ?? "…"}</div></div>
+            <div><div className="faint">Server address</div><div className="mono" style={{ fontSize: 20, fontWeight: 600 }}>{data?.address ?? "…"}</div></div>
+            <div><div className="faint">Server code</div><div className="mono" style={{ fontSize: 20, fontWeight: 600 }}>{data?.code ?? "…"}</div></div>
           </div>
         </div>
       )}
@@ -120,7 +123,7 @@ function DeviceCard() {
   const [error, setError] = useState<string | null>(null);
   useEffect(() => { get<{ url: string; svg: string }>("/api/admin/cert-qr").then(setQr).catch((e) => setError(e.message)); }, []);
   return (
-    <Card title="Neues Gerät einrichten" icon={<Smartphone size={18} />}>
+    <Card title="Set up a new device" icon={<Smartphone size={18} />}>
       <div className="grid grid-2" style={{ alignItems: "center" }}>
         <div>
           {error ? <Alert>{error}</Alert> : qr ? (
@@ -128,14 +131,14 @@ function DeviceCard() {
               <div className="qr-box" style={{ width: 220 }} dangerouslySetInnerHTML={{ __html: qr.svg }} />
               <div className="mono small faint" style={{ textAlign: "center", marginTop: 8 }}>{qr.url}</div>
             </>
-          ) : <div className="small faint">Lade QR-Code…</div>}
+          ) : <div className="small faint">Loading QR code…</div>}
         </div>
         <div className="stack small">
           <p className="muted" style={{ margin: 0 }}>
-            Im Heim-WLAN mit der Kamera scannen oder die Adresse im Browser öffnen. Die Seite zeigt die Schritte für genau dieses Gerät: auf
-            <strong> Android</strong> die BCC-App, sonst das <strong>BCC-Zertifikat</strong>, damit der Browser nicht warnt.
+            Scan this with the camera in your home Wi-Fi, or open the address in the browser. The page shows the steps for exactly this device: on
+            <strong> Android</strong> the BCC app, otherwise the <strong>BCC certificate</strong>, so that the browser does not warn.
           </p>
-          <Alert tone="info">Außerdem muss das Gerät die BCC-Namen kennen: entweder über den DNS-Server in der FRITZ!Box oder von Hand (DNS = 192.168.178.89).</Alert>
+          <Alert tone="info">For names like nas.bcc.home.arpa the device also has to use the server as its DNS server: set it in your router, or by hand (DNS = 192.168.178.89).</Alert>
         </div>
       </div>
     </Card>
@@ -149,7 +152,7 @@ function NotifyCard() {
     setBusy(true);
     try {
       await post("/api/admin/notify/test");
-      toast("ok", "Testnachricht gesendet – sie sollte gleich auf deinem Handy erscheinen.");
+      toast("ok", "Test message sent. It should appear on your phone in a moment.");
     } catch (e) {
       toast("bad", (e as Error).message);
     } finally {
@@ -157,20 +160,20 @@ function NotifyCard() {
     }
   };
   return (
-    <Card title="Benachrichtigungen aufs Handy" icon={<Bell size={18} />}
-      actions={<Button icon={<Send size={15} />} loading={busy} onClick={test}>Testnachricht senden</Button>}>
+    <Card title="Messages to your phone" icon={<Bell size={18} />}
+      actions={<Button icon={<Send size={15} />} loading={busy} onClick={test}>Send test message</Button>}>
       <div className="stack small">
         <p className="muted" style={{ margin: 0 }}>
-          Der Server meldet sich, wenn etwas nicht stimmt: Festplatte fast voll, SMART-Warnung, Dienst ausgefallen, unbekanntes USB-Gerät –
-          vor dem Nachtmodus und wenn alles wieder in Ordnung ist.
+          The server tells you when something is wrong: a disk is almost full or about to fail, a service stopped, an unknown USB device. Also
+          before night mode and when everything is fine again.
         </p>
         <ol className="steps muted">
-          <li>Auf dem Android-Handy die <strong>BCC-App</strong> öffnen.</li>
-          <li>Oben rechts auf dein Bild tippen › <strong>Server-Nachrichten</strong> einschalten (Admin-Passwort).</li>
-          <li>Hier auf <strong>„Testnachricht senden“</strong> tippen.</li>
+          <li>Open the <strong>BCC app</strong> on your Android phone.</li>
+          <li>Tap your picture at the top right and turn on the <strong>server messages</strong> (admin password).</li>
+          <li>Click <strong>“Send test message”</strong> here.</li>
         </ol>
-        <Alert tone="info">Unterwegs kommen Nachrichten nur an, wenn das FRITZ!Box-VPN auf dem Handy eingeschaltet ist. Verpasste Nachrichten
-          (bis 7 Tage) kommen nach, sobald das Handy wieder verbunden ist.</Alert>
+        <Alert tone="info">Away from home messages only arrive while the VPN of your router is on. Missed messages
+          (up to 7 days) arrive as soon as the phone is connected again.</Alert>
       </div>
     </Card>
   );

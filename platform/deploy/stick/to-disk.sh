@@ -44,7 +44,7 @@ while [ $# -gt 0 ]; do
   esac
 done
 
-[ "$(id -u)" = 0 ] || { echo "ERROR Das geht nur als Administrator (root)."; exit 1; }
+[ "$(id -u)" = 0 ] || { echo "ERROR This only works as administrator (root)."; exit 1; }
 exec 3>&1 >>"$LOG" 2>&1           # people and the wizard read fd 3, everything else is only interesting when something fails
 
 say()      { printf '%s\n' "$*" >&3; printf 'to-disk: %s\n' "$*"; }
@@ -60,7 +60,7 @@ slowly() {
   wait $pid
 }
 fail()     { trap - ERR; say "ERROR $*"; exit 1; }
-trap 'fail "Beim Kopieren ist etwas schiefgegangen (Schritt ${STEP:-0}, Zeile $LINENO). Versuch es noch einmal. Klappt es wieder nicht, ist wahrscheinlich die Platte oder der Stick defekt."' ERR
+trap 'fail "Something went wrong while copying (step ${STEP:-0}, line $LINENO). Please try again. If it fails again, the disk or the stick is probably broken."' ERR
 
 leave() {
   cd /
@@ -69,7 +69,7 @@ leave() {
 }
 
 exec 9>/run/bcc-to-disk.lock
-flock -n 9 || fail "Das Kopieren läuft schon."
+flock -n 9 || fail "It is already being copied."
 echo "=== to-disk $(date '+%F %T')  disk=$DISK data=${DATA:-0} ==="
 
 # ---------------------------------------------------------------- is it really this disk?
@@ -80,36 +80,36 @@ disks_of() { lsblk -nsro KNAME,TYPE "$1" 2>/dev/null | awk '$2 == "disk" || $2 =
 look() {
   local link name n kname
   [[ $DISK =~ ^/dev/disk/by-id/[A-Za-z0-9._:@%+=#-]{3,200}$ && ! $DISK =~ -part[0-9]+$ ]] \
-    || fail "Die Platte ist nicht eindeutig benannt. Es wurde nichts gelöscht."
-  [ -b "$DISK" ] || fail "Die ausgewählte Platte ist nicht mehr da. Steckt das Kabel noch? Es wurde nichts gelöscht."
+    || fail "The disk has no unique name. Nothing was erased."
+  [ -b "$DISK" ] || fail "The chosen disk is gone. Is its cable still plugged in? Nothing was erased."
   DEV=$(readlink -f "$DISK") kname=${DEV#/dev/}
-  [ "$(lsblk -dnro TYPE "$DEV")" = disk ] || fail "Das ist keine ganze Platte. Es wurde nichts gelöscht."
+  [ "$(lsblk -dnro TYPE "$DEV")" = disk ] || fail "This is not a whole disk. Nothing was erased."
 
   # two disks that claim the same name (cheap USB cases do that): nobody can tell which one is meant
   link=${DISK#/dev/} n=0
   for name in $(lsblk -dnro KNAME,TYPE | awk '$2 == "disk" { print $1 }'); do
     if udevadm info -q symlink -n "/dev/$name" 2>/dev/null | tr ' ' '\n' | grep -qxF -- "$link"; then n=$((n + 1)); fi
   done
-  [ "$n" = 1 ] || fail "Zwei Platten melden sich mit demselben Namen. Zieh eine davon ab. Es wurde nichts gelöscht."
+  [ "$n" = 1 ] || fail "Two disks report the same name. Unplug one of them. Nothing was erased."
 
   HAVE_SIZE=$(lsblk -dnbro SIZE "$DEV")
   HAVE_SERIAL=$(lsblk -dno SERIAL "$DEV" | sed 's/^[[:space:]]*//; s/[[:space:]]*$//')
   if { [ -n "$SIZE" ] && [ "$SIZE" != "$HAVE_SIZE" ]; } || { [ -n "$SERIAL" ] && [ "$SERIAL" != "$HAVE_SERIAL" ]; }; then
-    fail "Unter diesem Namen steckt jetzt eine andere Platte als vorhin. Es wurde nichts gelöscht."
+    fail "This name now belongs to another disk than before. Nothing was erased."
   fi
 
-  if disks_of "$SOURCE" | grep -qx -- "$kname"; then fail "Das ist der Installations-Stick selbst. Es wurde nichts gelöscht."; fi
-  [ "$(lsblk -dnro RO "$DEV")" = 0 ] || fail "Diese Platte ist schreibgeschützt."
-  if lsblk -nro MOUNTPOINTS "$DEV" | grep -q '[^[:space:]]'; then fail "Diese Platte wird gerade benutzt. Es wurde nichts gelöscht."; fi
+  if disks_of "$SOURCE" | grep -qx -- "$kname"; then fail "This is the installation stick itself. Nothing was erased."; fi
+  [ "$(lsblk -dnro RO "$DEV")" = 0 ] || fail "This disk is write-protected."
+  if lsblk -nro MOUNTPOINTS "$DEV" | grep -q '[^[:space:]]'; then fail "This disk is in use at the moment. Nothing was erased."; fi
   if [ "$HAVE_SIZE" -lt "$([ -n "$DATA" ] && echo $MIN_BOTH || echo $MIN_SYSTEM)" ]; then
-    fail "Diese Platte ist zu klein: Nötig sind mindestens $([ -n "$DATA" ] && echo 64 || echo 32) GB. Es wurde nichts gelöscht."
+    fail "This disk is too small: it needs at least $([ -n "$DATA" ] && echo 64 || echo 32) GB. Nothing was erased."
   fi
 }
 
 STEP=1
-[ -d "$MEDIUM/bcc" ] || fail "Das geht nur, wenn der Computer vom Installations-Stick gestartet ist."
+[ -d "$MEDIUM/bcc" ] || fail "This only works when the computer was started from the installation stick."
 SOURCE=$(findmnt -no SOURCE "$MEDIUM")
-for l in "${LAYERS[@]}"; do [ -s "$MEDIUM/bcc/$l.squashfs" ] || fail "Auf dem Stick fehlen Dateien. Beschreibe ihn bitte neu."; done
+for l in "${LAYERS[@]}"; do [ -s "$MEDIUM/bcc/$l.squashfs" ] || fail "Files are missing on the stick. Please write it again."; done
 mountpoint -q "$T" && leave       # left over from a try that was stopped
 look
 if [ -n "$CHECK" ]; then say "INFO $DEV passt ($HAVE_SIZE Byte)"; exit 0; fi
@@ -117,15 +117,15 @@ if [ -n "$CHECK" ]; then say "INFO $DEV passt ($HAVE_SIZE Byte)"; exit 0; fi
 HASH=''
 if [ -f "$STATE/syspw.hash" ]; then
   HASH=$(tr -d '\r\n' < "$STATE/syspw.hash")
-  [[ $HASH =~ ^\$(y|6|2b|gy|7)\$[./A-Za-z0-9=,\$]{20,200}$ ]] || fail "Das Kennwort für den Server-Benutzer ist unlesbar gespeichert."
+  [[ $HASH =~ ^\$(y|6|2b|gy|7)\$[./A-Za-z0-9=,\$]{20,200}$ ]] || fail "The stored password of the server user cannot be read."
 fi
 trap leave EXIT
 
 # ---------------------------------------------------------------- 2. the stick, before anything is erased
 # Cheap sticks lose data without saying so. Afterwards everything is in memory, so the copy itself is faster: hardly any lost time.
 STEP=2
-progress 1 "Der Stick wird geprüft …"
-python3 -I - "$MEDIUM/bcc" "${LAYERS[@]/%/.squashfs}" <<'PY' >&3 || fail "Der Stick ist beschädigt oder nicht richtig beschrieben. Beschreibe ihn bitte neu oder nimm einen anderen. Es wurde nichts gelöscht."
+progress 1 "Checking the stick …"
+python3 -I - "$MEDIUM/bcc" "${LAYERS[@]/%/.squashfs}" <<'PY' >&3 || fail "The stick is damaged or was not written properly. Please write it again or use another one. Nothing was erased."
 import hashlib, os, sys
 folder, names = sys.argv[1], sys.argv[2:]
 want = dict(reversed(line.split()) for line in open(f"{folder}/SHA256SUMS"))
@@ -138,14 +138,14 @@ for n in names:
             done += len(block)
             if (p := 1 + 17 * done // total) > shown:
                 shown = p
-                print(f"PROGRESS {p} Der Stick wird geprüft …", flush=True)
+                print(f"PROGRESS {p} Checking the stick …", flush=True)
     if h.hexdigest() != want[n]:
         sys.exit(f"{n}: wrong checksum")
 PY
 
 # ---------------------------------------------------------------- 3. erase: everything about the disk is checked once more
 STEP=3
-progress 19 "Die Platte wird vorbereitet …"
+progress 19 "Preparing the disk …"
 look
 echo "erasing $DEV = $DISK, serial '$HAVE_SERIAL', $HAVE_SIZE bytes:"
 lsblk -o NAME,SIZE,TYPE,FSTYPE,LABEL,PARTLABEL "$DEV"
@@ -209,20 +209,20 @@ STEP=4
 from=24
 for l in "${LAYERS[@]}"; do
   to=$([ "$l" = "${LAYERS[0]}" ] && echo 64 || echo 70)
-  progress $from "Das System wird kopiert …"
+  progress $from "Copying the system …"
   shown=$from
   unsquashfs -f -percentage -d "$T" "$MEDIUM/bcc/$l.squashfs" | while read -r p; do
     [[ $p =~ ^[0-9]+$ ]] || { echo "$p"; continue; }
     n=$((from + (to - from) * p / 100))
-    if [ $n -gt "$shown" ]; then shown=$n; progress $n "Das System wird kopiert …"; fi
+    if [ $n -gt "$shown" ]; then shown=$n; progress $n "Copying the system …"; fi
   done
   from=$to
 done
-[ -x "$T/usr/sbin/update-initramfs" ] && [ -d "$T/opt/bcc-setup" ] || fail "Das Kopieren ist nicht vollständig. Versuch es noch einmal."
+[ -x "$T/usr/sbin/update-initramfs" ] && [ -d "$T/opt/bcc-setup" ] || fail "The copy is not complete. Please try again."
 
 # ---------------------------------------------------------------- 5. what makes it a system of its own
 STEP=5
-progress 71 "Das System wird eingerichtet …"
+progress 71 "Setting up the system …"
 uuid() { blkid -p -s UUID -o value "$1"; }
 ROOT_UUID=$(uuid "$(part 3)") EFI_UUID=$(uuid "$(part 2)")
 [ -n "$ROOT_UUID" ] && [ -n "$EFI_UUID" ]
@@ -252,7 +252,7 @@ if ! in_new id bccsysusr >/dev/null 2>&1; then in_new useradd -m -s /bin/bash -G
 if [ -n "$HASH" ]; then printf 'bccsysusr:%s\n' "$HASH" | in_new chpasswd -e; else in_new usermod -L bccsysusr; fi
 in_new passwd -l root
 
-progress 73 "Das System wird eingerichtet …"
+progress 73 "Setting up the system …"
 conf=$T/etc/initramfs-tools/update-initramfs.conf      # not now: a fresh initramfs is made below
 cp -p "$conf" "$conf.bcc"; sed -i 's/^update_initramfs=.*/update_initramfs=no/' "$conf"
 in_new dpkg --purge live-boot live-boot-initramfs-tools squashfs-tools
@@ -271,9 +271,9 @@ done
 
 # ---------------------------------------------------------------- 6. start
 STEP=6
-progress 76 "Der Start wird vorbereitet …"
-for v in "$T"/lib/modules/*; do slowly 76 87 "Der Start wird vorbereitet …" in_new update-initramfs -c -k "$(basename "$v")"; done
-progress 88 "Der Start wird vorbereitet …"
+progress 76 "Preparing the start …"
+for v in "$T"/lib/modules/*; do slowly 76 87 "Preparing the start …" in_new update-initramfs -c -k "$(basename "$v")"; done
+progress 88 "Preparing the start …"
 # The package of the way this computer starts keeps GRUB up to date later. The other way is installed once and does not need
 # updates to work: it only reads /boot/grub/grub.cfg.
 if [ -n "$BIOS" ]; then
@@ -290,7 +290,7 @@ EOT
   in_new sh -c 'dpkg -i /usr/share/bcc-stick/grub-efi-amd64_*.deb'
 fi
 in_new grub-install --target=i386-pc --recheck "$DEV"
-progress 91 "Der Start wird vorbereitet …"
+progress 91 "Preparing the start …"
 efi=(grub-install --target=x86_64-efi --efi-directory=/boot/efi --bootloader-id=debian --force-extra-removable --recheck)
 if [ -n "$BIOS" ]; then
   in_new "${efi[@]}" --no-nvram
@@ -300,11 +300,11 @@ elif ! in_new "${efi[@]}"; then     # firmware without room for another entry: t
 fi
 in_new update-grub
 [ -s "$T/boot/efi/EFI/BOOT/BOOTX64.EFI" ] && [ -s "$T/boot/grub/i386-pc/core.img" ] && grep -q "root=UUID=$ROOT_UUID" "$T/boot/grub/grub.cfg" \
-  || fail "Der Start von der Platte ließ sich nicht einrichten. Versuch es noch einmal."
+  || fail "Starting from the disk could not be set up. Please try again."
 
 # ---------------------------------------------------------------- 7. finish
 STEP=7
-progress 95 "Letzte Handgriffe …"
+progress 95 "Finishing touches …"
 rm -rf "$T/usr/share/bcc-stick" "$T/usr/sbin/policy-rc.d"
 rm -f "$T"/var/lib/systemd/random-seed "$T"/etc/network/interfaces
 in_new dpkg --audit
@@ -318,7 +318,7 @@ with open(path, "w") as f:
 os.chmod(path, 0o600)
 PY
 umount -R "$T/run/udev" "$T/sys" "$T/proc" "$T/dev"
-progress 97 "Letzte Handgriffe …"
+progress 97 "Finishing touches …"
 sync -f "$T"
 echo "=== copied, the rest of this log is written by the installed system $(date '+%F %T') ==="
 cp "$LOG" "$T/var/log/bcc-setup.log"; chmod 600 "$T/var/log/bcc-setup.log"
@@ -327,4 +327,4 @@ printf 'BCC-Server, eingerichtet am %s\n' "$(date '+%d.%m.%Y %H:%M')" > "$T/boot
 sync -f "$T"
 umount -R "$T"
 blockdev --flushbufs "$DEV"
-progress 100 "Das System ist auf der Platte."
+progress 100 "The system is on the disk."

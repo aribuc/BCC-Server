@@ -6,18 +6,18 @@ const eq = (a: unknown, b: unknown, what: string) => {
 };
 
 eq(POOL_MAX, 20, "max 20 files");
-eq(checkPoolFiles([]), "Bitte mindestens eine .conf-Datei wählen.", "no file");
+eq(checkPoolFiles([]), "Please choose at least one .conf file.", "no file");
 eq(checkPoolFiles([{ name: "a.conf", size: 300 }]), null, "one ok");
 eq(checkPoolFiles(Array.from({ length: 20 }, (_, i) => ({ name: `${i}.conf`, size: 300 }))), null, "20 ok");
-eq(checkPoolFiles(Array.from({ length: 21 }, (_, i) => ({ name: `${i}.conf`, size: 300 }))), "Höchstens 20 Dateien auf einmal.", "21 too many");
+eq(checkPoolFiles(Array.from({ length: 21 }, (_, i) => ({ name: `${i}.conf`, size: 300 }))), "At most 20 files at once.", "21 too many");
 eq(checkPoolFiles([{ name: "a.conf", size: 300 }, { name: "foto.jpg", size: 4001 }]),
-  "„foto.jpg“ ist zu groß – das ist keine WireGuard-Datei.", "too big named");
+  "“foto.jpg” is too big, this is not a WireGuard file.", "too big named");
 
-eq(stockInfo(0), { text: "Vorrat: leer", warn: true }, "empty");
-eq(stockInfo(2), { text: "Vorrat: 2 frei", warn: true }, "two warns");
-eq(stockInfo(3), { text: "Vorrat: 3 frei", warn: false }, "three ok");
+eq(stockInfo(0), { text: "Stock: empty", warn: true }, "empty");
+eq(stockInfo(2), { text: "Stock: 2 free", warn: true }, "two warns");
+eq(stockInfo(3), { text: "Stock: 3 free", warn: false }, "three ok");
 
-eq(whoText({ user: null, pool: false }), "Vorrat", "stock waiting");
+eq(whoText({ user: null, pool: false }), "Stock", "stock waiting");
 eq(whoText({ user: "anna", pool: true }), "→ anna", "taken from stock");
 eq(whoText({ user: "anna", pool: false }), "anna", "own profile");
 

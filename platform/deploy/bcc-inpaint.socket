@@ -1,5 +1,5 @@
 [Unit]
-Description=BCC Radierer (Socket für bcc-api)
+Description=BCC eraser (socket for bcc-api)
 # the model needs about 1 GB: a computer with less than 4 GB leaves erasing to the phones (bcc-api then answers 503)
 ConditionMemory=>=3500M
 

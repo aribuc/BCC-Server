@@ -16,18 +16,18 @@ export default function UsbCard() {
     setBusy(true);
     try {
       await post(`/api/admin/usb/${ask.id}/allow`);
-      toast("ok", `„${ask.name}“ ist jetzt dauerhaft erlaubt.`);
+      toast("ok", `“${ask.name}” is allowed from now on.`);
       setAsk(null);
       setData(await get("/api/admin/usb"));
     } catch (e) { toast("bad", (e as Error).message); }
     finally { setBusy(false); }
   };
   return (
-    <Card title="USB-Geräte" icon={<Usb size={18} />}
-      actions={data?.active ? <Badge tone="ok">Schutz aktiv</Badge> : <Badge tone="warn">Schutz aus</Badge>}>
+    <Card title="USB devices" icon={<Usb size={18} />}
+      actions={data?.active ? <Badge tone="ok">Protection on</Badge> : <Badge tone="warn">Protection off</Badge>}>
       <p className="muted small" style={{ margin: "0 0 10px" }}>
-        Neue USB-Geräte werden gesperrt (Schutz vor manipulierten Sticks, die sich als Tastatur ausgeben). Du bekommst dann eine Nachricht aufs Handy.
-        Ein eigenes Gerät hier freigeben – danach funktioniert es immer, egal an welchem Anschluss.
+        New USB devices are blocked (protection against manipulated sticks that pretend to be a keyboard). You get a message on your phone then.
+        Allow your own device here. After that it always works, in any port.
       </p>
       <div className="list">
         {(data?.devices ?? []).filter((d) => !/Host Controller/.test(d.name)).map((d) => (
@@ -36,21 +36,21 @@ export default function UsbCard() {
             <div className="grow">
               <strong>{d.name}</strong> <span className="faint small mono">{d.usb_id}</span>
             </div>
-            {d.status === "allow" ? <Badge tone="ok">erlaubt</Badge> : (
+            {d.status === "allow" ? <Badge tone="ok">allowed</Badge> : (
               <span className="row" style={{ gap: 6 }}>
-                <Badge tone="bad">gesperrt</Badge>
-                <Button size="sm" onClick={() => setAsk(d)}>Erlauben</Button>
+                <Badge tone="bad">blocked</Badge>
+                <Button size="sm" onClick={() => setAsk(d)}>Allow</Button>
               </span>
             )}
           </div>
         ))}
       </div>
-      <Dialog open={!!ask} onClose={() => !busy && setAsk(null)} title={`„${ask?.name ?? ""}“ dauerhaft erlauben?`}
-        footer={<><Button onClick={() => setAsk(null)} disabled={busy}>Abbrechen</Button>
-          <Button variant="primary" loading={busy} onClick={allow}>Erlauben</Button></>}>
+      <Dialog open={!!ask} onClose={() => !busy && setAsk(null)} title={`Always allow “${ask?.name ?? ""}”?`}
+        footer={<><Button onClick={() => setAsk(null)} disabled={busy}>Cancel</Button>
+          <Button variant="primary" loading={busy} onClick={allow}>Allow</Button></>}>
         <p className="muted" style={{ margin: 0 }}>
-          Nur erlauben, wenn du das Gerät selbst eingesteckt hast und kennst.
-          {ask?.keyboard && <> <strong>Achtung:</strong> Es meldet sich als Tastatur – genau so arbeiten manipulierte USB-Sticks.</>}
+          Only allow it if you plugged it in yourself and know it.
+          {ask?.keyboard && <> <strong>Careful:</strong> It says it is a keyboard. That is how manipulated USB sticks work.</>}
         </p>
       </Dialog>
     </Card>

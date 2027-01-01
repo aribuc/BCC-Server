@@ -137,7 +137,7 @@ class Machine:
             mine = []
         for d in found:                                   # prepared by a try before that did not get through: nothing of anybody is on it
             if d["serial"] and not d["role"] and any(m["new"] and (d["serial"], d["size"]) == (m["serial"], m["size"]) for m in mine):
-                d["content"] = {"what": "empty", "text": "leer, von dieser Einrichtung vorbereitet", "keep": False, "locked": False}
+                d["content"] = {"what": "empty", "text": "empty, prepared by this setup", "keep": False, "locked": False}
         return found
 
     @staticmethod
@@ -182,7 +182,18 @@ class Machine:
                 off |= {m[1]} if m else set()
         except OSError:
             pass
-        return {"parts": {p: not set(fs) <= off for p, fs in pl.PARTS.items()}, "backup": os.path.ismount("/srv/backup")}
+        return {"parts": {p: not set(fs) <= off for p, fs in pl.PARTS.items()}, "backup": os.path.ismount("/srv/backup"), "raid": self._raid()}
+
+    @staticmethod
+    def _raid() -> dict | None:
+        """The disks that hold the files together. need = what a new disk must have at least."""
+        md = f"/sys/class/block/{os.path.basename(os.path.realpath('/dev/md/bcc-nas'))}/md"
+        try:
+            missing, size = (int(open(f"{md}/{x}").read()) for x in ("degraded", "component_size"))
+            busy = open(f"{md}/sync_action").read().strip() == "recover"           # a new disk is already being filled
+        except (OSError, ValueError):
+            return None
+        return {"missing": 0 if busy else missing, "need": size * 1024 + 1}
 
     # ------------------------------------------------------------ backup disk and old disks (restore.sh belongs to the backup part)
     def _restore(self, *args: str, key: str | None = None, timeout: int = 900):
@@ -210,10 +221,10 @@ class Machine:
         try:
             return self._restore("check", "--source", source, key=tidy_key(key, 4, 32)) or {"ok": False}
         except subprocess.TimeoutExpired:
-            return {"ok": False, "error": "Das Backup antwortet nicht. Steckt das Kabel der Platte richtig?"}
+            return {"ok": False, "error": "The backup does not answer. Is the cable of the disk plugged in properly?"}
 
     def check_nas_key(self, disk: str, key: str) -> bool:
-        dev = sh("bash", "-c", '. "$1"; luks_on "$2"', "_", f"{HERE}/steps/lib.sh", disk).stdout.strip()
+        dev = sh("bash", "-c", '. "$1"; raid_open "$2" --readonly; luks_on "$2" >&3', "_", f"{HERE}/steps/lib.sh", disk).stdout.strip()
         return bool(dev) and sh("cryptsetup", "open", "--test-passphrase", "--key-file", "-", dev, input=tidy_key(key, 5, 40)).returncode == 0
 
     # ------------------------------------------------------------ steps
@@ -274,14 +285,14 @@ class Machine:
                     except subprocess.TimeoutExpired:
                         pass                                       # waits for a disk that does not answer
                 minutes = round(QUIET / 60)
-                return (f"Hier ging es {minutes} Minuten lang nicht weiter. Prüfe, ob das WLAN da ist und alle Kabel fest sitzen, und versuch es noch einmal."
-                        if gone else "Eine Platte antwortet nicht mehr. Prüfe ihre Kabel, schalte den Server aus und wieder an. Danach geht es hier weiter.")
+                return (f"Nothing has moved here for {minutes} minutes. Check that the Wi-Fi is there and all cables are tight, then try again."
+                        if gone else "A disk no longer answers. Check its cables, turn the server off and on again. Then it goes on here.")
         code = p.wait()
         self.child = None
         if code == 0:
             os.sync()              # "done" is saved at once: after a power cut nobody would do again what was still only in memory
         self.log(f"=== {step}: {'done' if code == 0 else f'failed ({code}) {error}'}")
-        return None if code == 0 else error or "Da ist etwas schiefgegangen."
+        return None if code == 0 else error or "Something went wrong."
 
     def stop(self) -> None:
         if self.child:
@@ -301,14 +312,14 @@ class Machine:
 
     # ------------------------------------------------------------ the end
     def sheet(self, plan: dict) -> dict:
-        """Values for the last page. The passwords of the server user and the Verwaltung are made here, only their hashes stay on the server."""
+        """Values for the last page. The passwords of the server user and the administration are made here, only their hashes stay on the server."""
         def read(path):
             try:
                 return open(path).read().strip()
             except OSError:
                 return ""
         net = self.network()
-        out = {"ip": net.get("ip") or "", "date": time.strftime("%d.%m.%Y"), "name": plan["name"], "kind": plan["kind"], "sysuser": SYSUSER, "syspw": "", "adminpw": "",
+        out = {"ip": net.get("ip") or "", "date": time.strftime("%d %b %Y"), "name": plan["name"], "kind": plan["kind"], "sysuser": SYSUSER, "syspw": "", "adminpw": "",
                "code": server_code(read(ROOT_CA)), "backupkey": read("/etc/bcc/borg-passphrase"), "backup": os.path.ismount("/srv/backup"),
                "naskey": read("/etc/bcc/nas-recovery") if os.path.exists("/dev/mapper/nas") else "", "parts": plan["parts"], "own": plan["mode"] != "stick"}
         out["qr"] = qr_svg(f"http://{out['ip']}/")          # deploy/download.html, the page for new devices
@@ -322,9 +333,9 @@ class Machine:
             pw = "-".join("".join(secrets.choice("abcdefghjkmnpqrstuvwx23456789") for _ in range(4)) for _ in range(4))
             with open(f"{HERE}/steps/admin.py") as f:
                 p = sh("sudo", "-u", "nas", "python3", "-I", "-c", f.read(), "admin", input=pw + "\n")
-            self.log(f"password of the Verwaltung: {'new' if p.returncode == 0 else p.stderr.strip()}")
+            self.log(f"password of the administration: {'new' if p.returncode == 0 else p.stderr.strip()}")
             if p.returncode:
-                raise RuntimeError("no password for the Verwaltung")
+                raise RuntimeError("no password for the administration")
             out["adminpw"] = pw
         return out
 

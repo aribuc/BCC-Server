@@ -28,7 +28,7 @@ export default function Devices() {
     try {
       if (confirm.kind === "one") await post(`/api/admin/sessions/${confirm.s.id}/end`);
       else await post(`/api/admin/sessions/user/${encodeURIComponent(confirm.user)}/end`);
-      toast("ok", confirm.kind === "one" ? "Abgemeldet." : `Alle Geräte von ${confirm.user} abgemeldet.`);
+      toast("ok", confirm.kind === "one" ? "Signed out." : `All devices of ${confirm.user} were signed out.`);
       setConfirm(null);
       reload();
     } catch (e) {
@@ -43,16 +43,16 @@ export default function Devices() {
 
   return (
     <>
-      <PageHead title="Verbundene Geräte" sub="Wo jemand angemeldet ist – Website, BCC-App, BCC-Sync und Netzlaufwerk. Unbekanntes Gerät? Abmelden und PIN ändern." />
+      <PageHead title="Connected devices" sub="Where somebody is signed in: website, BCC app, BCC-Sync and network drive. Unknown device? Sign it out and change the PIN." />
 
       <div className="stack" style={{ gap: 14 }}>
-        {users.length === 0 && <Card><Empty icon={<MonitorSmartphone size={26} />} title="Niemand angemeldet" /></Card>}
+        {users.length === 0 && <Card><Empty icon={<MonitorSmartphone size={26} />} title="Nobody is signed in" /></Card>}
         {users.map((u) => {
           const list = data.sessions.filter((s) => s.user === u);
           const self = list.some((s) => s.current);
           return (
-            <Card key={u} title={<>{u} <span className="faint small" style={{ fontWeight: 400 }}>· {list.length} {list.length === 1 ? "Anmeldung" : "Anmeldungen"}</span></>}
-              actions={!self && <Button size="sm" variant="ghost" icon={<LogOut size={15} />} onClick={() => setConfirm({ kind: "user", user: u })}>Alle abmelden</Button>}>
+            <Card key={u} title={<>{u} <span className="faint small" style={{ fontWeight: 400 }}>· {list.length} {list.length === 1 ? "sign-in" : "sign-ins"}</span></>}
+              actions={!self && <Button size="sm" variant="ghost" icon={<LogOut size={15} />} onClick={() => setConfirm({ kind: "user", user: u })}>Sign out all</Button>}>
               <div className="list">
                 {list.map((s) => (
                   <div className="list-row" key={s.id} style={{ flexWrap: "wrap" }}>
@@ -61,14 +61,14 @@ export default function Devices() {
                       <div className="row" style={{ gap: 8, flexWrap: "wrap" }}>
                         <strong>{s.agent}</strong>
                         <Badge tone="neutral">{s.app_label}</Badge>
-                        {s.current && <Badge tone="accent">dieses Gerät</Badge>}
-                        {s.rings && <Badge tone="neutral"><BellRing size={12} /> Erinnerungen</Badge>}
+                        {s.current && <Badge tone="accent">this device</Badge>}
+                        {s.rings && <Badge tone="neutral"><BellRing size={12} /> Reminders</Badge>}
                       </div>
                       <div className="small faint">
-                        <Dot tone={s.active ? "ok" : "neutral"} />&nbsp; {s.active ? "gerade aktiv" : `zuletzt ${relTime(s.last_seen)}`} · <span className="mono">{s.ip}</span> · angemeldet {relTime(s.created_at)}
+                        <Dot tone={s.active ? "ok" : "neutral"} />&nbsp; {s.active ? "active now" : `last seen ${relTime(s.last_seen)}`} · <span className="mono">{s.ip}</span> · signed in {relTime(s.created_at)}
                       </div>
                     </div>
-                    {!s.current && <Button size="sm" icon={<LogOut size={15} />} onClick={() => setConfirm({ kind: "one", s })}>Abmelden</Button>}
+                    {!s.current && <Button size="sm" icon={<LogOut size={15} />} onClick={() => setConfirm({ kind: "one", s })}>Sign out</Button>}
                   </div>
                 ))}
               </div>
@@ -78,9 +78,9 @@ export default function Devices() {
 
         <VpnCard />
 
-        <Card title="Netzlaufwerk" icon={<HardDrive size={18} />}
-          actions={<span className="small faint">Verbindungen werden immer verschlüsselt (SMB3)</span>}>
-          {data.smb.length === 0 ? <div className="small faint">Gerade ist kein Gerät mit dem Netzlaufwerk verbunden.</div> : (
+        <Card title="Network drive" icon={<HardDrive size={18} />}
+          actions={<span className="small faint">Connections are always encrypted (SMB3)</span>}>
+          {data.smb.length === 0 ? <div className="small faint">No device is connected to the network drive at the moment.</div> : (
             <div className="list">
               {data.smb.map((m, i) => (
                 <div className="list-row" key={i} style={{ flexWrap: "wrap" }}>
@@ -90,8 +90,8 @@ export default function Devices() {
                     <div className="small faint mono">{m.ip} · {m.protocol}</div>
                   </div>
                   {m.encrypted
-                    ? <Badge tone="ok"><Lock size={12} /> verschlüsselt ({m.cipher})</Badge>
-                    : <Badge tone="bad"><LockOpen size={12} /> unverschlüsselt</Badge>}
+                    ? <Badge tone="ok"><Lock size={12} /> encrypted ({m.cipher})</Badge>
+                    : <Badge tone="bad"><LockOpen size={12} /> not encrypted</Badge>}
                 </div>
               ))}
             </div>
@@ -100,13 +100,13 @@ export default function Devices() {
       </div>
 
       <Dialog open={!!confirm} onClose={() => !busy && setConfirm(null)}
-        title={confirm?.kind === "user" ? `Alle Geräte von ${confirm.user} abmelden?` : "Dieses Gerät abmelden?"}
-        footer={<><Button onClick={() => setConfirm(null)} disabled={busy}>Abbrechen</Button>
-          <Button variant="danger" loading={busy} onClick={run}>Abmelden</Button></>}>
+        title={confirm?.kind === "user" ? `Sign out all devices of ${confirm.user}?` : "Sign out this device?"}
+        footer={<><Button onClick={() => setConfirm(null)} disabled={busy}>Cancel</Button>
+          <Button variant="danger" loading={busy} onClick={run}>Sign out</Button></>}>
         <p className="muted" style={{ margin: 0 }}>
-          {confirm?.kind === "one" ? <>„{confirm.s.agent}“ ({confirm.s.app_label}) muss sich danach neu anmelden.</> :
-            <>Website, App und BCC-Sync von {confirm?.kind === "user" ? confirm.user : ""} müssen sich neu anmelden. Kennt jemand Fremdes die PIN, zusätzlich unter „Benutzer“ die PIN ändern.</>}
-          {confirm && data.sessions.some((s) => s.rings && (confirm.kind === "one" ? s.id === confirm.s.id : s.user === confirm.user)) && " Kalender-Erinnerungen kommen dann nicht mehr an."}
+          {confirm?.kind === "one" ? <>“{confirm.s.agent}” ({confirm.s.app_label}) has to sign in again after that.</> :
+            <>Website, app and BCC-Sync of {confirm?.kind === "user" ? confirm.user : ""} have to sign in again. If a stranger knows the PIN, change it under “Users” as well.</>}
+          {confirm && data.sessions.some((s) => s.rings && (confirm.kind === "one" ? s.id === confirm.s.id : s.user === confirm.user)) && " Calendar reminders no longer arrive then."}
         </p>
       </Dialog>
     </>

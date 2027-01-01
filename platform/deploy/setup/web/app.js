@@ -48,7 +48,7 @@ function icon(name) {
   s.innerHTML = '<svg class="i" viewBox="0 0 24 24" aria-hidden="true">' + ICONS[name] + "</svg>";
   return s.firstChild;
 }
-/* h("button.btn", {onclick: ...}, "Weiter") - text is always text, never HTML */
+/* h("button.btn", {onclick: ...}, "Next") - text is always text, never HTML */
 function h(what, props) {
   var p = what.split("."), el = document.createElement(p[0] || "div"), i, k;
   if (p.length > 1) el.className = p.slice(1).join(" ");
@@ -78,8 +78,8 @@ function note(text) {
   clearTimeout(noteTimer); noteTimer = setTimeout(function () { n.className = ""; }, 3800);
 }
 function sizeText(n) {
-  if (n >= 995e9) return String(Math.round(n / 1e11) / 10).replace(".", ",") + " TB";
-  return n >= 995e6 ? Math.round(n / 1e9) + " GB" : "unter 1 GB";
+  if (n >= 995e9) return String(Math.round(n / 1e11) / 10) + " TB";
+  return n >= 995e6 ? Math.round(n / 1e9) + " GB" : "under 1 GB";
 }
 /* the server with a face: hello, work, sleep, happy, sad. Behind it the soft shape with nine corners of the BCC websites */
 var COOKIE = "M";
@@ -155,9 +155,9 @@ function saveDraft(ms) {
 function disk(id) { return (S.disks || []).filter(function (d) { return d.id === id; })[0] || null; }
 function free() { return S.disks.filter(function (d) { return !d.role; }); }
 function applySuggestion() {
-  var s = L.draft.kind === "restore" ? S.suggest.restore : S.suggest["new"];
+  var kind = L.draft.kind === "restore" ? "restore" : "new", s = (L.draft.raid.length && S.raid[kind]) || S.suggest[kind];
   if (!s) return;
-  L.draft.system = s.system; L.draft.data = s.data; L.draft.keep = s.keep; L.draft.backup = s.backup;
+  L.draft.system = s.system; L.draft.data = s.data; L.draft.keep = s.keep; L.draft.backup = s.backup; L.draft.raid = s.raid || [];
 }
 
 async function poll() {
@@ -190,8 +190,9 @@ async function poll() {
 function checkDisks() {
   var d = L.draft, ok = function (id) { return !id || id === "system" || (disk(id) && !disk(id).role); };
   if (S.mode === "change") return;
-  if (!L.touched) { if (!d.data || !ok(d.system) || !ok(d.data) || !ok(d.backup)) applySuggestion(); return; }
-  if (!ok(d.system) || !ok(d.data) || !ok(d.backup)) { applySuggestion(); L.touched = false; if (L.page === "disks") note("Eine Platte ist nicht mehr da. Ich habe neu gewählt."); }
+  var gone = [d.system, d.data, d.backup].concat(d.raid).some(function (id) { return !ok(id); });
+  if (!L.touched) { if (!d.data || gone) applySuggestion(); return; }
+  if (gone) { applySuggestion(); L.touched = false; if (L.page === "disks") note("A disk is gone. I have chosen again."); }
 }
 /* after the restart the server has forgotten PIN and keys on purpose: hand them over again, if this page still knows them */
 async function handOver() {
@@ -221,7 +222,7 @@ async function search() {
   }
   if (found) {
     net.base = found; L.lost = 0;
-    note("Gefunden: Der Server hat jetzt die Adresse " + found.slice(7).split(":")[0] + ".");
+    note("Found it: the server now has the address " + found.slice(7).split(":")[0] + ".");
     if (!Object.keys(L.secrets).length) location.href = found + "/#" + net.code;
   } else await later(15000);
   searching = false;
@@ -244,8 +245,8 @@ function put(p, how, same) {
   if (t && at > 0 && t.length > 2) dots = t.slice(1).map(function (x, i) { return h("i" + (i + 1 < at ? ".on" : i + 1 === at ? ".on.now" : "")); });
   var body = h(p.form ? "form.body" : "div.body" + (p.middle ? ".middle" : ""), p.form ? { novalidate: true, autocomplete: "off", onsubmit: function (e) { e.preventDefault(); p.form(); } } : null, p.body);
   var page = h("div.page" + (how ? "." + how : "") + (p.look ? "." + p.look : ""), null,
-    h("div.top", null, at > 0 ? h("button.back", { type: "button", "aria-label": "Zurück", onclick: back }, icon("arrow-left")) : null,
-      dots ? h("div.dots", { role: "img", "aria-label": "Schritt " + at + " von " + (t.length - 1) }, dots) : null), body);
+    h("div.top", null, at > 0 ? h("button.back", { type: "button", "aria-label": "Back", onclick: back }, icon("arrow-left")) : null,
+      dots ? h("div.dots", { role: "img", "aria-label": "Step " + at + " of " + (t.length - 1) }, dots) : null), body);
   if (p.bottom) { page.appendChild(h("div.bottom", null, p.bottom)); if (p.form) page.querySelector(".bottom .btn").onclick = p.form; }
   if (p.form) body.appendChild(h("input", { type: "submit", hidden: true }));
   swap($("#app"), page);
@@ -258,7 +259,7 @@ async function busy(b, what) {                 // the button turns until the ser
   if (b.disabled) return;
   b.disabled = true; b.classList.add("busy");
   try { return await what(); }
-  catch (e) { L.error = e.say || (e.wrong ? "Der Code stimmt nicht mehr. Scanne ihn bitte noch einmal vom Bildschirm." : "Keine Verbindung zum Server. Bist du noch im WLAN zu Hause?"); throw e; }
+  catch (e) { L.error = e.say || (e.wrong ? "The code is no longer right. Please scan it again from the screen." : "No connection to the server. Are you still on your Wi-Fi at home?"); throw e; }
   finally { b.disabled = false; b.classList.remove("busy"); }
 }
 /* text field; secret = hidden with an eye. No password field on purpose: browsers would offer to store it for this address and warn about http,
@@ -269,9 +270,9 @@ function field(o) {
   if (hide && !(window.CSS && CSS.supports && CSS.supports("-webkit-text-security", "disc"))) { i.type = "password"; i.autocomplete = "new-password"; }
   i.value = o.value || "";
   var small = h("small", { id: o.id + "-h" }, o.hint || ""), box = h("div.in" + (hide ? ".hide.eye" : ""), null, i);
-  if (hide) box.appendChild(h("button", { type: "button", "aria-label": "Anzeigen", onclick: function () {
+  if (hide) box.appendChild(h("button", { type: "button", "aria-label": "Show", onclick: function () {
     var on = box.classList.toggle("hide"); if (i.type !== "text" || !on) i.type = on && i.autocomplete === "new-password" ? "password" : "text";
-    this.setAttribute("aria-label", on ? "Anzeigen" : "Verbergen"); swap(this, icon(on ? "eye" : "eye-off")); i.focus(); } }, icon("eye")));
+    this.setAttribute("aria-label", on ? "Show" : "Hide"); swap(this, icon(on ? "eye" : "eye-off")); i.focus(); } }, icon("eye")));
   i.oninput = function () { if (o.input) o.input(i); bad(null); };
   function bad(text) { small.textContent = text || o.hint || ""; small.className = text ? "bad" : ""; i.setAttribute("aria-invalid", text ? "true" : "false"); }
   var el = h("label.field", { "for": o.id }, h("span", null, o.label), box, small);
@@ -286,22 +287,22 @@ function groups(i, size, count) {
 
 /* ---------------------------------------------------------------- the code from the screen */
 PAGES.connect = function (e) {
-  var box = field({ id: "code", code: true, label: "Code vom Bildschirm", placeholder: "XXXX-XXXX-XXXX-XXXX", max: 24,
-    hint: "16 Zeichen, sie stehen neben dem QR-Code.", input: function (i) { groups(i, 4, 4); if (Channel.normalise(i.value)) send(); } }), left = 0;
+  var box = field({ id: "code", code: true, label: "Code from the screen", placeholder: "XXXX-XXXX-XXXX-XXXX", max: 24,
+    hint: "16 characters, they are next to the QR code.", input: function (i) { groups(i, 4, 4); if (Channel.normalise(i.value)) send(); } }), left = 0;
   shown = { key: "connect", update: null }; lastPage = -1;
   function send() {
     var c = Channel.normalise(box.input.value);
     if (left > 0) return;
-    if (!c) return box.bad("Das sind noch keine 16 Zeichen. Schau noch einmal auf den Bildschirm.");
+    if (!c) return box.bad("These are not 16 characters yet. Have another look at the screen.");
     connect(c);
   }
-  put({ form: send, body: [h("div", null, face(e && e.wrong ? "sad" : "hello", true)), h("h1", null, "Mit dem Server verbinden"),
-    h("p.lead", null, "Auf dem Bildschirm am Server stehen ein QR-Code und ein Code mit 16 Zeichen. Am schnellsten geht es, wenn du den QR-Code mit der Kamera scannst."), box.el],
-    bottom: button("Verbinden", send) }, "", true);
+  put({ form: send, body: [h("div", null, face(e && e.wrong ? "sad" : "hello", true)), h("h1", null, "Connect to the server"),
+    h("p.lead", null, "The screen of the server shows a QR code and a code of 16 characters. The quickest way is to scan the QR code with your camera."), box.el],
+    bottom: button("Connect", send) }, "", true);
   if (e && e.wrong) {
     left = e.wait || 0;
     (function count() {
-      box.bad(left > 0 ? "Zu viele falsche Versuche. Weiter geht es in " + left + (left === 1 ? " Sekunde." : " Sekunden.") : "Der Code passt nicht. Schau auf den Bildschirm: Vielleicht steht dort jetzt ein neuer.");
+      box.bad(left > 0 ? "Too many wrong tries. You can go on in " + left + (left === 1 ? " second." : " seconds.") : "The code does not match. Look at the screen: there may be a new one by now.");
       if (left-- > 0) setTimeout(function () { if (shown.key === "connect") count(); }, 1000);
     })();
   }
@@ -309,11 +310,11 @@ PAGES.connect = function (e) {
 async function connect(code) {
   net.code = code; net.keys = null; S = null; L.draft = null;
   if (location.hash.slice(1) !== code) history.replaceState(null, "", "#" + code);
-  if (!shown.key) swap($("#app"), h("div.page", null, h("div.body.middle", null, face("sleep"), h("p.lead", null, "Ich verbinde mich mit deinem Server …"))));
+  if (!shown.key) swap($("#app"), h("div.page", null, h("div.body.middle", null, face("sleep"), h("p.lead", null, "Connecting to your server …"))));
   try { await ask("state"); } catch (e) {
     if (e.wrong) return PAGES.connect(e);
-    if (net.code === code && !S) { swap($("#app"), h("div.page", null, h("div.body.middle", null, face("sleep"), h("h1", null, "Ich finde deinen Server nicht"),
-      h("p.lead", null, "Ist dieses Gerät im WLAN zu Hause (nicht im Gast-WLAN)? Ist der Server an? Ich versuche es von selbst weiter."))));
+    if (net.code === code && !S) { swap($("#app"), h("div.page", null, h("div.body.middle", null, face("sleep"), h("h1", null, "I cannot find your server"),
+      h("p.lead", null, "Is this device on your Wi-Fi at home (not the guest Wi-Fi)? Is the server on? I keep trying by myself."))));
       await later(2500); if (net.code === code) return connect(code); }
     return;
   }
@@ -323,8 +324,8 @@ async function connect(code) {
 /* ---------------------------------------------------------------- hello */
 PAGES.hello = function () {
   if (S.mode === "change") return PAGES.change();
-  var src = S.sources[0], body = [face("hello"), h("h1", null, "Hallo! Ich bin dein neuer Server."),
-    h("p.lead", null, "Du beantwortest ein paar kurze Fragen, danach richte ich mich von selbst ein. Das dauert ungefähr eine Viertelstunde.")];
+  var src = S.sources[0], body = [face("hello"), h("h1", null, "Hello! I am your new server."),
+    h("p.lead", null, "You answer a few short questions, then I set myself up. That takes about a quarter of an hour.")];
   function start(kind) {
     if (L.draft.kind !== kind) L.touched = false;
     L.draft.kind = kind; L.draft.source = kind === "restore" ? src.disk : null; L.draft.version = null;
@@ -332,22 +333,22 @@ PAGES.hello = function () {
     next();
   }
   if (src && !S.scanning) body.push(h("div.list", null,
-    choice("archive-restore", "Aus Backup wiederherstellen", "Ich habe eine Backup-Platte gefunden (" + src.size_text + "). Danach ist alles wieder da: Konten, Fotos, Dateien und Einstellungen.", function () { start("restore"); }),
-    choice("server", "Neu einrichten", "Ein leerer Server, alles von vorn.", function () { start("new"); })));
-  body.push(more("Mehr dazu", "Nichts geht ins Internet: Alles, was du später speicherst, bleibt bei dir zu Hause und wird verschlüsselt.",
-    "Gelöscht wird erst etwas, wenn du es am Ende ausdrücklich bestätigst. Bis dahin kannst du alles in Ruhe anschauen.",
+    choice("archive-restore", "Restore from a backup", "I have found a backup disk (" + src.size_text + "). Afterwards everything is back: accounts, photos, files and settings.", function () { start("restore"); }),
+    choice("server", "Set up as new", "An empty server, everything from the start.", function () { start("new"); })));
+  body.push(more("More about this", "Nothing goes to the internet: everything you save later stays in your home and is encrypted.",
+    "Nothing is erased until you say yes to it at the end. Until then you can look at everything in peace.",
     S.scanning || src ? null :
-      "Du hast ein Backup von einem anderen BCC-Server? Dann steck die Backup-Platte an und tippe hier auf „Noch einmal suchen“.",
-    !S.scanning && !src ? button("Noch einmal suchen", async function () { await busy(this, function () { return ask("scan"); }); poll(); }, "soft", "refresh-cw") : null));
-  var b = src ? null : button(S.scanning ? "Ich schaue mich kurz um …" : "Neu einrichten", function () { start("new"); });
-  if (S.scanning) { b = b || button("Ich schaue mich kurz um …"); b.disabled = true; b.classList.add("busy"); }
+      "You have a backup of another BCC server? Then plug in the backup disk and tap “Search again” here.",
+    !S.scanning && !src ? button("Search again", async function () { await busy(this, function () { return ask("scan"); }); poll(); }, "soft", "refresh-cw") : null));
+  var b = src ? null : button(S.scanning ? "Having a quick look around …" : "Set up as new", function () { start("new"); });
+  if (S.scanning) { b = b || button("Having a quick look around …"); b.disabled = true; b.classList.add("busy"); }
   return { middle: true, body: body, bottom: b };
 };
 function choice(name, title, text, onclick, on) {
   return h("button.pick" + (on ? ".on" : ""), { type: "button", onclick: onclick }, h("span.blob", null, icon(name)), h("span.grow", null, h("b", null, title), h("small", null, text)), icon(on ? "check" : "chevron-right"));
 }
 
-/* ---------------------------------------------------------------- name and PIN, password for the Verwaltung */
+/* ---------------------------------------------------------------- name and PIN, password for the administration */
 function nameFrom(s) {
   return s.toLowerCase().replace(/ä/g, "ae").replace(/ö/g, "oe").replace(/ü/g, "ue").replace(/ß/g, "ss").replace(/\s+/g, "-").replace(/[^a-z0-9-]/g, "").slice(0, 31);
 }
@@ -361,99 +362,118 @@ function twice(o) {
   grow();
   return { el: box, take: function () {
     var a = first.input.value, b = second.input.value;
-    if (a.length < o.min) { first.bad(a ? "Das ist zu kurz. Nimm mindestens " + o.min + " Zeichen." : "Bitte ausfüllen."); return false; }
-    if (a !== b) { grow(); second.bad(b ? "Das ist nicht dasselbe wie oben. Schau mit dem Auge rechts nach." : "Bitte zur Sicherheit noch einmal eingeben."); return false; }
+    if (a.length < o.min) { first.bad(a ? "That is too short. Use at least " + o.min + " characters." : "Please fill this in."); return false; }
+    if (a !== b) { grow(); second.bad(b ? "This is not the same as above. Check it with the eye on the right." : "Please type it once more to be safe."); return false; }
     L.secrets[o.key] = a; return true;
   } };
 }
 PAGES.you = function () {
-  var name = field({ id: "name", label: "Dein Name", placeholder: "z. B. anna", max: 40, value: L.draft.name, hint: "Kleinbuchstaben und Ziffern, ohne Leerzeichen.",
+  var name = field({ id: "name", label: "Your name", placeholder: "e.g. anna", max: 40, value: L.draft.name, hint: "Lower-case letters and digits, no spaces.",
     input: function (i) { var at = i.selectionStart === i.value.length, v = nameFrom(i.value); if (at && i.value !== v) i.value = v; } });
-  var pin = twice({ id: "pin", key: "pin", min: 4, label: "Deine PIN", label2: "PIN noch einmal", hint: "Mindestens 4 Zeichen, auch Buchstaben gehen. Länger ist sicherer." });
+  var pin = twice({ id: "pin", key: "pin", min: 4, label: "Your PIN", label2: "PIN once more", hint: "At least 4 characters, letters are fine too. Longer is safer." });
   function ok() {
     var n = nameFrom(name.input.value); name.input.value = n;
-    if (n.length < 2 || !/^[a-z]/.test(n)) return name.bad(n ? "Mindestens 2 Zeichen, am Anfang ein Buchstabe." : "Wie heißt du?");
-    if (["root", "nas", "admin", "fbadmin", "bccsysusr", "users", "familie", "trash"].indexOf(n) >= 0) return name.bad("Den Namen „" + n + "“ braucht der Server selbst. Nimm bitte einen anderen.");
+    if (n.length < 2 || !/^[a-z]/.test(n)) return name.bad(n ? "At least 2 characters, starting with a letter." : "What is your name?");
+    if (["root", "nas", "admin", "fbadmin", "bccsysusr", "users", "familie", "trash"].indexOf(n) >= 0) return name.bad("The server needs the name “" + n + "” itself. Please choose another one.");
     L.draft.name = n;
     if (!pin.take()) return;
-    if (/^(.)\1*$|^(0123|1234|12345|123456|4321)$/.test(L.secrets.pin) && !L.again.pin) { L.again.pin = true; return note("Diese PIN errät jeder schnell. Nimm lieber eine andere, oder tippe noch einmal auf „Weiter“."); }
+    if (/^(.)\1*$|^(0123|1234|12345|123456|4321)$/.test(L.secrets.pin) && !L.again.pin) { L.again.pin = true; return note("Anybody can guess this PIN quickly. Better choose another one, or tap “Next” once more."); }
     next();
   }
-  return { form: ok, body: [h("h1", null, "Wer bist du?"), h("p.lead", null, "Mit Name und PIN meldest du dich später überall an: in den Apps, auf den Webseiten und am Netzlaufwerk."),
-    name.el, pin.el, secretNote()], bottom: button("Weiter", ok) };
+  return { form: ok, body: [h("h1", null, "Who are you?"), h("p.lead", null, "You sign in with your name and PIN everywhere later: in the apps, on the websites and on the network drive."),
+    name.el, pin.el, secretNote()], bottom: button("Next", ok) };
 };
 function secretNote() {
-  return h("p.small", null, "Zeigt der Browser „Nicht sicher“ an? Das ist hier in Ordnung. Was du eintippst, wird mit dem Code vom Bildschirm verschlüsselt.");
+  return h("p.small", null, "Does the browser say “Not secure”? That is fine here. What you type is encrypted with the code from the screen.");
 }
 
 /* ---------------------------------------------------------------- backup key and which night */
 function when(t) {
   var d = new Date(typeof t === "number" ? t * 1000 : t), day = new Date(), days = Math.round((new Date(day.getFullYear(), day.getMonth(), day.getDate()) - new Date(d.getFullYear(), d.getMonth(), d.getDate())) / 864e5);
   if (isNaN(d)) return String(t);
-  var clock = ("0" + d.getHours()).slice(-2) + ":" + ("0" + d.getMinutes()).slice(-2) + " Uhr";
-  return (days === 0 ? "heute" : days === 1 ? "gestern" : d.toLocaleDateString("de-DE", { weekday: "long", day: "numeric", month: "long", year: day.getFullYear() === d.getFullYear() ? undefined : "numeric" })) + ", " + clock;
+  var clock = ("0" + d.getHours()).slice(-2) + ":" + ("0" + d.getMinutes()).slice(-2) + "";
+  return (days === 0 ? "today" : days === 1 ? "yesterday" : d.toLocaleDateString("en-GB", { weekday: "long", day: "numeric", month: "long", year: day.getFullYear() === d.getFullYear() ? undefined : "numeric" })) + ", " + clock;
 }
 PAGES.key = function () {
   var v = S.versions && S.versions.disk === L.draft.source ? S.versions : null;
   if (v && (L.secrets.backupkey || S.have.indexOf("backupkey") >= 0)) {
     var list = v.list.slice().sort(function (a, b) { return new Date(typeof b.time === "number" ? b.time * 1000 : b.time) - new Date(typeof a.time === "number" ? a.time * 1000 : a.time); });
     if (!list.some(function (x) { return x.name === L.draft.version; })) { L.draft.version = list[0].name; saveDraft(); }
-    var pick = h("select", { "aria-label": "Stand", onchange: function () { L.draft.version = this.value; saveDraft(); again(); } },
+    var pick = h("select", { "aria-label": "Backup", onchange: function () { L.draft.version = this.value; saveDraft(); again(); } },
       list.map(function (x) { return h("option", { value: x.name, selected: x.name === L.draft.version }, when(x.time)); }));
     var now = list.filter(function (x) { return x.name === L.draft.version; })[0];
-    return { body: [h("h1", null, "Dein Backup ist da"), h("p.lead", null, "Der Schlüssel passt. Ich hole diesen Stand zurück:"),
-      h("div.card.disk", null, h("div.card-row", null, h("span.blob", null, icon("archive-restore")), h("div.grow", null, h("span.role", null, now === list[0] ? "Neuestes Backup" : "Älteres Backup"), h("b", null, when(now.time)), now.size ? h("small", null, sizeText(now.size) + " Daten") : null))),
-      list.length > 1 ? more("Einen anderen Stand nehmen", "Das ist nur nötig, wenn das neueste Backup schon den Fehler enthält, den du loswerden willst.", h("div.in", null, pick)) : null,
-      h("p.small", null, "Alles, was nach diesem Zeitpunkt dazugekommen ist, ist nicht im Backup.")], bottom: button("Weiter", next) };
+    return { body: [h("h1", null, "Your backup is here"), h("p.lead", null, "The key fits. This is the backup I bring back:"),
+      h("div.card.disk", null, h("div.card-row", null, h("span.blob", null, icon("archive-restore")), h("div.grow", null, h("span.role", null, now === list[0] ? "Newest backup" : "Older backup"), h("b", null, when(now.time)), now.size ? h("small", null, sizeText(now.size) + " of data") : null))),
+      list.length > 1 ? more("Use another backup", "You only need this if the newest backup already contains the mistake you want to get rid of.", h("div.in", null, pick)) : null,
+      h("p.small", null, "Anything added after this time is not in the backup.")], bottom: button("Next", next) };
   }
-  var key = field({ id: "key", code: true, label: "Backup-Schlüssel", placeholder: "XXXX-XXXX-XXXX-…", max: 60, hint: "8 Gruppen mit je 4 Zeichen. Groß oder klein ist egal.", value: L.secrets.backupkey, input: function (i) { groups(i, 4, 8); } }), b;
+  var key = field({ id: "key", code: true, label: "Backup key", placeholder: "XXXX-XXXX-XXXX-…", max: 60, hint: "8 groups of 4 characters. Upper or lower case does not matter.", value: L.secrets.backupkey, input: function (i) { groups(i, 4, 8); } }), b;
   function ok() {
-    if (key.input.value.replace(/[^0-9A-Za-z]/g, "").length < 32) return key.bad("Da fehlt noch etwas: Es sind 32 Zeichen in 8 Gruppen.");
-    var slow = setTimeout(function () { note("Das Backup wird geöffnet. Bei vielen Daten dauert das ein paar Minuten."); }, 8000);
+    if (key.input.value.replace(/[^0-9A-Za-z]/g, "").length < 32) return key.bad("Something is missing: it has 32 characters in 8 groups.");
+    var slow = setTimeout(function () { note("Opening the backup. With a lot of data this takes a few minutes."); }, 8000);
     busy(b, async function () {
       var k = key.input.value.trim();
       await ask("key", { what: "backupkey", disk: L.draft.source, key: k }, 920000);
       L.secrets.backupkey = k; S = await ask("state"); again();
     }).catch(function () { key.bad(L.error); }).then(function () { clearTimeout(slow); });
   }
-  b = button("Backup öffnen", ok);
-  return { form: ok, body: [h("h1", null, "Dein Backup-Schlüssel"), h("p.lead", null, "Das Backup ist verschlüsselt. Der Schlüssel steht auf deinem Notfall-Zettel."), key.el,
-    more("Zettel nicht zur Hand?", "Läuft der alte Server noch, findest du den Schlüssel in seiner Verwaltung: Einstellungen → Speicher und Backup.", "Ohne den Schlüssel kann niemand das Backup öffnen. Dann bleibt nur, den Server neu einzurichten."), secretNote()], bottom: b };
+  b = button("Open the backup", ok);
+  return { form: ok, body: [h("h1", null, "Your backup key"), h("p.lead", null, "The backup is encrypted. The key is on your emergency sheet."), key.el,
+    more("Don’t have the sheet?", "If the old server still runs, you find the key in its administration: Settings → Storage and backup.", "Nobody can open the backup without the key. Then all that is left is to set the server up as new."), secretNote()], bottom: b };
 };
 
 /* ---------------------------------------------------------------- disks */
+/* the disks that hold the files together, or null */
+function members() { var d = L.draft; return d.raid.length && S.mode !== "change" ? [disk(d.data === "system" ? d.system : d.data)].concat(d.raid.map(disk)) : null; }
+function raidRoom(all) {
+  var small = Math.min.apply(null, all.map(function (x) { return x.size; })) - (L.draft.data === "system" ? S.min.system : 0);
+  return "Room for your files: " + sizeText(small * (all.length - 1)) + ". One of the " + all.length + " disks may break and everything goes on running.";
+}
+function raidSwitch() {
+  var d = L.draft, offer = S.raid[d.kind === "restore" ? "restore" : "new"], on = d.raid.length > 0;
+  if (!offer && !on) return null;
+  function turn(to) { return function () { d.raid = to && offer ? offer.raid : []; applySuggestion(); L.touched = true; L.error = null; saveDraft(); again(); }; }
+  return h("div.card", null, h("h2", null, "Several disks of the same size"),
+    h("div.choice", null, h("button", { type: "button", "aria-pressed": String(!on), onclick: turn(false) }, d.kind === "restore" ? "Single disk" : "Backup disk"), h("button", { type: "button", "aria-pressed": String(on), onclick: turn(true) }, "RAID")),
+    h("p.small", null, on ? "RAID: if one disk breaks, the server simply goes on running. But it is not a backup: what somebody deletes is gone on all disks." :
+      d.kind === "restore" ? "Your files go onto one disk, the backup stays on its own." : "Every night a copy goes onto a second disk. It also brings back what somebody deleted by mistake. Right for most people."));
+}
 var KIND = { ssd: "hard-drive", hdd: "hard-drive", usb: "usb", stick: "usb", card: "usb" };
 function diskName(d) { return d.kind_text + ", " + d.size_text; }
 function diskCard(role, d, tag, change, extra) {
   return h("div.card.disk", null, h("div.card-row", null, h("span.blob" + (d ? "" : ".off"), null, icon(d ? KIND[d.kind] || "hard-drive" : "x")),
-    h("div.grow", null, h("span.role", null, role), h("b", null, d ? diskName(d) : "Keine"), d ? h("small", null, d.model) : null),
-    change ? h("button.link", { type: "button", onclick: change, "aria-label": role + ": andere Platte wählen" }, "Ändern") : null), tag, extra);
+    h("div.grow", null, h("span.role", null, role), h("b", null, d ? diskName(d) : "None"), d ? h("small", null, d.model) : null),
+    change ? h("button.link", { type: "button", onclick: change, "aria-label": role + ": choose another disk" }, "Change") : null), tag, extra);
 }
-function eraseTag(d) { return d.content.what === "empty" ? h("div", null, h("span.tag.ok", null, "Die Platte ist leer")) : h("div", null, h("span.tag.bad", null, "Wird gelöscht: " + d.content.text)); }
-function keptTag(d) { return h("div", null, h("span.tag.ok", null, "Bleibt erhalten: " + d.content.text)); }
+function eraseTag(d) { return d.content.what === "empty" ? h("div", null, h("span.tag.ok", null, "The disk is empty")) : h("div", null, h("span.tag.bad", null, "Will be erased: " + d.content.text)); }
+function keptTag(d) { return h("div", null, h("span.tag.ok", null, "Stays: " + d.content.text)); }
 
 PAGES.disks = function () {
-  if (S.scanning) return { middle: true, body: [face("work"), h("h1", null, "Ich schaue mir die Platten an …"), h("p.lead", null, "Das dauert nur einen Moment.")] };
-  var d = L.draft, sys = disk(d.system), data = disk(d.data), bak = disk(d.backup), restore = d.kind === "restore", cards = [], both = d.data === "system", b;
-  var body = [h("h1", null, "Welche Platte wofür?"), h("p.lead", null, S.ready && !both ? "Das ist mein Vorschlag. Tippe auf „Ändern“, wenn du es anders möchtest." : "Mein Vorschlag passt fast immer. Du kannst alles ändern.")];
+  if (S.scanning) return { middle: true, body: [face("work"), h("h1", null, "Looking at the disks …"), h("p.lead", null, "This only takes a moment.")] };
+  var d = L.draft, sys = disk(d.system), data = disk(d.data), bak = disk(d.backup), restore = d.kind === "restore", cards = [], both = d.data === "system", all = members(), b;
+  if (all && all.indexOf(null) >= 0) all = null;
+  var body = [h("h1", null, "Which disk for what?"), h("p.lead", null, S.ready && !both ? "This is my suggestion. Tap “Change” if you want it differently." : "My suggestion is almost always right. You can change everything.")];
   if (!free().length && !S.ready) {
-    return { body: [face("sad", true), h("h1", null, "Ich finde keine Platte"), h("p.lead", null, "Im Server muss mindestens eine SSD oder Festplatte mit 64 GB stecken, auf die ich mich einrichten kann."),
-      hint("Schalte den Server aus, prüfe die Kabel der Platte und starte ihn wieder. In manchen Geräten muss im BIOS „AHCI“ statt „RAID“ eingestellt sein.", "calm")].concat(others()), bottom: rescan() };
+    return { body: [face("sad", true), h("h1", null, "I cannot find a disk"), h("p.lead", null, "The server needs at least one SSD or hard disk of 64 GB inside that I can be installed on."),
+      hint("Turn the server off, check the cables of the disk and start it again. Some computers need “AHCI” instead of “RAID” in the BIOS.", "calm")].concat(others()), bottom: rescan() };
   }
   if (!S.ready && !free().some(function (x) { return x.starts !== false; })) {
-    return { body: [face("sad", true), h("h1", null, "Bitte einmal anders starten"), h("p.lead", null, "So, wie der Computer gerade gestartet ist, würde er den Server auf dieser Platte später nicht finden."),
-      h("div.card", null, h("ol.do", null, h("li", null, "Schalte den Server aus und wieder ein."), h("li", null, "Drücke dabei mehrmals F12 (bei manchen F11, F8 oder Esc)."), h("li", null, "Wähle in der Liste den Stick mit dem Zusatz „UEFI“."))),
-      hint("Steht dort kein „UEFI“, schalte im BIOS „UEFI“ ein und „Legacy“ oder „CSM“ aus. Oder bau eine SATA-Platte ein.", "calm")].concat(others()), bottom: rescan() };
+    return { body: [face("sad", true), h("h1", null, "Please start it differently once"), h("p.lead", null, "The way the computer was started just now, it would not find the server on this disk later."),
+      h("div.card", null, h("ol.do", null, h("li", null, "Turn the server off and on again."), h("li", null, "Press F12 several times while it starts (on some F11, F8 or Esc)."), h("li", null, "In the list, choose the stick with “UEFI” next to it."))),
+      hint("If there is no “UEFI”, switch “UEFI” on in the BIOS and “Legacy” or “CSM” off. Or put in a SATA disk.", "calm")].concat(others()), bottom: rescan() };
   }
   if (L.error) body.push(hint(L.error, "bad"));
-  if (!S.ready) cards.push(diskCard(both ? "System, Fotos und Dateien" : "System", sys, sys ? eraseTag(sys) : null, function () { choose("system"); }));
-  if (!both || S.ready) {
-    cards.push(both ? diskCardHere() : diskCard("Fotos und Dateien", data, !data ? null : d.keep ? keptTag(data) : eraseTag(data), function () { choose("data"); }, data && data.content.keep ? keepSwitch(data) : null));
+  if (!S.ready) cards.push(diskCard(both ? "System, photos and files" : "System", sys, sys ? eraseTag(sys) : null, all ? null : function () { choose("system"); }, all && both ? h("p.small", null, "The files share the other part of this disk with the disk below (RAID).") : null));
+  if (all) {
+    if (both) all = all.slice(1);
+    all.forEach(function (x, i) { cards.push(diskCard(both ? "Photos and files, second copy" : "Photos and files, disk " + (i + 1), x, eraseTag(x), null, i === all.length - 1 ? h("p.small", null, raidRoom(members())) : null)); });
+  } else if (!both || S.ready) {
+    cards.push(both ? diskCardHere() : diskCard("Photos and files", data, !data ? null : d.keep ? keptTag(data) : eraseTag(data), function () { choose("data"); }, data && data.content.keep ? keepSwitch(data) : null));
   }
   if (restore) cards.push(diskCard("Backup", bak, bak ? keptTag(bak) : null));
-  else cards.push(diskCard("Backup", bak, bak ? eraseTag(bak) : null, function () { choose("backup"); }, bak ? null : h("p.small", null, "Geht die Platte einmal kaputt, sind deine Dateien weg. Du kannst später jederzeit eine Backup-Platte dazustecken.")));
-  body.push(h("div.list", null, cards));
-  if (both && !S.ready && sys) body.push(more("Warum alles auf einer Platte?", bak ? "So bleibt die zweite Platte für das Backup frei. Ein Backup ist wichtiger als getrennte Platten." : "Weil nur eine geeignete Platte da ist. Der Server richtet darauf zwei getrennte Bereiche ein."));
+  else cards.push(diskCard("Backup", bak, bak ? eraseTag(bak) : null, function () { choose("backup"); }, bak ? null : h("p.small", null, all ? "RAID helps when a disk breaks, but not when something is deleted. You can add a backup disk at any time." : "If the disk breaks one day, your files are gone. You can add a backup disk at any time.")));
+  body.push(h("div.list", null, raidSwitch(), cards));
+  if (both && !S.ready && sys && !all) body.push(more("Why everything on one disk?", bak ? "This keeps the second disk free for the backup. A backup matters more than separate disks." : "Because there is only one suitable disk. The server makes two separate areas on it."));
   body = body.concat(others()); body.push(h("div", null, rescan(true)));
   async function ok() {
     try {
@@ -465,39 +485,43 @@ PAGES.disks = function () {
       next();
     } catch (e) { again(); window.scrollTo(0, 0); }
   }
-  b = button("Weiter", ok);
+  b = button("Next", ok);
   return { body: body, bottom: b };
 };
 function diskCardHere() {
-  return h("div.card.disk", null, h("div.card-row", null, h("span.blob", null, icon("hard-drive")), h("div.grow", null, h("span.role", null, "Fotos und Dateien"), h("b", null, "Auf der Systemplatte"), h("small", null, "in einem eigenen, verschlüsselten Bereich")),
-    h("button.link", { type: "button", onclick: function () { choose("data"); } }, "Ändern")));
+  return h("div.card.disk", null, h("div.card-row", null, h("span.blob", null, icon("hard-drive")), h("div.grow", null, h("span.role", null, "Photos and files"), h("b", null, "On the system disk"), h("small", null, "in an encrypted area of their own")),
+    h("button.link", { type: "button", onclick: function () { choose("data"); } }, "Change")));
 }
-function rescan(quiet) { return button("Noch einmal suchen", async function () { L.touched = false; try { await busy(this, function () { return ask("scan"); }); } catch (e) { note(L.error); } poll(); }, quiet ? "quiet" : "soft", "refresh-cw"); }
+function rescan(quiet) { return button("Search again", async function () { L.touched = false; try { await busy(this, function () { return ask("scan"); }); } catch (e) { note(L.error); } poll(); }, quiet ? "quiet" : "soft", "refresh-cw"); }
 function others() {
-  var d = L.draft, rest = S.disks.filter(function (x) { return [d.system, d.data, d.backup].indexOf(x.id) < 0 || !x.id; }).filter(function (x) { return x.role !== "stick" && (x.role !== "system" || !S.ready); });
+  var d = L.draft, rest = S.disks.filter(function (x) { return [d.system, d.data, d.backup].concat(d.raid).indexOf(x.id) < 0 || !x.id; }).filter(function (x) { return x.role !== "stick" && (x.role !== "system" || !S.ready); });
   if (!rest.length) return [];
-  return [more(rest.length === 1 ? "Eine weitere Platte bleibt unberührt" : rest.length + " weitere Platten bleiben unberührt",
+  return [more(rest.length === 1 ? "One other disk is left alone" : rest.length + " other disks are left alone",
     h("div.list", null, rest.map(function (x) { return h("div", null, h("b", null, diskName(x)), h("br"), x.model + " · " + x.content.text, x.why ? h("br") : null, x.why); })))];
 }
 var nasKey = null;
 function keepSwitch(d) {
   var box = h("div.list"), restore = L.draft.kind === "restore";
-  box.appendChild(h("div.choice", null, h("button", { type: "button", "aria-pressed": String(L.draft.keep), onclick: function () { L.draft.keep = true; L.touched = true; saveDraft(); again(); } }, "Behalten"),
-    h("button", { type: "button", "aria-pressed": String(!L.draft.keep), onclick: function () { L.draft.keep = false; L.touched = true; saveDraft(); again(); } }, "Löschen")));
+  box.appendChild(h("div.choice", null, h("button", { type: "button", "aria-pressed": String(L.draft.keep), onclick: function () { L.draft.keep = true; L.touched = true; saveDraft(); again(); } }, "Keep"),
+    h("button", { type: "button", "aria-pressed": String(!L.draft.keep), onclick: function () { L.draft.keep = false; L.touched = true; saveDraft(); again(); } }, "Erase")));
   if (L.draft.keep && d.content.locked && !restore) {
-    nasKey = field({ id: "naskey", code: true, label: "Schlüssel dieser Platte", placeholder: "XXXXX-XXXXX-…", max: 60, value: L.secrets.naskey, hint: "Vom Notfall-Zettel: 8 Gruppen mit je 5 Zeichen.", input: function (i) { groups(i, 5, 8); L.secrets.naskey = i.value; } });
+    nasKey = field({ id: "naskey", code: true, label: "Key of this disk", placeholder: "XXXXX-XXXXX-…", max: 60, value: L.secrets.naskey, hint: "From the emergency sheet: 8 groups of 5 characters.", input: function (i) { groups(i, 5, 8); L.secrets.naskey = i.value; } });
     box.appendChild(nasKey.el);
   }
-  if (L.draft.keep && !restore) box.appendChild(h("p.small", null, "Ohne das Backup sind danach nur die Dateien im Familienordner wieder da. Alles andere ist verschlüsselt und gehört zu den alten Konten."));
+  if (L.draft.keep && !restore) box.appendChild(h("p.small", null, "Without the backup only the files of the family folder come back. Everything else is encrypted and belongs to the old accounts."));
   return box;
 }
 async function checkNasKey(d) {
   var k = (L.secrets.naskey || "").trim();
-  if (k.replace(/[^0-9A-Za-z]/g, "").length < 40) { var e = new Error(""); e.say = "Es fehlt noch der Schlüssel der alten Platte (40 Zeichen, vom Notfall-Zettel)."; throw e; }
+  if (k.replace(/[^0-9A-Za-z]/g, "").length < 40) { var e = new Error(""); e.say = "The key of the old disk is still missing (40 characters, from the emergency sheet)."; throw e; }
   await ask("key", { what: "naskey", disk: d.id, key: k }, 60000);
 }
 /* choosing: a disk that already has a job swaps it */
 function assign(role, id) {
+  if (role === "raid") {                       // a running server: the new disk for its RAID
+    L.draft.raid = [id]; if (L.draft.backup === id) L.draft.backup = null;
+    saveDraft(); closeSheet(); return again();
+  }
   var d = L.draft, old = role === "data" && d.data === "system" ? null : d[role];
   if (role === "system") {
     if (d.data === id) d.data = old || "system"; else if (d.backup === id) d.backup = old;
@@ -512,23 +536,24 @@ function assign(role, id) {
   L.touched = true; L.error = null; saveDraft(); closeSheet(); again();
 }
 function choose(role) {
-  var d = L.draft, now = role === "data" && d.data === "system" ? "system" : d[role], list = [], restore = d.kind === "restore";
+  var d = L.draft, now = role === "data" && d.data === "system" ? "system" : role === "raid" ? d.raid[0] : d[role], list = [], restore = d.kind === "restore";
   free().forEach(function (x) {
-    if ((restore && x.id === d.source) || (role !== "system" && x.id === d.system && !S.ready)) return;
-    var dead = role === "system" && x.starts === false, small = dead || role === "system" && x.size < S.min.system, busyWith = { system: d.system === x.id, data: d.data === x.id, backup: d.backup === x.id };
-    var used = role !== "system" && busyWith.system ? "System" : role !== "data" && busyWith.data ? "Fotos und Dateien" : role !== "backup" && busyWith.backup ? "Backup" : "";
+    if ((restore && x.id === d.source) || (role !== "system" && x.id === d.system && !S.ready) || (role === "backup" && d.raid.length && [d.data].concat(d.raid).indexOf(x.id) >= 0)) return;
+    var dead = role === "system" && x.starts === false, small = dead || role === "system" && x.size < S.min.system || role === "raid" && x.size < S.current.raid.need, busyWith = { system: d.system === x.id, data: d.data === x.id, backup: d.backup === x.id };
+    var used = role !== "system" && busyWith.system ? "System" : role !== "data" && busyWith.data ? "Photos and files" : role !== "backup" && busyWith.backup ? "Backup" : "";
     list.push(h("button.pick" + (now === x.id ? ".on" : ""), { type: "button", disabled: small, onclick: function () { assign(role, x.id); } }, h("span.blob" + (small ? ".off" : ""), null, icon(KIND[x.kind] || "hard-drive")),
-      h("span.grow", null, h("b", null, diskName(x)), h("small", null, x.model), h("small", null, "Jetzt darauf: " + x.content.text), dead ? h("small", null, "Von dieser Platte kann der Computer so nicht starten. Mit „UEFI“ gestartet geht es.") : small ? h("small", null, "Zu klein: Das System braucht mindestens 32 GB.") : used ? h("small", null, "Tauscht dann mit: " + used) : null), icon(now === x.id ? "check" : "chevron-right")));
+      h("span.grow", null, h("b", null, diskName(x)), h("small", null, x.model), h("small", null, "On it now: " + x.content.text), dead ? h("small", null, "The computer cannot start from this disk this way. Started with “UEFI” it works.") : small ? h("small", null, role === "raid" ? "Too small: it has to be as big as the other disks." : "Too small: the system needs at least 32 GB.") : used ? h("small", null, "Swaps with: " + used) : null), icon(now === x.id ? "check" : "chevron-right")));
   });
-  if (role === "data") list.push(choice("hard-drive", S.ready ? "Auf der Systemplatte" : "Mit auf die System-Platte", "Ein eigener, verschlüsselter Bereich auf derselben Platte.", function () { assign("data", "system"); }, now === "system"));
-  if (role === "backup") list.push(choice("x", "Kein Backup", "Du kannst später jederzeit eine Platte dazustecken.", function () { assign("backup", null); }, !now));
-  sheet({ system: "Platte für das System", data: "Platte für Fotos und Dateien", backup: "Platte für das Backup" }[role],
-    { system: "Hier läuft der Server selbst. Am besten eine SSD.", data: "Am besten die größte Platte.", backup: "Jede Nacht kommt eine verschlüsselte Sicherung darauf. Sie sollte so groß sein wie die Platte für deine Dateien." }[role], list);
+  if (role === "data") list.push(choice("hard-drive", S.ready ? "On the system disk" : "On the system disk as well", "An encrypted area of its own on the same disk.", function () { assign("data", "system"); }, now === "system"));
+  if (role === "backup") list.push(choice("x", "No backup", "You can add a disk at any time.", function () { assign("backup", null); }, !now));
+  if (!list.length) list.push(h("p.small", null, "There is no other disk. Plug one in, then open this again."));
+  sheet({ raid: "New disk for the RAID", system: "Disk for the system", data: "Disk for photos and files", backup: "Disk for the backup" }[role],
+    { raid: "It takes the place of the broken one. Filling it takes a few hours, the server goes on running meanwhile.", system: "The server itself runs here. Best is an SSD.", data: "Best is the biggest disk.", backup: "Every night an encrypted backup goes onto it. It should be as big as the disk for your files." }[role], list);
 }
 var before = null;
 function sheet(title, text, list) {
   before = document.activeElement;
-  var s = h("div.sheet", { role: "dialog", "aria-modal": "true", "aria-label": title }, h("h2", null, title), h("p", null, text), h("div.list", null, list), button("Abbrechen", closeSheet, "quiet"));
+  var s = h("div.sheet", { role: "dialog", "aria-modal": "true", "aria-label": title }, h("h2", null, title), h("p", null, text), h("div.list", null, list), button("Cancel", closeSheet, "quiet"));
   swap($("#over"), s); $("#over").onclick = function (e) { if (e.target === this) closeSheet(); };
   var f = s.querySelector("button:not([disabled])"); if (f) f.focus({ preventScroll: true });
 }
@@ -537,31 +562,34 @@ document.addEventListener("keydown", function (e) { if (e.key === "Escape") clos
 
 /* ---------------------------------------------------------------- extras */
 var PARTS = [
-  ["vaultwarden", "key-round", "Passwort-Manager", "Alle Passwörter an einem Ort, für jeden in der Familie. Mit den Bitwarden-Apps."],
-  ["homeassistant", "house", "Smart Home", "Lampen, Heizung und Sensoren steuern, mit Home Assistant."],
-  ["samba", "folder-open", "Netzlaufwerk", "Der Familienordner erscheint am PC wie eine normale Festplatte."],
-  ["night", "moon", "Nachtmodus und Werbefilter", "Der Server kann nachts schlafen. Und unterwegs mit VPN wird Werbung ausgefiltert."]];
+  ["vaultwarden", "key-round", "Password manager", "All passwords in one place, for everybody in the family. With the Bitwarden apps."],
+  ["homeassistant", "house", "Smart home", "Control lights, heating and sensors, with Home Assistant."],
+  ["samba", "folder-open", "Network drive", "The family folder shows up on a PC like a normal disk."],
+  ["night", "moon", "Night mode and ad filter", "The server can sleep at night. And on the go with a VPN, ads are filtered out."]];
 function switches() {
   return h("div.list", null, PARTS.map(function (p) {
     return h("button.switch", { type: "button", role: "switch", "aria-checked": String(L.draft.parts[p[0]]), onclick: function () {
       L.draft.parts[p[0]] = !L.draft.parts[p[0]]; this.setAttribute("aria-checked", String(L.draft.parts[p[0]])); saveDraft(); if (S.mode === "change") again(); } },
     h("span.blob", null, icon(p[1])), h("span.grow", null, h("b", null, p[2]), h("small", null, p[3] + (p[0] === "homeassistant" && S.ram < 3.5 ?
-      " Braucht mindestens 4 GB Arbeitsspeicher, dieser Computer hat nur " + Math.max(1, Math.round(S.ram)) + " GB." : ""))), h("i"));
+      " Needs at least 4 GB of memory, this computer only has " + Math.max(1, Math.round(S.ram)) + " GB." : ""))), h("i"));
   }));
 }
 PAGES.extras = function () {
-  return { body: [h("h1", null, "Was soll er alles können?"), h("p.lead", null, "Fotos, Dateien, Kalender und Backup sind immer dabei. Den Rest kannst du auch später noch an- und ausschalten."), switches(),
-    more("Mehr dazu", "Die Zeiten für den Nachtmodus stellst du später in der Verwaltung unter „Automationen“ ein. Bis dahin bleibt der Server Tag und Nacht an.")], bottom: button("Weiter", async function () {
+  return { body: [h("h1", null, "What should it be able to do?"), h("p.lead", null, "Photos, files, calendar and backup are always included. You can turn the rest on and off later as well."), switches(),
+    more("More about this", "You set the times of the night mode later in the administration under “Automations”. Until then the server stays on day and night.")], bottom: button("Next", async function () {
       try { await busy(this, async function () { L.reviewed = await ask("review", { draft: L.draft }); }); next(); } catch (e) { note(L.error); } }) };
 };
 
 /* ---------------------------------------------------------------- a server that already runs: parts on and off, add a backup disk */
 PAGES.change = function () {
-  var d = L.draft, c = S.current, changed = PARTS.some(function (p) { return d.parts[p[0]] !== c.parts[p[0]]; }) || !!d.backup, bak = disk(d.backup), b;
-  var body = [h("h1", null, "Was soll dein Server können?"), h("p.lead", null, "Schalte Teile an oder aus. Ausschalten löscht nichts: Schaltest du etwas wieder ein, ist alles noch da."), switches()];
-  if (!c.backup) body.push(h("h2", null, "Backup"), bak ? diskCard("Neue Backup-Platte", bak, eraseTag(bak), function () { choose("backup"); }) :
-    choice("database-backup", "Backup-Platte hinzufügen", S.scanning ? "Ich schaue mir die Platten an …" : "Dein Server hat noch keine. Steck eine Platte an, dann sichert er sich jede Nacht.", function () { if (!S.scanning) { ask("scan").catch(function () {}); choose("backup"); } }));
-  b = button("Weiter", async function () { try { await busy(this, async function () { L.reviewed = await ask("review", { draft: d }); var e = L.reviewed.errors[0]; if (e) { var x = new Error(e); x.say = e; throw x; } }); next(); } catch (e) { note(L.error); } });
+  var d = L.draft, c = S.current, changed = PARTS.some(function (p) { return d.parts[p[0]] !== c.parts[p[0]]; }) || !!d.backup || d.raid.length > 0, bak = disk(d.backup), fresh = disk(d.raid[0]), b;
+  var body = [h("h1", null, "What should your server be able to do?"), h("p.lead", null, "Turn parts on or off. Turning off erases nothing: when you turn something on again, everything is still there."), switches()];
+  function pick(role) { return function () { if (!S.scanning) { ask("scan").catch(function () {}); choose(role); } }; }
+  if (c.raid && c.raid.missing) body.push(h("h2", null, "RAID"), fresh ? diskCard("New disk for the RAID", fresh, eraseTag(fresh), pick("raid")) :
+    choice("hard-drive", "Replace the broken disk", S.scanning ? "Looking at the disks …" : "One disk of your RAID is missing. Your files are all there, but the next disk must not break. Put in a new one and choose it here.", pick("raid")));
+  if (!c.backup) body.push(h("h2", null, "Backup"), bak ? diskCard("New backup disk", bak, eraseTag(bak), function () { choose("backup"); }) :
+    choice("database-backup", "Add a backup disk", S.scanning ? "Looking at the disks …" : "Your server has none yet. Plug in a disk, then it backs itself up every night.", pick("backup")));
+  b = button("Next", async function () { try { await busy(this, async function () { L.reviewed = await ask("review", { draft: d }); var e = L.reviewed.errors[0]; if (e) { var x = new Error(e); x.say = e; throw x; } }); next(); } catch (e) { note(L.error); } });
   b.disabled = !changed;
   return { body: body, bottom: b };
 };
@@ -571,30 +599,31 @@ PAGES.check = function () {
   var r = L.reviewed, d = L.draft, sys = disk(d.system), data = disk(d.data), bak = disk(d.backup), change = S.mode === "change", b;
   if (!r) {                                    // after a reload
     ask("review", { draft: d }).then(function (x) { L.reviewed = x; again(); }).catch(function (e) { L.error = e.say || ""; setTimeout(function () { if (L.page === "check") again(); }, 2000); });
-    return { middle: true, body: [face("work"), h("p.lead", null, "Einen Moment …")] };
+    return { middle: true, body: [face("work"), h("p.lead", null, "One moment …")] };
   }
   var missing = r.missing.filter(function (k) { return !L.secrets[k]; });
   if (missing.length) {                        // after this page is drawn, or it would cover the one we go to
-    setTimeout(function () { if (L.page === "check") { go({ pin: "you", backupkey: "key", naskey: "disks" }[missing[0]]); note("Bitte noch einmal eingeben: Aus Sicherheit merke ich mir das nicht."); } }, 0);
+    setTimeout(function () { if (L.page === "check") { go({ pin: "you", backupkey: "key", naskey: "disks" }[missing[0]]); note("Please type it in again: for safety I do not remember it."); } }, 0);
     return { middle: true, body: [face("work")] };
   }
   var li = function (name, text) { return h("li", null, icon(name), h("div", null, text)); }, lines = [], on = PARTS.filter(function (p) { return d.parts[p[0]]; }).map(function (p) { return p[2]; });
-  var name = function (x) { return h("b", null, diskName(x)); };
+  var name = function (x) { return h("b", null, diskName(x)); }, all = members(), fresh = change && disk(d.raid[0]);
   if (change) {
-    PARTS.forEach(function (p) { if (d.parts[p[0]] !== S.current.parts[p[0]]) lines.push(li(p[1], [h("b", null, p[2]), d.parts[p[0]] ? " wird eingeschaltet." : " wird ausgeschaltet. Die Daten bleiben."])); });
-    if (bak) lines.push(li("database-backup", ["Jede Nacht kommt eine verschlüsselte Sicherung auf die Backup-Platte (", name(bak), ")."]));
+    PARTS.forEach(function (p) { if (d.parts[p[0]] !== S.current.parts[p[0]]) lines.push(li(p[1], [h("b", null, p[2]), d.parts[p[0]] ? " is turned on." : " is turned off. The data stays."])); });
+    if (fresh) lines.push(li("hard-drive", ["A new disk takes the place of the broken one in the RAID: ", name(fresh), "."]));
+    if (bak) lines.push(li("database-backup", ["Every night an encrypted backup goes onto the backup disk (", name(bak), ")."]));
   } else {
-    if (sys) lines.push(li("server", ["Das System kommt auf diese Platte: ", name(sys), "."]));
-    lines.push(li("images", d.kind === "restore" ? d.keep ? "Deine Fotos und Dateien bleiben auf der alten Platte. Der Rest kommt aus dem Backup." : ["Alles aus dem Backup kommt zurück", data ? [": ", name(data)] : "", "."] :
-      ["Deine Fotos und Dateien liegen verschlüsselt ", data ? ["auf dieser Platte: ", name(data)] : "auf derselben Platte, in einem eigenen Bereich", "."]));
-    lines.push(li("database-backup", bak ? ["Jede Nacht kommt eine verschlüsselte Sicherung auf die Backup-Platte: ", name(bak), "."] : "Ohne Backup-Platte gibt es keine Sicherung."));
+    if (sys) lines.push(li("server", ["The system goes onto this disk: ", name(sys), "."]));
+    lines.push(li("images", d.kind === "restore" ? d.keep ? "Your photos and files stay on the old disk. The rest comes from the backup." : ["Everything from the backup comes back", all ? ", onto " + all.length + " disks together (RAID)" : data ? [": ", name(data)] : "", "."] :
+      ["Your photos and files are kept encrypted ", all ? "on " + all.length + " disks together (RAID). One of them may break" : data ? ["on this disk: ", name(data)] : "on the same disk, in an area of their own", "."]));
+    lines.push(li("database-backup", bak ? ["Every night an encrypted backup goes onto the backup disk: ", name(bak), "."] : "Without a backup disk there is no backup."));
     if (d.kind === "new") {
-      if (on.length) lines.push(li("circle-check", "Dazu: " + on.join(", ") + "."));
-      lines.push(li("user", ["Dein Konto heißt ", h("b", null, d.name), "."]));
+      if (on.length) lines.push(li("circle-check", "Also: " + on.join(", ") + "."));
+      lines.push(li("user", ["Your account is called ", h("b", null, d.name), "."]));
     }
   }
-  var body = [h("h1", null, change ? "Das ändert sich" : "Das passiert jetzt"),
-    h("p.lead", null, change ? "Das dauert ein paar Minuten. Einzelne Webseiten sind dabei kurz nicht erreichbar." : d.kind === "restore" ? "Wie lange es dauert, hängt von der Menge deiner Daten ab. Du musst nichts weiter tun." : "Es dauert ungefähr eine Viertelstunde. Du musst nichts weiter tun."),
+  var body = [h("h1", null, change ? "What changes" : "What happens now"),
+    h("p.lead", null, change ? "This takes a few minutes. Some websites are briefly unavailable meanwhile." : d.kind === "restore" ? "How long it takes depends on how much data you have. There is nothing else to do." : "It takes about a quarter of an hour. There is nothing else to do."),
     h("div.card", null, h("ul.plan", null, lines))];
   r.hints.forEach(function (t) { body.push(hint(t)); });
   var full = r.erase.filter(function (x) { return !x.empty; }), serious = r.erase.filter(function (x) { return x.serious; }), ticks = [];
@@ -603,15 +632,15 @@ PAGES.check = function () {
     ticks.push(t); return t;
   }
   if (full.length) {
-    body.push(h("div.card.erase", null, h("h2", null, full.length === 1 ? "Diese Platte wird komplett gelöscht" : "Diese Platten werden komplett gelöscht"),
-      h("ul.plan", null, full.map(function (x) { return li("hard-drive", [h("b", null, x.kind_text + ", " + x.size_text), h("small", null, x.model), h("small", null, "Jetzt darauf: " + x.text)]); }))));
-    body.push(tick(full.length === 1 ? "Ja, alles auf dieser Platte darf gelöscht werden." : "Ja, alles auf diesen Platten darf gelöscht werden."));
+    body.push(h("div.card.erase", null, h("h2", null, full.length === 1 ? "This disk will be erased completely" : "These disks will be erased completely"),
+      h("ul.plan", null, full.map(function (x) { return li("hard-drive", [h("b", null, x.kind_text + ", " + x.size_text), h("small", null, x.model), h("small", null, "On it now: " + x.text)]); }))));
+    body.push(tick(full.length === 1 ? "Yes, everything on this disk may be erased." : "Yes, everything on these disks may be erased."));
   }                                            // empty disks: nothing gets lost, the button is the yes
-  serious.forEach(function (x) { body.push(tick("Ja, auch „" + x.text + "“ auf der " + x.kind_text + " mit " + x.size_text + " wird für immer gelöscht. Ich brauche es nicht mehr.")); });
+  serious.forEach(function (x) { body.push(tick("Yes, “" + x.text + "” on the " + x.kind_text + " with " + x.size_text + " will be erased for good as well. I no longer need it.")); });
   if (L.error) body.push(hint(L.error, "bad"));
-  b = button(change ? "Übernehmen" : "Jetzt einrichten", async function () {
+  b = button(change ? "Apply" : "Set up now", async function () {
     var open = ticks.filter(function (t) { return t.getAttribute("aria-checked") !== "true"; });
-    if (open.length) { open.forEach(function (t) { t.classList.remove("nag"); void t.offsetWidth; t.classList.add("nag"); }); open[0].scrollIntoView({ block: "center", behavior: "smooth" }); return note("Setz bitte erst den Haken."); }
+    if (open.length) { open.forEach(function (t) { t.classList.remove("nag"); void t.offsetWidth; t.classList.add("nag"); }); open[0].scrollIntoView({ block: "center", behavior: "smooth" }); return note("Please tick the box first."); }
     var ids = function (l) { return l.map(function (x) { return x.id; }); };
     try {
       await busy(b, function () { return ask("start", { draft: d, erase: ids(r.erase), serious: ids(serious), secrets: L.secrets }, 60000); });
@@ -622,12 +651,12 @@ PAGES.check = function () {
 };
 
 /* ---------------------------------------------------------------- progress */
-function leftText(s) { if (s < 75) return "Gleich geschafft"; var m = Math.round(s / 60); return m < 90 ? "Noch etwa " + m + " Minuten" : "Noch etwa " + Math.round(m / 60) + " Stunden"; }
+function leftText(s) { if (s < 75) return "Almost there"; var m = Math.round(s / 60); return m < 90 ? "About " + m + " minutes left" : "About " + Math.round(m / 60) + " hours left"; }
 PAGES.run = function () {
   var R = 116, round = 2 * Math.PI * R, ring = document.createElement("span"), look = h("div"), title = h("h1"), percent = h("div.percent"), text = h("p.lead.busy-text", { "aria-live": "polite" }), left = h("p.small"), box = h("div.list"), list = h("ul.steps"), was = "";
   ring.innerHTML = '<svg viewBox="0 0 244 244"><circle class="track" cx="122" cy="122" r="116"/><circle class="value" cx="122" cy="122" r="116"/></svg>'; ring = ring.firstChild;
   var value = ring.querySelector(".value"); value.style.strokeDasharray = round; value.style.strokeDashoffset = round;
-  var how = more("Was passiert gerade?", list);
+  var how = more("What is happening?", list);
   function update() {
     var r = S.run, waiting = r.need.length > 0, lost = L.lost && Date.now() - L.lost > 6000, restart = S.stage === "restart" || r.step === "restart" || (lost && r.step === "to-disk");
     var mood = r.error ? "sad" : restart || lost ? "sleep" : waiting ? "hello" : "work";
@@ -635,10 +664,10 @@ PAGES.run = function () {
     var page = document.querySelector(".page"); if (page) page.classList.toggle("halt", !!(r.error || waiting || lost));
     value.style.strokeDashoffset = round * (1 - Math.max(2, r.percent) / 100);
     swap(percent, String(Math.round(r.percent)), h("small", null, "%"));
-    title.textContent = r.error ? "Da hat etwas nicht geklappt" : waiting ? "Ich brauche dich kurz" : restart ? "Der Server startet neu" : lost ? "Ich warte auf den Server" : r.kind === "restore" ? "Dein Server kommt zurück" : r.kind === "change" ? "Ich stelle alles um" : "Dein Server richtet sich ein";
-    text.textContent = r.error ? r.error.text : waiting ? "Aus Sicherheit speichere ich das nicht. Gib es bitte noch einmal ein, dann geht es weiter." :
-      restart ? "Das dauert ein bis zwei Minuten. Diese Seite macht danach von selbst weiter." + (r.keep_stick ? " Der Stick darf stecken bleiben." : "") :
-      lost ? "Gerade antwortet er nicht. Ich versuche es von selbst weiter." : r.text;
+    title.textContent = r.error ? "Something did not work" : waiting ? "I need you for a moment" : restart ? "The server restarts" : lost ? "Waiting for the server" : r.kind === "restore" ? "Your server is coming back" : r.kind === "change" ? "Changing everything over" : "Your server is being set up";
+    text.textContent = r.error ? r.error.text : waiting ? "For safety I do not store this. Please type it in once more, then it goes on." :
+      restart ? "This takes one to two minutes. Afterwards this page goes on by itself." + (r.keep_stick ? " The stick may stay plugged in." : "") :
+      lost ? "It is not answering at the moment. I keep trying by myself." : r.text;
     left.textContent = r.error || waiting || restart || lost ? "" : leftText(r.left);
     swap(list, r.steps.map(function (x) { return h("li." + x.state, null, h("i", null, icon("check")), x.title); }));
     var kind = r.error ? "error/" + r.error.step + r.error.text : r.wants.filter(function (k) { return !L.secrets[k]; }).length || waiting ? "need/" + r.need.join() + r.wants.join() : lost && Date.now() - L.lost > 150000 ? "lost" : "calm" + r.kind;
@@ -646,59 +675,59 @@ PAGES.run = function () {
     was = kind; swap(box);
     if (r.error) box.appendChild(trouble(r));
     else if (kind.indexOf("need") === 0) box.appendChild(needs(r, waiting));
-    else if (kind === "lost") box.appendChild(hint("Schau auf den Bildschirm am Server. Steht dort eine andere Adresse? Dann scanne den QR-Code noch einmal, es geht genau dort weiter.", "calm"));
-    else box.appendChild(h("p.small", null, "Du darfst diese Seite schließen und das Handy weglegen. Zurück kommst du mit dem QR-Code am Bildschirm."));
+    else if (kind === "lost") box.appendChild(hint("Look at the screen of the server. Does it show another address? Then scan the QR code once more, it goes on exactly there.", "calm"));
+    else box.appendChild(h("p.small", null, "You may close this page and put the phone away. The QR code on the screen brings you back."));
   }
   var p = { middle: true, look: "running", body: [look, percent, title, text, left, box, how], update: update };
   setTimeout(update, 0);
   return p;
 };
 function trouble(r) {
-  var log = h("pre.log", null, "Einen Moment …"), first = true;
-  var det = more("Mehr dazu", "Das sind die letzten Zeilen aus dem Protokoll. Sie helfen jemandem, der sich mit Servern auskennt. PIN und Schlüssel stehen nie darin.", log,
-    button("Protokoll kopieren", function () { copy(log.textContent); }, "soft", "copy"),
-    r.steps.some(function (s) { return s.id === "admin" && s.state === "done"; }) ? null : button("Fragen noch einmal beantworten", async function () { try { await busy(this, function () { return ask("over"); }); L.draft = null; poll(); } catch (e) { note(L.error); } }, "quiet"));
-  det.ontoggle = function () { if (det.open && first) { first = false; ask("log").then(function (a) { log.textContent = a.log.join("\n") || "Noch keine Zeilen."; log.scrollTop = 1e6; }).catch(function () { first = true; }); } };
-  return h("div.list", null, button("Noch einmal versuchen", async function () {
+  var log = h("pre.log", null, "One moment …"), first = true;
+  var det = more("More about this", "These are the last lines of the log. They help somebody who knows servers. PIN and keys are never in it.", log,
+    button("Copy the log", function () { copy(log.textContent); }, "soft", "copy"),
+    r.steps.some(function (s) { return s.id === "admin" && s.state === "done"; }) ? null : button("Answer the questions again", async function () { try { await busy(this, function () { return ask("over"); }); L.draft = null; poll(); } catch (e) { note(L.error); } }, "quiet"));
+  det.ontoggle = function () { if (det.open && first) { first = false; ask("log").then(function (a) { log.textContent = a.log.join("\n") || "No lines yet."; log.scrollTop = 1e6; }).catch(function () { first = true; }); } };
+  return h("div.list", null, button("Try again", async function () {
     ({ disks: ["naskey"], restore: ["backupkey"], admin: ["pin"] }[r.error.step] || []).forEach(function (k) { delete L.secrets[k]; });
     try { await busy(this, function () { return ask("retry"); }); poll(); } catch (e) { note(L.error); } }, "", "refresh-cw"), det);
 }
 function needs(r, waiting) {
   var open = (waiting ? r.need : r.wants).filter(function (k) { return !L.secrets[k]; }), f = {}, b;
-  var T = { pin: ["Deine PIN", 4], backupkey: ["Backup-Schlüssel", 32], naskey: ["Schlüssel der alten Platte", 40] };
-  if (!open.length) return h("p.small", null, "Einen Moment …");
+  var T = { pin: ["Your PIN", 4], backupkey: ["Backup key", 32], naskey: ["Key of the old disk", 40] };
+  if (!open.length) return h("p.small", null, "One moment …");
   open.forEach(function (k) { f[k] = field({ id: "n-" + k, secret: k === "pin", code: k === "backupkey" || k === "naskey", label: T[k][0], input: function (i) { if (k === "backupkey") groups(i, 4, 8); if (k === "naskey") groups(i, 5, 8); } }); });
   function ok() {
     var give = {};
-    for (var i = 0; i < open.length; i++) { var v = f[open[i]].input.value; if (v.length < T[open[i]][1]) return f[open[i]].bad("Mindestens " + T[open[i]][1] + " Zeichen."); give[open[i]] = v; }
+    for (var i = 0; i < open.length; i++) { var v = f[open[i]].input.value; if (v.length < T[open[i]][1]) return f[open[i]].bad("At least " + T[open[i]][1] + " characters."); give[open[i]] = v; }
     busy(b, async function () { await ask("secret", { secrets: give }); for (var k in give) L.secrets[k] = give[k]; }).then(poll).catch(function () { f[open[0]].bad(L.error); });
   }
-  b = button("Weiter", ok);
-  return h("form.card.list", { autocomplete: "off", novalidate: true, onsubmit: function (e) { e.preventDefault(); ok(); } }, waiting ? null : h("p.small", null, "Damit ich gleich alles fertig machen kann, fehlt noch etwas. Aus Sicherheit wurde es nicht gespeichert."), open.map(function (k) { return f[k].el; }), b);
+  b = button("Next", ok);
+  return h("form.card.list", { autocomplete: "off", novalidate: true, onsubmit: function (e) { e.preventDefault(); ok(); } }, waiting ? null : h("p.small", null, "One thing is missing so that I can finish everything. For safety it was not stored."), open.map(function (k) { return f[k].el; }), b);
 }
 
 /* ---------------------------------------------------------------- the end: emergency sheet */
 function rows(x) {                             // one list for the page, the paper, the file and the clipboard
-  var out = [["Server", [["Startseite", "https://" + x.ip], ["Verwaltung", "https://" + x.ip + ":8444", x.adminpw ? "Hier legst du Konten für deine Familie an. Name: admin" : "Name: admin, das Passwort ist das alte"]]
-    .concat(x.adminpw ? [["Passwort der Verwaltung", x.adminpw, "", true]] : [], [["Server-Code", x.code, "Danach fragt eine App beim ersten Anmelden.", true]])]];
-  var keys = [["Backup-Schlüssel", x.backupkey, x.backup ? "Damit lässt sich der ganze Server aus dem Backup zurückholen." : "Du brauchst ihn, sobald eine Backup-Platte dazukommt.", true]];
-  if (x.naskey) keys.push(["Schlüssel der Daten-Platte", x.naskey, "Öffnet die verschlüsselte Platte an einem anderen Computer.", true]);
-  out.push(["Schlüssel", keys]);
-  if (x.syspw) out.push(["Für Notfälle direkt am Server (Bildschirm und Tastatur)", [["Benutzer", x.sysuser, "", true], ["Passwort", x.syspw, "", true]]]);
+  var out = [["Server", [["Start page", "https://" + x.ip], ["Administration", "https://" + x.ip + ":8444", x.adminpw ? "Here you create accounts for your family. Name: admin" : "Name: admin, the password is the old one"]]
+    .concat(x.adminpw ? [["Administration password", x.adminpw, "", true]] : [], [["Server-Code", x.code, "An app asks for it when you sign in for the first time.", true]])]];
+  var keys = [["Backup key", x.backupkey, x.backup ? "It brings the whole server back from the backup." : "You need it as soon as there is a backup disk.", true]];
+  if (x.naskey) keys.push(["Key of the data disk", x.naskey, "Opens the encrypted disk on another computer.", true]);
+  out.push(["Key", keys]);
+  if (x.syspw) out.push(["For emergencies at the server itself (screen and keyboard)", [["User", x.sysuser, "", true], ["Password", x.syspw, "", true]]]);
   return out;
 }
 function plainText(x) {
-  return "NOTFALL-ZETTEL FÜR DEN BCC-SERVER\nStand: " + x.date + "\n\n" + rows(x).map(function (s) { return s[0] + "\n" + s[1].map(function (r) { return "  " + r[0] + ": " + r[1] + (r[2] ? "\n    (" + r[2] + ")" : ""); }).join("\n"); }).join("\n\n") +
-    "\n\nWer diesen Zettel hat, kommt an die Daten des Servers. Bitte sicher aufheben, nicht neben dem Server.\n";
+  return "EMERGENCY SHEET OF THE BCC SERVER\nDate: " + x.date + "\n\n" + rows(x).map(function (s) { return s[0] + "\n" + s[1].map(function (r) { return "  " + r[0] + ": " + r[1] + (r[2] ? "\n    (" + r[2] + ")" : ""); }).join("\n"); }).join("\n\n") +
+    "\n\nWhoever has this sheet can reach the data of the server. Please keep it safe, not next to the server.\n";
 }
 function copy(text) {
   function old() {                             // navigator.clipboard does not exist on http pages
     var t = h("textarea", { readonly: true }); t.value = text; t.style.position = "fixed"; t.style.opacity = "0"; document.body.appendChild(t);
     t.select(); t.setSelectionRange(0, text.length); var ok = false;
     try { ok = document.execCommand("copy"); } catch (e) { /* not allowed */ }
-    document.body.removeChild(t); note(ok ? "Kopiert." : "Kopieren geht hier nicht. Nimm „Als Datei speichern“."); return ok;
+    document.body.removeChild(t); note(ok ? "Copied." : "Copying does not work here. Use “Save as a file”."); return ok;
   }
-  if (navigator.clipboard && window.isSecureContext) navigator.clipboard.writeText(text).then(function () { note("Kopiert."); }, old); else old();
+  if (navigator.clipboard && window.isSecureContext) navigator.clipboard.writeText(text).then(function () { note("Copied."); }, old); else old();
 }
 function qrImage(svg, alt) { return h("img", { alt: alt, src: "data:image/svg+xml;base64," + btoa(unescape(encodeURIComponent(svg))) }); }
 /* A small PDF, one A4 page: opens on every device and prints well. */
@@ -707,16 +736,16 @@ function pdf(x) {
     return t.replace(/[^\x20-\xff]/g, function (c) { return { "„": "\x84", "“": "\x93", "”": "\x94", "–": "\x96", "’": "\x92", "…": "\x85" }[c] || "?"; }).replace(/[\\()]/g, "\\$&"); };
   function line(t, font, size, left, gap, grey) { y -= gap; out.push("BT /" + font + " " + size + " Tf " + (grey ? ".38 .36 .44" : "0 0 0") + " rg " + left + " " + y + " Td (" + esc(t) + ") Tj ET"); }
   out.push(".38 .19 .87 rg 50 " + (y - 2) + " 495 4 re f");
-  line("Notfall-Zettel für deinen BCC-Server", "F2", 20, 50, 40); line("Stand: " + x.date, "F1", 10.5, 50, 18, true);
+  line("Emergency sheet of your BCC server", "F2", 20, 50, 40); line("Date: " + x.date, "F1", 10.5, 50, 18, true);
   rows(x).forEach(function (s) {
     line(s[0], "F2", 13, 50, 38); out.push(".8 .78 .86 rg 50 " + (y - 7) + " 495 .8 re f"); y -= 4;
     s[1].forEach(function (r) { line(r[0], "F1", 10.5, 50, 22, true); out.push("BT /" + (r[3] ? "F3" : "F2") + " 11.500 Tf 0 0 0 rg 195 " + y + " Td (" + esc(r[1]) + ") Tj ET"); if (r[2]) line(r[2], "F1", 9.5, 195, 13, true); });
   });
-  line("Wer diesen Zettel hat, kommt an die Daten des Servers.", "F2", 11, 50, 46); line("Bitte sicher aufheben: bei den wichtigen Papieren, nicht neben dem Server.", "F1", 11, 50, 16);
+  line("Whoever has this sheet can reach the data of the server.", "F2", 11, 50, 46); line("Please keep it safe: with your important papers, not next to the server.", "F1", 11, 50, 16);
   if (x.appqr) {
     var m, one = /<rect x="(\d+)" y="(\d+)" width="(\d+)" height="1"/g, u = 3.2, top = y - 26;
     out.push("0 0 0 rg"); while ((m = one.exec(x.appqr))) out.push((50 + m[1] * u).toFixed(1) + " " + (top - (+m[2] + 1) * u).toFixed(1) + " " + (m[3] * u).toFixed(1) + " " + u + " re f");
-    line("QR-Code für die Apps", "F2", 11, 165, 40); line("In einer BCC-App auf „QR-Code vom Server scannen“ tippen.", "F1", 11, 165, 16);
+    line("QR code for the apps", "F2", 11, 165, 40); line("In a BCC app, tap “Scan the QR code of the server”.", "F1", 11, 165, 16);
   }
   var font = function (n) { return "<</Type/Font/Subtype/Type1/BaseFont/" + n + "/Encoding/WinAnsiEncoding>>"; }, s = out.join("\n"), file = "%PDF-1.4\n%\xe2\xe3\xcf\xd3\n", at = [], objects = ["<</Type/Catalog/Pages 2 0 R>>", "<</Type/Pages/Kids[3 0 R]/Count 1>>",
     "<</Type/Page/Parent 2 0 R/MediaBox[0 0 595 842]/Contents 4 0 R/Resources<</Font<</F1 5 0 R/F2 6 0 R/F3 7 0 R>>>>>>", "<</Length " + s.length + ">>\nstream\n" + s + "\nendstream", font("Helvetica"), font("Helvetica-Bold"), font("Courier-Bold")];
@@ -727,36 +756,36 @@ function pdf(x) {
   return b;
 }
 function save(x) {
-  var a = h("a", { href: URL.createObjectURL(new Blob([pdf(x)], { type: "application/pdf" })), download: "BCC-Notfall-Zettel.pdf" });
-  document.body.appendChild(a); a.click(); document.body.removeChild(a); note("Gespeichert: BCC-Notfall-Zettel.pdf");
+  var a = h("a", { href: URL.createObjectURL(new Blob([pdf(x)], { type: "application/pdf" })), download: "BCC-emergency-sheet.pdf" });
+  document.body.appendChild(a); a.click(); document.body.removeChild(a); note("Saved: BCC-emergency-sheet.pdf");
 }
 function print(x) {
   var qr = x.appqr ? qrImage(x.appqr, "") : null, go = function () { window.print(); };
-  swap($("#paper"), h("h1", null, "Notfall-Zettel für deinen BCC-Server"), h("p", null, "Stand: " + x.date), rows(x).map(function (s) {
+  swap($("#paper"), h("h1", null, "Emergency sheet of your BCC server"), h("p", null, "Date: " + x.date), rows(x).map(function (s) {
     return [h("h2", null, s[0]), h("table", null, s[1].map(function (r) { return h("tr", null, h("td", null, r[0]), h("td" + (r[3] ? ".mono" : ""), null, r[1], r[2] ? h("small", null, h("br"), r[2]) : null)); }))]; }),
-    h("p", null, "Wer diesen Zettel hat, kommt an die Daten des Servers. Bitte sicher aufheben: bei den wichtigen Papieren, nicht neben dem Server."),
-    qr ? [h("p", null, h("b", null, "QR-Code für die Apps: "), "In einer BCC-App auf „QR-Code vom Server scannen“ tippen."), qr] : null);
+    h("p", null, "Whoever has this sheet can reach the data of the server. Please keep it safe: with your important papers, not next to the server."),
+    qr ? [h("p", null, h("b", null, "QR code for the apps: "), "In a BCC app, tap “Scan the QR code of the server”."), qr] : null);
   if (qr && qr.decode) qr.decode().then(go, go); else go();
 }
 PAGES.finish = function () {
   var x = L.sheet, b, t;
-  if (!x) return { middle: true, body: [face("happy"), h("p.lead", null, "Einen Moment …")] };
+  if (!x) return { middle: true, body: [face("happy"), h("p.lead", null, "One moment …")] };
   if (S.kind === "change") {
-    b = button("Fertig", async function () { try { await busy(b, function () { return ask("done", { saved: true }); }); L.over = true; show(); } catch (e) { note(L.error); } });
-    return { middle: true, body: [face("happy"), h("h1", null, "Alles übernommen"), h("p.lead", null, "Dein Server läuft mit den neuen Einstellungen. Der Assistent räumt sich jetzt wieder weg.")], bottom: b };
+    b = button("Done", async function () { try { await busy(b, function () { return ask("done", { saved: true }); }); L.over = true; show(); } catch (e) { note(L.error); } });
+    return { middle: true, body: [face("happy"), h("h1", null, "Everything is changed"), h("p.lead", null, "Your server runs with the new settings. The assistant now tidies itself away.")], bottom: b };
   }
-  t = h("button.tick", { type: "button", role: "checkbox", "aria-checked": String(L.saved), onclick: function () { L.saved = !L.saved; this.setAttribute("aria-checked", String(L.saved)); this.classList.remove("nag"); } }, h("i", null, icon("check")), h("span", null, "Ich habe ihn sicher aufgehoben."));
-  b = button("Weiter", async function () {
-    if (!L.saved) { t.classList.remove("nag"); void t.offsetWidth; t.classList.add("nag"); t.scrollIntoView({ block: "center", behavior: "smooth" }); return note("Speichere oder drucke zuerst den Notfall-Zettel."); }
+  t = h("button.tick", { type: "button", role: "checkbox", "aria-checked": String(L.saved), onclick: function () { L.saved = !L.saved; this.setAttribute("aria-checked", String(L.saved)); this.classList.remove("nag"); } }, h("i", null, icon("check")), h("span", null, "I keep it in a safe place."));
+  b = button("Next", async function () {
+    if (!L.saved) { t.classList.remove("nag"); void t.offsetWidth; t.classList.add("nag"); t.scrollIntoView({ block: "center", behavior: "smooth" }); return note("Save or print the emergency sheet first."); }
     try { await busy(b, function () { return ask("done", { saved: true }, 30000); }); L.over = true; show(); } catch (e) { note(L.error); }
   });
-  var notes = (S.notes || []).length ? h("div.card", null, h("h2", null, "Gut zu wissen"), h("ul.plan", null, S.notes.map(function (t) { return h("li", null, icon("info"), h("div", null, t)); }))) : null;
-  return { body: [face("happy"), h("h1", null, x.kind === "restore" ? "Dein Server ist wieder da!" : "Dein Server ist fertig!"),
-    h("p.lead", null, "Nur eins noch: Das ist dein Notfall-Zettel. Damit kommst du an deine Daten, wenn einmal etwas kaputtgeht. Du siehst ihn nur jetzt."),
+  var notes = (S.notes || []).length ? h("div.card", null, h("h2", null, "Good to know"), h("ul.plan", null, S.notes.map(function (t) { return h("li", null, icon("info"), h("div", null, t)); }))) : null;
+  return { body: [face("happy"), h("h1", null, x.kind === "restore" ? "Your server is back!" : "Your server is ready!"),
+    h("p.lead", null, "One last thing: this is your emergency sheet. It gets you to your data if something breaks one day. You only see it now."),
     h("div.card", null, rows(x).map(function (s) { return [h("h2", null, s[0]), h("dl.facts", null, s[1].map(function (r) { return [h("dt", null, r[0]), h("dd" + (r[3] ? ".mono" : ""), null, r[1], r[2] ? h("small", null, r[2]) : null)]; }))]; })),
-    button("Als Datei speichern", function () { save(x); }, "", "download"),
-    h("div.row", null, button("Drucken", function () { print(x); }, "soft", "printer"), button("Kopieren", function () { copy(plainText(x)); }, "soft", "copy")),
-    hint("Wer den Zettel hat, kommt an deine Daten. Leg ihn zu deinen wichtigen Papieren oder in einen Passwort-Manager, nicht neben den Server.", "calm", "shield-check"), t, notes], bottom: b };
+    button("Save as a file", function () { save(x); }, "", "download"),
+    h("div.row", null, button("Print", function () { print(x); }, "soft", "printer"), button("Copy", function () { copy(plainText(x)); }, "soft", "copy")),
+    hint("Whoever has the sheet can reach your data. Keep it with your important papers or in a password manager, not next to the server.", "calm", "shield-check"), t, notes], bottom: b };
 };
 
 /* ---------------------------------------------------------------- the end: this device and all the others */
@@ -769,26 +798,26 @@ function system() {
 PAGES.next = function () {
   var x = L.sheet || { ip: location.hostname, code: "" }, mine = system(), connect = "http://" + x.ip + "/";
   var get = function (text, href, kind) { return h("a.btn" + (kind || ""), { href: href, target: "_blank", rel: "noreferrer" }, icon("download"), text); };
-  var app = ["Lade die App und öffne die Datei. Fragt dein Handy, erlaube „Aus dieser Quelle installieren“.", "Tippe hier auf „App verbinden“. Dann kennt sie deinen Server.", "Melde dich in der App mit Name und PIN an."];
+  var app = ["Download the app and open the file. If your phone asks, allow “Install from this source”.", "Tap “Connect the app” here. Then it knows your server.", "Sign in to the app with your name and PIN."];
   function steps(list) { return h("ol.do", null, list.map(function (t) { return h("li", null, t); })); }
   function link(name, title, text, port) { return h("a", { href: "https://" + x.ip + (port ? ":" + port : ""), target: "_blank", rel: "noreferrer" }, icon(name), h("span", null, title, h("small", null, text)), icon("external-link")); }
-  if (S && S.kind === "change") return { middle: true, body: [face("happy"), h("h1", null, "Fertig"), h("p.lead", null, "Du kannst diese Seite schließen.")] };
+  if (S && S.kind === "change") return { middle: true, body: [face("happy"), h("h1", null, "Done"), h("p.lead", null, "You can close this page.")] };
   var parts = x.parts || {};
-  return { body: [h("h1", null, "So geht es weiter"), h("p.lead", null, "Der Assistent hat sich verabschiedet, dein Server läuft. Diese Seite bleibt offen, bis du sie schließt."),
-    mine === "android" ? h("div.card", null, h("h2", null, "1. Die BCC-App auf dieses Handy"), steps(app), get("BCC-App laden", "http://" + x.ip + "/bcc.apk"),
-      x.code ? h("a.btn.soft", { href: "bccserver:" + x.ip + "/" + x.code }, icon("smartphone"), "App verbinden") : null,
-      h("p.small", null, "Öffnet sich die App nicht? Dann gib in ihr die Adresse ", h("b.nowrap", null, x.ip), " und den Server-Code von unten ein.")) :
-      h("div.card", null, h("h2", null, "1. Diesem Gerät den Server vorstellen"), h("p.small", null, "Sonst warnt der Browser vor deinem Server. Die Seite führt dich Schritt für Schritt und zeigt einen grünen Haken, wenn es geklappt hat."),
-        h("a.btn", { href: connect, target: "_blank", rel: "noreferrer" }, icon("shield-check"), "Gerät verbinden")),
-    x.code ? h("div.card", null, h("h2", null, "2. Weitere Handys und Apps verbinden"), h("p.small", null, "In jeder BCC-App auf „QR-Code vom Server scannen“ tippen und diesen Code scannen:"),
-      x.appqr ? h("div.qr", null, qrImage(x.appqr, "QR-Code für die Apps")) : null, h("p.small", null, "Ohne Kamera: Fragt die App nach dem Server-Code, gib ihn ein. Beides steht auch auf dem Notfall-Zettel und in der Verwaltung unter Einstellungen → „Geräte verbinden“."),
-      h("span.big.mono", null, x.code), button("Code kopieren", function () { copy(x.code); }, "soft", "copy")) : null,
-    h("div.card", null, h("h2", null, "3. Dein Server"), h("div.links", null, link("house", "Startseite", "Alle Bereiche, alle Apps und Anleitungen"), link("images", "Fotos, Dateien, Kalender", "Anmelden mit Name und PIN", 8443),
-      link("shield-check", "Verwaltung", "Konten für die Familie anlegen. Name und Passwort stehen auf dem Zettel", 8444), parts.vaultwarden ? link("key-round", "Passwort-Manager", "Anleitung auf der Startseite", 8445) : null, parts.homeassistant ? link("lightbulb" in ICONS ? "lightbulb" : "house", "Smart Home", "Home Assistant, Anmelden mit Name und PIN", 8446) : null),
-      mine === "android" ? h("p.small", null, "Willst du den Server auch im Browser öffnen? ", h("a", { href: connect, target: "_blank", rel: "noreferrer" }, "Handy dafür verbinden"), ". Die App braucht das nicht.") : null),
-    x.qr ? h("div.card", null, h("h2", null, "4. iPhone, Tablet und Computer"), h("p.small", null, "Im selben WLAN mit der Kamera scannen oder im Browser ", h("b.nowrap", null, connect), " öffnen. Die Seite zeigt die Schritte für das jeweilige Gerät."), h("div.qr", null, qrImage(x.qr, "QR-Code zum Verbinden von Geräten"))) : null,
-    h("div.card", null, h("h2", null, "Unterwegs"), h("p.small", null, "Dein Server ist aus dem Internet nicht erreichbar, das ist Absicht. Mit dem VPN deiner FRITZ!Box kommst du trotzdem hinein, die Anleitung dafür ist kurz."),
-      h("div.links", null, h("a", { href: "https://" + x.ip + "/#unterwegs", target: "_blank", rel: "noreferrer" }, icon("house"), h("span", null, "Von unterwegs auf den Server"), icon("external-link"))))] };
+  return { body: [h("h1", null, "What to do next"), h("p.lead", null, "The assistant has said goodbye, your server is running. This page stays open until you close it."),
+    mine === "android" ? h("div.card", null, h("h2", null, "1. The BCC app on this phone"), steps(app), get("Download the BCC app", "http://" + x.ip + "/bcc.apk"),
+      x.code ? h("a.btn.soft", { href: "bccserver:" + x.ip + "/" + x.code }, icon("smartphone"), "Connect the app") : null,
+      h("p.small", null, "The app does not open? Then type into it the address ", h("b.nowrap", null, x.ip), " and the server code from below.")) :
+      h("div.card", null, h("h2", null, "1. Introduce the server to this device"), h("p.small", null, "Otherwise the browser warns you about your server. The page guides you step by step and shows a green tick when it has worked."),
+        h("a.btn", { href: connect, target: "_blank", rel: "noreferrer" }, icon("shield-check"), "Connect this device")),
+    x.code ? h("div.card", null, h("h2", null, "2. Connect more phones and apps"), h("p.small", null, "In any BCC app, tap “Scan the QR code of the server” and scan this code:"),
+      x.appqr ? h("div.qr", null, qrImage(x.appqr, "QR code for the apps")) : null, h("p.small", null, "Without a camera: if the app asks for the server code, type it in. Both are also on the emergency sheet and in the administration under Settings → “Connect devices”."),
+      h("span.big.mono", null, x.code), button("Copy the code", function () { copy(x.code); }, "soft", "copy")) : null,
+    h("div.card", null, h("h2", null, "3. Your server"), h("div.links", null, link("house", "Start page", "All areas, all apps and guides"), link("images", "Photos, files, calendar", "Sign in with your name and PIN", 8443),
+      link("shield-check", "Administration", "Create accounts for the family. Name and password are on the sheet", 8444), parts.vaultwarden ? link("key-round", "Password manager", "Guide on the start page", 8445) : null, parts.homeassistant ? link("lightbulb" in ICONS ? "lightbulb" : "house", "Smart home", "Home Assistant, sign in with your name and PIN", 8446) : null),
+      mine === "android" ? h("p.small", null, "Do you want to open the server in the browser as well? ", h("a", { href: connect, target: "_blank", rel: "noreferrer" }, "Connect this phone for it"), ". The app does not need it.") : null),
+    x.qr ? h("div.card", null, h("h2", null, "4. iPhone, tablet and computer"), h("p.small", null, "On the same Wi-Fi, scan it with the camera or open ", h("b.nowrap", null, connect), " in the browser. The page shows the steps for each device."), h("div.qr", null, qrImage(x.qr, "QR code to connect devices"))) : null,
+    h("div.card", null, h("h2", null, "On the go"), h("p.small", null, "Your server cannot be reached from the internet, on purpose. With the VPN of your router (a FRITZ!Box for example) you still get in, the guide for it is short."),
+      h("div.links", null, h("a", { href: "https://" + x.ip + "/#unterwegs", target: "_blank", rel: "noreferrer" }, icon("house"), h("span", null, "Reach the server on the go"), icon("external-link"))))] };
 };
 
 /* ================================================================ start */

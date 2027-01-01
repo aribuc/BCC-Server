@@ -42,7 +42,7 @@ if [ ! -e "$STATE/suspect" ]; then touch "$STATE/suspect"; exit 0; fi
 fails=$(cat "$STATE/fails" 2>/dev/null || echo 0)
 if [ "$fails" -ge 5 ] && [ $(( $(date +%s) - $(stat -c %Y "$STATE/fails") )) -lt 1800 ]; then exit 0; fi
 
-log "NAS-Platte nicht erreichbar - Reparatur startet (Versuch $((fails + 1)))"
+log "NAS disk cannot be reached - repair starts (try $((fails + 1)))"
 
 # 1. stale mounts of a vanished disk go first (lazy: open files keep the old handle)
 if mountpoint -q "$MNT"; then
@@ -57,7 +57,7 @@ fi
 replug() {   # $1 = sysfs name (2-1 or usb2)
   local a=/sys/bus/usb/devices/$1/authorized
   [ -w "$a" ] || return 1
-  log "USB $1 wird neu angemeldet"
+  log "USB $1 is registered again"
   echo 0 > "$a"; sleep 2; echo 1 > "$a"
   for _ in $(seq 20); do device >/dev/null && return 0; sleep 1; done
   return 1
@@ -71,9 +71,9 @@ ok=false
 if dev=$(device); then
   # 3. unlock + mount
   if [ -n "$(luks_src)" ] && [ ! -e "/dev/mapper/$MAP" ]; then
-    cryptsetup open --key-file "$KEY" --allow-discards "$dev" "$MAP" || log "Entsperren fehlgeschlagen"
+    cryptsetup open --key-file "$KEY" --allow-discards "$dev" "$MAP" || log "unlocking failed"
   fi
-  mountpoint -q "$MNT" || mount "$MNT" || log "Einhängen fehlgeschlagen"
+  mountpoint -q "$MNT" || mount "$MNT" || log "mounting failed"
   mount -a 2>/dev/null   # family folder bind mounts (fstab)
   healthy && ok=true
 fi
@@ -81,11 +81,11 @@ fi
 if $ok; then
   systemctl restart smbd bcc-api >/dev/null 2>&1 || true
   rm -f "$STATE/fails" "$STATE/suspect"
-  log "NAS-Platte wieder da"
-  notify 3 "BCC: NAS-Platte wieder verbunden" "Die NAS-SSD war kurz weg (USB) und wurde automatisch wieder eingebunden. Bitte das USB-Kabel prüfen, falls das öfter passiert."
+  log "NAS disk is back"
+  notify 3 "BCC: disk for your files connected again" "The disk was gone for a moment (USB) and was connected again automatically. Please check the USB cable if this happens more often."
   exit 0
 fi
 echo $((fails + 1)) > "$STATE/fails"
-[ "$fails" = 0 ] && notify 4 "BCC: NAS-Platte fehlt" "Die NAS-SSD ist nicht erreichbar und ließ sich nicht automatisch wieder einbinden. Bitte das USB-Kabel der SSD aus- und wieder einstecken."
-log "Reparatur fehlgeschlagen"
+[ "$fails" = 0 ] && notify 4 "BCC: disk for your files is missing" "The disk cannot be reached and could not be connected again automatically. Please unplug its cable and plug it in again."
+log "repair failed"
 exit 1

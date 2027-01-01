@@ -14,11 +14,11 @@ if [ "${1:-}" = --after ]; then
   /usr/local/sbin/bcc-healthcheck
   problems=$(cat /var/lib/bcc/health.state 2>/dev/null)
   if [ -z "$problems" ]; then
-    state "Neustart nach Updates – alles läuft"
-    notify 2 "BCC: Neustart fertig" "Der Server wurde für Updates neu gestartet. Alles läuft wieder."
+    state "Restart after updates – everything is running"
+    notify 2 "BCC: restart done" "The server was restarted for updates. Everything is running again."
   else
-    state "Neustart nach Updates – Probleme"
-    notify 4 "BCC: Problem nach Neustart" "$problems"
+    state "Restart after updates – problems"
+    notify 4 "BCC: problem after the restart" "$problems"
   fi
   exit 0
 fi
@@ -28,30 +28,30 @@ fi
 # one-shot jobs are "activating" while they run, so `systemctl is-active` never sees them
 running() { systemctl list-units --no-legend --plain --state=active,activating,reloading,deactivating "$@" | grep -q .; }
 busy() {   # prints a reason when something must not be interrupted (same rules as the night mode)
-  running bcc-backup.service && { echo "Backup läuft"; return; }
-  running bcc-encrypt-nas.service && { echo "die NAS-Platte wird verschlüsselt"; return; }
-  running bcc-container-update.service && { echo "Container-Updates laufen"; return; }
-  running bcc-cleanup.service && { echo "die Platten werden aufgeräumt"; return; }
-  running unattended-upgrades-shutdown.service apt-daily-upgrade.service && { echo "Updates werden installiert"; return; }
-  pgrep -x unattended-upgr >/dev/null && { echo "Updates werden installiert"; return; }
-  running 'bcc-deploy@*.service' && { echo "ein Release wird ausgerollt"; return; }
-  [ "$(who | grep -c pts)" -gt 0 ] && { echo "jemand ist per SSH angemeldet"; return; }
+  running bcc-backup.service && { echo "a backup is running"; return; }
+  running bcc-encrypt-nas.service && { echo "the NAS disk is being encrypted"; return; }
+  running bcc-container-update.service && { echo "container updates are running"; return; }
+  running bcc-cleanup.service && { echo "the disks are being cleaned up"; return; }
+  running unattended-upgrades-shutdown.service apt-daily-upgrade.service && { echo "updates are being installed"; return; }
+  pgrep -x unattended-upgr >/dev/null && { echo "updates are being installed"; return; }
+  running 'bcc-deploy@*.service' && { echo "a release is being installed"; return; }
+  [ "$(who | grep -c pts)" -gt 0 ] && { echo "somebody is signed in over SSH"; return; }
   local n a b
   n=/sys/class/net/$( . /etc/bcc/net.conf 2>/dev/null; echo "${BCC_IFACE:-enp2s0}")/statistics
   [ -d "$n" ] || return
   a=$(( $(cat $n/rx_bytes) + $(cat $n/tx_bytes) ))
   sleep 60
   b=$(( $(cat $n/rx_bytes) + $(cat $n/tx_bytes) ))
-  [ $(( (b - a) / 1048576 )) -gt 20 ] && echo "es werden gerade Dateien übertragen"
+  [ $(( (b - a) / 1048576 )) -gt 20 ] && echo "files are being transferred"
 }
 why=$(busy)
 if [ -n "$why" ]; then
-  state "verschoben: $why"
+  state "postponed: $why"
   exit 0
 fi
 
 pkgs=$(sort -u /var/run/reboot-required.pkgs 2>/dev/null | head -n 5 | tr '\n' ' ')
-state "Neustart für Updates: ${pkgs:-System}"
+state "Restart for updates: ${pkgs:-System}"
 touch /var/lib/bcc/autoreboot.pending
 sync
 systemctl reboot

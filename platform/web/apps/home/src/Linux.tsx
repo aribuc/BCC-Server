@@ -25,7 +25,7 @@ function Command({ text, label }: { text: string; label: string }) {
   return (
     <div className="guide-cmd">
       <code>{text}</code>
-      <button type="button" className="btn btn-primary" aria-label={label} onClick={() => void copy()}>{done ? <Check size={16} /> : <Copy size={16} />}<span role="status">{done ? "Kopiert" : "Kopieren"}</span></button>
+      <button type="button" className="btn btn-primary" aria-label={label} onClick={() => void copy()}>{done ? <Check size={16} /> : <Copy size={16} />}<span role="status">{done ? "Copied" : "Copy"}</span></button>
     </div>
   );
 }
@@ -35,39 +35,39 @@ export default function Linux() {
   const apps = useOwnApps(), list = (apps ?? []).filter((a) => a.platforms.linux);
   return (
     <div className="home guide">
-      <a className="guide-back" href="#"><ArrowLeft size={16} /> Startseite</a>
+      <a className="guide-back" href="#"><ArrowLeft size={16} /> Start page</a>
       <header>
-        <h1>Programme für Linux</h1>
-        <p className="muted">Befehl kopieren, in ein Terminal einfügen, Enter. Dann dein Passwort eintippen und Fragen mit Enter bestätigen.</p>
+        <h1>Programs for Linux</h1>
+        <p className="muted">Copy the command, paste it into a terminal, press Enter. Then type your password and confirm questions with Enter.</p>
       </header>
 
       <div className="stack" style={{ gap: 12 }}>
-        {apps && !list.length && <section className="card guide-step"><p className="guide-note">Gerade gibt es hier kein Programm für Linux.</p></section>}
+        {apps && !list.length && <section className="card guide-step"><p className="guide-note">There is no program for Linux here at the moment.</p></section>}
         {list.map((a) => {
           const b = a.platforms.linux!, cmd = command(b), distro = b.kind && FOR[b.kind];
           return (
             <section className="card guide-step" key={a.id}>
               <h2><Package size={18} />{a.name}</h2>
-              <p className="guide-note">Version {b.version}{distro && ` · für ${distro}`}</p>
-              {cmd ? <Command text={cmd} label={`Befehl für ${a.name} kopieren`} />
-                : <div className="guide-do"><a className="btn btn-primary" href={b.url} download><Download size={16} /> Herunterladen</a></div>}
-              {cmd && <a className="guide-only small" href={b.url} download>Nur die Datei herunterladen</a>}
+              <p className="guide-note">Version {b.version}{distro && ` · for ${distro}`}</p>
+              {cmd ? <Command text={cmd} label={`Copy the command for ${a.name}`} />
+                : <div className="guide-do"><a className="btn btn-primary" href={b.url} download><Download size={16} /> Download</a></div>}
+              {cmd && <a className="guide-only small" href={b.url} download>Download only the file</a>}
             </section>
           );
         })}
 
         <section className="card guide-step">
-          <h2><ShieldCheck size={18} />curl meldet ein Problem mit dem Zertifikat?</h2>
-          <p className="guide-note">Dann kennt dein PC unser Zertifikat noch nicht. Einmal diesen Befehl ausführen, danach den von oben noch mal:</p>
-          <Command label="Befehl für das Zertifikat kopieren" text={`curl -fo /tmp/bcc-root-ca.crt http://${location.hostname}${CERT} && sudo trust anchor --store /tmp/bcc-root-ca.crt`} />
-          <p className="guide-note">Unter Debian, Ubuntu und Mint: die Datei <a href={CERT}>bcc-root-ca.crt</a> nach <Code>/usr/local/share/ca-certificates</Code> legen und <Code>sudo update-ca-certificates</Code> ausführen.</p>
+          <h2><ShieldCheck size={18} />curl reports a problem with the certificate?</h2>
+          <p className="guide-note">Then your PC does not know the certificate of your server yet. Run this command once, then the one from above again:</p>
+          <Command label="Copy the command for the certificate" text={`curl -fo /tmp/bcc-root-ca.crt http://${location.hostname}${CERT} && sudo trust anchor --store /tmp/bcc-root-ca.crt`} />
+          <p className="guide-note">On Debian, Ubuntu and Mint: put the file <a href={CERT}>bcc-root-ca.crt</a> into <Code>/usr/local/share/ca-certificates</Code> and run <Code>sudo update-ca-certificates</Code>.</p>
         </section>
 
         <section className="card guide-step">
-          <h2>Gut zu wissen</h2>
+          <h2>Good to know</h2>
           <ul>
-            <li><strong>Neue Version:</strong> Hier steht immer der Befehl für die neueste. Einfach noch mal kopieren und ausführen, Einstellungen bleiben erhalten.</li>
-            <li>Der Download klappt zu Hause und unterwegs mit VPN.</li>
+            <li><strong>New version:</strong> This page always shows the command for the newest one. Copy and run it again, your settings stay.</li>
+            <li>The download works at home, and elsewhere with a VPN.</li>
           </ul>
         </section>
       </div>

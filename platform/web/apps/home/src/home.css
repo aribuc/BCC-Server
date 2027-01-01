@@ -47,6 +47,8 @@ a.svc:hover { text-decoration: none; box-shadow: var(--shadow-sm); }
   :root:is([data-theme="auto"], :not([data-theme])) .t-photo { --t-bg: #5d1133; --t-fg: #ffd8e4; }
   :root:is([data-theme="auto"], :not([data-theme])) .t-cal { --t-bg: #004a77; --t-fg: #c2e7ff; }
 }
+/* four of them: two rows of two instead of one left over */
+.svc-grid:has(> :nth-child(4):last-child) { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 @media (max-width: 760px) {
   .svc-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .svc { min-height: 150px; padding: 16px 16px 18px; }
@@ -97,3 +99,10 @@ a.svc:hover { text-decoration: none; box-shadow: var(--shadow-sm); }
 .guide-fold[open] .fold-arrow { transform: rotate(180deg); }
 .guide-fold[open] .guide-body { animation: fold .4s var(--ease-out); }
 @keyframes fold { from { opacity: 0; transform: translateY(-8px); } }
+/* after a download: the other versions, in case the device was recognised wrongly */
+.os-pop { position: fixed; z-index: 20; right: 20px; bottom: 20px; width: min(340px, calc(100vw - 32px)); display: flex; flex-direction: column; gap: 8px;
+  padding: 16px 40px 16px 18px; font-size: .9rem; box-shadow: var(--shadow-lg, 0 12px 32px rgb(0 0 0 / .25)); animation: rise .35s var(--ease-out) backwards; }
+.os-pop .row { flex-wrap: wrap; }
+.os-pop-x { position: absolute; top: 8px; right: 8px; width: 32px; height: 32px; display: grid; place-items: center; border: 0; border-radius: 50%; background: none; color: inherit; cursor: pointer; }
+.os-pop-x:hover { background: var(--bg-sunken); }
+@media (max-width: 480px) { .os-pop { right: 16px; bottom: 16px; } }

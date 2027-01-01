@@ -1,5 +1,5 @@
 [Unit]
-Description=BCC API (Verwaltung, NAS)
+Description=BCC API (administration, NAS)
 After=network-online.target smbd.service
 Wants=network-online.target
 

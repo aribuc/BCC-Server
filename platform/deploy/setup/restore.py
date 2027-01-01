@@ -124,7 +124,7 @@ def works(*cmd):
 
 
 def gb(n):
-    return f"{n / 1e9:.1f}".replace(".", ",")
+    return f"{n / 1e9:.1f}"
 
 
 def nice_size(n):
@@ -132,11 +132,11 @@ def nice_size(n):
 
 
 def count(n, one, many):
-    return f"{n:,}".replace(",", ".") + f" {one if n == 1 else many}"
+    return f"{n:,}" + f" {one if n == 1 else many}"
 
 
 def nice_time(t):
-    return datetime.fromtimestamp(t).strftime("%d.%m.%Y um %H:%M Uhr")
+    return datetime.fromtimestamp(t).strftime("%d %b %Y at %H:%M")
 
 
 def stamp(t):
@@ -384,16 +384,16 @@ class Source:
     def __enter__(self):
         tidy()
         if not shutil.which("borg"):
-            raise Stop("Auf diesem Server fehlt das Programm „borg“. Bitte zuerst das Paket borgbackup installieren.")
+            raise Stop("The program “borg” is missing on this server. Please install the package borgbackup first.")
         self._lvm = lvm_on()
         self._lvm.__enter__()
         try:
             self.node = next((n for n in disks() if n["uuid"] == self.sid), None)
             if self.node is None:
-                raise Stop("Die Backup-Platte ist nicht da. Steck sie wieder an und versuch es noch einmal.")
+                raise Stop("The backup disk is gone. Plug it in again and try once more.")
             self.path = f"{self._layer()}/{REPO}"
             if not is_repo(self.path):
-                raise Stop("Auf dieser Platte ist kein BCC-Backup.")
+                raise Stop("There is no BCC backup on this disk.")
             self._borg("break-lock")             # left behind by a server that died during its backup
         except BaseException:
             self.__exit__()
@@ -474,7 +474,7 @@ class Source:
         if "usage: borg" in text or any(m.get("msgid") in ("CommandError", "LockTimeout", "LockError") for m in messages):
             raise RuntimeError(f"borg {what} did not start")          # a mistake of this program or of the computer, not of the backup
         if "No space left on device" in text:
-            raise Stop("Die Platte ist voll, darum ging es nicht weiter. Es wird eine größere Platte gebraucht.")
+            raise Stop("The disk is full, so it could not go on. A bigger disk is needed.")
         raise Damaged
 
     def solid(self, *args, **kw):
@@ -483,9 +483,9 @@ class Source:
             return self._borg(*args, **kw)
         except Damaged:
             if self.repaired:
-                raise Stop("Das Backup ist beschädigt und ließ sich nicht reparieren. Versuch es mit einer älteren Version.") from None
+                raise Stop("The backup is damaged and could not be repaired. Try an older version.") from None
         log("the backup is damaged - repairing the copy in the layer")
-        text = "Im Backup sind kaputte Stellen. Sie werden repariert, das dauert etwas"
+        text = "There are broken parts in the backup. They are being repaired, this takes a while"
         progress(0, f"{text} …")
 
         def on(m):
@@ -494,14 +494,14 @@ class Source:
         try:
             self._borg("check", "--repair", "--progress", on=on)
         except Damaged:
-            raise Stop("Das Backup ist so stark beschädigt, dass es sich nicht lesen lässt.") from None
+            raise Stop("The backup is so badly damaged that it cannot be read.") from None
         self.repaired = True
         return self._borg(*args, **kw)
 
     def unlock(self, typed):
         """Checks the key and returns the versions, newest first."""
         if not typed.strip():
-            raise Stop("Bitte gib den Backup-Schlüssel ein.")
+            raise Stop("Please type in the backup key.")
         for self.key in key_forms(typed):
             try:
                 text, _ = self.solid("list", "--json", "--format", "{comment}{NL}")
@@ -513,9 +513,9 @@ class Source:
                 out.append({"name": a["name"], "ts": datetime.fromisoformat(a.get("time") or a["start"]).timestamp(),
                             "nas": int(facts["nas"]) if facts.get("nas", "").isdigit() else None, "board": facts.get("board")})
             if not out:
-                raise Stop("In diesem Backup ist noch nichts gespeichert.")
+                raise Stop("Nothing has been saved in this backup yet.")
             return sorted(out, key=lambda v: v["ts"], reverse=True)
-        raise Stop("Dieser Schlüssel passt nicht zu dem Backup. Schau noch einmal genau hin: Es sind 8 Gruppen mit je 4 Zeichen.")
+        raise Stop("This key does not fit the backup. Have another close look: it has 8 groups of 4 characters.")
 
     def contents(self, name):
         def parse(stream):
@@ -560,7 +560,7 @@ def tidy():
 def read_key():
     if sys.stdin.isatty():
         import getpass   # noqa: PLC0415 - by hand on the console
-        return getpass.getpass("Backup-Schlüssel: ")
+        return getpass.getpass("Backup key: ")
     return sys.stdin.readline()
 
 
@@ -636,20 +636,20 @@ def run(sid, version, nas):
     if job.get("done") and job["source"] == sid and version in (job["version"], "latest") and job["nas"] == nas:
         for n in job["notes"]:                   # finished before: say the same again, touch nothing
             info(n)
-        return progress(100, "Alles ist wieder da.")
+        return progress(100, "Everything is back.")
     if (not job or job.get("done")) and query(at("/var/lib/bcc/bcc.db"), "SELECT 1 FROM users LIMIT 1"):
-        raise Stop("Auf diesem Server gibt es schon Konten. Wiederherstellen geht nur auf einem neu aufgesetzten Server.")
+        raise Stop("There are already accounts on this server. Restoring only works on a freshly set up server.")
     if nas == "new" and not ROOT and not os.path.ismount(NAS):
-        raise Stop("Die neue Platte für Fotos und Dateien ist nicht eingerichtet (/srv/nas).")
-    progress(0, "Das Backup wird geöffnet …")
+        raise Stop("The new disk for photos and files is not set up (/srv/nas).")
+    progress(0, "Opening the backup …")
     with Source(sid) as src:
         versions = src.unlock(typed)
         v = versions[0] if version == "latest" else next((x for x in versions if x["name"] == version), None)
         if v is None:
-            raise Stop("Diese Version ist nicht im Backup.")
+            raise Stop("This version is not in the backup.")
         if [job.get(k) for k in ("source", "version", "nas")] != [sid, v["name"], nas]:
             begin(job, source=sid, version=v["name"], nas=nas, state=int(v["ts"]))
-        progress(2, "Es wird nachgesehen, was im Backup ist …")
+        progress(2, "Looking at what is in the backup …")
         c = src.contents(v["name"])
         settings_back(src, v, c, job)
         if nas == "keep":
@@ -658,24 +658,24 @@ def run(sid, version, nas):
             if v is versions[0]:                 # somebody who takes an older version wants exactly that state
                 newer_copy(job)
         files_back(src, v, c, job)
-        progress(92, "Konten, Schlüssel und Apps kommen an ihren Platz …")
+        progress(92, "Putting accounts, keys and apps in their place …")
         apply(src.key, v, job)
         node = src.node
     tell(job)
-    progress(98, "Die Backup-Platte wird für die nächsten Backups eingerichtet …")
+    progress(98, "Setting up the backup disk for the next backups …")
     backup_disk_stays(node)
     remove(STAGE)
     write(f"{WORK}/result.json", json.dumps({"version": v["name"], "time": stamp(job["state"]), "nas": nas, **job["result"], "notes": NOTES},
                                             ensure_ascii=False, indent=1), 0o600)
     job.note(done=int(time.time()), notes=NOTES)
-    progress(100, "Alles ist wieder da.")
+    progress(100, "Everything is back.")
 
 
 def begin(job, **what):
     """A new restore, or another version after one that did not get through."""
     if what["nas"] == "new":
         if not job.get("filled") and any(files for _, _, files in os.walk(NAS)):
-            raise Stop("Auf der Platte für Fotos und Dateien liegt schon etwas. Wiederherstellen geht nur auf eine leere Platte.")
+            raise Stop("There is already something on the disk for photos and files. Restoring only works onto an empty disk.")
         for name in os.listdir(NAS) if job.get("filled") else []:                # from the try before, nothing else was there
             if name != "lost+found":
                 remove(f"{NAS}/{name}")
@@ -690,15 +690,15 @@ def settings_back(src, v, c, job):
         return
     need, free = c.rest + (500 << 20), space(WORK)[1]
     if free < need and not os.path.isdir(STAGE):
-        raise Stop(f"Auf der Systemplatte ist zu wenig Platz: Gebraucht werden {nice_size(need)}, frei sind {nice_size(free)}.")
-    text = "Einstellungen, Konten und Apps kommen zurück …"
+        raise Stop(f"There is too little space on the system disk: {nice_size(need)} are needed, {nice_size(free)} are free.")
+    text = "Bringing back settings, accounts and apps …"
     progress(4, text)
     os.makedirs(STAGE, mode=0o700, exist_ok=True)
     src.extract(v["name"], STAGE, ["etc/passwd", "etc/group"])
     accounts()                                   # first: borg gives every file to the account with the right name
     broken = src.extract(v["name"], STAGE, options=["--exclude", "pp:srv/nas"], bar=lambda now, all_: progress(4 + 8 * now // all_, text))
     if not healthy(f"{STAGE}/var/lib/bcc/bcc.db.backup"):
-        raise Stop("In dieser Version fehlt die Liste mit den Konten, oder sie ist beschädigt. Versuch es mit einer anderen Version.")
+        raise Stop("The list of the accounts is missing in this version, or it is damaged. Try another version.")
     os.sync()
     job.note(settings=True, broken=broken)
 
@@ -740,8 +740,8 @@ def switch_on(path):
 
 def open_old_disk():
     """--nas keep: finds the old data disk by what the backup knows about it, opens and mounts it for good."""
-    progress(12, "Die alte Platte mit deinen Fotos und Dateien wird geöffnet …")
-    instead = "nimm eine neue Platte, dann kommen alle Dateien aus dem Backup."
+    progress(12, "Opening the old disk with your photos and files …")
+    instead = "use a new disk, then all files come from the backup."
     fstab, crypt, dev = old_data_disk(STAGE)
     if os.path.ismount(NAS):
         if dev and os.path.realpath(dev) in sh("lsblk", "-nspo", "KNAME", sh("findmnt", "-no", "SOURCE", NAS).strip()).split():
@@ -750,11 +750,11 @@ def open_old_disk():
         if os.path.exists("/dev/mapper/nas"):
             sh("cryptsetup", "close", "nas")
     if dev is None:
-        raise Stop(f"Die alte Platte mit den Fotos wurde nicht gefunden. Steck sie an und versuch es noch einmal. Oder {instead}" if fstab else
-                   f"Im Backup steht nicht, welche Platte zu den Fotos gehört. Bitte {instead}")
+        raise Stop(f"The old disk with the photos was not found. Plug it in and try again. Or {instead}" if fstab else
+                   f"The backup does not say which disk belongs to the photos. Please {instead}")
     if crypt:
         if not opens(f"{STAGE}/etc/bcc/nas.key", dev):
-            raise Stop(f"Die alte Platte lässt sich mit dem Schlüssel aus diesem Backup nicht öffnen. Versuch es mit einer neueren Version. Oder {instead}")
+            raise Stop(f"The old disk cannot be opened with the key from this backup. Try a newer version. Or {instead}")
         for name in ("nas.key", "nas-recovery"):
             if os.path.exists(f"{STAGE}/etc/bcc/{name}"):
                 shutil.copy2(f"{STAGE}/etc/bcc/{name}", at(f"/etc/bcc/{name}.neu"))
@@ -769,7 +769,7 @@ def open_old_disk():
     r = subprocess.run(["fsck", "-p", dev], capture_output=True, text=True, stdin=subprocess.DEVNULL)
     log(f"fsck {dev}: exit {r.returncode} {(r.stdout + r.stderr).strip()[-600:]}")
     if r.returncode & ~3:
-        raise Stop(f"Die alte Platte mit den Fotos hat Fehler, die sich nicht von selbst beheben lassen. Bitte {instead}")
+        raise Stop(f"The old disk with the photos has errors that cannot be repaired automatically. Please {instead}")
     put_line(at("/etc/fstab"), 1, "/srv/nas", " ".join(fstab))
     os.makedirs(NAS, exist_ok=True)
     switch_on(NAS)
@@ -821,9 +821,9 @@ def files_back(src, v, c, job):
     if job.get("files"):
         return
     if job["nas"] == "new":
-        size, text = space(NAS)[0], "Fotos und Dateien kommen zurück"
+        size, text = space(NAS)[0], "Bringing back photos and files"
         if size < c.nas:
-            raise Stop(f"Die Platte für Fotos und Dateien ist zu klein: Gebraucht werden {nice_size(disk_for(c.nas))}, sie hat {nice_size(size)}.")
+            raise Stop(f"The disk for photos and files is too small: {nice_size(disk_for(c.nas))} are needed, it has {nice_size(size)}.")
         progress(12, f"{text} …")
         options = []
         if job.get("filling"):                   # the power was gone: the encrypted files that are complete need not come again (compare below)
@@ -831,13 +831,13 @@ def files_back(src, v, c, job):
             options = ["--patterns-from", f"{WORK}/rest"]
         job.note(filling=True)
         job.note(broken=job["broken"] + src.extract(v["name"], ROOT or "/", ["srv/nas"], options, bar=lambda now, all_: progress(
-            12 + 76 * now // all_, f"{text}: {gb(now)} von {gb(all_)} GB")))
-    progress(88, "Jetzt wird alles geprüft …")
+            12 + 76 * now // all_, f"{text}: {gb(now)} of {gb(all_)} GB")))
+    progress(88, "Checking everything now …")
     missing, foreign = compare(c)
     if missing:
-        need, text = sum(c.store[i][f] for i, f in missing), "Fehlende Dateien kommen aus dem Backup …"
+        need, text = sum(c.store[i][f] for i, f in missing), "Taking missing files from the backup …"
         if space(NAS)[1] < need:
-            raise Stop(f"Auf der Platte fehlen {nice_size(need)} aus dem Backup, und dafür ist kein Platz mehr. Nimm eine größere, neue Platte.")
+            raise Stop(f"{nice_size(need)} from the backup are missing on the disk, and there is no space left for them. Use a bigger, new disk.")
         log(f"{len(missing)} files of the store are not on the disk - fetching them")
         folders = {x for i, _ in missing for x in (f"srv/nas/store/{i[:2]}", f"srv/nas/store/{i[:2]}/{i}")}        # with their owner and rights
         write(f"{WORK}/want", "".join(f"+ pf:{x}\n" for x in [*sorted(folders), *(f"srv/nas/store/{i[:2]}/{i}/{f}" for i, f in missing)]) + "- fm:*\n", 0o600)
@@ -1020,14 +1020,14 @@ def old_states(nas, v, release):
             state = json.loads(read(f"{top}/backup.json"))
         except ValueError:
             state = {}
-        state.update(last_run=int(v["ts"]), last_ok=int(v["ts"]), result="ok", message="Aus diesem Backup wurde der Server wiederhergestellt.")
+        state.update(last_run=int(v["ts"]), last_ok=int(v["ts"]), result="ok", message="The server was restored from this backup.")
         write(f"{top}/backup.json", json.dumps(state))
     requests = f"{STAGE}/var/lib/bcc-deploy/requests"                            # releases waiting for approval, tests …
     for path in [f"{requests}/{n}" for n in os.listdir(requests)] if os.path.isdir(requests) else []:
         with contextlib.suppress(ValueError):
             r = json.loads(read(path))
             if r.get("status") in ("waiting", "queued", "running"):
-                r.update(status="cancelled", finished=int(time.time()), result="Der Server wurde aus dem Backup wiederhergestellt")
+                r.update(status="cancelled", finished=int(time.time()), result="The server was restored from the backup")
                 rewrite(path, json.dumps(r, ensure_ascii=False, indent=1))
     state = f"{STAGE}/var/lib/bcc-deploy/state.json"
     if os.path.exists(state) and not release:    # the server gets the software of the stick, not the one noted there
@@ -1107,7 +1107,7 @@ def backup_disk_stays(node):
     if os.path.ismount(BACKUP):
         return
     if node["fstype"] not in ("ext3", "ext4", "xfs", "btrfs"):
-        return info("Für die nächsten Backups braucht der Server noch eine eigene Backup-Platte.")
+        return info("The server needs a backup disk of its own for the next backups.")
     put_line(at("/etc/fstab"), 1, "/srv/backup", f"UUID={node['uuid']} /srv/backup {node['fstype']} defaults,noatime,nofail 0 2")
     if node["type"] == "lvm":
         sh("lvchange", "-ay", node["name"], check=False)
@@ -1119,24 +1119,24 @@ def backup_disk_stays(node):
 def tell(job):
     """What the person has to know, most important first."""
     r = job["result"]
-    info(f"Alles ist wieder auf dem Stand vom {nice_time(job['state'])}. Was danach dazukam oder geändert wurde, fehlt "
-         "(zum Beispiel neue Termine oder Passwörter).")
+    info(f"Everything is back as it was on {nice_time(job['state'])}. What was added or changed afterwards is missing "
+         "(new appointments or passwords, for example).")
     if r["address"] and r["address"] != r["old_address"]:
-        info(f"Der Server hat jetzt die Adresse {r['address']}, vorher war es {r['old_address']}. Am einfachsten gibst du ihm im Router wieder die "
-             "alte Adresse. Dann musst du an den Handys und PCs nichts umstellen.")
+        info(f"The server now has the address {r['address']}, before it was {r['old_address']}. The easiest way is to give it the old address "
+             "again in the router. Then there is nothing to change on the phones and PCs.")
     if r["unknown"]:
-        info(f"{count(r['unknown'], 'Datei', 'Dateien')} ({nice_size(r['unknown_bytes'])}) auf der alten Platte kamen erst danach dazu. "
-             "Ihre Schlüssel gab es nur auf dem alten Server, darum kann sie niemand mehr öffnen. Fotos, die noch auf den Handys sind, laden die "
-             f"Apps von selbst noch einmal hoch. Die alten Reste löscht der Server nach {ASIDE_DAYS} Tagen.")
+        info(f"{count(r['unknown'], 'file', 'files')} ({nice_size(r['unknown_bytes'])}) on the old disk came later. "
+             "Their keys only existed on the old server, so nobody can open them any more. Photos that are still on the phones are uploaded again "
+             f"by the apps. The server deletes the old remains after {ASIDE_DAYS} days.")
     broken = len(set(job["broken"])) + r["missing"]
     if broken:
-        info(f"{count(broken, 'Datei war', 'Dateien waren')} schon im Backup beschädigt. Welche das sind, steht in /var/log/bcc-setup.log. "
-             "Tausch die Backup-Platte bald aus.")
+        info(f"{count(broken, 'file was', 'files were')} already damaged in the backup. Which ones is written in /var/log/bcc-setup.log. "
+             "Replace the backup disk soon.")
         log("damaged in the backup: " + ", ".join(job["broken"]))
     if not r["network_drive"] and "samba=off" not in read(at("/etc/bcc/features")).replace(" ", ""):
-        info("Netzlaufwerk: Die Passwörter dafür waren noch nicht in diesem Backup. Setz in der Verwaltung unter „Personen“ für jede Person die PIN einmal neu.")
+        info("Network drive: its passwords were not in this backup yet. Set the PIN of every person once again in the administration under “Users”.")
     if r["night_mode"] == "paused":
-        info("Der Nachtmodus ist erst einmal aus. Probier in der Verwaltung aus, ob dieser Computer von selbst wieder angeht, und schalte ihn dann ein.")
+        info("The night mode is off for now. Try in the administration whether this computer wakes up by itself, then turn it on.")
 
 
 # ---------------------------------------------------------------- start
@@ -1153,7 +1153,7 @@ def main():
     a.add_argument("--nas", required=True, choices=("new", "keep"))
     o = p.parse_args()
     if os.geteuid() != 0:
-        sys.exit("restore.sh: bitte als root starten (sudo)")
+        sys.exit("restore.sh: please start as root (sudo)")
     if o.do != "run":
         OUT = sys.stderr
     os.umask(0o022)
@@ -1173,7 +1173,7 @@ def main():
         if not isinstance(e, Stop):
             import traceback   # noqa: PLC0415
             log(traceback.format_exc())
-            text = "Das hat nicht geklappt. Starte den Vorgang bitte noch einmal. Was genau los war, steht in /var/log/bcc-setup.log."
+            text = "That did not work. Please start it once more. What exactly happened is written in /var/log/bcc-setup.log."
         if o.do == "run":
             say(f"ERROR {text}")
             return 1

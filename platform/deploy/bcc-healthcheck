@@ -1,6 +1,6 @@
 #!/bin/bash
 # Runs every 15 min (bcc-healthcheck.timer). Alerts only when the problem list changes,
-# and repeats an unresolved problem once a day. The list is also shown in the Verwaltung.
+# and repeats an unresolved problem once a day. The list is also shown in the administration.
 set -uo pipefail
 STATE=/var/lib/bcc/health.state
 BACKUP=/var/lib/bcc/backup.json
@@ -16,31 +16,31 @@ systemctl is-active -q bcc-encrypt-nas && ENCRYPTING=true
 
 # disks mounted? (NAS = 1 TB USB SSD, backup = 500 GB SATA SSD)
 if ! $ENCRYPTING; then
-  if ! mountpoint -q /srv/nas; then problems+=("NAS-Platte ist nicht verbunden/eingehängt")
+  if ! mountpoint -q /srv/nas; then problems+=("The disk for your files is not connected")
   # mounted but the USB SSD is gone: every read fails (bcc-nas-heal repairs it)
-  elif ! timeout 15 ls /srv/nas >/dev/null 2>&1; then problems+=("NAS-Platte gibt Lesefehler (USB-Verbindung weg?)")
+  elif ! timeout 15 ls /srv/nas >/dev/null 2>&1; then problems+=("The disk for your files gives read errors (cable loose?)")
   fi
 fi
 # (a backup was made here before: then the disk belongs to this server, however it is mounted)
-{ planned /srv/backup || [ -d /var/lib/bcc/borg-base ]; } && ! mountpoint -q /srv/backup && problems+=("Backup-Platte ist nicht eingehängt")
+{ planned /srv/backup || [ -d /var/lib/bcc/borg-base ]; } && ! mountpoint -q /srv/backup && problems+=("The backup disk is not connected")
 
 # disk usage
 while read -r use mnt; do
   pct=${use%\%}
-  [ "$pct" -ge 85 ] && problems+=("Speicher fast voll: $mnt ${pct}%")
+  [ "$pct" -ge 85 ] && problems+=("Storage almost full: $mnt ${pct}%")
 done < <(for m in / /var /srv /srv/nas /srv/backup; do mountpoint -q "$m" && df --output=pcent,target "$m" | tail -n 1; done)
 
 # backup must fit: NAS data larger than ~90 % of the backup disk will not fit any more
 if mountpoint -q /srv/nas && mountpoint -q /srv/backup; then
   nas_used=$(df --output=used -B1 /srv/nas | tail -n 1)
   bak_size=$(df --output=size -B1 /srv/backup | tail -n 1)
-  [ "$nas_used" -gt $(( bak_size * 9 / 10 )) ] && problems+=("NAS fast größer als die Backup-Platte – Backup passt bald nicht mehr")
+  [ "$nas_used" -gt $(( bak_size * 9 / 10 )) ] && problems+=("Your files have almost outgrown the backup disk – soon the backup will not fit any more")
 fi
 
 # last successful backup
 if [ -f "$BACKUP" ]; then
   last_ok=$(python3 -c 'import json,sys; print(json.load(open(sys.argv[1])).get("last_ok") or 0)' "$BACKUP" 2>/dev/null || echo 0)
-  [ $(( $(date +%s) - last_ok )) -gt $(( 36 * 3600 )) ] && problems+=("Letztes erfolgreiches Backup ist älter als 36 Stunden")
+  [ $(( $(date +%s) - last_ok )) -gt $(( 36 * 3600 )) ] && problems+=("The last successful backup is older than 36 hours")
 fi
 
 # SMART health of all disks (USB bridges need -d sat)
@@ -49,22 +49,28 @@ for dev in $(lsblk -dn -o NAME,TYPE | awk '$2=="disk"{print "/dev/"$1}'); do
   smartctl $opt -H "$dev" >/dev/null 2>&1
   rc=$?
   # bit 3 = disk failing, bit 4 = prefail attrs below threshold
-  if (( rc & 24 )); then problems+=("SMART-Warnung für $dev"); fi
+  if (( rc & 24 )); then problems+=("The disk $dev reports that it may fail soon (SMART)"); fi
+done
+
+# RAID: a disk is missing and no new one is being filled right now
+for md in /sys/block/md*/md; do
+  [ "$(cat "$md/degraded" 2>/dev/null || echo 0)" = 0 ] || [ "$(cat "$md/sync_action")" = recover ] ||
+    problems+=("A disk of the RAID is broken or missing. Your files are still there, but replace it soon")
 done
 
 # services
 for svc in docker dnsmasq fail2ban ssh bcc-api smbd; do
   [ "$svc" = smbd ] && { $ENCRYPTING || ! feature samba; } && continue
-  systemctl is-active --quiet "$svc" || problems+=("Dienst $svc läuft nicht")
+  systemctl is-active --quiet "$svc" || problems+=("Service $svc is not running")
 done
 for c in caddy vaultwarden homeassistant; do
   [ "$c" = caddy ] || feature "$c" || continue
-  [ "$(docker inspect -f '{{.State.Running}}' "$c" 2>/dev/null)" = "true" ] || problems+=("Container $c läuft nicht")
+  [ "$(docker inspect -f '{{.State.Running}}' "$c" 2>/dev/null)" = "true" ] || problems+=("Container $c is not running")
 done
 
-[ "$(cat /run/bcc-netwatch.state 2>/dev/null)" = wlan ] && problems+=("Server läuft über WLAN-Fallback – LAN-Kabel prüfen")
+[ "$(cat /run/bcc-netwatch.state 2>/dev/null)" = wlan ] && problems+=("The server runs over the spare Wi-Fi – check the network cable")
 # bcc-autoreboot restarts at night; only report when that keeps failing for 3 days
-[ -f /var/run/reboot-required ] && [ $(( $(date +%s) - $(stat -c %Y /var/run/reboot-required) )) -gt $(( 3 * 86400 )) ]   && problems+=("Neustart nach Updates seit 3 Tagen nötig – automatischer Neustart klappt nicht")
+[ -f /var/run/reboot-required ] && [ $(( $(date +%s) - $(stat -c %Y /var/run/reboot-required) )) -gt $(( 3 * 86400 )) ]   && problems+=("A restart after updates has been due for 3 days – the automatic restart does not work")
 
 now=$(printf '%s\n' "${problems[@]+"${problems[@]}"}")
 old=$(cat "$STATE" 2>/dev/null)
@@ -74,7 +80,7 @@ if [ "$now" != "$old" ] || { [ -n "$now" ] && [ "$age" -gt 86400 ]; }; then
   if [ -n "$now" ]; then
     /usr/local/sbin/bcc-notify 4 "BCC: Problem" "$now"
   elif [ -n "$old" ]; then
-    /usr/local/sbin/bcc-notify 2 "BCC: wieder OK" "Alle Prüfungen sind wieder in Ordnung."
+    /usr/local/sbin/bcc-notify 2 "BCC: all fine again" "All checks are fine again."
   fi
   # "install" replaces the file, ">" and chmod would follow a link (the folder belongs to the API)
   printf '%s' "$now" | install -m 644 /dev/stdin "$STATE"

@@ -4,12 +4,12 @@ import { Activity, AlarmClock, AlertTriangle, Archive, Box, CheckCircle2, Cpu, H
 import { PowerDialog, PowerOverlay, RestartButton } from "./Control";
 import type { PowerAction } from "./Control";
 import { get, post } from "@ui/api";
-import { Alert, Badge, Button, Card, Dot, FullSpinner, Meter, Sparkline, usePoll, useToast } from "@ui/components";
+import { Alert, Badge, Button, Card, Dot, FullSpinner, Sparkline, usePoll, useToast } from "@ui/components";
 import type { Tone } from "@ui/components";
 import { PageHead } from "@ui/shell";
 import { bytes, dateTime, duration, pct, rate, relTime, temp } from "@ui/format";
 import { isList } from "../types";
-import type { Backup, Container, LogEntry, Service, Smart, Status } from "../types";
+import type { Backup, Container, Disk, LogEntry, Service, Smart, Status } from "../types";
 
 function Tile({ icon, label, value, unit, sub, spark, max, color }: {
   icon: ReactNode; label: string; value: string; unit?: string; sub?: ReactNode; spark: (number | null)[]; max?: number; color?: string;
@@ -24,6 +24,32 @@ function Tile({ icon, label, value, unit, sub, spark, max, color }: {
   );
 }
 
+const raidName = (level: string) => (level === "1" ? "Mirrored (RAID 1)" : `RAID ${level}`);
+
+/** One bar per real disk, however many there are. Everything stored on it shares the bar. */
+function DiskRow({ disk: d }: { disk: Disk }) {
+  const total = d.parts.reduce((n, p) => n + p.total, 0), used = d.parts.reduce((n, p) => n + p.used, 0), free = d.parts.reduce((n, p) => n + p.free, 0);
+  const full = d.parts.filter((p) => p.percent >= 80);       // a small part can be full while the whole disk still looks empty
+  return (
+    <div className="disk-row">
+      <div><strong>{d.name}</strong></div>
+      {!d.mounted ? <div><Badge tone="bad">not connected</Badge></div> : <div className="small muted">{bytes(free)} free of {bytes(total)}</div>}
+      {d.mounted && <>
+        <div className="meter meter-parts" role="progressbar" aria-label={d.name} aria-valuenow={Math.round((used / total) * 100)} aria-valuemin={0} aria-valuemax={100}>
+          {d.parts.map((p) => <div key={p.path} className={p.percent >= 90 ? "bad" : p.percent >= 80 ? "warn" : ""} style={{ width: `${(p.used / total) * 100}%` }} />)}
+        </div>
+        <div className="small faint" style={{ gridColumn: "1 / -1" }}>{d.parts.map((p) => `${p.label} ${bytes(p.used)}`).join(" · ")}</div>
+        {full.map((p) => <div key={p.path} className="small" style={{ gridColumn: "1 / -1" }}><Badge tone={p.percent >= 90 ? "bad" : "warn"}>{p.label}: {pct(p.percent)} full</Badge></div>)}
+        {d.raid && <div className="small" style={{ gridColumn: "1 / -1" }}>
+          {d.raid.missing > 0 ? <Badge tone="bad">{raidName(d.raid.level)}: {d.raid.missing} of {d.raid.disks} disks missing</Badge>
+            : d.raid.syncing != null ? <Badge tone="accent">{raidName(d.raid.level)}: disks are being synchronised, {d.raid.syncing}%</Badge>
+            : <Badge tone="ok">{raidName(d.raid.level)}: all {d.raid.disks} disks fine</Badge>}
+        </div>}
+      </>}
+    </div>
+  );
+}
+
 function BackupCard({ backup }: { backup: Backup | null }) {
   const toast = useToast();
   const [busy, setBusy] = useState(false);
@@ -31,7 +57,7 @@ function BackupCard({ backup }: { backup: Backup | null }) {
     setBusy(true);
     try {
       await post("/api/admin/backup/run");
-      toast("ok", "Backup gestartet – das kann einige Minuten dauern.");
+      toast("ok", "Backup started. This can take a few minutes.");
     } catch (e) {
       toast("bad", (e as Error).message);
     } finally {
@@ -40,26 +66,26 @@ function BackupCard({ backup }: { backup: Backup | null }) {
   };
   const age = backup?.last_ok ? Date.now() / 1000 - backup.last_ok : null;
   const tone: Tone = !backup ? "warn" : backup.result === "error" || (age != null && age > 36 * 3600) ? "bad" : backup.result === "warning" ? "warn" : "ok";
-  const label = !backup ? "noch keins" : tone === "bad" ? "Problem" : tone === "warn" ? "mit Hinweis" : "in Ordnung";
+  const label = !backup ? "none yet" : tone === "bad" ? "problem" : tone === "warn" ? "with a note" : "fine";
   return (
-    <Card title="Backup (500-GB-SSD, jede Nacht 3:30)" icon={<Archive size={18} />}
+    <Card title="Backup (every night at 3:30)" icon={<Archive size={18} />}
       actions={<div className="row"><Badge tone={tone}>{label}</Badge>
-        <Button size="sm" icon={<Play size={14} />} loading={busy} onClick={run}>Jetzt sichern</Button></div>}>
+        <Button size="sm" icon={<Play size={14} />} loading={busy} onClick={run}>Back up now</Button></div>}>
       {!backup ? (
-        <div className="small muted">Es wurde noch kein Backup erstellt. Das erste läuft heute Nacht – oder jetzt mit „Jetzt sichern“.</div>
+        <div className="small muted">There is no backup yet. The first one runs tonight, or right away with “Back up now”.</div>
       ) : (
         <>
           {backup.result === "error" && <Alert>{backup.message}</Alert>}
           <div className="kv">
-            <div><span>Letztes erfolgreiches</span><span>{backup.last_ok ? relTime(backup.last_ok) : "–"}</span></div>
-            <div><span>Gesicherte Daten</span><span>{bytes(backup.original_size ?? null)}</span></div>
-            <div><span>Versionen</span><span>{backup.versions ?? "–"}</span></div>
-            <div><span>Älteste Version</span><span>{backup.oldest ? new Date(backup.oldest).toLocaleDateString("de-DE") : "–"}</span></div>
-            <div><span>Platte belegt</span><span>{backup.disk_total ? `${bytes(backup.disk_used ?? 0)} / ${bytes(backup.disk_total)}` : "–"}</span></div>
-            <div><span>Dauer</span><span>{backup.duration != null ? `${Math.max(1, Math.round(backup.duration / 60))} Min` : "–"}</span></div>
+            <div><span>Last successful</span><span>{backup.last_ok ? relTime(backup.last_ok) : "–"}</span></div>
+            <div><span>Saved data</span><span>{bytes(backup.original_size ?? null)}</span></div>
+            <div><span>Versions</span><span>{backup.versions ?? "–"}</span></div>
+            <div><span>Oldest version</span><span>{backup.oldest ? new Date(backup.oldest).toLocaleDateString("en-GB") : "–"}</span></div>
+            <div><span>Disk used</span><span>{backup.disk_total ? `${bytes(backup.disk_used ?? 0)} / ${bytes(backup.disk_total)}` : "–"}</span></div>
+            <div><span>Duration</span><span>{backup.duration != null ? `${Math.max(1, Math.round(backup.duration / 60))} min` : "–"}</span></div>
           </div>
           <p className="small faint" style={{ marginBottom: 0 }}>
-            Gesichert werden NAS, Konten und Server-Einstellungen (inkl. Zertifikat und App-Schlüssel). Aufbewahrt: 7 Tage, 4 Wochen, 6 Monate.
+            Saves the NAS, the accounts and the server settings (including certificate and app keys). Kept for 7 days, 4 weeks and 6 months.
           </p>
         </>
       )}
@@ -70,7 +96,7 @@ function BackupCard({ backup }: { backup: Backup | null }) {
 const tempTone = (t: number | null | undefined, warn = 70, bad = 85): Tone => (t == null ? "neutral" : t >= bad ? "bad" : t >= warn ? "warn" : "ok");
 
 function ErrorText({ value }: { value: unknown }) {
-  const msg = value && typeof value === "object" && "error" in value ? String((value as { error: string }).error) : "Keine Daten";
+  const msg = value && typeof value === "object" && "error" in value ? String((value as { error: string }).error) : "No data";
   return <div className="small faint">{msg}</div>;
 }
 
@@ -93,8 +119,8 @@ export default function Overview() {
   const updates = "pending" in s.updates ? s.updates : null;
   const problems = [
     ...s.problems,
-    ...downServices.map((x) => `${x.label} läuft nicht`),
-    ...badDisks.map((d) => `SMART-Warnung: ${d.model ?? d.device}`),
+    ...downServices.map((x) => `${x.label} is not running`),
+    ...badDisks.map((d) => `SMART warning: ${d.model ?? d.device}`),
   ];
   const uniqueProblems = Array.from(new Set(problems));
   const warn = !uniqueProblems.length && updates?.reboot_required;
@@ -104,13 +130,13 @@ export default function Overview() {
   return (
     <>
       <PageHead
-        title="Übersicht"
-        sub={<>{s.hostname} · läuft seit {duration(s.uptime)} · aktualisiert {new Date(s.time * 1000).toLocaleTimeString("de-DE")}</>}
+        title="Overview"
+        sub={<>{s.hostname} · up for {duration(s.uptime)} · updated {new Date(s.time * 1000).toLocaleTimeString("en-GB")}</>}
         actions={<>
-          {error && <Badge tone="warn"><RefreshCw size={12} /> Verbindung wird wiederhergestellt</Badge>}
-          <Button icon={<RotateCw size={16} />} onClick={() => setPower("reboot")}>Neu starten</Button>
-          <Button className="phone-last" icon={<AlarmClock size={16} />} onClick={() => setPower("until")}>Herunterfahren bis …</Button>
-          <Button variant="danger" icon={<PowerOff size={16} />} onClick={() => setPower("poweroff")}>Herunterfahren</Button>
+          {error && <Badge tone="warn"><RefreshCw size={12} /> Reconnecting</Badge>}
+          <Button icon={<RotateCw size={16} />} onClick={() => setPower("reboot")}>Restart</Button>
+          <Button className="phone-last" icon={<AlarmClock size={16} />} onClick={() => setPower("until")}>Shut down until …</Button>
+          <Button variant="danger" icon={<PowerOff size={16} />} onClick={() => setPower("poweroff")}>Shut down</Button>
         </>}
       />
       <PowerDialog action={power} onClose={() => setPower(null)} onDone={(action, wake) => { setPower(null); setPowerDone({ action, wake }); }} />
@@ -119,60 +145,52 @@ export default function Overview() {
       <div className={`status-hero ${uniqueProblems.length ? "bad" : warn ? "warn" : "ok"}`}>
         <div className="orb">{uniqueProblems.length || warn ? <AlertTriangle size={22} /> : <CheckCircle2 size={22} />}</div>
         <div className="grow">
-          <h2>{uniqueProblems.length ? `${uniqueProblems.length} Problem${uniqueProblems.length > 1 ? "e" : ""}` : warn ? "Neustart empfohlen" : "Alles in Ordnung"}</h2>
+          <h2>{uniqueProblems.length ? `${uniqueProblems.length} problem${uniqueProblems.length > 1 ? "s" : ""}` : warn ? "Restart recommended" : "Everything is fine"}</h2>
           {uniqueProblems.length > 0 ? (
             <ul>{uniqueProblems.map((p) => <li key={p}>{p}</li>)}</ul>
           ) : (
             <div className="small muted">
-              {warn ? "Updates wurden installiert, die einen Neustart brauchen." : "Alle Dienste laufen, Festplatten sind gesund."}
+              {warn ? "Installed updates need a restart." : "All services are running, the disks are healthy."}
             </div>
           )}
         </div>
       </div>
 
       <div className="grid grid-tiles">
-        <Tile icon={<Cpu size={16} />} label="Prozessor" value={String(Math.round(s.cpu.percent))} unit="%"
-          sub={`Last ${s.cpu.load.map((l) => l.toFixed(2)).join(" · ")} · ${s.cpu.cores} Kerne`} spark={h.map((x) => x.cpu)} max={100} />
-        <Tile icon={<MemoryStick size={16} />} label="Arbeitsspeicher" value={String(Math.round(s.memory.percent))} unit="%"
-          sub={`${bytes(s.memory.used)} von ${bytes(s.memory.total)}`} spark={h.map((x) => x.mem)} max={100} color="var(--accent-2)" />
-        <Tile icon={<Thermometer size={16} />} label="Temperatur" value={s.temps.cpu == null ? "–" : String(Math.round(s.temps.cpu))} unit="°C"
+        <Tile icon={<Cpu size={16} />} label="Processor" value={String(Math.round(s.cpu.percent))} unit="%"
+          sub={`Load ${s.cpu.load.map((l) => l.toFixed(2)).join(" · ")} · ${s.cpu.cores} cores`} spark={h.map((x) => x.cpu)} max={100} />
+        <Tile icon={<MemoryStick size={16} />} label="Memory" value={String(Math.round(s.memory.percent))} unit="%"
+          sub={`${bytes(s.memory.used)} of ${bytes(s.memory.total)}`} spark={h.map((x) => x.mem)} max={100} color="var(--accent-2)" />
+        <Tile icon={<Thermometer size={16} />} label="Temperature" value={s.temps.cpu == null ? "–" : String(Math.round(s.temps.cpu))} unit="°C"
           sub={<>CPU · SSD {temp(s.temps.nvme)} {s.temps.board != null && <>· Board {temp(s.temps.board)}</>}</>}
           spark={h.map((x) => x.temp)} max={100} color={tempTone(s.temps.cpu) === "ok" ? "var(--ok)" : "var(--warn)"} />
-        <Tile icon={<Zap size={16} />} label="Strom (Prozessor)"
-          value={s.power?.cpu_watts == null ? "–" : s.power.cpu_watts.toLocaleString("de-DE", { maximumFractionDigits: 1 })} unit="W"
+        <Tile icon={<Zap size={16} />} label="Power (processor)"
+          value={s.power?.cpu_watts == null ? "–" : s.power.cpu_watts.toLocaleString("en-GB", { maximumFractionDigits: 1 })} unit="W"
           sub={s.power?.available
-            ? <span title="Gemessen wird nur der Prozessor (Intel RAPL). Den Verbrauch des ganzen Geräts kann nur eine Messsteckdose erfassen.">
-                {powerAvg != null && <>Ø 1 Std {powerAvg.toLocaleString("de-DE", { maximumFractionDigits: 1 })} W · </>}nur CPU gemessen</span>
-            : "Sensor nicht verfügbar"}
+            ? <span title="Only the processor is measured (Intel RAPL). The use of the whole device can only be measured with a power meter at the socket.">
+                {powerAvg != null && <>Ø 1 h {powerAvg.toLocaleString("en-GB", { maximumFractionDigits: 1 })} W · </>}CPU only</span>
+            : "Sensor not available"}
           spark={h.map((x) => x.power ?? null)} color="var(--warn)" />
-        <Tile icon={<Network size={16} />} label="Netzwerk" value={rate(h.at(-1)?.rx ?? 0).split(" ")[0]} unit={rate(h.at(-1)?.rx ?? 0).split(" ").slice(1).join(" ")}
-          sub={`↓ empfangen · ↑ ${rate(h.at(-1)?.tx ?? 0)} gesendet`} spark={h.map((x) => x.rx + x.tx)} color="var(--ok)" />
+        <Tile icon={<Network size={16} />} label="Network" value={rate(h.at(-1)?.rx ?? 0).split(" ")[0]} unit={rate(h.at(-1)?.rx ?? 0).split(" ").slice(1).join(" ")}
+          sub={`↓ received · ↑ ${rate(h.at(-1)?.tx ?? 0)} sent`} spark={h.map((x) => x.rx + x.tx)} color="var(--ok)" />
       </div>
 
       <div className="section-gap" />
       <div className="grid grid-2">
-        <Card title="Speicherplatz" icon={<HardDrive size={18} />}>
-          {s.disks.map((d) => (
-            <div className="disk-row" key={d.path}>
-              <div><strong>{d.label}</strong> <span className="faint small mono">{d.path}</span></div>
-              {d.mounted === false
-                ? <div><Badge tone="bad">nicht verbunden</Badge></div>
-                : <div className="small muted">{bytes(d.free)} frei von {bytes(d.total)}</div>}
-              {d.mounted !== false && <Meter value={d.percent} warnAt={80} badAt={90} />}
-            </div>
-          ))}
+        <Card title="Storage" icon={<HardDrive size={18} />}>
+          {s.disks.map((d) => <DiskRow key={d.id} disk={d} />)}
         </Card>
 
-        <Card title="Festplatten" icon={<Activity size={18} />}>
+        <Card title="Disks" icon={<Activity size={18} />}>
           {!smart ? <ErrorText value={s.smart} /> : smart.map((d) => (
             <div className="disk-row" key={d.device}>
               <div><strong>{d.model ?? d.device}</strong> <span className="faint small mono">/dev/{d.device}</span></div>
-              <div>{d.passed === false ? <Badge tone="bad">Warnung</Badge> : d.passed ? <Badge tone="ok">Gesund</Badge> : <Badge>unbekannt</Badge>}</div>
+              <div>{d.passed === false ? <Badge tone="bad">Warning</Badge> : d.passed ? <Badge tone="ok">Healthy</Badge> : <Badge>unknown</Badge>}</div>
               <div className="kv" style={{ gridColumn: "1 / -1" }}>
-                <div><span>Temperatur</span><span>{temp(d.temperature)}</span></div>
-                <div><span>Abnutzung</span><span>{pct(d.wear_percent)}</span></div>
-                <div><span>Betriebsstunden</span><span>{d.power_on_hours?.toLocaleString("de-DE") ?? "–"}</span></div>
-                <div><span>Größe</span><span>{d.size ?? "–"}</span></div>
+                <div><span>Temperature</span><span>{temp(d.temperature)}</span></div>
+                <div><span>Wear</span><span>{pct(d.wear_percent)}</span></div>
+                <div><span>Hours in use</span><span>{d.power_on_hours?.toLocaleString("en-GB") ?? "–"}</span></div>
+                <div><span>Size</span><span>{d.size ?? "–"}</span></div>
               </div>
             </div>
           ))}
@@ -181,20 +199,20 @@ export default function Overview() {
 
       <div className="section-gap" />
       <div className="grid grid-3">
-        <Card title="Dienste" icon={<Shield size={18} />}>
+        <Card title="Services" icon={<Shield size={18} />}>
           <div className="list">
             {services.length === 0 ? <ErrorText value={s.services} /> : services.map((x) => (
               <div className="list-row" key={x.id}>
                 <Dot tone={x.state === "active" ? "ok" : "bad"} />
                 <span className="grow">{x.label}</span>
-                <span className="small faint">{x.state === "active" ? "läuft" : x.state === "failed" ? "abgestürzt" : x.state}</span>
+                <span className="small faint">{x.state === "active" ? "running" : x.state === "failed" ? "crashed" : x.state}</span>
                 <RestartButton kind="services" id={x.id} label={x.label} highlight={x.state !== "active"} />
               </div>
             ))}
           </div>
         </Card>
 
-        <Card title="Container" icon={<Box size={18} />}>
+        <Card title="Containers" icon={<Box size={18} />}>
           <div className="list">
             {!containers ? <ErrorText value={s.containers} /> : containers.map((c) => (
               <div className="list-row" key={c.name}>
@@ -211,12 +229,12 @@ export default function Overview() {
           <div className="list">
             <div className="list-row">
               <span className="grow">System</span>
-              <span className="small faint">{!updates ? "–" : updates.pending ? `${updates.pending} ausstehend (werden automatisch installiert)` : "aktuell"}</span>
+              <span className="small faint">{!updates ? "–" : updates.pending ? `${updates.pending} pending (installed automatically)` : "up to date"}</span>
             </div>
           </div>
           {s.container_updates && (
             <div className="small faint" style={{ marginTop: 10 }}>
-              Automatische Updates (sonntags, geprüft, mit Rückfall auf die alte Version) – zuletzt {new Date(s.container_updates.time * 1000).toLocaleDateString("de-DE")}:{" "}
+              Automatic updates (on Sundays, checked, with a way back to the old version), last on {new Date(s.container_updates.time * 1000).toLocaleDateString("en-GB")}:{" "}
               {s.container_updates.services.map((u) => `${u.service}: ${u.detail}`).join(" · ")}
             </div>
           )}
@@ -224,13 +242,20 @@ export default function Overview() {
       </div>
 
       <div className="section-gap" />
-      <BackupCard backup={s.backup ?? null} />
+      {s.backup_disk ? <BackupCard backup={s.backup ?? null} /> : (
+        <Card title="Backup" icon={<Archive size={18} />} actions={<Badge tone="warn">no backup disk</Badge>}>
+          <p className="small muted" style={{ margin: 0 }}>
+            Deleted or broken files cannot be brought back without a backup{s.disks.some((d) => d.raid) ? ", not even with a RAID" : ""}. Connect another disk and run <span className="mono">sudo bash /opt/bcc/src/deploy/setup.sh</span> on
+            the server: it sets the disk up and then saves everything every night.
+          </p>
+        </Card>
+      )}
 
       <div className="section-gap" />
-      <Card title="Fehler der letzten 24 Stunden" icon={<ScrollText size={18} />}
-        actions={errorList.length > 8 && <Button size="sm" variant="ghost" onClick={() => setShowAllErrors((v) => !v)}>{showAllErrors ? "Weniger" : `Alle ${errorList.length} anzeigen`}</Button>}>
-        {logs.data === null && !logs.error ? <div className="small faint">Lade…</div> : logs.data === null ? <ErrorText value={{ error: logs.error }} /> : errorList.length === 0 ? (
-          <div className="row small muted"><CheckCircle2 size={16} color="var(--ok)" /> Keine Fehler protokolliert.</div>
+      <Card title="Errors of the last 24 hours" icon={<ScrollText size={18} />}
+        actions={errorList.length > 8 && <Button size="sm" variant="ghost" onClick={() => setShowAllErrors((v) => !v)}>{showAllErrors ? "Show less" : `Show all ${errorList.length}`}</Button>}>
+        {logs.data === null && !logs.error ? <div className="small faint">Loading…</div> : logs.data === null ? <ErrorText value={{ error: logs.error }} /> : errorList.length === 0 ? (
+          <div className="row small muted"><CheckCircle2 size={16} color="var(--ok)" /> No errors logged.</div>
         ) : (
           <div className="log">
             {[...errorList].reverse().slice(0, showAllErrors ? undefined : 8).map((e, i) => (

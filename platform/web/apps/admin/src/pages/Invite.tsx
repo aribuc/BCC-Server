@@ -15,19 +15,19 @@ function Qr({ svg, label }: { svg: string; label: string }) {
 function Steps({ name, server }: { name: string; server: Server }) {
   return (
     <>
-      <p>So kommst du mit deinem Handy auf unseren Server. Du musst dafür zu Hause im WLAN sein.</p>
+      <p>This is how you get onto our server with your phone. You have to be in the Wi-Fi at home.</p>
       <ol className="invite">
         <li>
-          <Qr svg={qrSvg(`http://${server.address}/bcc.apk`)} label="QR-Code zum Laden der BCC-App" />
-          <div><strong>1. BCC-App laden</strong><p>Scanne den Code mit der Kamera und öffne die geladene Datei. Fragt dein Handy, erlaube „Aus dieser Quelle installieren“.</p></div>
+          <Qr svg={qrSvg(`http://${server.address}/bcc.apk`)} label="QR code to download the BCC app" />
+          <div><strong>1. Get the BCC app</strong><p>Scan the code with the camera and open the downloaded file. If your phone asks, allow installing from this source.</p></div>
         </li>
         <li>
-          <Qr svg={serverQr(server.address, server.code)} label="QR-Code mit Adresse und Server-Code" />
-          <div><strong>2. Mit dem Server verbinden</strong><p>Tippe in der App auf „QR-Code vom Server scannen“ und scanne diesen Code.</p></div>
+          <Qr svg={serverQr(server.address, server.code)} label="QR code with the address and the server code" />
+          <div><strong>2. Connect to the server</strong><p>Choose to scan the QR code of the server in the app and scan this code.</p></div>
         </li>
       </ol>
-      <p><strong>3. Anmelden</strong><br />Dein Name ist <strong>{name}</strong>. Die PIN sagt dir, wer dir diese Einladung gegeben hat.</p>
-      <p>iPhone oder Computer: Öffne im Browser <strong>http://{server.address}</strong> und folge den Schritten.</p>
+      <p><strong>3. Sign in</strong><br />Your name is <strong>{name}</strong>. You get the PIN from the person who gave you this invitation.</p>
+      <p>iPhone or computer: open <strong>http://{server.address}</strong> in the browser and follow the steps.</p>
     </>
   );
 }
@@ -41,14 +41,14 @@ export default function Invite({ name, onClose }: { name: string | null; onClose
   }, [name]);
   return (
     <>
-      <Dialog open={!!name} onClose={onClose} title={`Einladung für ${name}`}
+      <Dialog open={!!name} onClose={onClose} title={`Invitation for ${name}`}
         footer={<>
-          <Button onClick={onClose}>Fertig</Button>
-          <Button variant="primary" icon={<Printer size={16} />} disabled={!server} onClick={() => window.print()}>Drucken</Button>
+          <Button onClick={onClose}>Done</Button>
+          <Button variant="primary" icon={<Printer size={16} />} disabled={!server} onClick={() => window.print()}>Print</Button>
         </>}>
         {error ? <Alert>{error}</Alert> : name && server && <Steps name={name} server={server} />}
       </Dialog>
-      {name && server && createPortal(<div className="print-sheet"><h1>Willkommen, {name}!</h1><Steps name={name} server={server} /></div>, document.body)}
+      {name && server && createPortal(<div className="print-sheet"><h1>Welcome, {name}!</h1><Steps name={name} server={server} /></div>, document.body)}
     </>
   );
 }

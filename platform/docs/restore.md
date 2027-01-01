@@ -1,6 +1,6 @@
 # Restoring from the backup
 
-The easy way: start the new computer with the installation stick, choose “Aus Backup wiederherstellen” (restore from a backup), enter the backup key.
+The easy way: start the new computer with the installation stick, choose “Restore from a backup”, enter the backup key.
 Behind it is `deploy/setup/restore.py`. The wizard calls it through `restore.sh`, the key always comes on standard input.
 
 | Call | Answer |

@@ -94,7 +94,7 @@ class VM:
             c += ["-device", "ich9-ahci,id=ahci"]
         sata = 0
         for i, d in enumerate(self.disks):
-            c += ["-drive", f"if=none,id=d{i},format=raw,cache=unsafe,discard=unmap,file={d['file']}"]
+            c += ["-drive", f"if=none,id=d{i},format=raw,cache=unsafe,discard=unmap,detect-zeroes=unmap,file={d['file']}"]
             bus, tail = d["bus"], f"drive=d{i},serial={d['serial']},bootindex={first + i}"
             if bus == "sata":
                 c += ["-device", f"ide-hd,bus=ahci.{sata},model={d.get('model', 'BCC Test SSD')},rotation_rate=1,{tail}"]

@@ -19,18 +19,18 @@ from plan import Bad
 
 # step -> (title, usual duration in seconds, secrets it reads from stdin)
 STEPS = {
-    "to-disk": ("System auf die Platte kopieren", 210, ()),
-    "restart": ("Neustart", 75, ()),
-    "packages": ("Programme prüfen", 5, ()),
-    "base": ("Grundlagen einrichten", 15, ()),
-    "disks": ("Platten vorbereiten", 40, ("naskey",)),
-    "restore": ("Backup zurückholen", 600, ("backupkey",)),
-    "containers": ("Programme laden", 150, ()),
-    "web": ("Websites bauen", 180, ()),
-    "install": ("Server einrichten", 150, ()),
-    "apps": ("Apps bereitlegen", 15, ()),
-    "admin": ("Dein Konto anlegen", 6, ("pin",)),
-    "finish": ("Letzte Prüfung", 25, ()),
+    "to-disk": ("Copying the system onto the disk", 210, ()),
+    "restart": ("Restart", 75, ()),
+    "packages": ("Checking the programs", 5, ()),
+    "base": ("Setting up the basics", 15, ()),
+    "disks": ("Preparing the disks", 40, ("naskey",)),
+    "restore": ("Bringing the backup back", 600, ("backupkey",)),
+    "containers": ("Downloading the programs", 150, ()),
+    "web": ("Building the websites", 180, ()),
+    "install": ("Setting up the server", 150, ()),
+    "apps": ("Getting the apps ready", 15, ()),
+    "admin": ("Creating your account", 6, ("pin",)),
+    "finish": ("Final check", 25, ()),
 }
 
 
@@ -38,7 +38,7 @@ def steps_for(plan: dict, websites: bool = True) -> list[str]:
     """websites = the built websites are part of the payload (always on the stick, not in a copy from GitHub)."""
     out = ["to-disk", "restart"] if plan["mode"] == "stick" else []
     out += ["packages", "base"]
-    if plan["kind"] != "change" or plan["backup"]:
+    if plan["kind"] != "change" or plan["backup"] or plan.get("raid"):
         out.append("disks")
     if plan["kind"] == "restore":
         out.append("restore")
@@ -176,6 +176,7 @@ class Engine:
                 out.update(draft=s["draft"], scanning=self.scanning, disks=self.disks, sources=self.sources, have=sorted(self.secrets),
                            suggest={"new": dk.suggest(self.disks, None, self.system_ready),
                                     "restore": dk.suggest(self.disks, source, self.system_ready) if source else None},
+                           raid={"new": dk.raid(self.disks, None, self.system_ready), "restore": dk.raid(self.disks, source, self.system_ready) if source else None},
                            versions=self.versions, ram=self.m.ram(), min={"system": dk.MIN_SYSTEM, "both": dk.MIN_BOTH})
                 if s["mode"] == "change":
                     out["current"] = self.m.current()
@@ -219,7 +220,7 @@ class Engine:
     # ------------------------------------------------------------ what the page sends
     def _asking(self) -> None:
         if self.s["stage"] != "ask" or self.thread:
-            raise Bad("Die Einrichtung läuft schon.")
+            raise Bad("The setup is already running.")
 
     def draft(self, raw: dict) -> None:
         with self.lock:
@@ -240,21 +241,21 @@ class Engine:
         with self.lock:
             self._asking()
             if self.scanning or not any(d["id"] == disk for d in self.disks):
-                raise Bad("Die Platte ist nicht mehr da. Steckt das Kabel noch?")
+                raise Bad("The disk is gone. Is its cable still plugged in?")
             source = next((x for x in self.sources if x["disk"] == disk), None)
         if what == "naskey":
             if not self.m.check_nas_key(disk, key):
-                raise Bad("Der Schlüssel passt nicht zu dieser Platte. Schau noch einmal genau hin: 8 Gruppen mit je 5 Zeichen.")
+                raise Bad("The key does not fit this disk. Have another close look: 8 groups of 5 characters.")
             with self.lock:
                 self.secrets["naskey"] = key
             return {}
         if not source:
-            raise Bad("Auf dieser Platte liegt kein Backup.")
+            raise Bad("There is no backup on this disk.")
         r = self.m.check_backup(source["id"], key)
         if not r.get("ok"):
-            raise Bad(str(r.get("error") or "Das Backup lässt sich nicht öffnen."))
+            raise Bad(str(r.get("error") or "The backup cannot be opened."))
         if not r.get("versions"):
-            raise Bad("In diesem Backup ist noch nichts gespeichert.")
+            raise Bad("Nothing has been saved in this backup yet.")
         with self.lock:
             self.secrets["backupkey"] = key
             self.versions = {"disk": disk, "list": r["versions"][:400], "server": r.get("server") or {}}
@@ -268,7 +269,7 @@ class Engine:
         with self.lock:
             d = pl.clean(raw)
             if self.scanning:
-                raise Bad("Ich schaue mir die Platten gerade an. Einen Moment bitte.")
+                raise Bad("I am looking at the disks right now. One moment please.")
             r = pl.review(d, self.disks, self.s["mode"], self._need(d), self.system_ready)
             r["missing"] = [x for x in pl.secrets_for(d, self.disks) if x not in self.secrets]
             return r
@@ -284,12 +285,12 @@ class Engine:
             if r["errors"]:
                 raise Bad(r["errors"][0])
             if r["missing"]:
-                raise Bad("Es fehlt noch etwas. Geh bitte einen Schritt zurück.")
+                raise Bad("Something is still missing. Please go back one step.")
             if d["kind"] == "restore" and not self._need(d) and not any(v["name"] == d["version"] for v in (self.versions or {}).get("list", [])):
-                raise Bad("Diesen Stand gibt es im Backup nicht.")
+                raise Bad("This backup does not exist.")
             want = {x["id"] for x in r["erase"]}
             if set(erase or []) != want or not {x["id"] for x in r["erase"] if x["serious"]} <= set(serious or []):
-                raise Bad("Bei den Platten hat sich etwas geändert. Schau dir die Liste bitte noch einmal an.")
+                raise Bad("Something has changed about the disks. Please look at the list once more.")
             for x in r["erase"]:
                 disk = next(y for y in self.disks if y["id"] == x["id"])
                 try:
@@ -305,17 +306,17 @@ class Engine:
 
     def _take(self, what: str, text) -> None:
         if what not in ("pin", "backupkey", "naskey"):
-            raise Bad("Ungültige Eingabe.")
+            raise Bad("Invalid input.")
         e = pl.check_secret(what, text)
         if e:
-            raise Bad(("PIN: " if what == "pin" else "Schlüssel: ") + e)
+            raise Bad(("PIN: " if what == "pin" else "Key: ") + e)
         self.secrets[what] = text
 
     def give(self, secrets: dict) -> None:
         """The page hands over what the installed system does not know after the restart."""
         with self.lock:
             if self.s["stage"] != "run" or not isinstance(secrets, dict):
-                raise Bad("Das wird gerade nicht gebraucht.")
+                raise Bad("This is not needed right now.")
             for k, v in secrets.items():
                 self._take(k, v)
             self._keep_pin()
@@ -334,7 +335,7 @@ class Engine:
         """Back to the questions after an error. Nothing is erased by this, and the installed system stays."""
         with self.lock:
             if self.s["stage"] != "run" or not self.s["error"] or self.thread:
-                raise Bad("Das geht gerade nicht.")
+                raise Bad("This is not possible right now.")
             self.unfinished = pl.environment(self.s["plan"])
             self.s.update(stage="ask", error=None, draft={**self.s["draft"], "page": "hello"})
             self._save()
@@ -344,19 +345,19 @@ class Engine:
         """Everything for the last page and the emergency sheet. The passwords on it are made now and only shown here."""
         with self.lock:
             if self.s["stage"] != "finish":
-                raise Bad("Der Server ist noch nicht fertig.")
+                raise Bad("The server is not ready yet.")
             if not self.the_sheet:
                 try:
                     self.the_sheet = self.m.sheet(self.s["plan"])
                 except Exception as e:  # noqa: BLE001 - the page asks again
                     self.m.log(f"sheet: {type(e).__name__}: {e}")
-                    raise Bad("Der Notfall-Zettel ließ sich nicht fertig machen. Lade die Seite bitte neu.")
+                    raise Bad("The emergency sheet could not be finished. Please reload the page.")
             return self.the_sheet
 
     def done(self) -> None:
         with self.lock:
             if self.s["stage"] != "finish":
-                raise Bad("Der Server ist noch nicht fertig.")
+                raise Bad("The server is not ready yet.")
             if self.gone:
                 return
             self.gone = True
@@ -376,7 +377,7 @@ class Engine:
         except Exception as e:  # noqa: BLE001 - never stop silently
             self.m.log(f"engine: {type(e).__name__}: {e}")
             with self.lock:
-                self.s["error"] = {"step": self.run["step"] or "finish", "text": "Der Assistent ist über einen eigenen Fehler gestolpert. Versuch es bitte noch einmal."}
+                self.s["error"] = {"step": self.run["step"] or "finish", "text": "The assistant has tripped over an error of its own. Please try again."}
                 self._save()
         finally:
             with self.lock:
@@ -390,7 +391,7 @@ class Engine:
             if step == "restart":
                 with self.lock:
                     self.restarting = True
-                    self.run.update(step=step, percent=0, text="Der Server startet neu …")
+                    self.run.update(step=step, percent=0, text="The server is restarting …")
                 self.m.log("restart into the installed system")
                 self.m.reboot()
                 return
@@ -406,7 +407,7 @@ class Engine:
             error = self.m.step(step, pl.environment(plan), stdin, self._line)
             with self.lock:
                 if error is not None:
-                    self.s["error"] = {"step": step, "text": error or "Da ist etwas schiefgegangen."}
+                    self.s["error"] = {"step": step, "text": error or "Something went wrong."}
                     self._save()
                     return
                 self.planned += self._seconds(step)

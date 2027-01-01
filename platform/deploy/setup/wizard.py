@@ -26,10 +26,10 @@ def the_machine(folder: str):
     scene = os.environ.get("BCC_SETUP_PRETEND")
     if not scene:
         if os.geteuid() != 0:
-            sys.exit("Bitte als root starten: sudo bash deploy/setup.sh")
+            sys.exit("Please start as root: sudo bash deploy/setup.sh")
         return machine.Machine(folder)
     if os.geteuid() == 0:                                 # pretending is for developers, a real server never gets here
-        sys.exit("BCC_SETUP_PRETEND geht nicht als root.")
+        sys.exit("BCC_SETUP_PRETEND does not work as root.")
     sys.path.insert(0, os.path.join(HERE, "tests"))
     import pretend  # noqa: PLC0415
     return pretend.Machine(folder, scene)

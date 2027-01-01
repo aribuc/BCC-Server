@@ -1,4 +1,8 @@
-export interface Disk { path: string; label: string; mounted?: boolean; total: number; used: number; free: number; percent: number }
+export interface DiskPart { path: string; label: string; total: number; used: number; free: number; percent: number }
+/** missing = broken or unplugged disks, syncing = percent while the disks are brought in line */
+export interface Raid { level: string; disks: number; missing: number; syncing: number | null }
+/** One real disk, or the disks of a RAID together. mounted = false: it belongs to this server but is not connected. */
+export interface Disk { id: string; name: string; mounted: boolean; raid: Raid | null; parts: DiskPart[] }
 export interface Backup { last_run?: number; last_ok?: number | null; result?: string; message?: string; duration?: number; original_size?: number | null; compressed_size?: number | null; versions?: number | null; oldest?: string | null; disk_total?: number; disk_used?: number }
 export interface Service { id: string; label: string; state: string }
 export interface Container { name: string; image: string; state: string; status: string }
@@ -20,6 +24,8 @@ export interface Status {
   updates: { pending: number; reboot_required: boolean } | { error: string };
   problems: string[];
   backup?: Backup | null;
+  backup_disk: boolean;
+  samba: boolean;
   container_updates?: { time: number; services: { service: string; result: string; detail: string }[] } | null;
   history: Sample[];
 }

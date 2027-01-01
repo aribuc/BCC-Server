@@ -14,8 +14,8 @@ SRC="$(cd "$(dirname "$(readlink -f "$0")")/.." && pwd)"
 if ! command -v qrencode >/dev/null || ! command -v python3 >/dev/null || ! command -v lsblk >/dev/null; then
   echo "Einen Moment, der Assistent wird vorbereitet (das kann ein paar Minuten dauern) …"
   export DEBIAN_FRONTEND=noninteractive
-  { apt-get -o DPkg::Lock::Timeout=600 -q update && apt-get -o DPkg::Lock::Timeout=600 -y -q install --no-install-recommends qrencode python3 util-linux; } >/dev/null \
-    || { echo "Die Programme ließen sich nicht laden. Hat der Computer Internet?"; exit 1; }
+  { apt-get -o DPkg::Lock::Timeout=600 -q update && apt-get -o DPkg::Lock::Timeout=600 -y -q install --no-install-recommends qrencode python3 util-linux mdadm; } >/dev/null \
+    || { echo "The programs could not be downloaded. Does the computer have internet?"; exit 1; }
 fi
 
 install -d -m 700 /var/lib/bcc-setup
@@ -26,5 +26,5 @@ systemctl daemon-reload
 systemctl enable bcc-setup.service >/dev/null 2>&1
 systemctl restart bcc-setup.service
 for _ in $(seq 20); do [ -s /run/bcc-setup/screen.json ] && break; sleep 0.5; done
-echo "Der Assistent läuft weiter, auch wenn du dieses Fenster schließt."
+echo "The assistant goes on running even if you close this window."
 exec python3 -I "$SRC/deploy/setup/screen.py" --terminal

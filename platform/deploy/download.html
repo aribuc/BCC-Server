@@ -1,10 +1,10 @@
 <!doctype html>
-<html lang="de">
+<html lang="en">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="theme-color" content="#6231dd">
-<title>Gerät verbinden</title>
+<title>Connect this device</title>
 <style>
   :root { --bg:#f8f7fd; --card:#fff; --text:#22202b; --muted:#484653; --line:#e0dee9; --accent:#6231dd; --on:#fff; }
   @media (prefers-color-scheme: dark) { :root { --bg:#16131e; --card:#211e2b; --text:#eae9ee; --muted:#c4c3cb; --line:#353240; --accent:#cdbbff; --on:#2b0d77; } }
@@ -39,52 +39,52 @@
 <body>
 <main>
   <div class="mark">BCC</div>
-  <h1>Gerät verbinden</h1>
-  <p class="sub">Nur einmal pro Gerät, dauert ein paar Minuten.</p>
+  <h1>Connect this device</h1>
+  <p class="sub">Only once per device, it takes a few minutes.</p>
 
   <div class="card" id="app" hidden>
-    <h2>BCC-App laden</h2>
-    <p>Mit der App brauchst du sonst nichts auf diesem Handy. Öffne die geladene Datei. Fragt dein Handy, erlaube „Aus dieser Quelle installieren“.</p>
-    <a class="btn" href="/bcc.apk" download="BCC.apk">App herunterladen</a>
+    <h2>Download the BCC app</h2>
+    <p>With the app you need nothing else on this phone. Open the downloaded file. If your phone asks, allow “Install from this source”.</p>
+    <a class="btn" href="/bcc.apk" download="BCC.apk">Download the app</a>
   </div>
 
   <div class="card" id="cert" aria-live="polite">
-    <h2 id="title">Diesem Gerät den Server vorstellen</h2>
-    <p>Danach öffnet der Browser deinen Server ohne Warnung.</p>
+    <h2 id="title">Introduce the server to this device</h2>
+    <p>Afterwards the browser opens your server without a warning.</p>
     <div class="dots" id="dots" aria-hidden="true"></div>
     <p class="count" id="count"></p>
     <p class="step" id="step"></p>
-    <a class="btn" id="load" href="/bcc-root-ca.crt">Zertifikat laden</a>
-    <button class="btn" id="next" type="button">Weiter</button>
-    <button class="btn secondary" id="back" type="button">Zurück</button>
-    <p class="hint" id="wait">Hier erscheint von selbst ein grüner Haken, sobald es geklappt hat. Wenn nicht: Schließ den Browser ganz und öffne diese Seite noch einmal.</p>
+    <a class="btn" id="load" href="/bcc-root-ca.crt">Download the certificate</a>
+    <button class="btn" id="next" type="button">Next</button>
+    <button class="btn secondary" id="back" type="button">Back</button>
+    <p class="hint" id="wait">A green tick appears here by itself as soon as it has worked. If not: close the browser completely and open this page again.</p>
   </div>
 
   <div class="card ok" id="done" role="status" hidden>
     <svg viewBox="0 0 72 72" aria-hidden="true"><circle cx="36" cy="36" r="34" fill="#1f9d55"/><path d="M22 37l10 10 19-21" fill="none" stroke="#fff" stroke-width="6" stroke-linecap="round" stroke-linejoin="round"/></svg>
-    <h2>Geschafft</h2>
-    <p>Dieses Gerät kennt jetzt deinen Server.</p>
-    <a class="btn" id="home">Zur Startseite</a>
+    <h2>All done</h2>
+    <p>This device knows your server now.</p>
+    <a class="btn" id="home">To the start page</a>
   </div>
 
-  <label>Dein Gerät:
+  <label>Your device:
     <select id="kind">
-      <option value="android">Android</option><option value="apple">iPhone oder iPad</option><option value="windows">Windows</option><option value="mac">Mac</option><option value="linux">Linux</option>
+      <option value="android">Android</option><option value="apple">iPhone or iPad</option><option value="windows">Windows</option><option value="mac">Mac</option><option value="linux">Linux</option>
     </select>
   </label>
 </main>
 <script>
-// the only place that explains the certificate; the setup, the Verwaltung and the invitations all lead here
+// the only place that explains the certificate; the setup, the administration and the invitations all lead here
 var STEPS = {
-  android: ["Lade das Zertifikat. Öffnen musst du es nicht.", "Öffne die Einstellungen deines Handys und suche dort nach „Zertifikat“. Tippe auf „CA-Zertifikat installieren“ (oder „CA-Zertifikat“).",
-    "Dein Handy warnt dich, dass andere mitlesen könnten. Das gilt für fremde Zertifikate, dieses hier ist von deinem eigenen Server. Tippe auf „Trotzdem installieren“.", "Wähle die Datei „bcc-root-ca.crt“ aus. Danach komm hierher zurück."],
-  apple: ["Lade das Zertifikat mit Safari und tippe auf „Zulassen“.", "Öffne die Einstellungen. Ganz oben steht „Profil geladen“. Tippe darauf und dann auf „Installieren“.",
-    "Geh in den Einstellungen auf „Allgemein“, dann „Info“ und ganz unten auf „Zertifikatsvertrauenseinstellungen“. Schalte „Caddy Local Authority“ ein. Danach komm hierher zurück."],
-  windows: ["Lade das Zertifikat und öffne die Datei.", "Klicke auf „Zertifikat installieren“, wähle „Lokaler Computer“ und dann „Weiter“.",
-    "Wähle „Alle Zertifikate in folgendem Speicher speichern“, klicke auf „Durchsuchen“ und nimm „Vertrauenswürdige Stammzertifizierungsstellen“.", "Klicke auf „Weiter“ und „Fertig stellen“. Danach komm hierher zurück."],
-  mac: ["Lade das Zertifikat und öffne die Datei. Die Schlüsselbundverwaltung geht auf.", "Suche in der Liste „Caddy Local Authority“ und doppelklicke darauf.",
-    "Klappe „Vertrauen“ auf, wähle oben „Immer vertrauen“ und schließ das Fenster. Danach komm hierher zurück."],
-  linux: ["Lade das Zertifikat.", "Öffne die Einstellungen deines Browsers und suche dort nach „Zertifikate“.", "Importiere die Datei bei „Zertifizierungsstellen“ und erlaube, dass sie Websites bestätigen darf. Danach komm hierher zurück."]
+  android: ["Download the certificate. You do not have to open it.", "Open the settings of your phone and search for “certificate”. Tap “Install CA certificate” (or “CA certificate”).",
+    "Your phone warns you that others could read along. That is true for certificates of strangers, this one is from your own server. Tap “Install anyway”.", "Choose the file “bcc-root-ca.crt”. Then come back here."],
+  apple: ["Download the certificate with Safari and tap “Allow”.", "Open the settings. At the top it says “Profile Downloaded”. Tap it, then tap “Install”.",
+    "In the settings go to “General”, then “About”, and at the very bottom to “Certificate Trust Settings”. Switch on “Caddy Local Authority”. Then come back here."],
+  windows: ["Download the certificate and open the file.", "Click “Install Certificate”, choose “Local Machine” and then “Next”.",
+    "Choose “Place all certificates in the following store”, click “Browse” and take “Trusted Root Certification Authorities”.", "Click “Next” and “Finish”. Then come back here."],
+  mac: ["Download the certificate and open the file. Keychain Access opens.", "Find “Caddy Local Authority” in the list and double-click it.",
+    "Open “Trust”, choose “Always Trust” at the top and close the window. Then come back here."],
+  linux: ["Download the certificate.", "Open the settings of your browser and search for “certificates”.", "Import the file under “Authorities” and allow it to identify websites. Then come back here."]
 };
 function $(id) { return document.getElementById(id); }
 var u = navigator.userAgent, at = 0, over = false;
@@ -94,9 +94,9 @@ $("home").href = "https://" + location.hostname + "/";
 function draw() {
   var kind = $("kind").value, list = STEPS[kind];
   $("app").hidden = kind !== "android";
-  $("title").textContent = kind === "android" ? "Auch im Browser nutzen (nicht nötig für die App)" : "Diesem Gerät den Server vorstellen";
+  $("title").textContent = kind === "android" ? "Use it in the browser as well (the app does not need this)" : "Introduce the server to this device";
   $("dots").innerHTML = list.map(function (_, i) { return i <= at ? "<i class=on></i>" : "<i></i>"; }).join("");
-  $("count").textContent = "Schritt " + (at + 1) + " von " + list.length;
+  $("count").textContent = "Step " + (at + 1) + " of " + list.length;
   $("step").textContent = list[at];
   $("load").hidden = at > 0;
   $("load").className = kind === "android" ? "btn secondary" : "btn";

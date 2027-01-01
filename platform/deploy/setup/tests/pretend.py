@@ -38,6 +38,7 @@ DISKS = {
     "hdd": disk("sdb", "ata-WDC_WD40EFRX-68N32N0_WD-WCC7K1", "WDC WD40EFRX-68N32N0", 4000787030016, "sata", True),
     "hdd-files": disk("sdb", "ata-ST2000DM008-2FR102_ZFL1A2B3", "ST2000DM008-2FR102", 2000398934016, "sata", True, [part("sdb1", "ntfs", "Fotos alt")]),
     "hdd-same": disk("sdc", "ata-TOSHIBA_HDWD110_78UTK1NS", "TOSHIBA HDWD110", 1000204886016, "sata", True),
+    "hdd-same2": disk("sdf", "ata-TOSHIBA_HDWD110_91XTK7FS", "TOSHIBA HDWD110", 1000204886016, "sata", True),
     "usb": disk("sdc", "usb-WD_Elements_25A2_575842314139-0:0", "Elements 25A2", 2000365289472, "usb", True, [part("sdc1", "exfat", "Elements")], vendor="WD", serial="575842314139"),
     "old-plain": disk("sdd", "ata-Samsung_SSD_870_QVO_2TB_S5RP1", "Samsung SSD 870 QVO 2TB", 2000398934016, "sata", False, [part("sdd1", "LVM2_member")]),
     "old-locked": disk("sdd", "ata-CT2000MX500SSD1_2211E61", "CT2000MX500SSD1", 2000398934016, "sata", False,
@@ -54,11 +55,12 @@ SCENES = {  # disks beside the stick, mode
     "bios-one": (["ssd"], "stick"), "bios-two": (["ssd", "hdd-same"], "stick"),          # started without UEFI
     "one": (["ssd"], "stick"), "one-windows": (["ssd-windows"], "stick"),
     "two": (["ssd-small", "hdd"], "stick"), "two-same": (["ssd-windows", "hdd-same"], "stick"),
+    "raid": (["ssd-small", "hdd-same", "hdd-same2"], "stick"),
     "three": (["ssd-small", "hdd-files", "usb"], "stick"),
     "kept": (["ssd-small", "old-plain", "hdd"], "stick"), "kept-locked": (["ssd-small", "old-locked"], "stick"),
     "restore": (["ssd-small", "hdd", "backup"], "stick"), "restore-one": (["ssd", "backup"], "stick"), "restore-kept": (["ssd-small", "old-locked", "backup"], "stick"),
     "own": (["own-system", "hdd-files", "usb"], "own"), "own-alone": (["own-system"], "own"),
-    "change": (["own-system", "nas-running", "usb"], "change"),
+    "change": (["own-system", "nas-running", "usb"], "change"), "change-raid": (["own-system", "nas-running", "usb", "hdd-same2"], "change"),
 }
 
 
@@ -109,7 +111,7 @@ class Machine(machine.Machine):
         return self.kind != "own"
 
     def current(self):
-        return {"parts": {"samba": True, "vaultwarden": True, "homeassistant": False, "night": True}, "backup": False}
+        return {"parts": {"samba": True, "vaultwarden": True, "homeassistant": False, "night": True}, "backup": False, "raid": {"missing": 1, "need": 1990 * GB} if "hdd-same2" in self.names else None}
 
     def sources(self):
         d = DISKS["backup"]
@@ -121,7 +123,7 @@ class Machine(machine.Machine):
     def check_backup(self, source, key):
         time.sleep(1.5)
         if machine.tidy_key(key, 4, 32) != KEY:
-            return {"ok": False, "error": "Dieser Schlüssel passt nicht zu dem Backup. Schau auf deinem Notfall-Zettel nach: Es sind 8 Gruppen mit je 4 Zeichen."}
+            return {"ok": False, "error": "This key does not fit the backup. Have another close look: it has 8 groups of 4 characters."}
         night = int(time.time()) // 86400 * 86400 + 3 * 3600
         return {"ok": True, "versions": [{"name": f"bcc-{i}", "time": time.strftime("%Y-%m-%dT%H:%M:%S+01:00", time.localtime(night - n * 86400)), "size": 412 * GB - n * GB, "needed": 440 * GB}
                                          for i, n in enumerate((0, 1, 2, 3, 7, 14, 30, 61, 400))], "server": {"name": "bcc-server", "persons": ["anna", "ben"]}}
@@ -145,7 +147,7 @@ class Machine(machine.Machine):
         threading.Thread(target=later, daemon=True).start()
 
     def sheet(self, plan):
-        return {"ip": "192.168.0.17", "date": time.strftime("%d.%m.%Y"), "name": plan["name"], "kind": plan["kind"], "sysuser": machine.SYSUSER, "syspw": "" if plan["kind"] == "change" else "k7mwq2hx9tfd4npb",
+        return {"ip": "192.168.0.17", "date": time.strftime("%d %b %Y"), "name": plan["name"], "kind": plan["kind"], "sysuser": machine.SYSUSER, "syspw": "" if plan["kind"] == "change" else "k7mwq2hx9tfd4npb",
                 "adminpw": "t4kn-w8rb-hq2m-x7dc" if plan["kind"] == "new" else "",
                 "code": "Y0HF-PZ1V-WJ9V-XVYB", "backupkey": "K3QM-V7YB-2PXR-N5TA-WQ4H-6DZC-MJ2F-R7LE", "backup": bool(plan["backup"]), "parts": plan["parts"], "own": plan["mode"] == "own",
                 "naskey": "MZXW6-YTBOI-3Q2LO-VK5TG-HNR4E-ADWCP-7JYFS-X6QBU", "qr": machine.qr_svg("http://192.168.0.17/"),

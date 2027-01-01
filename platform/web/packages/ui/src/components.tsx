@@ -138,7 +138,7 @@ export function Dialog({ open, title, onClose, children, footer, wide }: {
       <div className={`dialog ${wide ? "wide" : ""}`} role="dialog" aria-modal="true">
         <div className="dialog-head">
           <h2>{shown.title}</h2>
-          <Button variant="ghost" size="sm" icon={<X size={18} />} onClick={onClose} aria-label="Schließen" />
+          <Button variant="ghost" size="sm" icon={<X size={18} />} onClick={onClose} aria-label="Close" />
         </div>
         <div className="dialog-body">{shown.children}</div>
         {shown.footer && <div className="dialog-foot">{shown.footer}</div>}
@@ -148,7 +148,7 @@ export function Dialog({ open, title, onClose, children, footer, wide }: {
 }
 
 /* ---------------------------------------------------------------- Toasts */
-/** A button in the message, e.g. "Rückgängig". The message then stays longer and goes away with the click. */
+/** A button in the message, e.g. "Undo". The message then stays longer and goes away with the click. */
 interface ToastAction { label: string; run: () => void }
 interface ToastItem { id: number; tone: "ok" | "bad"; text: string; action?: ToastAction; leaving?: boolean }
 const ToastCtx = createContext<(tone: "ok" | "bad", text: string, action?: ToastAction) => void>(() => {});

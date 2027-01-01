@@ -9,8 +9,8 @@ on:
   workflow_dispatch:
     inputs:
       runs:
-        description: Which runs (two one plain three debian wifi), empty = only build
-        default: two one plain three debian wifi
+        description: Which runs (two one plain three raid debian wifi), empty = only build
+        default: two one plain three raid debian wifi
       keep:
         description: Keep the image as an artifact (3 days)
         type: boolean
@@ -43,7 +43,7 @@ jobs:
           [ "$FROM" = workflow_dispatch ] && l=$INPUT || l=$(sed 's/#.*//' .github/stick-runs.txt | xargs)
           python3 - "$l" <<'P' | tee -a "$GITHUB_OUTPUT"
           import json, re, sys
-          print("runs=" + json.dumps([x for x in sys.argv[1].split() if x in ("two", "one", "plain", "three", "debian", "screen", "start", "wifi")]))
+          print("runs=" + json.dumps([x for x in sys.argv[1].split() if x in ("two", "one", "plain", "three", "raid", "debian", "screen", "start", "wifi")]))
           print("image=" + "".join(re.findall(r"\bimage=(\d+)", sys.argv[1])))
           P
   image:

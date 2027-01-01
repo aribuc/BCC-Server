@@ -24,7 +24,7 @@ export default function DevKeysCard() {
     setBusy(true); setErr(null);
     try {
       await post("/api/admin/devkeys", { name, key });
-      toast("ok", `Chat-Schlüssel „${name}“ hinzugefügt.`);
+      toast("ok", `Chat key “${name}” added.`);
       setAdding(false); setName(""); setKey(""); load();
     } catch (e2) { setErr((e2 as Error).message); }
     finally { setBusy(false); }
@@ -34,20 +34,20 @@ export default function DevKeysCard() {
     setBusy(true);
     try {
       await post("/api/admin/devkeys/remove", { fingerprint: remove.fingerprint });
-      toast("ok", `„${remove.comment}“ hat keinen Zugang mehr.`);
+      toast("ok", `“${remove.comment}” no longer has access.`);
       setRemove(null); load();
     } catch (e2) { toast("bad", (e2 as Error).message); }
     finally { setBusy(false); }
   };
 
   return (
-    <Card title="Zugang für Chats (nur Code)" icon={<Bot size={18} />}
-      actions={<Button size="sm" icon={<Plus size={15} />} onClick={() => { setAdding(true); setErr(null); }}>Hinzufügen</Button>}>
+    <Card title="Access for chats (code only)" icon={<Bot size={18} />}
+      actions={<Button size="sm" icon={<Plus size={15} />} onClick={() => { setAdding(true); setErr(null); }}>Add</Button>}>
       <p className="small muted" style={{ margin: "0 0 10px" }}>
-        Mit diesen Schlüsseln können Claude-Chats Code hochladen, Tests starten und Updates beantragen – keine Konsole, keine Admin-Rechte.
-        Server- und Website-Updates warten auf deine Freigabe (Updates). Bei Verdacht auf Missbrauch: Schlüssel hier entfernen.
+        With these keys Claude chats can upload code, start tests and ask for updates: no console, no admin rights.
+        Updates of the server and the websites wait for your approval (Updates). If you suspect misuse, remove the key here.
       </p>
-      {keys === null ? <div className="small faint">Lade…</div> : keys.length === 0 ? <div className="small faint">Kein Chat hat Zugang.</div> : (
+      {keys === null ? <div className="small faint">Loading…</div> : keys.length === 0 ? <div className="small faint">No chat has access.</div> : (
         <div className="list">
           {keys.map((k, i) => (
             <div className="list-row" key={k.fingerprint ?? i}>
@@ -55,26 +55,26 @@ export default function DevKeysCard() {
                 <strong>{k.comment}</strong>
                 <div className="small faint mono ellipsis">{k.type} · {k.fingerprint}</div>
               </div>
-              <Button size="sm" variant="ghost" icon={<Trash2 size={15} />} onClick={() => setRemove(k)} aria-label={`${k.comment} entfernen`} />
+              <Button size="sm" variant="ghost" icon={<Trash2 size={15} />} onClick={() => setRemove(k)} aria-label={`Remove ${k.comment}`} />
             </div>
           ))}
         </div>
       )}
-      <Dialog open={adding} onClose={() => !busy && setAdding(false)} title="Chat-Schlüssel hinzufügen" wide
-        footer={<><Button onClick={() => setAdding(false)} disabled={busy}>Abbrechen</Button>
-          <Button type="submit" form="devkey-add" variant="primary" loading={busy}>Hinzufügen</Button></>}>
+      <Dialog open={adding} onClose={() => !busy && setAdding(false)} title="Add chat key" wide
+        footer={<><Button onClick={() => setAdding(false)} disabled={busy}>Cancel</Button>
+          <Button type="submit" form="devkey-add" variant="primary" loading={busy}>Add</Button></>}>
         <form id="devkey-add" className="stack" onSubmit={add}>
           {err && <Alert>{err}</Alert>}
-          <Field label="Name" hint="z. B. mia-pc-chats">{(id) => <Input id={id} value={name} onChange={(e) => setName(e.target.value)} required autoFocus />}</Field>
-          <Field label="Öffentlicher Schlüssel" hint={<>Inhalt von <span className="mono">bcc_dev.pub</span> (siehe Anleitung) – nie den privaten Schlüssel.</>}>
+          <Field label="Name" hint="e.g. mia-pc-chats">{(id) => <Input id={id} value={name} onChange={(e) => setName(e.target.value)} required autoFocus />}</Field>
+          <Field label="Public key" hint={<>The content of <span className="mono">bcc_dev.pub</span>, never the private key.</>}>
             {(id) => <textarea id={id} className="input mono" style={{ height: 90, padding: 10 }} value={key} onChange={(e) => setKey(e.target.value)} spellCheck={false} required />}
           </Field>
         </form>
       </Dialog>
-      <Dialog open={!!remove} onClose={() => !busy && setRemove(null)} title={`„${remove?.comment ?? ""}“ entfernen?`}
-        footer={<><Button onClick={() => setRemove(null)} disabled={busy}>Abbrechen</Button>
-          <Button variant="danger" loading={busy} onClick={doRemove}>Entfernen</Button></>}>
-        <p className="muted" style={{ margin: 0 }}>Chats mit diesem Schlüssel können danach nichts mehr hochladen oder beantragen.</p>
+      <Dialog open={!!remove} onClose={() => !busy && setRemove(null)} title={`Remove “${remove?.comment ?? ""}”?`}
+        footer={<><Button onClick={() => setRemove(null)} disabled={busy}>Cancel</Button>
+          <Button variant="danger" loading={busy} onClick={doRemove}>Remove</Button></>}>
+        <p className="muted" style={{ margin: 0 }}>Chats with this key can no longer upload or ask for anything.</p>
       </Dialog>
     </Card>
   );

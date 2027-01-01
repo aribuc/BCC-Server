@@ -53,6 +53,7 @@ unattended-upgrades
 
 # disks, network drive, backup
 lvm2
+mdadm
 cryptsetup-bin
 systemd-cryptsetup
 e2fsprogs

@@ -3,7 +3,7 @@
 while read old new ref; do
   [ "$ref" = "refs/heads/main" ] || continue
   [ "$new" = "0000000000000000000000000000000000000000" ] && continue
-  echo "== BCC: Tests für $(echo $new | cut -c1-10) =="
+  echo "== BCC: tests for $(echo $new | cut -c1-10) =="
   sudo -n /usr/local/sbin/bcc-dev test "$new" 2>&1 | tail -15
   echo "Ausrollen: ssh bcc-git release server | release android --notes \"…\" | release windows --notes \"…\""
 done

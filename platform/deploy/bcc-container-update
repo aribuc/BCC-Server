@@ -8,7 +8,7 @@
 #     withdrawn within days) - the next run takes it
 #  3. start it and check that the service really works (HTTP checks + Docker health state)
 #  4. on any problem: automatic rollback to the previous image, message to the phone (BCC app)
-# Result: /var/lib/bcc/container-updates.json (shown in the Verwaltung).
+# Result: /var/lib/bcc/container-updates.json (shown in the administration).
 set -uo pipefail
 STATE=/var/lib/bcc/container-updates.json
 MIN_AGE_DAYS=3
@@ -34,7 +34,7 @@ for svc in caddy vaultwarden homeassistant; do
   dir=/srv/stacks/$svc
   [ -f "$dir/docker-compose.yml" ] || continue
   image=$(sed -n 's/^ *image: *//p' "$dir/docker-compose.yml" | head -1)
-  old=$(docker inspect -f '{{.Image}}' "$svc" 2>/dev/null) || { add "$svc" fehler "Container läuft nicht"; continue; }
+  old=$(docker inspect -f '{{.Image}}' "$svc" 2>/dev/null) || { add "$svc" fehler "container is not running"; continue; }
   docker tag "$old" "bcc-rollback/$svc:prev" >/dev/null
 
   if ! docker pull -q "$image" >/dev/null 2>&1; then
@@ -48,22 +48,22 @@ for svc in caddy vaultwarden homeassistant; do
   digest=$(docker image inspect -f '{{index .RepoDigests 0}}' "$image" | sed 's/.*@//' | cut -c1-19)
   if [ "$age_days" -lt "$MIN_AGE_DAYS" ]; then
     docker tag "bcc-rollback/$svc:prev" "$image"            # keep running the old one for now
-    add "$svc" wartet "neue Version erst $age_days Tag(e) alt – wird nach $MIN_AGE_DAYS Tagen übernommen"; continue
+    add "$svc" wartet "the new version is only $age_days day(s) old – it is used after $MIN_AGE_DAYS days"; continue
   fi
 
   (cd "$dir" && docker compose up -d >/dev/null 2>&1)
   [ "$svc" = caddy ] && /usr/local/sbin/bcc-docker-firewall >/dev/null 2>&1 || true
   if wait_ok "$svc"; then
-    add "$svc" aktualisiert "neue Version $digest geprüft und aktiv"
+    add "$svc" aktualisiert "new version $digest checked and active"
   else
     docker tag "bcc-rollback/$svc:prev" "$image"
     (cd "$dir" && docker compose up -d --force-recreate >/dev/null 2>&1)
     if wait_ok "$svc"; then
       add "$svc" zurueckgerollt "neue Version $digest lief nicht richtig – alte Version wieder aktiv"
     else
-      add "$svc" fehler "läuft auch mit der alten Version nicht – bitte prüfen"
+      add "$svc" fehler "does not run with the old version either – please check"
     fi
-    /usr/local/sbin/bcc-notify 4 "BCC: Update von $svc zurückgenommen" "Die neue Version lief nicht richtig, die vorherige ist wieder aktiv." || true
+    /usr/local/sbin/bcc-notify 4 "BCC: update of $svc taken back" "The new version did not run properly, the one before is active again." || true
   fi
 done
 

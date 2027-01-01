@@ -31,8 +31,8 @@ export function saveTheme(t: Theme): void {
   applyTheme(t);
 }
 
-const LABEL: Record<Theme, string> = { auto: "Auto", light: "Hell", dark: "Dunkel" };
-const TITLE: Record<Theme, string> = { auto: "Automatisch (wie das Gerät)", light: "Hell", dark: "Dunkel" };
+const LABEL: Record<Theme, string> = { auto: "Auto", light: "Light", dark: "Dark" };
+const TITLE: Record<Theme, string> = { auto: "Automatic (like the device)", light: "Light", dark: "Dark" };
 
 export function ThemePicker({ labels = false }: { labels?: boolean }) {
   const [t, setT] = useState<Theme>(readTheme);
@@ -44,7 +44,7 @@ export function ThemePicker({ labels = false }: { labels?: boolean }) {
   }, []);
   const choose = (n: Theme) => { setT(n); saveTheme(n); };
   return (
-    <div className="theme-pick" role="radiogroup" aria-label="Darstellung">
+    <div className="theme-pick" role="radiogroup" aria-label="Appearance">
       {THEMES.map((n) => (
         <button key={n} type="button" role="radio" aria-checked={t === n} className={t === n ? "on" : ""} title={TITLE[n]} aria-label={TITLE[n]} onClick={() => choose(n)}>
           {n === "auto" ? <Monitor size={15} /> : n === "light" ? <Sun size={15} /> : <Moon size={15} />}

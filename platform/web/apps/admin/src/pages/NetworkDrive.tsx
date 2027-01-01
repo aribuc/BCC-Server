@@ -17,7 +17,7 @@ function Addr({ text }: { text: string }) {
   return (
     <div className="addr">
       <span className="mono">{text}</span>
-      <button onClick={copy} aria-label="Kopieren" title="Kopieren">{done ? <Check size={15} /> : <Copy size={15} />}</button>
+      <button onClick={copy} aria-label="Copy" title="Copy">{done ? <Check size={15} /> : <Copy size={15} />}</button>
     </div>
   );
 }
@@ -28,32 +28,32 @@ export default function NetworkDriveCard() {
   useEffect(() => { get<UserRow[]>("/api/admin/users").then((u) => setDevices(u.filter((x) => x.kind === "device"))).catch(() => setDevices([])); }, []);
 
   return (
-    <Card title="Netzlaufwerk – so verbindest du dich" icon={<HardDrive size={18} />}>
+    <Card title="Network drive: how to connect" icon={<HardDrive size={18} />}>
       <div className="stack small">
         <p className="muted" style={{ margin: 0 }}>
-          Den Familienordner gibt es auch als Netzlaufwerk (im Heimnetz und über das FRITZ!Box-VPN). Die eigenen Ordner der Personen gibt es nur
-          auf der Website und in der App.
+          The family folder is also available as a network drive (at home and through the VPN of your router). People's own folders are only
+          on the website and in the app.
         </p>
 
         <div className="grid grid-2" style={{ alignItems: "start" }}>
           <div className="guide-box">
-            <h3><UsersIcon size={16} /> Personen (eigene Geräte)</h3>
-            <p>Sehen den <strong>ganzen Familienordner</strong>. Anmeldung mit dem <strong>NAS-Namen und der PIN</strong>.</p>
+            <h3><UsersIcon size={16} /> People (their own devices)</h3>
+            <p>See the <strong>whole family folder</strong>. Sign in with your <strong>NAS name and PIN</strong>.</p>
             <div className="faint">Windows</div>
             <Addr text={win("familie")} />
-            <div className="faint">Linux, Mac, iPad (Dateien-App)</div>
+            <div className="faint">Linux, Mac, iPad (Files app)</div>
             <Addr text={smb("familie")} />
           </div>
 
           <div className="guide-box">
-            <h3><Laptop size={16} /> Familien-Geräte (z. B. Familien-Laptop)</h3>
-            <p>Jedes Familien-Gerät hat ein <strong>eigenes Netzlaufwerk</strong>, das nur seinen Ordner im Familienordner zeigt.
-              Anmeldung mit dem <strong>Gerätenamen und dessen PIN</strong> – nicht mit dem Konto einer Person.</p>
+            <h3><Laptop size={16} /> Family devices (e.g. the family laptop)</h3>
+            <p>Every family device has a <strong>network drive of its own</strong> that only shows its folder in the family folder.
+              Sign in with the <strong>name and PIN of the device</strong>, not with the account of a person.</p>
             {devices === null ? null : devices.length === 0 ? (
-              <p className="faint">Noch kein Familien-Gerät angelegt („Benutzer“ → „Familien-Gerät“).</p>
+              <p className="faint">No family device yet (“Users” → “Family device”).</p>
             ) : devices.map((d) => (
               <div key={d.name} className="stack" style={{ gap: 4 }}>
-                <div><strong>{d.name}</strong> <span className="faint">→ zeigt {d.folder}</span></div>
+                <div><strong>{d.name}</strong> <span className="faint">→ shows {d.folder}</span></div>
                 <Addr text={win(d.name)} />
               </div>
             ))}
@@ -64,33 +64,33 @@ export default function NetworkDriveCard() {
           <div>
             <h3 style={{ marginBottom: 6 }}>Windows</h3>
             <ol className="steps muted">
-              <li>Explorer öffnen → <strong>Dieser PC</strong> → oben <strong>…</strong> → <strong>Netzlaufwerk verbinden</strong>.</li>
-              <li>Laufwerksbuchstaben wählen und bei „Ordner“ die Adresse von oben einfügen.</li>
-              <li>Haken bei <strong>Verbindung bei Anmeldung wiederherstellen</strong> und bei <strong>Verbindung mit anderen Anmeldeinformationen herstellen</strong>.</li>
-              <li>Benutzername und PIN eingeben. Klappt der Name allein nicht, <span className="mono">BCC\name</span> verwenden (z. B. <span className="mono">BCC\familien-laptop</span>).</li>
+              <li>Open the Explorer → <strong>This PC</strong> → <strong>…</strong> at the top → <strong>Map network drive</strong>.</li>
+              <li>Choose a drive letter and paste the address from above into “Folder”.</li>
+              <li>Tick <strong>Reconnect at sign-in</strong> and <strong>Connect using different credentials</strong>.</li>
+              <li>Enter the user name and PIN. If the name alone does not work, use <span className="mono">BCC\name</span> (e.g. <span className="mono">BCC\family-laptop</span>).</li>
             </ol>
           </div>
           <div>
-            <h3 style={{ marginBottom: 6 }}>Andere Geräte</h3>
+            <h3 style={{ marginBottom: 6 }}>Other devices</h3>
             <ol className="steps muted">
-              <li><strong>Mac:</strong> Finder → Gehe zu → Mit Server verbinden → <span className="mono">smb://…</span> von oben.</li>
-              <li><strong>Linux:</strong> Dateimanager → „Mit Server verbinden“ / Adressleiste → <span className="mono">smb://…</span>.</li>
-              <li><strong>iPad/iPhone:</strong> Dateien-App → <strong>…</strong> → Mit Server verbinden.</li>
-              <li><strong>Android:</strong> Dateimanager mit SMB (z. B. „Material Files“), Server <span className="mono">{IP}</span>, Freigabe wie oben.</li>
+              <li><strong>Mac:</strong> Finder → Go → Connect to Server → <span className="mono">smb://…</span> from above.</li>
+              <li><strong>Linux:</strong> File manager → “Connect to Server” or the address bar → <span className="mono">smb://…</span>.</li>
+              <li><strong>iPad/iPhone:</strong> Files app → <strong>…</strong> → Connect to Server.</li>
+              <li><strong>Android:</strong> A file manager with SMB (e.g. “Material Files”), server <span className="mono">{IP}</span>, share as above.</li>
             </ol>
           </div>
         </div>
 
         <div className="guide-box warnish">
-          <h3><RefreshCw size={16} /> Neu verbinden – nach PIN-Änderung oder wenn ein Gerät umgestellt wurde</h3>
+          <h3><RefreshCw size={16} /> Connect again after a PIN change or when a device was switched over</h3>
           <p style={{ marginBottom: 6 }}>
-            Windows merkt sich die alte Anmeldung. Altes Laufwerk im Explorer mit Rechtsklick → <strong>Trennen</strong>, dann wie oben neu verbinden.
-            Fragt Windows nicht nach dem Namen, vorher einmal in PowerShell ausführen:
+            Windows remembers the old sign-in. Right-click the old drive in the Explorer → <strong>Disconnect</strong>, then connect again as above.
+            If Windows does not ask for the name, run this once in PowerShell first:
           </p>
           <Addr text="net use * /delete" />
           <p className="faint" style={{ margin: "6px 0 0" }}>
-            Neue Konten und Konten von vor der Netzlaufwerk-Umstellung funktionieren erst nach der nächsten Anmeldung im NAS oder in der App (siehe „Benutzer“).
-            Dateien, die übers Netzlaufwerk kommen, zeigen kein „Hochgeladen von“ – außer im Ordner eines Familien-Geräts (dann steht das Gerät da).
+            New accounts only work here after their next sign-in on the NAS or in the app (see “Users”).
+            Files that arrive through the network drive do not show who uploaded them, except in the folder of a family device (then the device is named).
           </p>
         </div>
       </div>

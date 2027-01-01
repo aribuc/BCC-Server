@@ -26,7 +26,7 @@ export default function App() {
       .catch(() => setUser(null));
     return onUnauthorized(() => {
       setUser(null);
-      setNotice("Deine Sitzung ist abgelaufen. Bitte neu anmelden.");
+      setNotice("Your session has expired. Please sign in again.");
     });
   }, []);
 
@@ -44,7 +44,7 @@ export default function App() {
     const events = ["pointerdown", "keydown", "scroll", "touchstart"];
     events.forEach((e) => window.addEventListener(e, bump, { passive: true }));
     const t = setInterval(() => {
-      if (Date.now() - lastActivity.current > IDLE_MS) logout("Du wurdest nach 15 Minuten ohne Aktivität abgemeldet.");
+      if (Date.now() - lastActivity.current > IDLE_MS) logout("You were signed out after 15 minutes without activity.");
     }, 15000);
     return () => { events.forEach((e) => window.removeEventListener(e, bump)); clearInterval(t); };
   }, [user, logout]);
@@ -54,8 +54,8 @@ export default function App() {
     return (
       <LoginScreen
         icon={<Server size={24} />}
-        title="BCC Verwaltung"
-        subtitle="Server-Status und Einstellungen. Nur für den Administrator."
+        title="BCC Administration"
+        subtitle="Server status and settings. Only for the administrator."
         fixedName="admin"
         notice={notice}
         onLogin={async (name, pw) => {
@@ -69,19 +69,19 @@ export default function App() {
 
   return (
     <Shell
-      brand={<Brand icon={<Server size={18} />} name="BCC" sub="Verwaltung" />}
+      brand={<Brand icon={<Server size={18} />} name="BCC" sub="Administration" />}
       user={user}
       accountNote="Administrator"
       onLogout={() => logout()}
       nav={[
-        { to: "/", label: "Übersicht", icon: <Gauge size={18} />, end: true },
+        { to: "/", label: "Overview", icon: <Gauge size={18} />, end: true },
         { to: "/freigaben", label: "Updates", icon: <Rocket size={18} /> },
-        { to: "/benutzer", label: "Benutzer", icon: <UsersIcon size={18} /> },
-        { to: "/geraete", label: "Geräte", icon: <MonitorSmartphone size={18} /> },
-        { to: "/automationen", label: "Automationen", icon: <Timer size={18} /> },
-        { to: "/sicherheit", label: "Sicherheit", icon: <ShieldCheck size={18} /> },
+        { to: "/benutzer", label: "Users", icon: <UsersIcon size={18} /> },
+        { to: "/geraete", label: "Devices", icon: <MonitorSmartphone size={18} /> },
+        { to: "/automationen", label: "Automations", icon: <Timer size={18} /> },
+        { to: "/sicherheit", label: "Security", icon: <ShieldCheck size={18} /> },
         { to: "/ssh", label: "SSH", icon: <Terminal size={18} /> },
-        { to: "/einstellungen", label: "Einstellungen", icon: <SettingsIcon size={18} /> },
+        { to: "/einstellungen", label: "Settings", icon: <SettingsIcon size={18} /> },
       ]}
     >
       <Routes>

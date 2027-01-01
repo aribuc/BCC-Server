@@ -17,7 +17,7 @@ export default function VaultCard() {
     setBusy(true);
     try {
       const r = await post<{ invited: string[] }>("/api/admin/vault/sync");
-      toast("ok", r.invited.length ? `Zugang angelegt für: ${r.invited.join(", ")}` : "Alle Personen haben schon einen Zugang.");
+      toast("ok", r.invited.length ? `Access created for: ${r.invited.join(", ")}` : "Everybody has access already.");
       load();
     } catch (e) {
       toast("bad", (e as Error).message);
@@ -26,16 +26,17 @@ export default function VaultCard() {
     }
   };
 
+  if (info && !info.available) return null;       // switched off on this server
   return (
-    <Card title="Passwort-Manager" icon={<KeyRound size={18} />}
-      actions={info?.available && <Button size="sm" icon={<RefreshCw size={15} />} loading={busy} onClick={sync}>Konten abgleichen</Button>}>
-      {!info ? null : !info.available ? <Alert tone="warn">Der Passwort-Manager ist noch nicht eingerichtet.</Alert> : (
+    <Card title="Password manager" icon={<KeyRound size={18} />}
+      actions={info?.available && <Button size="sm" icon={<RefreshCw size={15} />} loading={busy} onClick={sync}>Sync accounts</Button>}>
+      {!info ? null : (
         <div className="grid grid-2" style={{ alignItems: "start" }}>
           <div className="stack small">
             <p className="muted" style={{ margin: 0 }}>
-              Jede Person bekommt automatisch einen Tresor-Zugang, wird sie gelöscht, verschwindet er wieder.
-              Beim ersten Öffnen legt jede Person ein eigenes <strong>Master-Passwort</strong> fest (nicht die PIN!).
-              Wer es vergisst, verliert den Tresor – niemand kann ihn öffnen, auch der Admin nicht.
+              Every person gets a vault automatically. It is removed together with the person.
+              On first use everybody sets a <strong>master password</strong> of their own (not the PIN!).
+              Without it the vault is lost: nobody can open it, not even the admin.
             </p>
             {info.error && <Alert>{info.error}</Alert>}
             <div className="list">
@@ -43,25 +44,25 @@ export default function VaultCard() {
                 <div className="list-row" key={a.name}>
                   <div className="grow"><strong>{a.name}</strong> <span className="faint mono">{a.email}</span></div>
                   <Badge tone={a.state === "aktiv" ? "ok" : a.state === "eingeladen" ? "warn" : "bad"}>
-                    {a.state === "aktiv" ? "eingerichtet" : a.state === "eingeladen" ? "Master-Passwort fehlt" : "kein Zugang"}
+                    {a.state === "aktiv" ? "set up" : a.state === "eingeladen" ? "no master password yet" : "no access"}
                   </Badge>
                 </div>
               ))}
             </div>
           </div>
           <div className="stack small">
-            <div><strong>Einrichten (einmal pro Person)</strong></div>
+            <div><strong>Setup (once per person)</strong></div>
             <ol className="steps muted">
-              <li>Am PC <a href={info.url} target="_blank" rel="noreferrer">{info.url}</a> öffnen → <strong>Konto erstellen</strong>
-                mit der E-Mail <span className="mono">name@bcc.home.arpa</span> und einem langen Master-Passwort.</li>
-              <li>Bitwarden-App (Android, iPhone, Windows, Browser-Erweiterung) installieren → beim Anmelden
-                <strong> „Selbst gehostet“</strong> wählen → nur <strong>Server-URL</strong> <span className="mono">{info.url}</span> eintragen, alle anderen Felder leer lassen.</li>
-              <li>Handy/iPad: einmal das BCC-Zertifikat installieren (<a href="https://192.168.178.89/bcc-root-ca.crt">herunterladen</a>,
-                dann in den Einstellungen unter „Sicherheit → Zertifikat installieren → CA-Zertifikat“).</li>
-              <li>Gemeinsame Passwörter: in der Web-Ansicht eine Organisation „Familie“ anlegen und die anderen einladen.</li>
+              <li>On a PC open <a href={info.url} target="_blank" rel="noreferrer">{info.url}</a> → <strong>Create account</strong>
+                with the email <span className="mono">name@bcc.home.arpa</span> and a long master password.</li>
+              <li>Install the Bitwarden app (Android, iPhone, Windows, browser extension) → choose
+                <strong> “Self-hosted”</strong> when signing in → enter only the <strong>server URL</strong> <span className="mono">{info.url}</span> and leave all other fields empty.</li>
+              <li>Phone or iPad: install the BCC certificate once (<a href="https://192.168.178.89/bcc-root-ca.crt">download</a>,
+                then in the settings “Security → Install a certificate → CA certificate”).</li>
+              <li>Shared passwords: create an organization “Family” on the website and invite the others.</li>
             </ol>
-            <p className="small" style={{ margin: 0 }}><a href="https://192.168.178.89/#passwoerter" target="_blank" rel="noreferrer">Ausführliche Anleitung auf der Startseite</a></p>
-            <p className="faint" style={{ margin: 0 }}>Unterwegs funktioniert alles offline (Tresor liegt verschlüsselt auf dem Gerät); neue Einträge gleichen sich im Heim-WLAN oder mit VPN ab.</p>
+            <p className="small" style={{ margin: 0 }}><a href="https://192.168.178.89/#passwoerter" target="_blank" rel="noreferrer">Detailed guide on the start page</a></p>
+            <p className="faint" style={{ margin: 0 }}>Away from home everything works offline (the vault is stored encrypted on the device). New entries sync in your home Wi-Fi or with a VPN.</p>
           </div>
         </div>
       )}

@@ -51,11 +51,11 @@ def main(folder):
             apps = json.load(f)
     except FileNotFoundError:
         print("no apps in this payload")
-        say.write("INFO Die Apps sind in dieser Kopie nicht enthalten. Auf der Startseite stehen deshalb noch keine.\n")
+        say.write("INFO This copy does not contain the apps, so there are none on the start page yet.\n")
         return
     bad = []
     for i, x in enumerate(apps):
-        say.write(f"PROGRESS {5 + 90 * i // len(apps)} Die Apps werden bereitgelegt: {x['name']}\n")
+        say.write(f"PROGRESS {5 + 90 * i // len(apps)} Getting the apps ready: {x['name']}\n")
         key = (x["app"], x["platform"])
         path = os.path.join(folder, os.path.basename(x["file"]))
         if key in FIRST_ONLY:
@@ -77,7 +77,7 @@ def main(folder):
                 shutil.copyfile(path, upload)
                 try:
                     subprocess.run(["bcc-app-publish", "--trusted", x["app"], x["platform"], upload, x["version"], "--name", x["name"],
-                                    "--notes", x["notes"] or "Neu auf diesem Server."], check=True, stdin=subprocess.DEVNULL, stdout=sys.stderr)
+                                    "--notes", x["notes"] or "New on this server."], check=True, stdin=subprocess.DEVNULL, stdout=sys.stderr)
                 finally:
                     os.unlink(upload)
             print(f"{x['name']} {x['platform']} {x['version']}: ok")
@@ -85,7 +85,7 @@ def main(folder):
             print(f"{x['name']} {x['platform']}: {e}")
             bad.append(x["name"])
     if bad:                                   # the server itself is fine: say it and go on
-        say.write(f"INFO Nicht alle Apps ließen sich bereitlegen ({', '.join(dict.fromkeys(bad))}). Der Server läuft trotzdem.\n")
+        say.write(f"INFO Not all apps could be made ready ({', '.join(dict.fromkeys(bad))}). The server runs anyway.\n")
 
 
 main(sys.argv[1])

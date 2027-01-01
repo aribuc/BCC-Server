@@ -42,12 +42,12 @@ function NavItems({ nav, withLabelSpan }: { nav: NavItem[]; withLabelSpan?: bool
   );
 }
 
-/** Switch between the areas of a site (e.g. Dateien, Fotos, Kalender); the light pill glides to the chosen one. */
+/** Switch between the areas of a site (e.g. Files, Photos, Calendar); the light pill glides to the chosen one. */
 function AreaSwitch({ areas }: { areas: NavItem[] }) {
   const { pathname } = useLocation();
   const at = areas.findIndex((a) => a.match?.(pathname));
   return (
-    <nav className="areas" aria-label="Bereiche" style={{ "--n": areas.length, "--i": Math.max(0, at) } as CSSProperties}>
+    <nav className="areas" aria-label="Areas" style={{ "--n": areas.length, "--i": Math.max(0, at) } as CSSProperties}>
       {areas.map((a, i) => (
         <NavLink key={a.label} to={a.to} className={() => (i === at ? "active" : "")} aria-current={i === at ? "page" : undefined}>{a.icon}<span>{a.label}</span></NavLink>
       ))}
@@ -98,24 +98,24 @@ function Account({ user, note, onLogout, items = [] }: { user: string; note?: st
   }, [open]);
   return (
     <div className="account" ref={ref}>
-      <button className="account-btn" onClick={() => setOpen((o) => !o)} aria-expanded={open} title={`Angemeldet als ${user}`}>
+      <button className="account-btn" onClick={() => setOpen((o) => !o)} aria-expanded={open} title={`Signed in as ${user}`}>
         <Avatar name={user} />
       </button>
       {menu.mounted && (
         <div className={`account-menu ${menu.closing ? "closing" : ""}`} role="menu">
           <div className="am-card am-user">
             <Avatar name={user} />
-            <div className="am-hello">Hallo, {user}!</div>
+            <div className="am-hello">Hello, {user}!</div>
             {note && <div className="faint small">{note}</div>}
           </div>
           <div className="am-card am-theme">
-            <div className="section-label">Darstellung</div>
+            <div className="section-label">Appearance</div>
             <ThemePicker labels />
           </div>
           {items.map((it) => (
             <button key={it.label} className="am-card am-row" role="menuitem" onClick={() => { setOpen(false); it.onClick(); }}>{it.icon}{it.label}</button>
           ))}
-          <button className="am-card am-row" onClick={onLogout} role="menuitem"><LogOut size={18} />Abmelden</button>
+          <button className="am-card am-row" onClick={onLogout} role="menuitem"><LogOut size={18} />Sign out</button>
         </div>
       )}
     </div>
@@ -131,7 +131,7 @@ export function Shell({ brand, nav, areas, area, user, accountNote, accountItems
   areas?: NavItem[];
   /** name of the current area (class `area-…` on the frame); a new area fades in, moving inside one does not */
   area?: string;
-  /** above the navigation (e.g. the "Neu" button) */
+  /** above the navigation (e.g. the "New" button) */
   sidebarTop?: ReactNode;
   /** bottom of the sidebar (e.g. storage) */
   sidebarExtra?: ReactNode;
@@ -199,7 +199,7 @@ export function Shell({ brand, nav, areas, area, user, accountNote, accountItems
   const section = nav.findIndex((n) => (n.match ? n.match(pathname)
     : n.end ? pathname === n.to : pathname === n.to || pathname.startsWith(n.to.replace(/\/$/, "") + "/")));
   const page = <div className="page" key={area ?? (section >= 0 ? section : pathname)}>{children}</div>;
-  const menuButton = <Button variant="ghost" className="menu-btn" icon={<Menu size={22} />} onClick={menu} aria-label="Menü" title={areas ? "Seitenleiste ein- oder ausklappen" : undefined} />;
+  const menuButton = <Button variant="ghost" className="menu-btn" icon={<Menu size={22} />} onClick={menu} aria-label="Menu" title={areas ? "Show or hide the sidebar" : undefined} />;
   return (
     <CloseMenu.Provider value={closeMenu}><Slots.Provider value={slots}>
     <div ref={frame} className={["shell", bottom && "has-bottom", areas && "has-areas", areas && folded && "folded", area && `area-${area}`].filter(Boolean).join(" ")}>

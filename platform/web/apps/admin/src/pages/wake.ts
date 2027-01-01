@@ -8,19 +8,19 @@ export function nextTime(hhmm: string, now: Date): Date | null {
   return at(0).getTime() >= now.getTime() + 5 * 60_000 ? at(0) : at(1);
 }
 
-/** "heute um 18:00 Uhr", "morgen um 07:00 Uhr" */
+/** "today at 18:00", "tomorrow at 07:00" */
 export function wakeText(t: Date, now: Date): string {
-  const time = t.toLocaleTimeString("de-DE", { hour: "2-digit", minute: "2-digit" });
-  return `${t.toDateString() === now.toDateString() ? "heute" : "morgen"} um ${time} Uhr`;
+  const time = t.toLocaleTimeString("en-GB", { hour: "2-digit", minute: "2-digit" });
+  return `${t.toDateString() === now.toDateString() ? "today" : "tomorrow"} at ${time}`;
 }
 
-/** "am Mittwoch, 23. Dezember, um 07:00 Uhr": for a window that stays open for hours */
+/** "on Wednesday 23 December at 07:00": for a window that stays open for hours */
 export function wakeDate(t: Date): string {
-  return `am ${t.toLocaleDateString("de-DE", { weekday: "long", day: "numeric", month: "long" })}, um ${t.toLocaleTimeString("de-DE", { hour: "2-digit", minute: "2-digit" })} Uhr`;
+  return `on ${t.toLocaleDateString("en-GB", { weekday: "long", day: "numeric", month: "long" }).replace(",", "")} at ${t.toLocaleTimeString("en-GB", { hour: "2-digit", minute: "2-digit" })}`;
 }
 
-/** "45 Minuten", "1 Stunde", "6 Stunden 40 Minuten" */
+/** "45 minutes", "1 hour", "6 hours 40 minutes" */
 export function spanText(ms: number): string {
   const all = Math.max(1, Math.round(ms / 60_000)), h = Math.floor(all / 60), m = all % 60;
-  return [h && `${h} ${h === 1 ? "Stunde" : "Stunden"}`, m && `${m} ${m === 1 ? "Minute" : "Minuten"}`].filter(Boolean).join(" ");
+  return [h && `${h} ${h === 1 ? "hour" : "hours"}`, m && `${m} ${m === 1 ? "minute" : "minutes"}`].filter(Boolean).join(" ");
 }

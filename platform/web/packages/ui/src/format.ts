@@ -4,10 +4,10 @@ const UNITS = ["B", "KB", "MB", "GB", "TB"];
 const numbers = new Map<number, Intl.NumberFormat>();
 const number = (digits: number) => {
   let f = numbers.get(digits);
-  if (!f) numbers.set(digits, (f = new Intl.NumberFormat("de-DE", { maximumFractionDigits: digits })));
+  if (!f) numbers.set(digits, (f = new Intl.NumberFormat("en-GB", { maximumFractionDigits: digits })));
   return f;
 };
-const WHEN = new Intl.DateTimeFormat("de-DE", { dateStyle: "medium", timeStyle: "short" }), DAY = new Intl.DateTimeFormat("de-DE", { dateStyle: "medium" });
+const WHEN = new Intl.DateTimeFormat("en-GB", { dateStyle: "medium", timeStyle: "short" }), DAY = new Intl.DateTimeFormat("en-GB", { dateStyle: "medium" });
 /** Like toLocaleString: a broken date is a text, not an error. */
 const text = (f: Intl.DateTimeFormat, ts: number) => { const d = new Date(ts * 1000); return Number.isNaN(d.getTime()) ? "Invalid Date" : f.format(d); };
 
@@ -30,20 +30,20 @@ export function duration(sec: number): string {
   const d = Math.floor(sec / 86400);
   const h = Math.floor((sec % 86400) / 3600);
   const m = Math.floor((sec % 3600) / 60);
-  if (d > 0) return `${d} T ${h} Std`;
-  if (h > 0) return `${h} Std ${m} Min`;
-  return `${m} Min`;
+  if (d > 0) return `${d} d ${h} h`;
+  if (h > 0) return `${h} h ${m} min`;
+  return `${m} min`;
 }
 
 export function relTime(ts: number | null | undefined): string {
-  if (!ts) return "nie";
+  if (!ts) return "never";
   const diff = Date.now() / 1000 - ts;
-  if (diff < 60) return "gerade eben";
-  if (diff < 3600) return `vor ${Math.floor(diff / 60)} Min`;
-  if (diff < 86400) return `vor ${Math.floor(diff / 3600)} Std`;
+  if (diff < 60) return "just now";
+  if (diff < 3600) return `${Math.floor(diff / 60)} min ago`;
+  if (diff < 86400) return `${Math.floor(diff / 3600)} h ago`;
   if (diff < 7 * 86400) {
     const d = Math.floor(diff / 86400);
-    return d === 1 ? "vor 1 Tag" : `vor ${d} Tagen`;
+    return d === 1 ? "1 day ago" : `${d} days ago`;
   }
   return dateTime(ts);
 }
@@ -57,7 +57,7 @@ export function date(ts: number): string {
 }
 
 export function pct(n: number | null | undefined): string {
-  return n == null ? "–" : `${Math.round(n)} %`;
+  return n == null ? "–" : `${Math.round(n)}%`;
 }
 
 export function temp(n: number | null | undefined): string {

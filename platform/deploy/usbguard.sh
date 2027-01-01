@@ -2,7 +2,7 @@
 # BCC: block new USB devices (protection against "BadUSB" sticks that act as a keyboard and type commands).
 # Devices connected when this was set up (NAS SSD, Bluetooth, USB audio/HID adapter, hubs) stay allowed -
 # matched by their identity (vendor, product, serial), so the NAS SSD may also be plugged into another port.
-# New devices are blocked and reported to the phone; they can be allowed in Verwaltung -> Sicherheit.
+# New devices are blocked and reported to the phone; they can be allowed in administration -> Security.
 set -euo pipefail
 
 dpkg -s usbguard >/dev/null 2>&1 || DEBIAN_FRONTEND=noninteractive apt-get -o DPkg::Lock::Timeout=600 -y -q install usbguard >/dev/null
@@ -28,7 +28,7 @@ usbguard watch 2>/dev/null | while read -r line; do
   case "$line" in
     *event=Insert*target=block*|*target=block*event=Insert*)
       name=$(echo "$line" | sed -n 's/.*name "\([^"]*\)".*/\1/p')
-      /usr/local/sbin/bcc-notify 4 "BCC: USB-Gerät blockiert" "Ein unbekanntes USB-Gerät wurde eingesteckt und gesperrt: ${name:-ohne Namen}. Freigeben: Verwaltung → Sicherheit." >/dev/null 2>&1 || true ;;
+      /usr/local/sbin/bcc-notify 4 "BCC: USB device blocked" "An unknown USB device was plugged in and blocked: ${name:-without a name}. Allow it: administration → Security." >/dev/null 2>&1 || true ;;
   esac
 done
 EOF

@@ -36,5 +36,5 @@ terminal-border: "0"
   align = "center"
   font = "Inter Regular 16"
   color = "#9693A2"
-  text = "Startet von selbst in %d Sekunden"
+  text = "Starts by itself in %d seconds"
 }

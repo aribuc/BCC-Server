@@ -19,11 +19,11 @@ function messageFrom(status: number, body: unknown): string {
   if (body && typeof body === "object" && "detail" in body) {
     const d = (body as { detail: unknown }).detail;
     if (typeof d === "string") return d;
-    if (Array.isArray(d)) return "Bitte die Eingaben prüfen.";
+    if (Array.isArray(d)) return "Please check what you entered.";
   }
-  if (status === 0) return "Server nicht erreichbar.";
-  if (status >= 500) return "Fehler auf dem Server.";
-  return `Fehler (${status})`;
+  if (status === 0) return "The server cannot be reached.";
+  if (status >= 500) return "Something went wrong on the server.";
+  return `Error (${status})`;
 }
 
 export interface RequestOptions {
@@ -84,7 +84,7 @@ export function uploadFile(url: string, file: Blob, onProgress: (loaded: number)
       }
     };
     xhr.onerror = () => reject(new ApiError(0, messageFrom(0, null)));
-    xhr.onabort = () => reject(new ApiError(-1, "Abgebrochen"));
+    xhr.onabort = () => reject(new ApiError(-1, "Cancelled"));
     signal?.addEventListener("abort", () => xhr.abort());
     xhr.send(file);
   });

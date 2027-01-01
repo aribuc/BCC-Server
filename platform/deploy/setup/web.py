@@ -95,7 +95,7 @@ class Site:
             return e.sheet()
         elif path == "/api/done":
             if a.get("saved") is not True:
-                raise Bad("Hak bitte erst ab, dass du den Notfall-Zettel sicher aufgehoben hast.")
+                raise Bad("Please tick first that you keep the emergency sheet in a safe place.")
             e.done()
         else:
             raise Bad("Unbekannte Anfrage.")
@@ -126,7 +126,7 @@ class Site:
             out = {"ok": False, "error": str(e)}
         except Exception as e:  # noqa: BLE001
             self.engine.m.log(f"page {path}: {type(e).__name__}: {e}")
-            out = {"ok": False, "error": "Das hat nicht geklappt. Versuch es bitte noch einmal."}
+            out = {"ok": False, "error": "That did not work. Please try again."}
         return 200, ch.answer(keys, path, json.dumps(out, ensure_ascii=False).encode(), nonce)
 
 
@@ -168,7 +168,7 @@ class Handler(http.server.BaseHTTPRequestHandler):
         if path == "/hello":                              # may be asked from the old address after a restart: nothing secret in it
             return self._send(200, json.dumps({"app": "bcc-setup", "salt": self.site.channel.salt.hex()}).encode(), extra={"Access-Control-Allow-Origin": "*"})
         if path not in FILES:
-            return self._send(404, b"Nicht gefunden", "text/plain; charset=utf-8")
+            return self._send(404, b"Not found", "text/plain; charset=utf-8")
         name, kind = FILES[path]
         with open(os.path.join(HERE, "web", name), "rb") as f:
             self._send(200, f.read(), kind)

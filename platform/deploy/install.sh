@@ -6,12 +6,17 @@ trap 'echo "FAILED (code $?) in line $LINENO: $BASH_COMMAND"' ERR        # the c
 SRC="${1:-/tmp/bcc-deploy}"
 . "$SRC/deploy/features.sh"   # switchable parts (/etc/bcc/features, missing = on)
 . "$SRC/deploy/net.sh"        # own address + home network, found by itself (/etc/bcc/net.conf)
-bcc_net_resolve || { echo "Kein Netzwerk gefunden (keine Standard-Route) - Kabel/WLAN prüfen"; exit 1; }
+bcc_net_resolve || { echo "No network found (no default route) - check the cable or the Wi-Fi"; exit 1; }
 export BCC_IFACE BCC_IP BCC_LAN BCC_GW
 # Starts the containers of a folder. What goes wrong stays readable in the log. After a power cut docker can take a port for used
 # that is free ("port is already allocated"), until it starts again. The containers are made new then, their data lies outside of them.
+# A power cut while compose replaces a container leaves it behind under another name. "up" then calls that fine, but nobody finds it.
+named() {
+  local name
+  for name in $(sed -n 's/^ *container_name: *//p' "$1/docker-compose.yml"); do docker container inspect "$name" >/dev/null 2>&1 || return; done
+}
 up() {
-  (cd "$1" && docker compose --progress quiet up -d) && return
+  (cd "$1" && docker compose --progress quiet up -d) && named "$1" && return
   echo "containers of $1 did not start, making them again"
   (cd "$1" && docker compose --progress quiet down) || true
   systemctl restart docker
@@ -120,7 +125,7 @@ rm -f /etc/bcc/ntfy-token
 
 echo "== chat access: git only (user bccgit), releases through bcc-dev =="
 # Chats push code and ask for releases - nothing else. Server/website releases wait for the admin's approval
-# in the Verwaltung; app releases run tests + build in sealed containers.
+# in the administration; app releases run tests + build in sealed containers.
 id bccgit >/dev/null 2>&1 || useradd --system --home-dir /srv/git --no-create-home --shell /usr/bin/git-shell bccgit
 id bccbuild >/dev/null 2>&1 || useradd --system --home-dir /nonexistent --no-create-home --shell /usr/sbin/nologin bccbuild
 grep -qx /usr/bin/git-shell /etc/shells || echo /usr/bin/git-shell >> /etc/shells
@@ -167,7 +172,7 @@ ExecStart=/usr/local/sbin/bcc-dev run %i
 TimeoutStartSec=3h
 Nice=10
 EOF
-# signed updates from GitHub: only looks and tells, installing needs a yes in the Verwaltung
+# signed updates from GitHub: only looks and tells, installing needs a yes in the administration
 cat > /etc/systemd/system/bcc-update-check.service <<'EOF'
 [Unit]
 Description=BCC: is there a new version? (and go on with one that a power cut interrupted)
@@ -198,6 +203,9 @@ netinstall 755 "$SRC/deploy/bcc-app-publish" /usr/local/sbin/bcc-app-publish
 install -d -m 755 /srv/stacks/caddy/site/updates /srv/stacks/caddy/site/updates/apps /srv/stacks/caddy/site/updates/browser /srv/stacks/caddy/site/apps
 [ -s /srv/stacks/caddy/site/updates/apps.json ] || echo '{"apps": []}' > /srv/stacks/caddy/site/updates/apps.json
 chmod 644 /srv/stacks/caddy/site/updates/apps.json
+# the start page offers only the parts that are switched on
+printf '{"features": [%s]}\n' "$(for f in $BCC_FEATURES; do ! feature "$f" || printf '"%s" ' "$f"; done | sed 's/ $//; s/ /, /g')" > /srv/stacks/caddy/site/updates/server.json
+chmod 644 /srv/stacks/caddy/site/updates/server.json
 bcc-app-publish --reindex || echo "WARN: Programm-Liste nicht neu geschrieben"
 # AI models of the photo editor (322 MB, only what is missing): in the background, nobody waits for them. Without internet again later.
 install -m 644 "$SRC/deploy/models.txt" /usr/local/share/bcc-models.txt
@@ -260,7 +268,7 @@ echo " api up"
 echo "== caddy =="
 CD=/srv/stacks/caddy
 grep -q '"8443:8443/tcp"' $CD/docker-compose.yml || \
-  sed -i 's|^      - "443:443/tcp".*|&\n      - "8443:8443/tcp"   # NAS by IP (Android app)\n      - "8444:8444/tcp"   # Verwaltung by IP (Android app)|' $CD/docker-compose.yml
+  sed -i 's|^      - "443:443/tcp".*|&\n      - "8443:8443/tcp"   # NAS by IP (Android app)\n      - "8444:8444/tcp"   # administration by IP (Android app)|' $CD/docker-compose.yml
 install -m 644 "$SRC/deploy/download.html" $CD/site/download.html
 [ -f "$SRC/dist/android/BCC.apk" ] && install -m 644 "$SRC/dist/android/BCC.apk" $CD/site/bcc.apk && echo "app published: $(du -h $CD/site/bcc.apk | cut -f1)"
 # the old ntfy port is gone (server messages now come through the BCC app)
@@ -666,7 +674,7 @@ echo "== smart home (Home Assistant): switched off in /etc/bcc/features =="
 (cd /srv/stacks/homeassistant 2>/dev/null && docker compose down >/dev/null 2>&1) || true
 fi
 
-echo "== NAS disk encryption (one-time changeover, started from the Verwaltung) =="
+echo "== NAS disk encryption (one-time changeover, started from the administration) =="
 # cryptsetup tool + systemd unlock at boot (crypttab). No recommends: no initramfs hooks (the NAS is not the root disk).
 dpkg -s cryptsetup-bin >/dev/null 2>&1 || DEBIAN_FRONTEND=noninteractive apt-get -o DPkg::Lock::Timeout=600 -y -q --no-install-recommends install cryptsetup-bin >/dev/null
 # Debian 13 ships the unlock helper as its own package; older releases have it inside systemd
@@ -676,7 +684,7 @@ fi
 install -m 750 -o root -g root "$SRC/deploy/bcc-encrypt-nas" /usr/local/sbin/bcc-encrypt-nas
 cat > /etc/systemd/system/bcc-encrypt-nas.service <<'EOF'
 [Unit]
-Description=BCC: encrypt the NAS disk (one-time, started from the Verwaltung)
+Description=BCC: encrypt the NAS disk (one-time, started from the administration)
 RequiresMountsFor=/srv/backup
 [Service]
 Type=oneshot

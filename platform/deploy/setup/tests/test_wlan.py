@@ -106,12 +106,12 @@ def prepared(answers):
 
 
 def test_choose_type_connect():
-    m = prepared(["Das hat nicht geklappt. Stimmt das Passwort?", ""])
+    m = prepared(["That did not work. Stimmt das Passwort?", ""])
     # second network, a too short password, more letters, wrong; then the right one with a typo corrected
     code, seen = dialog(m, ["\x1b[B", "\x1b[B", "\r", "abc", "\r", "defgh", "\r", "geheim12x", "\x7f", "\r"], "--until-online")
     cafe = "Café Nachbar".encode()
     assert code == 0 and m.tried == [("wlan0", cafe, "abcdefgh"), ("wlan0", cafe, "geheim12")]
-    assert "8 bis 63 Zeichen" in seen and "Das hat nicht geklappt" in seen and "Verbunden mit „Café Nachbar“" in seen and "\x1b[2Jse" not in seen
+    assert "8 to 63 characters" in seen and "That did not work" in seen and "Connected to “Café Nachbar”" in seen and "\x1b[2Jse" not in seen
 
 
 def test_hidden_network_and_back():
@@ -130,6 +130,6 @@ def test_a_cable_ends_it():
 def test_the_screen_says_what_helps():
     def text(problem, **w):
         return " ".join("".join(t for _, t in line).strip() for line in screen.render({"problem": problem, "wlan": w}, 80, 25))
-    assert "USB-Netzwerkadapter" in text("cable", card=False, kept="", late=True)
-    assert "USB-Netzwerkadapter" not in text("cable", card=False, kept="", late=False)
-    assert "WLAN „Zuhause“" in text("cable", card=True, kept="Zuhause", late=False) and "Taste W" in text("address", card=True, kept="Zuhause", late=False)
+    assert "USB network adapter" in text("cable", card=False, kept="", late=True)
+    assert "USB network adapter" not in text("cable", card=False, kept="", late=False)
+    assert "Wi-Fi “Zuhause”" in text("cable", card=True, kept="Zuhause", late=False) and "press the W key" in text("address", card=True, kept="Zuhause", late=False)

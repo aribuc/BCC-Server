@@ -1,13 +1,13 @@
 #!/bin/bash
 # Address, accounts, folders, firewall, names in the home network: what deploy/install.sh expects to find.
 . "$(dirname "${BASH_SOURCE[0]}")/lib.sh"
-progress 5 "Der Server sieht sich im Heimnetz um …"
+progress 5 "Looking around in the home network …"
 network
 echo "network: $BCC_IP in $BCC_LAN, router $BCC_GW, card $BCC_IFACE"
 for f in $SETUP_FEATURES; do feature_set "${f%=*}" "${f#*=}"; done
 
 if [ "$SETUP_KIND" != change ]; then
-  progress 20 "Konten und Ordner werden angelegt …"
+  progress 20 "Creating accounts and folders …"
   id bccsysusr >/dev/null 2>&1 || useradd -m -s /bin/bash -G sudo -c "BCC-Server" bccsysusr
   id nas >/dev/null 2>&1 || useradd --system --home-dir /var/lib/bcc --no-create-home --shell /usr/sbin/nologin nas
   install -d -m 755 /srv /srv/stacks /srv/www /etc/bcc
@@ -22,13 +22,13 @@ if [ "$SETUP_KIND" != change ]; then
       install -d -m 700 -o bccsysusr -g bccsysusr /home/bccsysusr/.ssh
       install -m 600 -o bccsysusr -g bccsysusr "$keys" /home/bccsysusr/.ssh/authorized_keys
     fi
-    info "Per SSH kann sich ab jetzt nur noch der Benutzer bccsysusr anmelden. Sein Passwort steht auf dem Notfall-Zettel."
+    info "From now on only the user bccsysusr can sign in over SSH. Its password is on the emergency sheet."
     # a laptop keeps running with the lid closed (the stick brings this file along)
     install -d /etc/systemd/logind.conf.d
     printf '[Login]\nHandleLidSwitch=ignore\nHandleLidSwitchExternalPower=ignore\nHandleLidSwitchDocked=ignore\n' > /etc/systemd/logind.conf.d/bcc.conf
     systemctl kill -s HUP systemd-logind || true
   else
-    # a new server: SSH only with a key (Verwaltung > SSH-Zugang adds one). The password on the emergency sheet is for keyboard and screen.
+    # a new server: SSH only with a key (administration > SSH access adds one). The password on the emergency sheet is for keyboard and screen.
     cat > /etc/ssh/sshd_config.d/80-bcc-keys.conf <<'E'
 # BCC: no passwords over the network
 PasswordAuthentication no
@@ -48,7 +48,7 @@ E
   printf '# BCC: keep running, also if no disk can be watched\nsmartd_opts="--quit=never"\n' > /etc/default/smartmontools
 fi
 
-progress 45 "Die Firewall wird eingeschaltet …"
+progress 45 "Switching on the firewall …"
 ufw default deny incoming
 ufw default allow outgoing
 ufw allow from "$BCC_LAN" to any port 22 proto tcp comment 'SSH (LAN)'
@@ -75,12 +75,12 @@ E
   fi
 fi
 
-progress 70 "Die Dienste werden gestartet …"
+progress 70 "Starting the services …"
 systemctl daemon-reload
 systemctl enable --now ssh docker systemd-timesyncd smartmontools || true
 systemctl enable fail2ban dnsmasq unattended-upgrades
 systemctl restart dnsmasq || echo "dnsmasq does not start yet - install.sh tries again"
 systemctl restart ssh
 for i in $(seq 30); do docker info >/dev/null 2>&1 && break; sleep 1; done
-docker info >/dev/null 2>&1 || fail "Der Dienst für die Programme (Docker) startet nicht. Versuch es noch einmal."
-progress 100 "Die Grundlagen stehen."
+docker info >/dev/null 2>&1 || fail "The service for the programs (Docker) does not start. Please try again."
+progress 100 "The basics are in place."

@@ -50,30 +50,30 @@ def draw_qr(m: list[list[bool]], scale: int) -> list[str]:
 
 def left_text(seconds: int) -> str:
     if seconds < 75:
-        return "gleich geschafft"
+        return "almost there"
     m = round(seconds / 60)
-    return f"noch etwa {m} Minuten" if m < 90 else f"noch etwa {round(m / 60)} Stunden"
+    return f"about {m} minutes left" if m < 90 else f"about {round(m / 60)} hours left"
 
 
 def words(v: dict) -> tuple[list[tuple[str, str]], str]:
     """-> lines beside the code as (style, text), and the sentence at the bottom"""
     stage, run = v.get("stage"), v.get("run") or {}
-    how = [(BOLD, "So geht es weiter"), ("", ""), (SOFT, "1  Verbinde dein Handy mit dem"), (SOFT, "   WLAN zu Hause."), (SOFT, "2  Scanne den Code mit der Kamera."),
-           (SOFT, "3  Beantworte die Fragen am Handy."), ("", ""), (SOFT, "Oder am PC im Browser öffnen:"), (ACCENT, v.get("address", "")),
+    how = [(BOLD, "What to do now"), ("", ""), (SOFT, "1  Connect your phone to your"), (SOFT, "   Wi-Fi at home."), (SOFT, "2  Scan the code with the camera."),
+           (SOFT, "3  Answer the questions there."), ("", ""), (SOFT, "Or open this in a browser on a PC:"), (ACCENT, v.get("address", "")),
            (ACCENT, "Code  " + v.get("pretty", ""))]
     if stage in ("run", "restart"):
-        how[0] = (BOLD, "Der Server richtet sich ein")
-        how[2:6] = [(SOFT, "Das Handy darfst du weglegen."), (SOFT, "Bitte nicht ausschalten."), ("", ""), (SOFT, "Zurück zur Seite: Code scannen")]
+        how[0] = (BOLD, "The server is being set up")
+        how[2:6] = [(SOFT, "You can put the phone away."), (SOFT, "Please do not turn it off."), ("", ""), (SOFT, "Back to the page: scan the code")]
         if run.get("need"):
-            return [(BOLD, "Der Server braucht dich kurz"), ("", ""), (SOFT, "Scanne den Code mit dem Handy"), (SOFT, "und gib dort ein, was fehlt."), *how[6:]], "Es fehlt noch eine Eingabe am Handy."
+            return [(BOLD, "The server needs you briefly"), ("", ""), (SOFT, "Scan the code with your phone"), (SOFT, "and type in what is missing."), *how[6:]], "Something has to be typed in on the phone."
         if run.get("error"):
-            return [(BAD, "Da hat etwas nicht geklappt"), ("", ""), (SOFT, "Scanne den Code mit dem Handy."), (SOFT, "Dort steht, was du tun kannst."), *how[6:]], run["error"]["text"]
+            return [(BAD, "Something did not work"), ("", ""), (SOFT, "Scan the code with your phone."), (SOFT, "It tells you what you can do."), *how[6:]], run["error"]["text"]
         return how, run.get("text", "")
     if stage == "finish":
-        return [(OK, "Dein Server ist fertig!"), ("", ""), (SOFT, "Zum Schluss: Scanne den Code und"), (SOFT, "speichere den Notfall-Zettel."), *how[6:]], "Fast geschafft: Es fehlt nur noch der Notfall-Zettel."
+        return [(OK, "Your server is ready!"), ("", ""), (SOFT, "One last thing: scan the code and"), (SOFT, "save the emergency sheet."), *how[6:]], "Almost done: only the emergency sheet is missing."
     if stage == "gone":
-        return [(OK, "Dein Server ist fertig!")], "Der Einrichtungs-Assistent räumt sich weg …"
-    return how, "Der Server wartet auf dich."
+        return [(OK, "Your server is ready!")], "The setup assistant tidies itself away …"
+    return how, "The server is waiting for you."
 
 
 def wlan() -> dict:
@@ -92,18 +92,18 @@ def render(v: dict, cols: int, rows: int) -> list[list[tuple[str, str]]]:
     cols, rows = max(40, cols), max(12, rows)
     out: list[list[tuple[str, str]]] = []
     if v.get("problem") or not v.get("url"):
-        text = {"cable": ("Es steckt noch kein Netzwerkkabel.", "Verbinde den Server mit einem Netzwerkkabel mit deinem Router. Danach geht es von selbst weiter."),
-                "address": ("Der Router hat dem Server noch keine Adresse gegeben.",
-                            "Das dauert manchmal eine Minute. Bleibt es dabei: Steckt das Kabel wirklich im Router? Ist der Router an? Ein anderes Kabel oder eine andere Buchse hilft oft.")}
+        text = {"cable": ("No network cable is plugged in yet.", "Connect the server to your router with a network cable. Then it goes on by itself."),
+                "address": ("The router has not given the server an address yet.",
+                            "This sometimes takes a minute. If it stays like this: is the cable really plugged into the router? Is the router on? Another cable or another socket often helps.")}
         w = v.get("wlan") or {}
         if w.get("kept"):
-            text["cable"] = (f"Der Server verbindet sich mit dem WLAN „{w['kept']}“ …", "Einen Moment bitte. Bleibt es dabei: Ist der Router an? Sobald er da ist, geht es von selbst weiter.")
+            text["cable"] = (f"The server is connecting to the Wi-Fi “{w['kept']}” …", "One moment please. If it stays like this: is the router on? As soon as it is there, it goes on by itself.")
         elif w.get("late") and not w["card"]:
-            text["cable"] = (text["cable"][0], text["cable"][1] + " WLAN geht an diesem Computer nicht: Er hat keine WLAN-Karte, die der Server kennt. "
-                             "Hat er keinen Anschluss für das Kabel, hilft ein USB-Netzwerkadapter.")
-        head, body = text.get(v.get("problem") or "", ("Der Server startet …", "Einen Moment bitte."))
+            text["cable"] = (text["cable"][0], text["cable"][1] + " Wi-Fi does not work on this computer: it has no Wi-Fi card that the server knows. "
+                             "If it has no socket for the cable, a USB network adapter helps.")
+        head, body = text.get(v.get("problem") or "", ("The server is starting …", "One moment please."))
         if v.get("problem") and w.get("card"):
-            body += " Für ein anderes WLAN oder ein neues Passwort: Taste W drücken."
+            body += " For another Wi-Fi or a new password: press the W key."
         out = [[], [(ACCENT, "BCC-Server")], []] + [[(BOLD, x)] for x in textwrap.wrap(head, cols - 6)] + [[]] + [[(SOFT, x)] for x in textwrap.wrap(body, min(66, cols - 6))]
         run = v.get("run") or {}
         if run.get("text"):
@@ -205,7 +205,7 @@ def main(argv: list[str]) -> int:
             size = os.terminal_size((80, 40))
         if terminal and (view.get("stage") == "gone" or missing > 5):
             os.write(fd, b"\x1b[2J\x1b[H")
-            os.write(fd, ("Der Assistent ist fertig und hat sich weggeräumt." if view.get("stage") == "gone" else "Der Assistent ist beendet.").encode())
+            os.write(fd, ("The assistant is done and has tidied itself away." if view.get("stage") == "gone" else "The assistant has ended.").encode())
             bye()
         if not terminal:
             w = wlan()

@@ -2,13 +2,14 @@
 """Complete runs of the installation stick in virtual machines, driven like a person would do it: photograph the QR code on the screen,
 open the page in a browser, answer the questions, wait. Then look at everything a new server must be able to do.
 
-  runs.py <run> <iso> <work folder>        run: two | one | plain | three | debian | wifi | start | screen        needs net.sh up, /dev/kvm, node, chrome, zbarimg
+  runs.py <run> <iso> <work folder>        run: two | one | plain | three | raid | debian | wifi | start | screen        needs net.sh up, /dev/kvm, node, chrome, zbarimg
 The work folder keeps pictures and logs (output/), the disks lie beside it.
 
   two     UEFI with Secure Boot, SATA + NVMe, everything on; then: new kernel, accounts and files, the real backup - and from that
           a new computer (restore, with a power cut), a new system disk with the old data disk (keep), a damaged backup and a wrong key
   one     old BIOS, one NVMe disk; power cut while copying and during the second half; no cable at first
   three   UEFI, three disks with foreign data on them (Windows, LVM, files), some parts off; the stick stays in
+  raid    three disks of the same size as a RAID 5: one goes missing, a new one takes its place; then the mirror on two disks, one goes missing
   debian  a Debian 13 somebody installed himself, deploy/setup.sh from a copy of the repository
 """
 import json
@@ -85,7 +86,7 @@ class Person:
         if self.p.returncode != 0:
             raise Stuck("the page did not get through: " + text[-1500:])
         out = json.loads(text[text.index("{"):])
-        ME["admin"] = out["sheet"].get("Passwort der Verwaltung") or ME.get("admin")           # a restored server keeps the old one
+        ME["admin"] = out["sheet"].get("Administration password") or ME.get("admin")           # a restored server keeps the old one
         return out
 
     def stop(self) -> None:
@@ -198,7 +199,7 @@ def server_ok(v: VM, sheet: dict, parts: dict, backup: bool, admin: str | None =
     if parts.get("vaultwarden", True):
         places["password manager"] = ":8445/alive"
     r = subprocess.run(["curl", "-si", "--max-time", "10", "--cacert", ca, f"https://{v.ip}/geraet-ok"], capture_output=True, text=True).stdout.lower()
-    check(" 204" in r[:20] and f"access-control-allow-origin: http://{v.ip}\n" in r.replace("\r", ""), f"{v.name}: the page “Gerät verbinden” sees whether the certificate is there", r[:400])
+    check(" 204" in r[:20] and f"access-control-allow-origin: http://{v.ip}\n" in r.replace("\r", ""), f"{v.name}: the page “Connect this device” sees whether the certificate is there", r[:400])
     for what, where in places.items():
         code, body = curl(ca, f"https://{v.ip}{where}")
         check(code == 200, f"{v.name}: {what} answers with the new certificate", (code, body[:300]))
@@ -255,17 +256,17 @@ echo "smb $(systemctl is-active smbd)"
     check(not f["old"], f"{v.name}: the address of the first server is nowhere", f["old"])
     check(f["usbguard"] == "active" and (f["smb"] == "active") == parts.get("samba", True), f"{v.name}: USB protection on, network drive as wanted", facts)
     problems = [p for p in f["health"].split("  ") if p.strip()]
-    check(not problems or "Backup" in f["health"] and "älter" in f["health"], f"{v.name}: self-check has no complaints", f["health"])
+    check(not problems or "backup is older" in f["health"], f"{v.name}: self-check has no complaints", f["health"])
     lid = v.run("busctl get-property org.freedesktop.login1 /org/freedesktop/login1 org.freedesktop.login1.Manager HandleLidSwitch HandleLidSwitchExternalPower", check=False)
     check(lid.count('"ignore"') == 2, f"{v.name}: as a laptop it keeps running with the lid closed", lid)
-    hidden = {"PIN": person[1], "administration password": admin, "backup key": sheet.get("Backup-Schlüssel"), "disk key": sheet.get("Schlüssel der Daten-Platte"), "server password": sheet.get("Passwort")}
+    hidden = {"PIN": person[1], "administration password": admin, "backup key": sheet.get("Backup key"), "disk key": sheet.get("Key of the data disk"), "server password": sheet.get("Password")}
     for what, x in hidden.items():
         if x:
             v.put("/run/suche", x.encode() + b"\n", "600")
             hits = v.run("(grep -rlFf /run/suche /var/log --exclude-dir=journal; journalctl -o cat | grep -v 'bcc.test' | grep -Ff /run/suche | head -3; grep -lFf /run/suche /opt/bcc -r) 2>/dev/null; rm -f /run/suche", 180, check=False).strip()
             check(not hits, f"{v.name}: {what} is in no log", hits)
-    if sheet.get("Passwort"):
-        v.put("/run/pw", sheet["Passwort"].encode() + b"\n", "644")
+    if sheet.get("Password"):
+        v.put("/run/pw", sheet["Password"].encode() + b"\n", "644")
         code, out = v.ask("runuser -u nobody -- su bccsysusr -c id < /run/pw; c=$?; rm -f /run/pw; exit $c")
         check(code == 0 and "bccsysusr" in out, f"{v.name}: server password from the emergency sheet is right", out)
 
@@ -292,7 +293,7 @@ def finish(v: VM, person: Person, parts=None, backup=True, stick_stays=False, **
     if backup:
         v.run("for i in $(seq 100); do systemctl is-active -q bcc-backup || [ \"$(systemctl show -P ActiveState bcc-backup)\" = activating ] || break; sleep 3; done", 400)
         out = v.run("cat /var/lib/bcc/backup.json; journalctl -u bcc-backup -n 15 --no-pager -o cat", check=False)
-        check('"result": "ok"' in out and '"message": "Gesichert' in out, f"{v.name}: das erste Backup ist gemacht", out)
+        check('"result": "ok"' in out and '"message": "Backed up' in out, f"{v.name}: the first backup is made", out)
     server_ok(v, sheet, parts or {}, backup, **kw)
     v.off()
     if not stick_stays:
@@ -360,18 +361,18 @@ def family(v: VM, ca: str) -> str:
     for name, kind in (("ben", "person"), ("familien-laptop", "device")):
         code, body = curl(ca, f"https://{v.ip}:8444/api/admin/users", "-b", jar, "-H", "X-BCC-Request: 1", "-H", "Content-Type: application/json",
                           "-d", json.dumps({"name": name, "pin": "ben-0815", "kind": kind}))
-        check(code == 200, f"{v.name}: {name} angelegt", (code, body))
+        check(code == 200, f"{v.name}: account {name} created", (code, body))
     v.put("/root/seed.py", SEED.encode())
     v.run("python3 /root/seed.py && rm /root/seed.py", 200)
     v.run("echo '{\"rules\": [{\"name\": \"Nacht\", \"enabled\": true, \"off\": \"23:30\", \"on\": \"06:30\", \"days\": [0,1,2,3,4,5,6]}]}' | bcc-priv schedule-set")
-    check("bcc-autooff-0.timer" in v.run("systemctl list-timers --all --no-legend"), f"{v.name}: Nachtmodus stellt seinen Zeitplan")
+    check("bcc-autooff-0.timer" in v.run("systemctl list-timers --all --no-legend"), f"{v.name}: night mode sets its schedule")
     return v.run(PRINT, 200)
 
 
 def compare(v: VM, was: str) -> None:
     now = v.run(PRINT, 200)
     a, b = was.splitlines(), now.splitlines()
-    diff = [f"vorher  {x}\n        nachher {y}" for x, y in zip(a, b) if x != y]
+    diff = [f"before {x}\n        after  {y}" for x, y in zip(a, b) if x != y]
     check(not diff and len(a) == len(b), f"{v.name}: files, rights, accounts, calendars, keys, certificate, network drive passwords as before", "\n        ".join(diff) or now)
 
 
@@ -393,7 +394,7 @@ def two() -> None:
     say(f"two: starts after the kernel change in {a.restart(240):.0f} s")
     no_failed(a, "after the kernel change")
     a.off()
-    key = sheet["Backup-Schlüssel"]
+    key = sheet["Backup key"]
     os.unlink(f"{WORK}/a1.raw")
     subprocess.run(["cp", "--sparse=always", f"{WORK}/a2.raw", f"{WORK}/a2-copy.raw"], check=True)
     space()
@@ -404,7 +405,7 @@ def two() -> None:
     ident = json.loads(n.run("bash /opt/bcc-setup/deploy/setup/restore.sh find", 100))
     check(len(ident) == 1, "new: the backup is found", ident)
     wrong = json.loads(n.run(f"echo AAAA-BBBB-CCCC-DDDD-EEEE-FFFF-GGGG-HHHH | bash /opt/bcc-setup/deploy/setup/restore.sh check --source {ident[0]['id']}", 200))
-    check(wrong["ok"] is False and "passt nicht" in wrong["error"], "new: a wrong key gets a clear answer", wrong)
+    check(wrong["ok"] is False and "does not fit" in wrong["error"], "new: a wrong key gets a clear answer", wrong)
     p = Person(n, url, "--restore", key)
     wait_percent(n, "restore", 0, person=p)
     n.pull_plug()
@@ -413,7 +414,7 @@ def two() -> None:
     n.start(); n.ready = 0; n.wait_ready(0, 240)
     follow(n)
     done = finish(n, p, backup=True)
-    check(done["Backup-Schlüssel"] == key and done["Server-Code"] == sheet["Server-Code"], "new: backup key and Server-Code are the old ones")
+    check(done["Backup key"] == key and done["Server-Code"] == sheet["Server-Code"], "new: backup key and Server-Code are the old ones")
     compare(n, was)
     ca = f"{WORK}/new-ca.crt"
     check(sign_in(n, ca, "nas", "ben", "ben-0815"), "new: Ben can sign in with his PIN too")
@@ -421,7 +422,7 @@ def two() -> None:
     n.ask("systemctl start --wait bcc-backup", 400)
     lst = n.run("BORG_PASSCOMMAND='cat /etc/bcc/borg-passphrase' BORG_BASE_DIR=/var/lib/bcc/borg-base borg list --short /srv/backup/borg-v2", check=False)
     state = n.run("cat /var/lib/bcc/backup.json; journalctl -u bcc-backup -n 20 --no-pager -o cat")          # (of one day only the last version stays)
-    check(lst.strip() and '"result": "ok"' in state and '"message": "Gesichert' in state, "new: continues the same backup archive", lst + state)
+    check(lst.strip() and '"result": "ok"' in state and '"message": "Backed up' in state, "new: continues the same backup archive", lst + state)
     n.off()
     os.unlink(f"{WORK}/n1.raw")
     space()
@@ -450,14 +451,14 @@ def two() -> None:
     say("damage: " + s.run("grep -aE 'damaged|borg (list|extract|check)' /var/log/bcc-setup.log | cut -c1-300 | tail -8", check=False).replace("\n", "\n        "))
     notes = s.run("grep -a 'INFO' /var/log/bcc-setup.log | tail -8", check=False)
     say("damage: " + notes.replace("\n", "\n        "))
-    check("beschädigt" in notes, "damage: the page says that something in the backup was broken", notes)
+    check("damaged" in notes, "damage: the page says that something in the backup was broken", notes)
     check(r["sheet"]["Server-Code"] == sheet["Server-Code"], "damage: the server comes back anyway")
     s.off()
 
 
 def space() -> None:
     d = shutil.disk_usage(WORK)
-    say(f"Platz: {d.free / 1e9:.0f} GB frei")
+    say(f"space: {d.free / 1e9:.0f} GB free")
 
 
 def live_log(v: VM) -> None:
@@ -490,7 +491,7 @@ def one() -> None:
     v.qmp("set_link", name="n0", up=True)
     url = v.qr(120)
     check(v.ip in url, "one: cable plugged in, it carries on by itself")
-    off = "Smart Home"
+    off = "Smart home"
     p = Person(v, url, "--off", off)
     wait_percent(v, "to-disk", 12, person=p)
     v.pull_plug(); p.stop()
@@ -500,7 +501,7 @@ def one() -> None:
     follow(v)
     wait_percent(v, "containers", 0, 40, person=p)
     end = time.time() + 300
-    while "Passwort-Manager" not in ((setup_view(v).get("run") or {}).get("text") or "") and time.time() < end:
+    while "password manager" not in ((setup_view(v).get("run") or {}).get("text") or "") and time.time() < end:
         time.sleep(0.3)
     time.sleep(3)
     v.following = False
@@ -511,10 +512,10 @@ def one() -> None:
     v.qmp("set_link", name="n0", up=False)                # like a phone that stops sharing its network when the computer restarts
     say(f"one: system answers again after {v.wait_ready(0, 240):.0f} s")
     end = time.time() + 180
-    while "von selbst weiter" not in (r := setup_view(v).get("run") or {}).get("text", "") and time.time() < end:
+    while "goes on by itself" not in (r := setup_view(v).get("run") or {}).get("text", "") and time.time() < end:
         time.sleep(1)
     v.shot("no-network")
-    check("von selbst weiter" in r.get("text", "") and not r.get("error"), "one: without a network the setup waits", r)
+    check("goes on by itself" in r.get("text", "") and not r.get("error"), "one: without a network the setup waits", r)
     check("pin" not in r.get("wants", []), "one: nobody has to type the PIN again", r)
     v.qmp("set_link", name="n0", up=True)
     follow(v)
@@ -576,7 +577,7 @@ echo $v
 
 
 def updates(v: VM) -> None:
-    """One update that works and one whose server does not start, both through the Verwaltung."""
+    """One update that works and one whose server does not start, both through the administration."""
     ca = f"{WORK}/{v.name}-ca.crt"
     api, more = f"https://{v.ip}:8444/api/admin/deploy", ("-H", "X-BCC-Request: 1", "-H", "Content-Type: application/json", "-d")
     v.put("/root/update.sh", UPDATE.encode())
@@ -737,7 +738,7 @@ def three() -> None:
     url = v.qr(120); v.shot("qr-code")
     follow(v)
     v.off_parts = {"homeassistant": False, "vaultwarden": False, "samba": False, "night": False}
-    finish(v, Person(v, url, "--off", "Smart Home,Passwort-Manager,Netzlaufwerk,Nachtmodus"), v.off_parts, backup=True, stick_stays=True)
+    finish(v, Person(v, url, "--off", "Smart home,Password manager,Network drive,Night mode"), v.off_parts, backup=True, stick_stays=True)
     where = v.run("lsblk -no SERIAL,MOUNTPOINTS -s $(findmnt -no SOURCE /) | xargs; echo; lsblk -nso SERIAL /dev/mapper/nas | xargs; lsblk -nso SERIAL $(findmnt -no SOURCE /srv/backup) | xargs")
     say("three: " + where.replace("\n", " | "))
     check("KLEINSSD" in where.splitlines()[0] and "USBGROSS" in where and "MITTEL03" in where.splitlines()[-1], "three: every disk has the job from the page", where)
@@ -753,6 +754,54 @@ def three() -> None:
     check(view.get("stage") == "ask", "three: “setup.sh” on the finished server shows the page again", view)
     say("three: " + v.run("python3 -c 'import json; s = json.load(open(\"/var/lib/bcc-setup/state.json\")); print(s[\"mode\"], s[\"draft\"][\"parts\"])'"))
     v.off()
+
+
+RAID = "mdadm --detail /dev/md/bcc-nas; cat /sys/class/block/$(basename $(readlink -f /dev/md/bcc-nas))/md/{level,raid_disks,degraded,sync_action} | xargs"
+
+
+def raid() -> None:
+    v = machine("raid", "uefi", [D("r0", 40, "nvme", "SYSTEM10"), *(D(f"r{i}", 20, "sata", f"GLEICH0{i}") for i in (1, 2, 3))], 1)
+    sheet = finish(v, Person(v, scan(v), "--raid", "1"), backup=False)
+    out = v.run(RAID)
+    check(out.splitlines()[-1].startswith("raid5 3 0 "), "raid: three disks hold the files together", out)
+    check(int(v.run("df --output=size -B1 /srv/nas | tail -1")) > 37e9, "raid: as much space as two of them")
+    v.run("echo Sonnencreme > /srv/nas/familie/Liste.txt; sha256sum /srv/nas/familie/Liste.txt > /root/sum; sync")
+    v.off()
+    gone = v.disks.pop(2)
+    v.start(); v.ready = 0
+    say(f"raid: starts with a missing disk after {v.wait_ready(0, 240):.0f} s")
+    check(v.ask("for i in $(seq 90); do mountpoint -q /srv/nas && exec sha256sum -c /root/sum; sleep 2; done; exit 1", 200)[0] == 0, "raid: the files are there although a disk is missing", v.run(RAID + "; lsblk; cat /etc/crypttab /etc/mdadm/mdadm.conf", check=False))
+    no_failed(v, "with a missing disk")
+    v.run("bcc-healthcheck")
+    check("A disk of the RAID" in v.run("cat /var/lib/bcc/health.state"), "raid: the self-check says that a disk is missing")
+    ca = f"{WORK}/raid-ca.crt"
+    body = curl(ca, f"https://{v.ip}:8444/api/admin/status", "-b", sign_in(v, ca, "admin", "admin", ME["admin"]) or "")[1]
+    check('"missing":1' in body.replace(" ", ""), "raid: the administration shows it", body[:900])
+    v.off()
+    v.disks.append(D("r4", 24, "sata", "NEUE0004"))
+    v.start(); v.ready = 0; v.wait_ready(0, 240)
+    v.run("for i in $(seq 90); do mountpoint -q /srv/nas && break; sleep 2; done; nohup setsid bash /opt/bcc/src/deploy/setup.sh > /root/screen.txt 2>&1 < /dev/null & for i in $(seq 90); do [ -s /run/bcc-setup/screen.json ] && break; sleep 2; done; sleep 4", 400)
+    Person(v, setup_view(v)["url"], "--replace", "1").wait()
+    check(v.ask("for i in $(seq 200); do [ \"$(cat /sys/class/block/$(basename $(readlink -f /dev/md/bcc-nas))/md/{degraded,sync_action} | xargs)\" = '0 idle' ] && exit 0; sleep 3; done; exit 1", 700)[0] == 0, "raid: the new disk is filled", v.run(RAID))
+    say(f"raid: after the restart in {v.restart(240):.0f} s, without {gone['serial']}")
+    v.run("for i in $(seq 90); do mountpoint -q /srv/nas && break; sleep 2; done")
+    check(v.ask("sha256sum -c /root/sum && systemctl start bcc-healthcheck && ! grep RAID /var/lib/bcc/health.state")[0] == 0, "raid: files and self-check are fine with the new disk", v.run(RAID))
+    no_failed(v, "with the new disk")
+    server_ok(v, sheet, {}, False)
+    v.off()
+    for i in range(5):
+        os.path.exists(f"{WORK}/r{i}.raw") and os.unlink(f"{WORK}/r{i}.raw")
+
+    m = machine("mirror", "bios", [D("s1", 70, "sata", "SPIEGEL1"), D("s2", 70, "sata", "SPIEGEL2")], 2)
+    finish(m, Person(m, scan(m), "--raid", "1"), backup=False)
+    out = m.run(RAID)
+    check(out.splitlines()[-1].startswith("raid1 2 0 "), "mirror: the other disk holds a second copy of the files", out)
+    m.run("echo Sonnencreme > /srv/nas/familie/Liste.txt; sha256sum /srv/nas/familie/Liste.txt > /root/sum; sync")
+    m.off()
+    m.disks.pop()
+    m.start(); m.ready = 0; m.wait_ready(0, 240)
+    check(m.ask("for i in $(seq 90); do mountpoint -q /srv/nas && exec sha256sum -c /root/sum; sleep 2; done; exit 1", 200)[0] == 0, "mirror: the files are there without the other disk", m.run(RAID, check=False))
+    m.off()
 
 
 def screen() -> None:
@@ -821,7 +870,7 @@ M=$(mktemp -d); sudo mount "${L}p1" "$M"; tr -d - < /proc/sys/kernel/random/uuid
     shown = v.run("cat /root/screen.txt", check=False)
     check(view.get("pretty", "?") in shown and "█" in shown, "debian: QR code and address are in the terminal", shown[-400:])
     follow(v)
-    p = Person(v, view["url"], "--off", "Smart Home")
+    p = Person(v, view["url"], "--off", "Smart home")
     r = p.wait()
     v.following = False
     time.sleep(15)
@@ -840,7 +889,7 @@ M=$(mktemp -d); sudo mount "${L}p1" "$M"; tr -d - < /proc/sys/kernel/random/uuid
 
 def main() -> int:
     try:
-        {"two": two, "one": one, "plain": plain, "three": three, "debian": debian, "screen": screen, "start": start, "wifi": wifi}[RUN]()
+        {"two": two, "one": one, "plain": plain, "three": three, "raid": raid, "debian": debian, "screen": screen, "start": start, "wifi": wifi}[RUN]()
     except Exception as e:  # noqa: BLE001
         bad.append(str(e)[:300])
         say("STOPPED " + (traceback.format_exc() if not isinstance(e, Stuck) else str(e)))

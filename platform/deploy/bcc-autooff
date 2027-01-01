@@ -13,14 +13,14 @@ RULE=${1:-0}     # which rule started us (bcc-autooff@<n>.service)
 read -r ENABLED ON <<<"$(python3 -c "import json,sys; r=json.load(open('$CONF'))['rules'][int(sys.argv[1])]; print(int(r['enabled']), r['on'])" "$RULE" 2>/dev/null || echo "0 06:30")"
 [ "$ENABLED" = 1 ] || exit 0
 
-notify 3 "BCC fährt bald herunter" "Der Server schaltet sich in 5 Minuten für die Nacht aus und startet um $ON wieder."
+notify 3 "BCC switches off soon" "The server switches off for the night in 5 minutes and starts again at $ON."
 sleep 300
 
 # one-shot jobs are "activating" while they run, so `systemctl is-active` never sees them
 running() { systemctl list-units --no-legend --plain --state=active,activating,reloading,deactivating "$@" | grep -q .; }
 busy() {   # prints a reason when something must not be interrupted
-  running bcc-backup.service && { echo "Backup läuft"; return; }
-  running bcc-encrypt-nas.service && { echo "die NAS-Platte wird gerade verschlüsselt"; return; }
+  running bcc-backup.service && { echo "a backup is running"; return; }
+  running bcc-encrypt-nas.service && { echo "the NAS disk is being encrypted"; return; }
   running bcc-container-update.service apt-daily-upgrade.service && { echo "Updates laufen"; return; }
   running 'bcc-deploy@*.service' && { echo "ein Release wird ausgerollt"; return; }
   [ "$(who | grep -c pts)" -gt 0 ] && { echo "jemand ist per SSH angemeldet"; return; }
@@ -31,15 +31,15 @@ busy() {   # prints a reason when something must not be interrupted
   a=$(( $(cat $n/rx_bytes) + $(cat $n/tx_bytes) ))
   sleep 60
   b=$(( $(cat $n/rx_bytes) + $(cat $n/tx_bytes) ))
-  [ $(( (b - a) / 1048576 )) -gt 20 ] && { echo "es werden gerade Dateien übertragen"; return; }
+  [ $(( (b - a) / 1048576 )) -gt 20 ] && { echo "files are being transferred"; return; }
 }
 
 for try in 1 2 3 4 5 6; do
   why=$(busy)
   [ -z "$why" ] && break
   if [ "$try" = 6 ]; then
-    notify 3 "BCC bleibt heute an" "Herunterfahren abgebrochen: $why."
-    state "abgebrochen: $why"; exit 0
+    notify 3 "BCC stays on tonight" "Switching off was cancelled: $why."
+    state "cancelled: $why"; exit 0
   fi
   sleep 540        # try again in ~10 minutes
 done
@@ -62,10 +62,10 @@ print(int(t.timestamp()))
 PY
 )
 if ! rtcwake -m no -u -t "$wake" >/dev/null 2>&1 || [ "$(cat /sys/class/rtc/rtc0/wakealarm 2>/dev/null)" != "$wake" ]; then
-  notify 4 "BCC bleibt an" "Der Weck-Zeitpunkt konnte nicht gesetzt werden – zur Sicherheit wird nicht ausgeschaltet."
-  state "abgebrochen: Wecker ließ sich nicht setzen"; exit 1
+  notify 4 "BCC stays on" "The time to wake up could not be set – to be safe it is not switched off."
+  state "cancelled: the alarm could not be set"; exit 1
 fi
-state "ausgeschaltet, Wecker $(date -d @"$wake" '+%d.%m. %H:%M')"
+state "switched off, alarm at $(date -d @"$wake" '+%Y-%m-%d %H:%M')"
 /usr/local/sbin/bcc-remind "$wake" || true       # calendar reminders of the night go out now
 sync
 systemctl poweroff

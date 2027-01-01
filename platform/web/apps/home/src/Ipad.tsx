@@ -6,46 +6,46 @@ import { NAS_URL } from "./urls";
 export default function Ipad() {
   return (
     <div className="home guide">
-      <a className="guide-back" href="#"><ArrowLeft size={16} /> Startseite</a>
+      <a className="guide-back" href="#"><ArrowLeft size={16} /> Start page</a>
       <header>
-        <h1>NAS als App auf iPad und iPhone</h1>
-        <p className="muted">Dateien, Fotos und Kalender mit eigenem Symbol und ohne Adresszeile. Dauert etwa 5 Minuten.</p>
+        <h1>The NAS as an app on iPad and iPhone</h1>
+        <p className="muted">Files, photos and calendar with their own icon and without an address bar. Takes about 5 minutes.</p>
       </header>
 
       <div className="stack" style={{ gap: 12 }}>
-        <Step n={1} title="Zertifikat installieren" icon={<ShieldCheck size={18} />}>
-          <p className="guide-note">Nur einmal pro Gerät. Für den Passwort-Manager ist es dasselbe, dann kannst du gleich zu Schritt 2.</p>
+        <Step n={1} title="Install the certificate" icon={<ShieldCheck size={18} />}>
+          <p className="guide-note">Once per device. The password manager uses the same one: if you have it already, go on with step 2.</p>
           <ol>
-            <li><a href={CERT}>Zertifikat in Safari öffnen</a> und das Laden erlauben.</li>
-            <li>Einstellungen → <strong>„Profil geladen“</strong> → Installieren.</li>
-            <li>Einstellungen → Allgemein → Info → ganz unten <strong>Zertifikatsvertrauenseinstellungen</strong> → „Caddy Local Authority“ <strong>einschalten</strong>.</li>
+            <li><a href={CERT}>Open the certificate in Safari</a> and allow the download.</li>
+            <li>Settings → <strong>“Profile Downloaded”</strong> → Install.</li>
+            <li>Settings → General → About → <strong>Certificate Trust Settings</strong> at the very bottom → <strong>turn on</strong> “Caddy Local Authority”.</li>
           </ol>
         </Step>
 
-        <Step n={2} title="Auf den Home-Bildschirm legen" icon={<SquarePlus size={18} />}>
+        <Step n={2} title="Add it to the Home Screen" icon={<SquarePlus size={18} />}>
           <ol>
-            <li>Das NAS <strong>in Safari</strong> öffnen: <a href={NAS_URL}>{NAS_URL}</a>. Anmelden musst du dich dort noch nicht.</li>
-            <li>Auf <strong>Teilen</strong> <Share size={16} aria-hidden="true" className="guide-ico" /> tippen, dann auf <strong>„Zum Home-Bildschirm“</strong>.
-              <span className="faint"> Fehlt der Eintrag, zuerst auf „Mehr anzeigen“ tippen. Am iPhone steckt „Teilen“ je nach Einstellung im Menü neben der Adresszeile.</span></li>
-            <li><strong>„Als Web-App öffnen“</strong> eingeschaltet lassen und auf <strong>„Hinzufügen“</strong> tippen.</li>
+            <li>Open the NAS <strong>in Safari</strong>: <a href={NAS_URL}>{NAS_URL}</a>. You do not have to sign in there yet.</li>
+            <li>Tap <strong>Share</strong> <Share size={16} aria-hidden="true" className="guide-ico" />, then <strong>“Add to Home Screen”</strong>.
+              <span className="faint"> If it is missing, tap “View More” first. On an iPhone “Share” may be in the menu next to the address bar.</span></li>
+            <li>Leave <strong>“Open as Web App”</strong> on and tap <strong>“Add”</strong>.</li>
           </ol>
         </Step>
 
-        <Step n={3} title="Anmelden und freigeben" icon={<Smartphone size={18} />}>
+        <Step n={3} title="Sign in and approve" icon={<Smartphone size={18} />}>
           <ol>
-            <li>Die neue App <strong>„BCC“</strong> öffnen und mit deinem <strong>Namen und deiner PIN vom NAS</strong> anmelden.</li>
-            <li>Das Gerät einmal freigeben, die App führt dich durch: mit der BCC-App auf dem Handy oder mit deinem Wiederherstellungscode.</li>
+            <li>Open the new app <strong>“BCC”</strong> and sign in with your <strong>NAS name and PIN</strong>.</li>
+            <li>Approve the device once, the app guides you through it: with the BCC app on your phone or with your recovery code.</li>
           </ol>
         </Step>
 
         <section className="card guide-step">
-          <h2>Gut zu wissen</h2>
+          <h2>Good to know</h2>
           <ul>
-            <li><strong>Sichern:</strong> „Herunterladen“ öffnet das Teilen-Menü. Dort findest du „Bild sichern“ und „In Dateien sichern“. Dateien über 700 MB lädst du besser in Safari.</li>
-            <li><strong>Erinnerungen:</strong> Damit sich das Gerät bei Terminen meldet, tippe im Kalender auf das Zahnrad und schalte „Erinnerungen auf diesem Gerät“ ein.</li>
-            <li><strong>Server aus:</strong> Die App sagt es dir und macht von selbst weiter, sobald er wieder da ist.</li>
-            <li><strong>Unterwegs</strong> brauchst du auf dem Gerät das VPN deiner FRITZ!Box: <a href="#unterwegs">so geht es</a>.</li>
-            <li><strong>Neue Versionen</strong> kommen von allein. Hängt einmal etwas: oben rechts auf dein Bild tippen, dann „Neu laden“.</li>
+            <li><strong>Saving:</strong> “Download” opens the share menu. There you find “Save Image” and “Save to Files”. Files over 700 MB are better downloaded in Safari.</li>
+            <li><strong>Reminders:</strong> To be reminded of events, tap the gear in the calendar and turn on reminders for this device.</li>
+            <li><strong>Server off:</strong> The app tells you and goes on by itself as soon as it is back.</li>
+            <li><strong>Away from home</strong> the device needs the VPN of your router: <a href="#unterwegs">how it works</a>.</li>
+            <li><strong>New versions</strong> arrive by themselves. If something hangs, tap your picture at the top right, then reload.</li>
           </ul>
         </section>
       </div>

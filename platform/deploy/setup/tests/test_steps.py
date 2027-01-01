@@ -28,4 +28,4 @@ def test_without_internet_the_programs_wait_and_go_on(tmp_path):
         if line.startswith("WAIT "):
             net.touch()
     assert p.wait() == 0 and not any(x.startswith("ERROR") for x in lines), lines
-    assert any(x.startswith("WAIT Kein Internet") for x in lines) and lines[-1] == "PROGRESS 100 Alle Programme sind da.", lines
+    assert any(x.startswith("WAIT No internet") for x in lines) and lines[-1] == "PROGRESS 100 All programs are there.", lines

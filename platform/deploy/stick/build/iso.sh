@@ -85,16 +85,15 @@ cp /usr/lib/shim/mmx64.efi.signed "$W/iso/EFI/BOOT/mmx64.efi"
 ID=bcc-server-$(date +%s)
 echo "BCC-Server $VERSION (Debian 13)" > "$W/iso/.disk/info"
 echo "$VERSION" > "$W/iso/.disk/$ID"
-cat > "$W/iso/LIESMICH.txt" <<'T'
-Das ist der Installations-Stick des BCC-Servers.
+cat > "$W/iso/README.txt" <<'T'
+This is the installation stick of the BCC server.
 
-Stick in den Computer stecken, der dein Server werden soll, Netzwerkkabel und Bildschirm
-anschliessen und vom Stick starten. Ohne Netzwerkkabel fragt er nach deinem WLAN.
-Den Rest zeigt der Bildschirm.
+Plug it into the computer that is to become your server, connect a network cable and a screen,
+and start from the stick. Without a cable it asks for your Wi-Fi. The screen shows the rest.
 
-An diesem Computer hier ist nichts zu tun. Bitte nicht formatieren, wenn Windows danach fragt.
+There is nothing to do on this computer. Please do not format the stick if Windows asks you to.
 T
-sed -i 's/$/\r/' "$W/iso/LIESMICH.txt"
+sed -i 's/$/\r/' "$W/iso/README.txt"
 
 # small FAT partition for UEFI. Its GRUB looks for exactly this medium, not for any other Debian stick.
 cp -r "$W/iso/EFI" "$W/efi/"

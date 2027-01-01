@@ -8,9 +8,9 @@ log() { echo "bcc-cleanup: $*"; }
 running() { systemctl list-units --no-legend --plain --state=active,activating,reloading,deactivating "$@" | grep -q .; }
 # never while a backup, an update or a release is running
 for u in bcc-backup bcc-container-update bcc-encrypt-nas apt-daily-upgrade; do
-  if running "$u.service"; then log "$u läuft – nächstes Mal"; exit 0; fi
+  if running "$u.service"; then log "$u is running – next time"; exit 0; fi
 done
-pgrep -x apt-get >/dev/null && { log "apt läuft – nächstes Mal"; exit 0; }
+pgrep -x apt-get >/dev/null && { log "apt is running – next time"; exit 0; }
 
 used() { df -B1 --output=used / /srv /srv/nas /srv/backup 2>/dev/null | tail -n +2 | awk '{s+=$1} END {print s+0}'; }
 before=$(used)
@@ -54,4 +54,4 @@ fstrim -a 2>&1 | sed 's/^/bcc-cleanup: fstrim /' || true
 after=$(used)
 freed=$(( (before - after) / 1048576 ))
 (( freed < 0 )) && freed=0
-log "fertig, ${freed} MB frei geworden"
+log "done, ${freed} MB freed"

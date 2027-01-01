@@ -24,6 +24,12 @@
 .disk-row { display: grid; grid-template-columns: 1fr auto; gap: 8px 12px; padding: 12px 0; border-top: 1px solid var(--border); }
 .disk-row:first-child { border-top: 0; padding-top: 0; }
 .disk-row .meter { grid-column: 1 / -1; }
+/* one bar per disk: the places on it lie next to each other */
+.meter-parts { display: flex; gap: 2px; }
+.meter-parts > div { border-radius: 0; flex: none; }
+.meter-parts > div:nth-child(even) { opacity: .6; }
+.meter-parts > .warn { background: var(--warn); }
+.meter-parts > .bad { background: var(--bad); }
 
 .kv { display: grid; grid-template-columns: repeat(auto-fill, minmax(120px, 1fr)); gap: 8px 16px; margin-top: 8px; }
 .kv div { display: flex; flex-direction: column; }

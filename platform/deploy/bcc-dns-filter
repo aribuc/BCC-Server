@@ -56,7 +56,7 @@ def allowed(d: str) -> bool:
 
 def check_size(domains: set, minimum: int):
     if len(domains) < minimum:
-        raise ValueError(f"nur {len(domains)} Einträge (mindestens {minimum} erwartet)")
+        raise ValueError(f"only {len(domains)} entries (at least {minimum} expected)")
 
 
 def build_conf(domains: set) -> str:
@@ -73,7 +73,7 @@ def fetch(url: str) -> str:
     with urllib.request.urlopen(req, timeout=120) as r:
         data = r.read(MAX_BYTES + 1)
     if len(data) > MAX_BYTES:
-        raise ValueError("Liste ist zu groß")
+        raise ValueError("the list is too big")
     return data.decode("utf-8", "replace")
 
 
@@ -130,7 +130,7 @@ def main() -> int:
 
     test = subprocess.run(["dnsmasq", "--test"], capture_output=True, text=True)
     if test.returncode != 0:
-        return undo("dnsmasq lehnt die Liste ab: " + (test.stderr or test.stdout).strip())
+        return undo("dnsmasq refuses the list: " + (test.stderr or test.stdout).strip())
     if subprocess.run(["systemctl", "restart", "dnsmasq"], capture_output=True, text=True).returncode != 0:
         # the home DNS (*.bcc.home.arpa) must keep running: back to the old state and start again
         rc = undo("dnsmasq startet mit der Liste nicht")

@@ -56,8 +56,8 @@ def networks(text: str) -> list[tuple[bytes, float]]:
 def wrong(password: str) -> str:
     """-> what is wrong with it, or nothing. These are the rules of every WLAN (WPA)."""
     if not 8 <= len(password) <= 63:
-        return "Ein WLAN-Passwort hat 8 bis 63 Zeichen."
-    return "" if all(" " <= c <= "~" for c in password) else "Umlaute und ß kommen in einem WLAN-Passwort nicht vor."
+        return "A Wi-Fi password has 8 to 63 characters."
+    return "" if all(" " <= c <= "~" for c in password) else "These characters cannot be in a Wi-Fi password."
 
 
 def config(name: bytes, password: str) -> str:
@@ -83,7 +83,7 @@ def wake(card: str) -> str:
         try:
             if open(f"{r}/type").read().strip() == "wlan":
                 if open(f"{r}/hard").read().strip() == "1":
-                    return "Das WLAN ist an diesem Computer ausgeschaltet. Schalte es ein: mit dem Schalter am Gehäuse oder der Taste mit dem Funk-Zeichen."
+                    return "Wi-Fi is switched off on this computer. Switch it on: with the switch on the case or the key with the radio sign."
                 open(f"{r}/soft", "w").write("0")
         except OSError:
             pass
@@ -124,7 +124,7 @@ def join(card: str, name: bytes, password: str) -> str:
         elif linked and online(card):
             return ""
         if not linked and "TEMP-DISABLED" in sh("wpa_cli", "-i", card, "list_networks"):
-            trouble = "Das hat nicht geklappt. Stimmt das Passwort? Achte auf Groß- und Kleinschreibung."
+            trouble = "That did not work. Is the password right? Upper and lower case matter."
     keep(card, before)
     return trouble or ("Das Passwort stimmt, aber der Router gibt dem Server keine Adresse. Starte den Router neu und versuch es noch einmal." if linked else
                        "Das hat nicht geklappt. Stimmt das Passwort? Steht der Computer nah genug am Router?")
@@ -176,7 +176,7 @@ class Screen:
         text = ""
         while True:
             self.draw([(BOLD, title), ("", ""), (ACCENT, f"> {text}_"), ("", ""), *([(BAD, note), ("", "")] if note else []), (SOFT, help_), ("", ""),
-                       (SOFT, "Enter: weiter     Esc: zurück")])
+                       (SOFT, "Enter: next     Esc: back")])
             k = self.key(2)
             if k == "\x1b" or not k and self.until_online and online():
                 return None
@@ -207,7 +207,7 @@ def choose(s: Screen, search: Search) -> bytes | None:
         pos = names.index(at) if at in names else 0
         room = max(3, os.get_terminal_size(s.fd).lines - 14)
         top = max(0, min(pos - room // 2, len(names) - room))
-        lines = [(BOLD, "Wähle dein WLAN"), ("", "")]
+        lines = [(BOLD, "Choose your Wi-Fi"), ("", "")]
         if search.hint:
             lines += [(BAD, search.hint), ("", "")]
         elif not search.done:
@@ -215,7 +215,7 @@ def choose(s: Screen, search: Search) -> bytes | None:
         for i, n in list(enumerate(names))[top:top + room]:
             text = "Anderes WLAN (Name selbst eintippen)" if n == OTHER else f"{shown(n)[:34]:<36}{strength(dict(search.found).get(n, -99.0))}"
             lines.append((ACCENT if i == pos else SOFT, ("> " if i == pos else "  ") + text))
-        lines += [("", ""), (SOFT, "Pfeiltasten: wählen     Enter: weiter" + ("" if s.until_online else "     Esc: zurück")), ("", ""),
+        lines += [("", ""), (SOFT, "Arrow keys: choose     Enter: next" + ("" if s.until_online else "     Esc: back")), ("", ""),
                   (SOFT, "Mit einem Netzwerkkabel geht es auch: einfach einstecken." if s.until_online else "")]
         s.draw(lines)
         k = s.key(1)
@@ -234,7 +234,7 @@ def main() -> int:
         print("Bitte am Server selbst aufrufen: sudo bcc-wlan", file=sys.stderr)
         return 1
     if not cards():
-        print("Dieser Computer hat keine WLAN-Karte, die der Server benutzen kann.", file=sys.stderr)
+        print("This computer has no Wi-Fi card that the server can use.", file=sys.stderr)
         return 1
     card = cards()[0]
     search, s, note = Search(card), Screen(sys.stdin.fileno(), until_online), ""
@@ -247,18 +247,18 @@ def main() -> int:
                 if name is None:
                     return 0
                 if name == OTHER:
-                    typed = s.ask("Wie heißt dein WLAN?", "Der Name steht meist unten auf dem Router.", check=lambda t: "" if 0 < len(t.encode()) <= 32 else "Der Name fehlt noch.")
+                    typed = s.ask("What is your Wi-Fi called?", "The name is usually on the bottom of the router.", check=lambda t: "" if 0 < len(t.encode()) <= 32 else "The name is still missing.")
                     name = typed.encode() if typed else None
                     continue
-            password = s.ask(f"Passwort für „{shown(name)}“", "Es steht meist unten auf dem Router, zum Beispiel als „WLAN-Netzwerkschlüssel“ oder „WPA2“.", note, wrong)
+            password = s.ask(f"Password of “{shown(name)}”", "It is usually on the bottom of the router, for example as “Wi-Fi key” or “WPA2”.", note, wrong)
             note = ""
             if password is None:
                 name = None
                 continue
-            s.draw([(BOLD, f"Der Server verbindet sich mit „{shown(name)}“ …"), ("", ""), (SOFT, "Das dauert bis zu einer Minute.")])
+            s.draw([(BOLD, f"The server is connecting to “{shown(name)}” …"), ("", ""), (SOFT, "This takes up to a minute.")])
             note = join(card, name, password)
             if not note:
-                s.draw([(BOLD, f"Verbunden mit „{shown(name)}“."), ("", ""), (SOFT, "Der Server merkt sich das WLAN. Gleich geht es weiter.")])
+                s.draw([(BOLD, f"Connected to “{shown(name)}”."), ("", ""), (SOFT, "The server remembers this Wi-Fi. It goes on in a moment.")])
                 time.sleep(4)                                # the wizard looks at the network every three seconds
                 return 0
     finally:

@@ -12,10 +12,10 @@ const LAST = "bcc-aus-bis";     // the time chosen last, as a start for the next
 const lastTime = () => { try { return localStorage.getItem(LAST) ?? "07:00"; } catch { return "07:00"; } };
 
 const WARN: Record<string, string> = {
-  docker: "Alle Container (auch diese Website) starten neu – die Seite ist ein paar Sekunden nicht erreichbar.",
-  "bcc-api": "Diese Verwaltung ist ein paar Sekunden nicht erreichbar.",
-  ssh: "Bestehende SSH-Verbindungen bleiben bestehen.",
-  caddy: "Alle Websites sind ein paar Sekunden nicht erreichbar.",
+  docker: "All containers (this website as well) restart. The page is gone for a few seconds.",
+  "bcc-api": "This administration is gone for a few seconds.",
+  ssh: "Open SSH connections stay open.",
+  caddy: "All websites are gone for a few seconds.",
 };
 
 /** Small restart button with a confirmation dialog, for a service or a container. */
@@ -27,7 +27,7 @@ export function RestartButton({ kind, id, label, highlight }: { kind: "services"
     setBusy(true);
     try {
       await post(`/api/admin/${kind}/${encodeURIComponent(id)}/restart`);
-      toast("ok", `${label} wird neu gestartet.`);
+      toast("ok", `${label} is restarting.`);
       setOpen(false);
     } catch (e) {
       toast("bad", (e as Error).message);
@@ -38,11 +38,11 @@ export function RestartButton({ kind, id, label, highlight }: { kind: "services"
   return (
     <>
       <Button size="sm" variant={highlight ? "primary" : "ghost"} icon={<RotateCw size={14} />} onClick={() => setOpen(true)}
-        title={`${label} neu starten`} aria-label={`${label} neu starten`}>{highlight ? "Starten" : undefined}</Button>
-      <Dialog open={open} onClose={() => !busy && setOpen(false)} title={`${label} neu starten?`}
-        footer={<><Button onClick={() => setOpen(false)} disabled={busy}>Abbrechen</Button>
-          <Button variant="primary" loading={busy} onClick={run}>Neu starten</Button></>}>
-        <p className="muted" style={{ margin: 0 }}>{WARN[id] ?? "Der Dienst ist für einen Moment nicht verfügbar."}</p>
+        title={`Restart ${label}`} aria-label={`Restart ${label}`}>{highlight ? "Start" : undefined}</Button>
+      <Dialog open={open} onClose={() => !busy && setOpen(false)} title={`Restart ${label}?`}
+        footer={<><Button onClick={() => setOpen(false)} disabled={busy}>Cancel</Button>
+          <Button variant="primary" loading={busy} onClick={run}>Restart</Button></>}>
+        <p className="muted" style={{ margin: 0 }}>{WARN[id] ?? "The service is gone for a moment."}</p>
       </Dialog>
     </>
   );
@@ -56,7 +56,7 @@ export function PowerDialog({ action, onClose, onDone }: { action: PowerAction |
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   useEffect(() => { setPw(""); setError(null); }, [action]);
-  // keeps "in 6 Stunden 40 Minuten" (and today / tomorrow) right while the dialog is open
+  // keeps "in 6 hours 40 minutes" (and today / tomorrow) right while the dialog is open
   useEffect(() => {
     if (action !== "until") return;
     setNow(new Date());
@@ -72,7 +72,7 @@ export function PowerDialog({ action, onClose, onDone }: { action: PowerAction |
     setError(null);
     try {
       if (until) {
-        if (!wake) throw new Error("Bitte eine Uhrzeit wählen.");
+        if (!wake) throw new Error("Please choose a time.");
         await post("/api/admin/power", { action: "poweroff", password: pw, until: Math.round(wake.getTime() / 1000) });
         try { localStorage.setItem(LAST, time); } catch { /* private mode */ }
         onDone(action, wake);
@@ -87,31 +87,31 @@ export function PowerDialog({ action, onClose, onDone }: { action: PowerAction |
     }
   };
   return (
-    <Dialog open onClose={() => !busy && onClose()} title={reboot ? "Server neu starten?" : until ? "Herunterfahren bis …" : "Server herunterfahren?"}
-      footer={<><Button onClick={onClose} disabled={busy}>Abbrechen</Button>
+    <Dialog open onClose={() => !busy && onClose()} title={reboot ? "Restart the server?" : until ? "Shut down until …" : "Shut down the server?"}
+      footer={<><Button onClick={onClose} disabled={busy}>Cancel</Button>
         <Button type="submit" form="power-form" variant={reboot ? "primary" : "danger"} loading={busy}
-          icon={reboot ? <RotateCw size={16} /> : <PowerOff size={16} />}>{reboot ? "Neu starten" : "Herunterfahren"}</Button></>}>
+          icon={reboot ? <RotateCw size={16} /> : <PowerOff size={16} />}>{reboot ? "Restart" : "Shut down"}</Button></>}>
       <form id="power-form" className="stack" onSubmit={submit}>
         {error && <Alert>{error}</Alert>}
         {until ? (
           <>
-            <Field label="Wieder einschalten um">
+            <Field label="Switch on again at">
               {(id) => <Input id={id} type="time" value={time} onChange={(e) => { setTime(e.target.value); setNow(new Date()); }} required autoFocus />}
             </Field>
             <p className="muted" style={{ margin: 0 }}>
-              {wake ? <>Der Server geht jetzt aus und startet <strong>{wakeText(wake, now)}</strong> von selbst wieder, also in {spanText(wake.getTime() - now.getTime())}. </> : null}
-              Bis dahin sind NAS, Netzlaufwerk, Passwörter und alle Websites nicht erreichbar.
+              {wake ? <>The server switches off now and starts again by itself <strong>{wakeText(wake, now)}</strong>, in {spanText(wake.getTime() - now.getTime())}. </> : null}
+              Until then the NAS, the network drive and all websites are gone.
             </p>
           </>
         ) : reboot ? (
-          <p className="muted" style={{ margin: 0 }}>NAS, Netzlaufwerk und alle Websites sind etwa 1–2 Minuten nicht erreichbar.</p>
+          <p className="muted" style={{ margin: 0 }}>The NAS, the network drive and all websites are gone for 1 to 2 minutes.</p>
         ) : (
           <Alert tone="warn">
-            Danach ist der Server <strong>aus</strong> – NAS, Netzlaufwerk und Websites gehen erst wieder, wenn jemand am Gerät den
-            Einschaltknopf drückt. Von unterwegs kannst du ihn nicht wieder einschalten.
+            The server is <strong>off</strong> then. The NAS, the network drive and the websites only work again when somebody presses the power
+            button on the device. You cannot switch it on from elsewhere.
           </Alert>
         )}
-        <Field label="Admin-Passwort zur Bestätigung">
+        <Field label="Admin password to confirm">
           {(id) => <Input id={id} type="password" autoComplete="current-password" value={pw} onChange={(e) => setPw(e.target.value)} required autoFocus={!until} />}
         </Field>
       </form>
@@ -146,12 +146,12 @@ export function PowerOverlay({ action, wake }: { action: PowerAction; wake?: Dat
         <div style={{ display: "grid", placeItems: "center", marginBottom: 14 }}>
           {action === "poweroff" ? <Power size={36} color="var(--text-3)" /> : action === "until" ? <AlarmClock size={36} color="var(--accent)" /> : <Spinner large />}
         </div>
-        <h2>{action !== "reboot" && phase !== "back" ? "Server wird heruntergefahren" : phase === "back" ? "Server ist wieder da" : "Server startet neu…"}</h2>
+        <h2>{action !== "reboot" && phase !== "back" ? "The server is shutting down" : phase === "back" ? "The server is back" : "The server is restarting…"}</h2>
         <p className="muted small" style={{ marginBottom: 0 }}>
           {action === "poweroff"
-            ? "Du kannst dieses Fenster schließen. Zum Einschalten den Knopf am Gerät drücken."
-            : phase === "back" ? "Die Seite wird neu geladen."
-            : action === "until" ? `Er startet ${wake ? wakeDate(wake) : "zur gewählten Zeit"} von selbst wieder. Früher geht es mit dem Knopf am Gerät. Du kannst dieses Fenster schließen.` : "Die Seite lädt automatisch neu, sobald der Server erreichbar ist."}
+            ? "You can close this window. Press the button on the device to switch it on."
+            : phase === "back" ? "The page is being reloaded."
+            : action === "until" ? `It starts again by itself ${wake ? wakeDate(wake) : "at the chosen time"}. The button on the device starts it earlier. You can close this window.` : "The page reloads by itself as soon as the server is back."}
         </p>
       </div>
     </div>

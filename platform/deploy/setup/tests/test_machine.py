@@ -37,7 +37,7 @@ def test_a_step_that_hangs_ends_with_a_sentence(tmp_path, monkeypatch):
     monkeypatch.setattr(machine, "work_done", lambda: (0, 0.0))
     m, _, go = make(tmp_path, "echo 'PROGRESS 5 los'; sleep 300")
     begin = time.monotonic()
-    assert "nicht weiter" in go() and time.monotonic() - begin < 20
+    assert "Nothing has moved" in go() and time.monotonic() - begin < 20
     assert m.child is None and "giving up" in open(m.log_file).read()
 
 
