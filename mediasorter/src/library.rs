@@ -411,7 +411,7 @@ mod tests {
         assert_eq!(location(&rec).as_deref(), Some("52.52000° N, 13.40000° W"));
         assert_eq!(file_size(3_565_158), "3.4 MB");
         assert_eq!(file_size(512), "512 B");
-        assert_eq!(file_info(Some((4032, 3024)), 3_565_158), "12 MP · 4032 × 3024 · 3,4 MB");
+        assert_eq!(file_info(Some((4032, 3024)), 3_565_158), "12 MP · 4032 × 3024 · 3.4 MB");
         assert_eq!(file_info(Some((640, 480)), 512), "640 × 480 · 512 B");
         assert_eq!(file_info(None, 0), "");
     }
