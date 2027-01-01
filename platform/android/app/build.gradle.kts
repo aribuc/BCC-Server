@@ -48,6 +48,8 @@ android {
     buildFeatures {
         compose = true
     }
+    // programs for rooted phones (GPL 2), the app only uses libwg-go
+    packaging { jniLibs.excludes += setOf("**/libwg.so", "**/libwg-quick.so") }
     // lint's release check knows Play-Store rules (target SDK deadlines) that don't apply to this family app
     lint { checkReleaseBuilds = false }
     testOptions { unitTests.isReturnDefaultValues = true }

@@ -200,7 +200,7 @@ private fun LoginForm(busy: Boolean, onLogin: (name: String, pin: String, code: 
     Title("BCC Calendar", "Sign in with your name and your PIN – like on the file website.")
     ScanServerButton(!busy) { address, qr -> server = address; code = qr }
     OutlinedTextField(name, { name = it }, label = { Text("Name") }, singleLine = true, shape = RoundedCornerShape(16.dp), modifier = Modifier.fillMaxWidth(),
-        keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.None, autoCorrectEnabled = false))
+        keyboardOptions = KeyboardOptions(KeyboardCapitalization.None, false, KeyboardType.Email))      // only then no keyboard "corrects" a name
     OutlinedTextField(pin, { pin = it }, label = { Text("PIN") }, singleLine = true, shape = RoundedCornerShape(16.dp), modifier = Modifier.fillMaxWidth(),
         visualTransformation = PasswordVisualTransformation(), keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.NumberPassword))
     if (editServer) OutlinedTextField(server, { server = it.trim(); code = "" }, label = { Text("Address of the server") }, singleLine = true,

@@ -9,4 +9,5 @@ echo "3958d8a44984160692c1b4ffd0de3cb48f8c39f9d34bb31e433db06e30b82195 *$T/ort.z
 d=$(cygpath -u "${MS_SETUP_DIST:?}"); mkdir -p "$d/licenses/onnxruntime"
 cp "$T/ort/$N/lib/onnxruntime.dll" "$T/ort/$N/lib/onnxruntime_providers_shared.dll" "$d/"
 cp "$T/ort/$N/LICENSE" "$T/ort/$N/ThirdPartyNotices.txt" "$d/licenses/onnxruntime/"
-cp assets/geo/ATTRIBUTION.txt assets/fonts/NotoSans-OFL.txt "$d/licenses/"
+cp assets/geo/ATTRIBUTION.txt assets/fonts/*-OFL.txt assets/GPL-3.0.txt ../LICENSE "$d/licenses/"
+python tools/licenses.py x86_64-pc-windows-msvc > "$d/licenses/libraries.txt"

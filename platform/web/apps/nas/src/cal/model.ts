@@ -61,10 +61,10 @@ export const recurring = (e: Ev) => !!e.rrule && e.rrule.trim() !== "";
 export const startMs = (e: Ev, zone = deviceZone()) => (e.allDay ? midnight(e.start, zone) : e.start);
 export const endMs = (e: Ev, zone = deviceZone()) => (e.allDay ? midnight(e.end, zone) : e.end);
 
-/** Google Calendar's colors (also used for calendars), ARGB ints as in the app. */
+/** Colors of events and calendars, ARGB ints as in the app. */
 export const PALETTE: [string, number][] = [
-  ["Tomato", 0xffd50000 | 0], ["Flamingo", 0xffe67c73 | 0], ["Tangerine", 0xfff4511e | 0], ["Banana", 0xfff6bf26 | 0],
-  ["Sage", 0xff33b679 | 0], ["Basil", 0xff0b8043 | 0], ["Peacock", 0xff039be5 | 0], ["Blueberry", 0xff3f51b5 | 0],
-  ["Lavender", 0xff7986cb | 0], ["Grape", 0xff8e24aa | 0], ["Graphite", 0xff616161 | 0],
+  ["Red", 0xffd50000 | 0], ["Pink", 0xffe67c73 | 0], ["Orange", 0xfff4511e | 0], ["Yellow", 0xfff6bf26 | 0],
+  ["Green", 0xff33b679 | 0], ["Dark green", 0xff0b8043 | 0], ["Blue", 0xff039be5 | 0], ["Indigo", 0xff3f51b5 | 0],
+  ["Lavender", 0xff7986cb | 0], ["Purple", 0xff8e24aa | 0], ["Grey", 0xff616161 | 0],
 ];
 export const cssColor = (argb: number) => `#${((argb >>> 0) & 0xffffff).toString(16).padStart(6, "0")}`;

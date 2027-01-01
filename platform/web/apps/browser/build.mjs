@@ -7,6 +7,7 @@ import { mkdirSync, rmSync, writeFileSync } from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { build } from "esbuild";
+import { licenses } from "../../packages/ui/licenses.mjs";
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 const src = path.join(here, "src");
@@ -49,6 +50,7 @@ for (const target of ["chromium", "firefox"]) {
     define: { FIREFOX: String(ff), SERVER: JSON.stringify(process.env.BCC_SERVER ?? ""), "process.env.NODE_ENV": '"production"' },
     legalComments: "none", logLevel: "warning",
   });
+  writeFileSync(path.join(dir, "licenses.txt"), licenses());
   for (const js of ["popup", "page"]) writeFileSync(path.join(dir, `${js}.html`), html(js));
   for (const n of SIZES) execFileSync("rsvg-convert", ["-w", String(n), "-h", String(n), "-o", path.join(dir, `icon${n}.png`), path.join(here, "icon.svg")]);
   writeFileSync(path.join(dir, "manifest.json"), JSON.stringify(ff

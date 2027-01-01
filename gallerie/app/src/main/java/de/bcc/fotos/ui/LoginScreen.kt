@@ -50,6 +50,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.input.ImeAction
@@ -82,8 +83,10 @@ fun LoginScreen(
     var pin by remember { mutableStateOf("") }
     var showPin by rememberSaveable { mutableStateOf(false) }
     val canLogin = !busy && base.isNotBlank() && user.isNotBlank() && pin.isNotEmpty()
+    val keyboard = LocalSoftwareKeyboardController.current
     val submit = {
         if (canLogin) {
+            keyboard?.hide()                                // it would cover the error
             onLogin(base.trim(), user.trim(), pin, code)
             pin = ""
         }
@@ -136,7 +139,8 @@ fun LoginScreen(
                 onValueChange = { user = it },
                 label = { Text(stringResource(R.string.login_user)) },
                 singleLine = true,
-                keyboardOptions = KeyboardOptions(KeyboardCapitalization.None, autoCorrectEnabled = false, imeAction = ImeAction.Next),
+                // like an e-mail address: only then no keyboard "corrects" a name
+                keyboardOptions = KeyboardOptions(KeyboardCapitalization.None, false, KeyboardType.Email, ImeAction.Next),
                 modifier = Modifier.fillMaxWidth(),
             )
             OutlinedTextField(

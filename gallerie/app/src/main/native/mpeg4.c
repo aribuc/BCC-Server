@@ -7,6 +7,9 @@
  * must be the same bit for bit.
  *
  * Not in here: data partitioning with reversible codes, static sprites, arbitrary shapes, scalability (never used in AVI files).
+ *
+ * The order of the code tables and the inverse transform (half1, transform) follow FFmpeg's libavcodec (h263data.c, simple_idct),
+ * Copyright (c) 2000-2001 Fabrice Bellard, Copyright (c) 2001 Michael Niedermayer, LGPL 2.1 or later.
  */
 typedef unsigned char u8;
 typedef unsigned short u16;

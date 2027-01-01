@@ -49,7 +49,7 @@ async function openPage(req) {
   } finally { clearTimeout(t); }
 }
 /** The site itself, not pictures, files or frames inside of it. */
-function isPage(req, path) { return req.mode === "navigate" && req.destination === "document" && !/^\/(api|e2e|updates)\//.test(path); }
+function isPage(req, path) { return req.mode === "navigate" && req.destination === "document" && !/^\/((api|e2e|updates)\/|licenses\.txt$)/.test(path); }
 
 function info(id, clientId) {
   const known = files.get(id);

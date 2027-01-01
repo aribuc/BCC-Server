@@ -116,6 +116,7 @@ function Account({ user, note, onLogout, items = [] }: { user: string; note?: st
             <button key={it.label} className="am-card am-row" role="menuitem" onClick={() => { setOpen(false); it.onClick(); }}>{it.icon}{it.label}</button>
           ))}
           <button className="am-card am-row" onClick={onLogout} role="menuitem"><LogOut size={18} />Sign out</button>
+          <a className="faint small" style={{ textAlign: "center" }} href="/licenses.txt" target="_blank" rel="noreferrer" role="menuitem">Licences and source code</a>
         </div>
       )}
     </div>

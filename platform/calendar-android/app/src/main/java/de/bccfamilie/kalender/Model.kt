@@ -112,10 +112,10 @@ data class Cal(
     fun metaJson(): String = JSONObject().put("v", 1).put("name", name).put("color", color).put("family", family).toString()
 }
 
-/** Google Calendar's event colors (Tomate, Flamingo, …) - also used for calendars. */
+/** Colors of events and calendars. */
 val PALETTE: List<Pair<String, Int>> = listOf(
-    "Tomato" to 0xFFD50000.toInt(), "Flamingo" to 0xFFE67C73.toInt(), "Tangerine" to 0xFFF4511E.toInt(),
-    "Banana" to 0xFFF6BF26.toInt(), "Sage" to 0xFF33B679.toInt(), "Basil" to 0xFF0B8043.toInt(),
-    "Peacock" to 0xFF039BE5.toInt(), "Blueberry" to 0xFF3F51B5.toInt(), "Lavender" to 0xFF7986CB.toInt(),
-    "Grape" to 0xFF8E24AA.toInt(), "Graphite" to 0xFF616161.toInt(),
+    "Red" to 0xFFD50000.toInt(), "Pink" to 0xFFE67C73.toInt(), "Orange" to 0xFFF4511E.toInt(),
+    "Yellow" to 0xFFF6BF26.toInt(), "Green" to 0xFF33B679.toInt(), "Dark green" to 0xFF0B8043.toInt(),
+    "Blue" to 0xFF039BE5.toInt(), "Indigo" to 0xFF3F51B5.toInt(), "Lavender" to 0xFF7986CB.toInt(),
+    "Purple" to 0xFF8E24AA.toInt(), "Grey" to 0xFF616161.toInt(),
 )

@@ -77,7 +77,7 @@ class SearchTest {
         val s = searchSuggestions(index, all, all.mapNotNull(::placeOf))
         assertEquals(setOf("Berlin", "Köln", "Griechenland"), s.cities.toSet())
         assertEquals(setOf("Samsung SM-G991B", "Google Pixel 8a"), s.cameras.toSet())
-        assertEquals(all.map { Instant.ofEpochSecond(it.time).atZone(zone).year }.toSortedSet().reversed().toList(), s.years)
+        assertEquals(all.map { Instant.ofEpochSecond(it.time).atZone(zone).year }.distinct().sortedDescending(), s.years)
         for (v in s.cities + s.cameras + s.years.map(Int::toString)) assertTrue(v, index.find(v).isNotEmpty())
         for (v in TIME_WORDS) assertTrue(v, index.find(v).isNotEmpty())
     }

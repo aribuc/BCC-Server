@@ -24,7 +24,7 @@ use anyhow::{anyhow, bail, Context, Result};
 use crate::thumbnails::Pixels;
 
 /// Mandatory attribution, show it visibly on or below the map.
-pub const ATTRIBUTION: &str = "© OpenStreetMap-Mitwirkende";
+pub const ATTRIBUTION: &str = "© OpenStreetMap contributors";
 pub const USER_AGENT: &str = "MediaSorter/0.1 (desktop photo organizer)";
 pub const DEFAULT_TILE_URL: &str = "https://tile.openstreetmap.org/{z}/{x}/{y}.png";
 pub const TILE_SIZE: u32 = 256;
