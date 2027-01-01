@@ -2,7 +2,7 @@
 # Programs for everybody: takes the certificate and the address of the first server out of this checkout, before building.
 # Without them an app knows no server until somebody scans the code or confirms the certificate of their own.
 # Only for a checkout that is thrown away afterwards (the workflows apps.yml and mediasorter*.yml).
-#   for-everyone.sh                 prepares the checkout
+#   for-everyone.sh                 prepares the checkout (outside of GitHub: for-everyone.sh here)
 #   for-everyone.sh check <file>…   is there really nothing of the first server in the finished programs?
 set -euo pipefail
 cd "$(dirname "$(readlink -f "$0")")/../.."
@@ -29,6 +29,7 @@ P
   exit $bad
 fi
 
+[ -n "${GITHUB_ACTIONS:-}" ] || [ "${1:-}" = here ] || { echo "This changes the source code. In a copy that is only for building: $0 here" >&2; exit 1; }
 for f in "${CERTS[@]}"; do [ -f "$f" ]; : > "$f"; done
 install -d platform/android/app/src/main/res/raw
 : > platform/android/app/src/main/res/raw/bcc_root.crt                  # the first server puts its own one here (bcc-dev)
