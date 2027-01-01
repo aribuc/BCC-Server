@@ -1,4 +1,4 @@
-"""Server status for the Verwaltung: live metrics, history, disks, services, errors."""
+"""Server status for the administration: live metrics, history, disks, services, errors."""
 import json
 import os
 import re

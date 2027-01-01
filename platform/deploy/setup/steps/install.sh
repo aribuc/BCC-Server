@@ -9,7 +9,7 @@ src=$PAYLOAD
 # a restored server may already have had newer software than this stick (restore.py says so)
 newer=$(python3 -I -c 'import json, sys; print(json.load(open(sys.argv[1])).get("release") or "")' "$STATE/restore/result.json" 2>/dev/null || true)
 if [ "$SETUP_KIND" = restore ] && [ -n "$newer" ] && [ -s "$newer/deploy/install.sh" ]; then src=$newer; echo "using the newer release in $src"; fi
-at=2; text="Der Server wird eingerichtet …"
+at=2; text="The server is being set up …"
 progress $at "$text"
 OOPS="Something went wrong while setting up. Is the router online? Please try again."
 bash "$src/deploy/install.sh" "$src" </dev/null 2>&1 3>&- | while IFS= read -r line; do

@@ -32,7 +32,7 @@ def check(body: CheckIn, request: Request):
     key = _key()
     if not local or "x-forwarded-for" in request.headers or not key or \
             not hmac.compare_digest(request.headers.get("x-bcc-ha-key", ""), key):
-        raise HTTPException(403, "Nicht erlaubt.")
+        raise HTTPException(403, "Not allowed.")
     name = (body.name or "").strip().lower()
     lock = f"ha:{name}"                         # every HA login comes from 127.0.0.1 -> lock per name
     wait = auth.throttle.check(lock)

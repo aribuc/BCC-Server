@@ -43,7 +43,7 @@ CREATE TABLE IF NOT EXISTS vpn_profiles (
     id          INTEGER PRIMARY KEY AUTOINCREMENT,
     user        TEXT REFERENCES users(name) ON DELETE CASCADE,   -- NULL = stock (Vorrat), any new device may take it
     label       TEXT NOT NULL,        -- e.g. "Handy Mama"
-    endpoint    TEXT,                 -- FRITZ!Box address (shown in the Verwaltung)
+    endpoint    TEXT,                 -- FRITZ!Box address (shown in the administration)
     blob        TEXT,                 -- encrypted config; NULL once the app has picked it up
     created_at  INTEGER NOT NULL,
     claimed_at  INTEGER,
@@ -115,7 +115,7 @@ def _open(path: str) -> sqlite3.Connection:
         c.execute("ALTER TABLE users ADD COLUMN srp_iter INTEGER")
         c.execute("ALTER TABLE users ADD COLUMN srp_v TEXT")
     scols = {r["name"] for r in c.execute("PRAGMA table_info(sessions)")}
-    if "agent" not in scols:       # browser / app / program of the session (shown under "Geräte")
+    if "agent" not in scols:       # browser / app / program of the session (shown under "Devices")
         c.execute("ALTER TABLE sessions ADD COLUMN agent TEXT NOT NULL DEFAULT ''")
     if "device" not in scols:      # paired device of the session (E2E keys); revoking it ends the session
         c.execute("ALTER TABLE sessions ADD COLUMN device TEXT")

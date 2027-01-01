@@ -1,7 +1,7 @@
 #!/usr/bin/python3 -I
 """bcc-app-publish - publish a new version of an own app (e.g. the photo app) on the BCC server.
 
-  sudo bcc-app-publish <app-id> <platform> <file> <version> --name "BCC Fotos" --notes "Was ist neu" [--minor]
+  sudo bcc-app-publish <app-id> <platform> <file> <version> --name "BCC Fotos" --notes "What is new" [--minor]
   sudo bcc-app-publish --remove <app-id> [<platform>]
   sudo bcc-app-publish --list
   sudo bcc-app-publish --reindex                    (write the list again, e.g. after an update of this program)
@@ -125,59 +125,59 @@ def check_file(platform: str, path: str) -> str:
     try:
         st = os.lstat(path)
     except OSError:
-        die(f"Datei nicht gefunden: {path}")
+        die(f"file not found: {path}")
     import stat
     if not stat.S_ISREG(st.st_mode):
-        die("nur eine normale Datei (kein Link) kann veröffentlicht werden")
+        die("only a normal file (no link) can be published")
     if TRUSTED:
         if not os.path.realpath(path).startswith(UPLOADS + "/") or st.st_uid != 0:
-            die("nur Dateien aus dem Upload-Ordner")
+            die("only files from the upload folder")
     else:
         uid = int(os.environ.get("SUDO_UID", "-1"))
         if st.st_uid != uid or uid <= 0:
-            die("nur eine eigene Datei des aufrufenden Benutzers kann veröffentlicht werden")
+            die("only an own file of the calling user can be published")
     low = path.lower()
     ext = next((e for e in EXT[platform] if low.endswith(e)), None)
     if not ext:
         die(f"{platform} erwartet {' / '.join(EXT[platform])}")
     if os.path.getsize(path) > MAX_SIZE:
-        die("Datei größer als 1 GB")
+        die("file larger than 1 GB")
     with open(path, "rb") as f:
         head = f.read(4)
     if ext == ".apk":
         try:
             with zipfile.ZipFile(path) as z:
                 if "AndroidManifest.xml" not in z.namelist():
-                    die("keine Android-App (AndroidManifest.xml fehlt)")
+                    die("not an Android app (AndroidManifest.xml is missing)")
         except zipfile.BadZipFile:
-            die("keine gültige APK")
+            die("not a valid APK")
     elif ext == ".zip":
         try:
             with zipfile.ZipFile(path) as z:
                 # the extension itself or in one folder
                 m = next((n for n in z.namelist() if re.fullmatch(r"([^/]+/)?manifest\.json", n)), None)
                 if not m or z.getinfo(m).file_size > 100_000 or "manifest_version" not in json.loads(z.read(m)):
-                    die("keine Browser-Erweiterung (manifest.json fehlt)")
+                    die("not a browser extension (manifest.json is missing)")
         except (zipfile.BadZipFile, ValueError):
-            die("keine gültige Browser-Erweiterung")
+            die("not a valid browser extension")
     elif ext == ".xpi":
         try:
             with zipfile.ZipFile(path) as z:
                 names = z.namelist()
                 if "manifest.json" not in names or z.getinfo("manifest.json").file_size > 100_000:
-                    die("keine Firefox-Erweiterung (manifest.json fehlt)")
+                    die("not a Firefox extension (manifest.json is missing)")
                 if not {"META-INF/mozilla.rsa", "META-INF/cose.sig"} & set(names):
-                    die("nicht von Mozilla unterschrieben – Firefox installiert nur unterschriebene Erweiterungen")
+                    die("not signed by Mozilla – Firefox only installs signed extensions")
         except zipfile.BadZipFile:
-            die("keine gültige Firefox-Erweiterung")
+            die("not a valid Firefox extension")
     elif ext == ".exe" and head[:2] != b"MZ":
-        die("keine Windows-Programmdatei")
+        die("not a Windows program")
     elif ext == ".appimage" and head != b"\x7fELF":
-        die("kein AppImage")
+        die("not an AppImage")
     elif ext == ".deb" and head != b"!<ar":
-        die("kein Debian-Paket")
+        die("not a Debian package")
     elif (ext == ".pkg.tar.zst" and head != b"\x28\xb5\x2f\xfd") or (ext.endswith("tar.gz") and head[:2] != b"\x1f\x8b"):
-        die("kein gültiges Archiv")
+        die("not a valid archive")
     return ext
 
 
@@ -193,12 +193,12 @@ def extension_key(app: str, known: str | None) -> tuple:
     from cryptography.hazmat.primitives import serialization as ser
     from cryptography.hazmat.primitives.asymmetric import rsa
     path = os.path.join(KEYS, f"{app}.pem")
-    help_ = f"Bitte {path} aus der Sicherung zurückholen: mit einem neuen Schlüssel müssten sich alle neu anmelden"
+    help_ = f"Please bring {path} back from the backup: with a new key everybody would have to sign in again"
     if os.path.exists(path):
         with open(path, "rb") as f:
             key = ser.load_pem_private_key(f.read(), None)
     elif known:
-        die(f"der Schlüssel dieser Erweiterung fehlt. {help_}")
+        die(f"the key of this extension is missing. {help_}")
     else:
         key = rsa.generate_private_key(public_exponent=65537, key_size=2048)
         os.makedirs(KEYS, mode=0o700, exist_ok=True)
@@ -209,7 +209,7 @@ def extension_key(app: str, known: str | None) -> tuple:
     pub = key.public_key().public_bytes(ser.Encoding.DER, ser.PublicFormat.SubjectPublicKeyInfo)
     ident = "".join(chr(97 + int(c, 16)) for c in hashlib.sha256(pub).hexdigest()[:32])
     if known not in (None, ident):
-        die(f"der Schlüssel gehört zu einer anderen Erweiterung. {help_}")
+        die(f"the key belongs to another extension. {help_}")
     return key, pub, ident
 
 
@@ -239,16 +239,16 @@ def pack_extension(app: str, version: str, target: str, prev: dict) -> dict:
         with zipfile.ZipFile(target + ".tmp") as z:
             infos = [i for i in z.infolist() if not i.is_dir()]
             if len(infos) > 2000 or sum(i.file_size for i in infos) > MAX_EXTENSION:
-                die("Erweiterung zu groß (höchstens 50 MB)")
+                die("extension too large (at most 50 MB)")
             top = next(i.filename for i in infos if re.fullmatch(r"([^/]+/)?manifest\.json", i.filename))[:-len("manifest.json")]
             if any(not i.filename.startswith(top) or ".." in i.filename.split("/") for i in infos):
-                die("alle Dateien der Erweiterung müssen in einem Ordner liegen")
+                die("all files of the extension must be in one folder")
             files = {i.filename[len(top):]: z.read(i) for i in infos}
         manifest = json.loads(files["manifest.json"])
     except (zipfile.BadZipFile, RuntimeError, ValueError):
-        die("keine gültige Browser-Erweiterung")
+        die("not a valid browser extension")
     if "browser_specific_settings" in manifest:
-        die("das ist die Fassung für Firefox, hier gehört die für Chromium hin")
+        die("this is the version for Firefox, the one for Chromium belongs here")
     check_version(manifest, version, prev)
     key, pub, ident = extension_key(app, prev.get("id"))
     manifest.update(key=base64.b64encode(pub).decode(), update_url=f"{HOST}/updates/browser/{app}.xml")
@@ -283,23 +283,23 @@ def check_firefox(app: str, version: str, target: str, prev: dict) -> dict:
         gecko = manifest["browser_specific_settings"]["gecko"]
         ident, where = str(gecko["id"]), f"{HOST}/updates/browser/{app}-firefox.json"
     except (zipfile.BadZipFile, RuntimeError, ValueError, KeyError, TypeError):
-        die("keine gültige Firefox-Erweiterung")
+        die("not a valid Firefox extension")
     if gecko.get("update_url") != where:
-        die(f"im Manifest muss als update_url {where} stehen, sonst aktualisiert sie sich nie")
+        die(f"the manifest must have {where} as update_url, otherwise it never updates itself")
     if prev.get("id") not in (None, ident):
-        die(f"bisher hieß die Erweiterung {prev['id']}, jetzt {ident}: Firefox würde sie nicht ersetzen")
+        die(f"the extension used to be {prev['id']}, now {ident}: Firefox would not replace it")
     check_version(manifest, version, prev)
     return {"id": ident, "minBrowser": str(gecko.get("strict_min_version", ""))}
 
 
 def check_version(manifest: dict, version: str, prev: dict) -> None:
     if not NUMBERS_RE.match(version) or max(number(version)) > 65535:
-        die("version: bei Browser-Erweiterungen nur Zahlen (bis 65535) und Punkte, z. B. 1.4.0")
+        die("version: browser extensions only take numbers (up to 65535) and dots, for example 1.4.0")
     if manifest.get("version") != version:
-        die(f"in der Datei steht Version {manifest.get('version')}, nicht {version}")
+        die(f"the file says version {manifest.get('version')}, not {version}")
     old = str(prev.get("version", "0"))
     if NUMBERS_RE.match(old) and number(version) <= number(old):
-        die(f"Version {old} ist schon veröffentlicht, Browser nehmen nur neuere")
+        die(f"version {old} is already published, browsers only take newer ones")
 
 
 def announce(m: dict) -> None:
@@ -327,18 +327,18 @@ def announce(m: dict) -> None:
 
 def publish(app: str, platform: str, path: str, version: str, name: str, notes: str, minor: bool) -> None:
     if not ID_RE.match(app) or app in RESERVED:
-        die("app-id: 2–31 Zeichen, Kleinbuchstaben/Ziffern/-, nicht bcc/bcc-sync")
+        die("app id: 2 to 31 characters, lower case/digits/-, not bcc/bcc-sync")
     if platform not in EXT:
         die(f"platform: {PLATFORMS}")
     if not VERSION_RE.match(version):
-        die("version: z. B. 1.4.0")
+        die("version: for example 1.4.0")
     if not notes and not minor:
-        die("--notes \"Was ist neu\" angeben (oder --minor für eine Kleinigkeit ohne Hinweis)")
+        die("give --notes \"What is new\" (or --minor for a small thing without a notice)")
     ext = check_file(platform, path)
     mpath = os.path.join(MANIFESTS, f"{app}-{platform}.json")
     prev = read_json(mpath) or {}
     if prev.get("version") == version:
-        die(f"Version {version} ist schon veröffentlicht – bitte eine neue Versionsnummer")
+        die(f"version {version} is already published – please use a new version number")
     code = int(prev.get("code", 0)) + 1
     # the first version for another platform keeps the name the app already has
     known = (read_json(os.path.join(MANIFESTS, f"{app}-{p}.json")) for p in EXT)
@@ -350,7 +350,7 @@ def publish(app: str, platform: str, path: str, version: str, name: str, notes: 
     h = hashlib.sha256()
     fd = os.open(path, os.O_RDONLY | os.O_NOFOLLOW)
     if os.fstat(fd).st_uid != (0 if TRUSTED else int(os.environ.get("SUDO_UID", "-1"))):
-        die("Datei wurde während des Veröffentlichens ausgetauscht")
+        die("the file was exchanged while it was being published")
     with os.fdopen(fd, "rb") as src, open(target + ".tmp", "wb") as dst:
         for chunk in iter(lambda: src.read(1024 * 1024), b""):
             h.update(chunk)
@@ -383,9 +383,9 @@ def publish(app: str, platform: str, path: str, version: str, name: str, notes: 
         os.remove(old)
     rebuild_index()
     print(json.dumps(m, ensure_ascii=False, indent=1))
-    print(f"veröffentlicht: {HOST}{m['url']}")
+    print(f"published: {HOST}{m['url']}")
     if platform in ("browser", "firefox"):
-        print("Installierte Erweiterungen holen sie sich von selbst (beim Start des Browsers und alle paar Stunden).")
+        print("Installed extensions fetch it by themselves (when the browser starts and every few hours).")
 
 
 def publish_model(name: str, path: str, sha256: str) -> str:
@@ -398,13 +398,13 @@ def publish_model(name: str, path: str, sha256: str) -> str:
     try:
         st = os.lstat(path)
     except OSError:
-        die(f"Datei nicht gefunden: {path}")
+        die(f"file not found: {path}")
     if not stat.S_ISREG(st.st_mode):
-        die("nur eine normale Datei (kein Link)")
+        die("only a normal file (no link)")
     if TRUSTED and (not os.path.realpath(path).startswith(UPLOADS + "/") or st.st_uid != 0):
-        die("nur Dateien aus dem Upload-Ordner")
+        die("only files from the upload folder")
     if st.st_size > MAX_MODEL:
-        die("Modell größer als 200 MB")
+        die("model larger than 200 MB")
     fname = f"{name}-{sha256[:8]}.onnx"
     os.makedirs(MODELS, mode=0o755, exist_ok=True)
     target = os.path.join(MODELS, fname)
@@ -416,7 +416,7 @@ def publish_model(name: str, path: str, sha256: str) -> str:
         if head != b"":
             dst.close()
             os.remove(target + ".tmp")
-            die("keine ONNX-Datei")
+            die("not an ONNX file")
         h.update(head)
         dst.write(head)
         for chunk in iter(lambda: src.read(1024 * 1024), b""):
@@ -425,7 +425,7 @@ def publish_model(name: str, path: str, sha256: str) -> str:
         settle(dst)
     if h.hexdigest() != sha256:
         os.remove(target + ".tmp")
-        die("Prüfsumme stimmt nicht")
+        die("the checksum is wrong")
     os.chmod(target + ".tmp", 0o644)
     os.replace(target + ".tmp", target)
     idx = read_json(MODELS_INDEX) or {}
@@ -443,7 +443,7 @@ def publish_model(name: str, path: str, sha256: str) -> str:
 
 def remove(app: str, platform: str | None) -> None:
     if not ID_RE.match(app) or app in RESERVED:
-        die("ungültige app-id")
+        die("invalid app id")
     for p in ([platform] if platform else list(EXT)):
         if p not in EXT:
             die(f"platform: {PLATFORMS}")
@@ -475,10 +475,10 @@ def fetch_models(listing: str) -> None:
                 while chunk := r.read(1024 * 1024):
                     out.write(chunk)
                     if out.tell() > MAX_MODEL:
-                        die(f"Modell {name}: größer als 200 MB")
+                        die(f"Model {name}: larger than 200 MB")
             publish_model(name, tmp, sha256)
         except OSError as e:
-            die(f"Modell {name} nicht geladen: {e}")
+            die(f"Model {name} not loaded: {e}")
         finally:
             os.remove(tmp)
 
@@ -498,12 +498,12 @@ def main(argv: list[str]) -> None:
     global TRUSTED
     if argv[:1] == ["--trusted"]:
         if "SUDO_UID" in os.environ:          # never reachable through sudo
-            die("--trusted nur für den Release-Dienst")
+            die("--trusted only for the release service")
         TRUSTED = True
         argv = argv[1:]
     if argv[:1] == ["--model"]:
         if not TRUSTED or len(argv) != 4:
-            die("--trusted --model <name> <datei> <sha256>")
+            die("--trusted --model <name> <file> <sha256>")
         publish_model(argv[1], argv[2], argv[3])
         return
     if argv[:1] == ["--fetch-models"]:
@@ -532,5 +532,5 @@ def main(argv: list[str]) -> None:
 
 if __name__ == "__main__":
     if os.geteuid() != 0:
-        die("mit sudo starten")
+        die("start it with sudo")
     main(sys.argv[1:])

@@ -98,7 +98,7 @@ class Site:
                 raise Bad("Please tick first that you keep the emergency sheet in a safe place.")
             e.done()
         else:
-            raise Bad("Unbekannte Anfrage.")
+            raise Bad("Unknown request.")
         return {}
 
     def message(self, path: str, ip: str, body: bytes) -> tuple[int, bytes]:

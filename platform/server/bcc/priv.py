@@ -14,9 +14,9 @@ def run(*args: str, stdin: str = "", timeout: int = 120) -> str:
     try:
         p = subprocess.run(cmd, input=stdin, capture_output=True, text=True, timeout=timeout)
     except subprocess.TimeoutExpired as e:
-        raise PrivError("Zeitüberschreitung") from e
+        raise PrivError("Timed out") from e
     if p.returncode != 0:
-        raise PrivError((p.stderr or p.stdout).strip() or f"Fehler ({p.returncode})")
+        raise PrivError((p.stderr or p.stdout).strip() or f"Error ({p.returncode})")
     return p.stdout
 
 

@@ -42,13 +42,13 @@ class VerifierIn(BaseModel):
 
 def _csrf(request: Request) -> None:
     if request.headers.get("x-bcc-request") != "1":
-        raise HTTPException(403, "Ungültige Anfrage.")
+        raise HTTPException(403, "Invalid request.")
 
 
 def _throttled(ip: str) -> None:
     wait = auth.throttle.check(ip)
     if wait:
-        raise HTTPException(429, f"Zu viele Fehlversuche. Bitte in {max(1, wait // 60)} Minute(n) erneut versuchen.")
+        raise HTTPException(429, f"Too many wrong tries. Please try again in {max(1, wait // 60)} minute(s).")
 
 
 def _allowed(row, app: str) -> bool:
@@ -66,7 +66,7 @@ def start(body: StartIn, request: Request):
     ip = auth.client_ip(request)
     _throttled(ip)
     if body.app not in SRP_APPS:
-        raise HTTPException(400, "Unbekannte App.")
+        raise HTTPException(400, "Unknown app.")
     name = (body.name or "").strip().lower()
     row = db.conn().execute("SELECT srp_salt, srp_iter, srp_v FROM users WHERE name = ?", (name,)).fetchone()
     if row is None or not row["srp_v"]:
@@ -79,7 +79,7 @@ def start(body: StartIn, request: Request):
         for k in [k for k, p in _pending.items() if p["exp"] < now]:
             del _pending[k]
         if len(_pending) > 1000:
-            raise HTTPException(429, "Zu viele Anmeldungen gleichzeitig.")
+            raise HTTPException(429, "Too many sign-ins at the same time.")
         _pending[sid] = {"name": name, "app": body.app, "v": v, "b": b, "B": B, "exp": now + SID_TTL}
     return {"mode": "srp", "sid": sid, "salt": row["srp_salt"], "iter": row["srp_iter"], "B": srp.b64e(srp.pad(B))}
 
@@ -105,7 +105,7 @@ def finish(body: FinishIn, request: Request, response: Response):
     if m2 is None or row is None or not _allowed(row, p["app"]):
         auth.throttle.fail(ip)
         db.log_event("login_failed", name[:40], ip, f"srp {p['app'] if p else '?'}")
-        raise HTTPException(401, "Benutzername oder PIN falsch.")
+        raise HTTPException(401, "Wrong name or PIN.")
     auth.throttle.success(ip)
     app = p["app"]
     device = row["kind"] == "device"
@@ -113,12 +113,12 @@ def finish(body: FinishIn, request: Request, response: Response):
     dev_id = (body.device or "")[:64] or None
     if dev_id and kconn().execute("SELECT 1 FROM devices WHERE person = ? AND id = ? AND revoked_at IS NOT NULL",
                                   (name, dev_id)).fetchone():
-        db.log_event("login_failed", name[:40], ip, f"srp {app}: entferntes Gerät")
-        raise HTTPException(401, "Dieses Gerät wurde entfernt.")
+        db.log_event("login_failed", name[:40], ip, f"srp {app}: removed device")
+        raise HTTPException(401, "This device was removed.")
     token = auth.create_session(name, kind, ip, request.headers.get("user-agent", ""), dev_id)
     if kind in ("nas", "admin"):
         auth.set_cookie(response, kind, token)
-    db.log_event("login_ok", name, ip, f"{app} (ohne PIN-Übertragung)")
+    db.log_event("login_ok", name, ip, f"{app} (PIN not sent)")
     out = {"user": name, "token": token, "M2": srp.b64e(m2)}
     if app == "sync":
         from .routes_accounts import device_folder   # noqa: PLC0415
@@ -131,11 +131,11 @@ def finish(body: FinishIn, request: Request, response: Response):
 def register(body: VerifierIn, request: Request,
              s: auth.Session = auth.session_for(("nas", "photos", "calendar", "pcsync", "dev", "admin"))):
     """After an old login (PIN sent one last time) the client stores its verifier; from then on it logs in via SRP."""
-    # only once: an open session alone must not be enough to replace the PIN (new PIN: Verwaltung, which stores a new verifier)
+    # only once: an open session alone must not be enough to replace the PIN (new PIN: administration, which stores a new verifier)
     if db.conn().execute("SELECT srp_v FROM users WHERE name = ?", (s.user,)).fetchone()["srp_v"]:
-        raise HTTPException(409, "Die Anmeldung ist für dieses Konto schon eingerichtet.")
+        raise HTTPException(409, "Signing in is already set up for this account.")
     auth.store_srp(s.user, body.model_dump())
-    db.log_event("login_ok", s.user, auth.client_ip(request), "Anmeldung ohne PIN-Übertragung eingerichtet")
+    db.log_event("login_ok", s.user, auth.client_ip(request), "Signing in without sending the PIN is set up")
     return {"ok": True}
 
 
@@ -154,7 +154,7 @@ KEYS_SCHEMA = """
 CREATE TABLE IF NOT EXISTS devices (
     person      TEXT NOT NULL REFERENCES users(name) ON DELETE CASCADE,
     id          TEXT NOT NULL,        -- random id made by the device
-    name        TEXT NOT NULL,        -- "Pixel 8 (BCC-App)", "Chrome auf Windows"
+    name        TEXT NOT NULL,        -- "Pixel 8 (BCC-App)", "Chrome on Windows"
     pub         TEXT,                 -- device's own public key (pairing), base64url
     paired_at   INTEGER NOT NULL,
     last_seen   INTEGER,
@@ -190,7 +190,7 @@ def kconn():
 
 def _b64(v: str | None, limit: int) -> str:
     from .routes_calendar import _b64 as cal_b64    # noqa: PLC0415
-    return cal_b64(v, limit, "Schlüssel-Daten")
+    return cal_b64(v, limit, "key data")
 
 
 class DeviceIn(BaseModel):
@@ -232,14 +232,14 @@ def _device(d: DeviceIn) -> dict:
     from .routes_calendar import _id   # noqa: PLC0415
     name = "".join(ch for ch in (d.name or "") if ch.isprintable())[:80].strip()
     if not name:
-        raise HTTPException(400, "Gerätename fehlt.")
+        raise HTTPException(400, "The device name is missing.")
     return {"id": _id(d.id), "name": name, "pub": _b64(d.pub, 200) if d.pub else None}
 
 
 def _add_device(c, person: str, d: dict, token: str | None = None) -> None:
     now = int(time.time())
     if c.execute("SELECT COUNT(*) FROM devices WHERE person = ? AND revoked_at IS NULL", (person,)).fetchone()[0] >= MAX_DEVICES:
-        raise HTTPException(409, "Zu viele Geräte – bitte alte Geräte entfernen.")
+        raise HTTPException(409, "Too many devices. Please remove old ones.")
     c.execute("INSERT INTO devices (person, id, name, pub, paired_at, last_seen) VALUES (?,?,?,?,?,?) "
               "ON CONFLICT(person, id) DO UPDATE SET name = excluded.name, pub = COALESCE(excluded.pub, pub), "
               "last_seen = excluded.last_seen, revoked_at = NULL", (person, d["id"], d["name"], d["pub"], now, now))
@@ -279,7 +279,7 @@ def set_keys(body: KeysIn, s: auth.Session = PAIRING):
     d = _device(body.device)
     old = _keys(c, s.user)
     if old and old["pub"] != pub:
-        raise HTTPException(409, "Für dieses Konto gibt es schon einen BCC-Schlüssel – bitte das Gerät koppeln.")
+        raise HTTPException(409, "This account already has a BCC key. Please pair the device.")
     with tx(c):
         if not old:
             c.execute("INSERT INTO cal_keys (user, pub, priv, mk_pw, mk_rc, kdf, updated_at) VALUES (?,?,?,NULL,?,?,?)",
@@ -295,7 +295,7 @@ def set_recovery(body: RcIn, s: auth.Session = KEYS):
     c = kconn()
     old = _keys(c, s.user)
     if not old:
-        raise HTTPException(404, "Noch kein BCC-Schlüssel eingerichtet.")
+        raise HTTPException(404, "No BCC key has been set up yet.")
     keep_old_code(store(), s.user, old["kdf"])
     c.execute("UPDATE cal_keys SET mk_rc = ?, kdf = ?, updated_at = ? WHERE user = ?",
               (_b64(body.mk_rc, 1024), _kdf(body.kdf), int(time.time()), s.user))
@@ -321,9 +321,9 @@ def revoke_device(dev_id: str, request: Request, s: auth.Session = KEYS):
     r = c.execute("UPDATE devices SET revoked_at = ? WHERE person = ? AND id = ? AND revoked_at IS NULL",
                   (int(time.time()), s.user, dev_id))
     if not r.rowcount:
-        raise HTTPException(404, "Gerät nicht gefunden.")
+        raise HTTPException(404, "Device not found.")
     c.execute("DELETE FROM sessions WHERE user = ? AND device = ?", (s.user, dev_id))
-    db.log_event("admin_action", s.user, auth.client_ip(request), f"Gerät {dev_id} entfernt")
+    db.log_event("admin_action", s.user, auth.client_ip(request), f"Device {dev_id} removed")
     return {"ok": True}
 
 
@@ -331,7 +331,7 @@ def _pair(c, code: str, person: str):
     code = (code or "").strip().upper()
     r = c.execute("SELECT * FROM key_pairs WHERE code = ? AND person = ?", (code, person)).fetchone()
     if r is None or r["created_at"] < time.time() - PAIR_TTL:
-        raise HTTPException(404, "Code unbekannt oder abgelaufen.")
+        raise HTTPException(404, "The code is unknown or has expired.")
     return r
 
 
@@ -344,10 +344,10 @@ def pair_start(body: PairIn, s: auth.Session = PAIRING):
     c.execute("DELETE FROM key_pairs WHERE code IN (SELECT code FROM key_pairs WHERE person = ? AND req_token = ? "
               "ORDER BY created_at DESC, rowid DESC LIMIT -1 OFFSET ?)", (s.user, auth._th(s.token), MAX_PENDING_PAIRS - 2))
     if c.execute("SELECT COUNT(*) FROM key_pairs WHERE person = ?", (s.user,)).fetchone()[0] >= MAX_PENDING_PAIRS:
-        raise HTTPException(429, "Zu viele offene Kopplungen – bitte 10 Minuten warten.")
+        raise HTTPException(429, "Too many open pairings. Please wait 10 minutes.")
     d = _device(body.device)
     if not d["pub"]:
-        raise HTTPException(400, "Gerät ohne Schlüssel.")
+        raise HTTPException(400, "Device without a key.")
     code = "".join(secrets.choice(PAIR_ALPHABET) for _ in range(8))
     c.execute("INSERT INTO key_pairs (code, person, req_token, device, created_at) VALUES (?,?,?,?,?)",
               (code, s.user, auth._th(s.token), json.dumps(d), int(time.time())))
@@ -365,9 +365,9 @@ def pair_approve(code: str, body: WrapIn, request: Request, s: auth.Session = KE
     c = kconn()
     r = _pair(c, code, s.user)
     if r["req_token"] == auth._th(s.token):
-        raise HTTPException(403, "Bitte auf einem anderen, schon gekoppelten Gerät freigeben.")
+        raise HTTPException(403, "Please approve it on another device that is already paired.")
     c.execute("UPDATE key_pairs SET wrap = ? WHERE code = ?", (_b64(body.wrap, 1024), r["code"]))
-    db.log_event("admin_action", s.user, auth.client_ip(request), "Gerät gekoppelt")
+    db.log_event("admin_action", s.user, auth.client_ip(request), "Device paired")
     return {"ok": True}
 
 
@@ -378,7 +378,7 @@ def pair_result(code: str, s: auth.Session = PAIRING):
     c = kconn()
     r = _pair(c, code, s.user)
     if r["req_token"] != auth._th(s.token):
-        raise HTTPException(404, "Code unbekannt oder abgelaufen.")
+        raise HTTPException(404, "The code is unknown or has expired.")
     if r["wrap"] is None:
         return {"waiting": True}
     with tx(c):
@@ -396,7 +396,7 @@ def rekey_challenge(s: auth.Session = KEYS):
     from .e2ecrypto import b64   # noqa: PLC0415
     c = kconn()
     if not _keys(c, s.user):
-        raise HTTPException(404, "Noch kein BCC-Schlüssel eingerichtet.")
+        raise HTTPException(404, "No BCC key has been set up yet.")
     now = int(time.time())
     k = ec.generate_private_key(ec.SECP256R1())
     cid = secrets.token_urlsafe(16)
@@ -422,14 +422,14 @@ def rekey(body: RekeyIn, request: Request, s: auth.Session = KEYS):
     r = c.execute("DELETE FROM key_challenges WHERE id = ? RETURNING person, eph_d, created_at", (body.id,)).fetchone()
     old = _keys(c, s.user)
     if not r or r["person"] != s.user or r["created_at"] < time.time() - REKEY_TTL or not old:
-        raise HTTPException(403, "Bestätigung abgelaufen – bitte noch einmal.")
+        raise HTTPException(403, "The confirmation has expired. Please try once more.")
     eph = ec.derive_private_key(int(r["eph_d"], 16), ec.SECP256R1())
     pub = ec.EllipticCurvePublicKey.from_encoded_point(ec.SECP256R1(), unb64(old["pub"]))
     want = b64(hkdf(eph.exchange(ec.ECDH(), pub), "bcc-rekey-v1:" + body.id))
     if not hmac.compare_digest(want, body.proof):
-        raise HTTPException(403, "Dieses Gerät hat den BCC-Schlüssel nicht.")
+        raise HTTPException(403, "This device does not have the BCC key.")
     keep_old_code(store(), s.user, old["kdf"])
     c.execute("UPDATE cal_keys SET priv = ?, mk_rc = ?, kdf = ?, updated_at = ? WHERE user = ? AND pub = ?",
               (priv, rc, kdf, int(time.time()), s.user, old["pub"]))
-    db.log_event("admin_action", s.user, auth.client_ip(request), "BCC-Schlüssel neu gesichert (neuer Wiederherstellungs-Code)")
+    db.log_event("admin_action", s.user, auth.client_ip(request), "BCC key saved again (new recovery code)")
     return {"ok": True}

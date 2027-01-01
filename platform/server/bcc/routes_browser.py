@@ -97,7 +97,7 @@ def _new_copy(s: auth.Session, version: str | None = None) -> bool:
 
 def _active(s: auth.Session = BROWSER) -> auth.Session:
     if not _new_copy(s) and _others(s, new=True):
-        raise HTTPException(410, "Auf diesem Gerät läuft schon die neue Fassung der Erweiterung. Bitte diese alte entfernen.")
+        raise HTTPException(410, "This device already runs the new version of the extension. Please remove this old one.")
     return s
 
 
@@ -121,7 +121,7 @@ def key(s: auth.Session = BROWSER):
     r = store_conn().execute("SELECT s.pub, m.wrap FROM spaces s JOIN space_members m ON m.space = s.id AND m.member = ? "
                              "WHERE s.id = ?", (s.user, f"own:{s.user}")).fetchone()
     if r is None:
-        raise HTTPException(404, "Öffne zuerst einmal „Meine Dateien“ in der BCC-App oder auf der NAS-Website.")
+        raise HTTPException(404, "First open “My files” once in the BCC app or on the file website.")
     return dict(r)
 
 
@@ -151,14 +151,14 @@ def push(body: PushIn, s: auth.Session = ACTIVE):
     c, me, now = conn(), s.user, int(time.time())
     for i in body.items:
         if not ID_RE.match(i.id):
-            raise HTTPException(400, "Ungültiger Eintrag.")
+            raise HTTPException(400, "Invalid entry.")
         if i.blob is not None:
             _b64(i.blob, MAX_BLOB[i.id[0]], "Eintrag")
     done, conflicts = [], []
     with tx(c):
         f = _feed(c, me)
         if f["epoch"] != body.epoch:
-            raise HTTPException(409, "Die Browser-Daten wurden gelöscht.")
+            raise HTTPException(409, "The browser data was deleted.")
         seq = f["seq"]
         known = {}
         for k in range(0, len(body.items), 200):
@@ -167,7 +167,7 @@ def push(body: PushIn, s: auth.Session = ACTIVE):
                 f"SELECT id, seq, blob IS NULL AS gone FROM browser_items WHERE person = ? AND id IN ({','.join('?' * len(ids))})", (me, *ids)))
         fresh = sum(1 for i in body.items if i.id not in known)
         if fresh and c.execute("SELECT COUNT(*) AS n FROM browser_items WHERE person = ?", (me,)).fetchone()["n"] + fresh > MAX_ITEMS:
-            raise HTTPException(413, "Zu viele Browser-Daten.")
+            raise HTTPException(413, "Too much browser data.")
         for i in body.items:
             k = known.get(i.id)
             if i.base is not None and (k["seq"] if k else 0) != i.base:

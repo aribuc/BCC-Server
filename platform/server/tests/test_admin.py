@@ -81,11 +81,11 @@ def test_power_off_until_a_time(client, env):
     r = ask()
     assert r.status_code == 200 and r.json() == {"ok": True, "wake": 1800000000}
     assert env["log"].read_text().split() == ["power-until", "1800000000"]          # no plain power off besides it
-    assert any(e["detail"].startswith("Server: Herunterfahren bis ") for e in client.get("/api/admin/security").json()["events"])
+    assert any(e["detail"].startswith("Server: shut down until ") for e in client.get("/api/admin/security").json()["events"])
     # the helper refuses (a backup is running): its reason reaches the user and nothing is noted as done
     r = ask(until=1000000000)
-    assert r.status_code == 409 and r.json()["detail"] == "Gerade läuft: Backup."
-    assert sum(e["detail"].startswith("Server: Herunterfahren bis ") for e in client.get("/api/admin/security").json()["events"]) == 1
+    assert r.status_code == 409 and r.json()["detail"] == "Running right now: Backup."
+    assert sum(e["detail"].startswith("Server: shut down until ") for e in client.get("/api/admin/security").json()["events"]) == 1
 
 
 def test_restart_service_and_container_whitelist(client, env):
@@ -113,12 +113,12 @@ def test_ssh_keys(client, env):
     assert "ssh-key-add mia-laptop" in env["log"].read_text()        # name sanitised, key only via stdin
     assert "AAAAC3" not in env["log"].read_text()
     bad = client.post("/api/admin/ssh/keys", json={"name": "x", "key": "hallo"}, headers=H)
-    assert bad.status_code == 400 and "kein unterstützter" in bad.json()["detail"]
+    assert bad.status_code == 400 and "not a supported" in bad.json()["detail"]
     assert client.post("/api/admin/ssh/keys", json={"name": "", "key": "ssh-ed25519 AAAA"}, headers=H).status_code == 400
     ok_fp = "SHA256:" + "A" * 43
     assert client.post("/api/admin/ssh/keys/remove", json={"fingerprint": ok_fp}, headers=H).status_code == 200
     last = client.post("/api/admin/ssh/keys/remove", json={"fingerprint": "SHA256:LAST" + "0" * 39}, headers=H)
-    assert last.status_code == 400 and "letzte" in last.json()["detail"]
+    assert last.status_code == 400 and "last key" in last.json()["detail"]
     assert client.post("/api/admin/ssh/keys/remove", json={"fingerprint": "rm -rf"}, headers=H).status_code == 400
 
 
@@ -239,7 +239,7 @@ def test_nas_encryption_status_start_and_key(client, env, monkeypatch):
     # recovery key: password required, error text passed on while the disk is not encrypted yet
     assert client.post("/api/admin/nas-encryption/key", json={"password": "falsch"}, headers=H).status_code == 400
     r = client.post("/api/admin/nas-encryption/key", json={"password": "adminpass1"}, headers=H)
-    assert r.status_code == 400 and "noch nicht verschlüsselt" in r.json()["detail"]
+    assert r.status_code == 400 and "not encrypted yet" in r.json()["detail"]
     (env["tmp"] / "nas-key").write_text("x")
     monkeypatch.setenv("BCC_NAS_KEY", str(env["tmp"] / "nas-key"))
     assert client.post("/api/admin/nas-encryption/key", json={"password": "adminpass1"}, headers=H).json()["key"] == "ABCDE-FGHIJ"
@@ -267,11 +267,11 @@ def test_pages_live_when_one_part_does_not_answer(client, env, monkeypatch):
     assert client.post("/api/admin/login", json={"name": "admin", "password": "geheim123"}, headers=H).status_code == 200
 
     def broken(*a, **kw):
-        raise priv.PrivError("Zeitüberschreitung")
+        raise priv.PrivError("Timed out")
     monkeypatch.setattr(priv, "run", broken)
     r = client.get("/api/admin/sessions")
     assert r.status_code == 200 and len(r.json()["sessions"]) == 1 and r.json()["smb"] == []
     for page in ("errors", "usb", "schedule"):
         r = client.get(f"/api/admin/{page}")
-        assert r.status_code == 503 and "Zeitüberschreitung" in r.json()["detail"], page
+        assert r.status_code == 503 and "Timed out" in r.json()["detail"], page
     assert client.get("/api/admin/status").status_code == 200

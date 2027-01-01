@@ -102,7 +102,7 @@ def test_the_last_key_of_the_family_folder_is_not_thrown_away(client, anna, admi
     family(client, anna)
     f = mkfile(client, anna, space="family")
     r = delete(client, admin, "anna")
-    assert r.status_code == 409 and "Familienordner" in r.json()["detail"]
+    assert r.status_code == 409 and "family folder" in r.json()["detail"]
     assert "user-delete" not in (env["log"].read_text() if env["log"].exists() else "")
     assert client.get("/api/store/spaces", headers=anna).status_code == 200                    # nothing happened, still signed in
     client.post("/api/store/delete", json={"ids": [f]}, headers=anna)
@@ -190,7 +190,7 @@ def test_nothing_is_forgotten_while_the_disk_is_away(client, anna, env, monkeypa
     later = 4102444800
     with monkeypatch.context() as m:
         m.setattr(config, "NAS_MOUNT", str(env["tmp"] / "unplugged"))
-        with pytest.raises(Exception, match="NAS-Platte"):
+        with pytest.raises(Exception, match="disk with your files"):
             routes_store.cleanup(later)
     assert client.get(f"/api/store/nodes/{f}", headers=anna).status_code == 200
     assert routes_store.cleanup(later) == 1 and on_disk(env) == set()

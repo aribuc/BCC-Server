@@ -290,5 +290,5 @@ def test_new_calendar_keys_never_lock_the_files(client, env):
     keys = {"pub": b("new"), "priv": b("p"), "mk_pw": b("w"), "mk_rc": b("r"), "kdf": "{}", "reset": True}
     assert client.post("/api/store/spaces", json={"id": "own:anna", "pub": b("sp"), "wrap": b("w")}, headers=anna).status_code == 200
     r = client.put("/api/calendar/keys", json=keys, headers=anna)
-    assert r.status_code == 409 and "Dateien" in r.json()["detail"]
+    assert r.status_code == 409 and "your files" in r.json()["detail"]
     assert client.get("/api/calendar/me", headers=anna).json()["keys"]["pub"] == b("pub-anna")

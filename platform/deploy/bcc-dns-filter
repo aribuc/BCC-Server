@@ -106,7 +106,7 @@ def main() -> int:
             counts[name] = len(d)
             domains |= d
     except Exception as e:  # keep the old list
-        _status(ok=False, error=f"Liste nicht geladen: {e}")
+        _status(ok=False, error=f"list not loaded: {e}")
         print(f"bcc-dns-filter: {e} - alte Liste bleibt", file=sys.stderr)
         return 1
     old = None
@@ -133,7 +133,7 @@ def main() -> int:
         return undo("dnsmasq refuses the list: " + (test.stderr or test.stdout).strip())
     if subprocess.run(["systemctl", "restart", "dnsmasq"], capture_output=True, text=True).returncode != 0:
         # the home DNS (*.bcc.home.arpa) must keep running: back to the old state and start again
-        rc = undo("dnsmasq startet mit der Liste nicht")
+        rc = undo("dnsmasq does not start with the list")
         subprocess.run(["systemctl", "reset-failed", "dnsmasq"], capture_output=True, text=True)
         subprocess.run(["systemctl", "restart", "dnsmasq"], capture_output=True, text=True)
         return rc

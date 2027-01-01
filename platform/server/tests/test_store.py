@@ -398,7 +398,7 @@ def test_locked_set_up_anew_only_while_empty(client, anna, ben, env):
     assert before["empty"] is False
     new = {**lock_body("phone-0002"), "pub": b("newpub"), "replace": True}
     r = client.post("/api/store/locked", json=new, headers=anna)
-    assert r.status_code == 409 and "liegen noch Fotos" in r.json()["detail"]
+    assert r.status_code == 409 and "still photos in" in r.json()["detail"]
     assert client.get("/api/store/locked", headers=anna).json() == before            # nothing was touched
     assert client.put(f"/api/store/nodes/{kept}", json=move_body("own:anna"), headers=anna).status_code == 200
     assert client.get("/api/store/locked", headers=anna).json()["empty"] is True     # only a deleted one left
@@ -423,9 +423,9 @@ def test_old_locked_key_takes_no_photo_after_a_new_start(client, anna):
     assert client.put(f"/api/store/nodes/{a}", json=move_body("own:anna"), headers=anna).status_code == 200
     client.post("/api/store/locked", json={**lock_body(), "pub": b("newpub"), "replace": True}, headers=anna)
     r = client.put(f"/api/store/nodes/{z}", json=into, headers=anna)
-    assert r.status_code == 409 and "aktualisiere" in r.json()["detail"]
+    assert r.status_code == 409 and "update BCC" in r.json()["detail"]
     r = client.put(f"/api/store/nodes/{z}", json={**into, "skey": b("lockpub")}, headers=anna)
-    assert r.status_code == 409 and "öffne ihn noch einmal" in r.json()["detail"]
+    assert r.status_code == 409 and "open it once more" in r.json()["detail"]
     assert [n["space"] for n in feed(client, anna)["nodes"] if n["id"] == z] == ["own:anna"]             # still where it was
     assert client.put(f"/api/store/nodes/{z}", json={**into, "skey": b("newpub")}, headers=anna).status_code == 200
 
@@ -520,7 +520,7 @@ def test_move_into_locked_rules(client, anna, ben):
     # family -> locked
     g = mkfile(client, anna, space="family")
     r = client.put(f"/api/store/nodes/{g}", json=move_body("locked:anna"), headers=anna)
-    assert r.status_code == 403 and r.json()["detail"] == "Nur eigene Fotos lassen sich sperren."
+    assert r.status_code == 403 and r.json()["detail"] == "Only your own photos can be locked."
     # folders
     d = mkdir(client, anna)
     assert client.put(f"/api/store/nodes/{d}", json=move_body("locked:anna", kind="dir"), headers=anna).status_code == 400
@@ -647,7 +647,7 @@ def test_locked_remove_last_device_needs_recovery(client, anna):
     client.post("/api/store/locked/devices", json={"id": "pc-0001", "name": "PC", "pub": b("pcpub")}, headers=anna)
     # the waiting device may go, the last approved one not (no recovery copy)
     r = client.delete("/api/store/locked/devices/phone-0001", headers=anna)
-    assert r.status_code == 409 and "Notfallkopie" in r.json()["detail"]
+    assert r.status_code == 409 and "emergency copy" in r.json()["detail"]
     assert client.delete("/api/store/locked/devices/pc-0001", headers=anna).status_code == 200
     # two approved devices: one may go
     client.post("/api/store/locked/devices", json={"id": "pc-0002", "name": "PC", "pub": b("pcpub")}, headers=anna)
@@ -667,7 +667,7 @@ def test_trash_refuses_locked_without_flag(client, anna):
     assert client.put(f"/api/store/nodes/{f}", json=move_body("locked:anna"), headers=anna).status_code == 200
     # a normal client (e.g. the BCC app mirroring a phone deletion) cannot trash a locked photo
     r = client.post("/api/store/delete", json={"ids": [g, f]}, headers=anna)
-    assert r.status_code == 409 and r.json()["detail"] == "Fotos im gesperrten Ordner lassen sich hier nicht löschen."
+    assert r.status_code == 409 and r.json()["detail"] == "Photos in the locked folder cannot be deleted here."
     from bcc import db
     assert db.conn().execute("SELECT COUNT(*) AS n FROM nodes WHERE deleted_at IS NOT NULL").fetchone()["n"] == 0
     # the locked UI says so explicitly
@@ -811,7 +811,7 @@ def test_full_disk_is_said_and_leaves_no_rests(client, anna, env, monkeypatch):
         raise OSError(errno.ENOSPC, "No space left on device")
     monkeypatch.setattr(routes_store.os, "fsync", full)
     r = client.put(f"/api/store/nodes/{f}/chunks/0", content=b"x" * 4112, headers=anna)
-    assert r.status_code == 507 and "voll" in r.json()["detail"]
+    assert r.status_code == 507 and "full" in r.json()["detail"]
     assert os.listdir(routes_store._dir(f)) == []
 
 

@@ -126,8 +126,8 @@ def join(card: str, name: bytes, password: str) -> str:
         if not linked and "TEMP-DISABLED" in sh("wpa_cli", "-i", card, "list_networks"):
             trouble = "That did not work. Is the password right? Upper and lower case matter."
     keep(card, before)
-    return trouble or ("Das Passwort stimmt, aber der Router gibt dem Server keine Adresse. Starte den Router neu und versuch es noch einmal." if linked else
-                       "Das hat nicht geklappt. Stimmt das Passwort? Steht der Computer nah genug am Router?")
+    return trouble or ("The password is right, but the router gives the server no address. Restart the router and try again." if linked else
+                       "That did not work. Is the password right? Is the computer close enough to the router?")
 
 
 class Search(threading.Thread):

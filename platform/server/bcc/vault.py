@@ -41,16 +41,16 @@ def _opener():
     try:
         token = open(TOKEN_FILE).read().strip()
     except OSError:
-        raise VaultError("Passwort-Manager ist nicht eingerichtet.")
+        raise VaultError("The password manager is not set up.")
     jar = http.cookiejar.CookieJar()
     op = urllib.request.build_opener(urllib.request.HTTPCookieProcessor(jar))
     data = urllib.parse.urlencode({"token": token}).encode()
     try:
         op.open(urllib.request.Request(ADMIN_URL + "/admin", data=data, method="POST"), timeout=10).read()
     except Exception as e:  # noqa: BLE001
-        raise VaultError(f"Passwort-Manager nicht erreichbar ({e})")
+        raise VaultError(f"The password manager cannot be reached ({e})")
     if not any(c.name == "VW_ADMIN" for c in jar):
-        raise VaultError("Anmeldung am Passwort-Manager fehlgeschlagen.")
+        raise VaultError("Signing in to the password manager failed.")
     _cached[0], _cached[1] = op, time.time()
     return op
 
@@ -64,7 +64,7 @@ def _call(op, path: str, body: dict | None = None):
             text = r.read().decode() or "null"
     except urllib.error.HTTPError as e:
         _cached[0] = None          # e.g. admin session expired -> log in again next time
-        raise VaultError(f"Passwort-Manager: Fehler {e.code}")
+        raise VaultError(f"Password manager: error {e.code}")
     return json.loads(text) if text.strip()[:1] in "[{" else None
 
 

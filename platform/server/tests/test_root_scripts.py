@@ -85,7 +85,7 @@ def test_transfers_are_noticed_on_every_server(tmp_path, script):
     busy = busy[:busy.index("\n}\n") + 3]
     head = "set -uo pipefail\nrunning() { return 1; }\nwho() { :; }\npgrep() { return 1; }\n"
     up = head + f"sleep() {{ echo 90000000 > {net}/rx_bytes; }}\n" + busy + "why=$(busy); echo \"[$why]\""
-    assert bash(up).stdout.strip() == "[es werden gerade Dateien übertragen]"
+    assert bash(up).stdout.strip() == "[files are being transferred]"
     assert bash(head + "sleep() { :; }\n" + busy + "why=$(busy); echo \"[$why]\"").stdout.strip() == "[]"
     conf.write_text("BCC_IFACE=weg0\n")                          # no such card: no error, nothing to notice
     r = bash(head + "sleep() { :; }\n" + busy + "why=$(busy); echo \"[$why]\"")

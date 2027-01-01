@@ -34,7 +34,7 @@ K
 cat > /etc/initramfs-tools/scripts/init-top/bcc-hello <<'K'
 #!/bin/sh
 [ "$1" = prereqs ] && exit 0
-printf '\n\n    BCC-Server startet. Einen Moment bitte ...\n' > /dev/console 2>/dev/null
+printf '\n\n    BCC-Server is starting. One moment please ...\n' > /dev/console 2>/dev/null
 exit 0
 K
 chmod 755 /etc/initramfs-tools/scripts/init-top/bcc-hello

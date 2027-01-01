@@ -22,7 +22,7 @@ def test_missing_nas_disk_gives_503(client, env, monkeypatch):
     monkeypatch.setattr(quota, "summary", gone)
     r = client.get("/api/nas/usage", headers=hdr)
     assert r.status_code == 503
-    assert "NAS-Platte" in r.json()["detail"]
+    assert "disk with your files" in r.json()["detail"]
 
 
 def test_other_missing_files_stay_500(client, env, monkeypatch):

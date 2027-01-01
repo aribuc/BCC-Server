@@ -63,7 +63,7 @@ CREATE TABLE IF NOT EXISTS cal_events (
     calendar    TEXT NOT NULL REFERENCES cal_calendars(id) ON DELETE CASCADE,
     blob        TEXT NOT NULL,
     seq         INTEGER NOT NULL,
-    by          TEXT NOT NULL,        -- who changed it last (the phone builds "Mama hat ... geändert" from it)
+    by          TEXT NOT NULL,        -- who changed it last (the phone builds "Mama changed ..." from it)
     deleted_at  INTEGER                -- in the trash since (kept 30 days, then removed)
 );
 CREATE INDEX IF NOT EXISTS cal_events_seq ON cal_events(calendar, seq);
@@ -136,17 +136,17 @@ def _meta(c, k: str) -> int:
 
 def _id(v: str) -> str:
     if not ID_RE.match(v or ""):
-        raise HTTPException(400, "Ungültige Kennung.")
+        raise HTTPException(400, "Invalid ID.")
     return v
 
 
-def _b64(v: str, limit: int, what: str = "Daten") -> str:
+def _b64(v: str, limit: int, what: str = "data") -> str:
     if not v or len(v) > limit or not B64_RE.match(v):
-        raise HTTPException(400 if len(v or "") <= limit else 413, f"Ungültige {what}.")
+        raise HTTPException(400 if len(v or "") <= limit else 413, f"Invalid {what}.")
     try:
         base64.urlsafe_b64decode(v + "=" * (-len(v) % 4))
     except Exception:  # noqa: BLE001
-        raise HTTPException(400, f"Ungültige {what}.")
+        raise HTTPException(400, f"Invalid {what}.")
     return v
 
 
@@ -158,9 +158,9 @@ def _role(c, calendar: str, user: str) -> str | None:
 def _need(c, calendar: str, user: str, *roles: str) -> str:
     role = _role(c, calendar, user)
     if role is None:
-        raise HTTPException(404, "Kalender nicht gefunden.")
+        raise HTTPException(404, "Calendar not found.")
     if role not in roles:
-        raise HTTPException(403, "Dafür fehlen dir die Rechte in diesem Kalender." if role != "reader" else "Diesen Kalender kannst du nur ansehen.")
+        raise HTTPException(403, "You do not have the rights for this in this calendar." if role != "reader" else "You can only look at this calendar.")
     return role
 
 
@@ -193,17 +193,17 @@ class LoginIn(BaseModel):
 def login(body: LoginIn, request: Request):
     """Name + PIN (same as the NAS). The token only works for /api/calendar/*."""
     if request.headers.get("x-bcc-request") != "1":
-        raise HTTPException(403, "Ungültige Anfrage.")
+        raise HTTPException(403, "Invalid request.")
     ip = auth.client_ip(request)
     wait = auth.throttle.check(ip)
     if wait:
-        raise HTTPException(429, f"Zu viele Fehlversuche. Bitte in {max(1, wait // 60)} Minute(n) erneut versuchen.")
+        raise HTTPException(429, f"Too many wrong tries. Please try again in {max(1, wait // 60)} minute(s).")
     name = (body.name or "").strip().lower()
     row = db.conn().execute("SELECT role, kind FROM users WHERE name = ?", (name,)).fetchone()
     if row is None or row["role"] != "user" or row["kind"] == "device" or not auth.verify_user_pw(name, body.password):
         auth.throttle.fail(ip)
         db.log_event("login_failed", name[:40], ip, "calendar")
-        raise HTTPException(401, "Benutzername oder PIN falsch.")
+        raise HTTPException(401, "Wrong name or PIN.")
     auth.throttle.success(ip)
     token = auth.create_session(name, "calendar", ip, request.headers.get("user-agent", ""))
     db.log_event("login_ok", name, ip, "calendar")
@@ -243,14 +243,14 @@ class KeysIn(BaseModel):
 
 def _kdf(v: str) -> str:
     if not v or len(v) > 1000:
-        raise HTTPException(400, "Ungültige Schlüssel-Daten.")
+        raise HTTPException(400, "Invalid key data.")
     import json
     try:
         o = json.loads(v)
     except ValueError:
-        raise HTTPException(400, "Ungültige Schlüssel-Daten.")
+        raise HTTPException(400, "Invalid key data.")
     if not isinstance(o, dict):
-        raise HTTPException(400, "Ungültige Schlüssel-Daten.")
+        raise HTTPException(400, "Invalid key data.")
     return v
 
 
@@ -259,16 +259,16 @@ def set_keys(body: KeysIn, s: auth.Session = CAL):
     """First setup of the person's keys. With reset=true (password AND code lost): new keys, the old calendar
     keys can't be opened any more, so the person's own calendars are deleted and shared ones left."""
     c = conn()
-    vals = (_b64(body.pub, 200, "Schlüssel-Daten"), _b64(body.priv, MAX_WRAP, "Schlüssel-Daten"),
-            _b64(body.mk_pw, MAX_WRAP, "Schlüssel-Daten"), _b64(body.mk_rc, MAX_WRAP, "Schlüssel-Daten"), _kdf(body.kdf))
+    vals = (_b64(body.pub, 200, "key data"), _b64(body.priv, MAX_WRAP, "key data"),
+            _b64(body.mk_pw, MAX_WRAP, "key data"), _b64(body.mk_rc, MAX_WRAP, "key data"), _kdf(body.kdf))
     old = _keys(c, s.user)
     if old and not body.reset:
-        raise HTTPException(409, "Der Kalender ist für dieses Konto schon eingerichtet.")
+        raise HTTPException(409, "The calendar is already set up for this account.")
     if old:
         from .routes_store import conn as store_conn   # noqa: PLC0415 - avoid an import cycle
         if store_conn().execute("SELECT 1 FROM space_members WHERE member = ?", (s.user,)).fetchone():
             # since 2026-11 this key opens the person's files as well: with a new one all of them would be lost
-            raise HTTPException(409, "Mit neuen Schlüsseln wären alle deine Dateien auf dem NAS verloren. Bitte aktualisiere die Kalender-App.")
+            raise HTTPException(409, "With new keys all your files on the server would be lost. Please update the calendar app.")
         _keep_old_code(s.user, old["kdf"])
     with tx(c):
         if old:
@@ -292,17 +292,17 @@ def set_wraps(body: WrapsIn, s: auth.Session = CAL):
     """New calendar password and/or new recovery code: only the wrappings of the master key change."""
     c = conn()
     if not _keys(c, s.user):
-        raise HTTPException(404, "Der Kalender ist noch nicht eingerichtet.")
+        raise HTTPException(404, "The calendar is not set up yet.")
     if not body.mk_pw and not body.mk_rc:
-        raise HTTPException(400, "Nichts zu ändern.")
+        raise HTTPException(400, "Nothing to change.")
     kdf = _kdf(body.kdf)
     if body.mk_rc:
         _keep_old_code(s.user, _keys(c, s.user)["kdf"])
     with tx(c):
         if body.mk_pw:
-            c.execute("UPDATE cal_keys SET mk_pw = ? WHERE user = ?", (_b64(body.mk_pw, MAX_WRAP, "Schlüssel-Daten"), s.user))
+            c.execute("UPDATE cal_keys SET mk_pw = ? WHERE user = ?", (_b64(body.mk_pw, MAX_WRAP, "key data"), s.user))
         if body.mk_rc:
-            c.execute("UPDATE cal_keys SET mk_rc = ? WHERE user = ?", (_b64(body.mk_rc, MAX_WRAP, "Schlüssel-Daten"), s.user))
+            c.execute("UPDATE cal_keys SET mk_rc = ? WHERE user = ?", (_b64(body.mk_rc, MAX_WRAP, "key data"), s.user))
         c.execute("UPDATE cal_keys SET kdf = ?, updated_at = ? WHERE user = ?", (kdf, int(time.time()), s.user))
     return {"ok": True}
 
@@ -342,15 +342,15 @@ def _calendar(c, cid: str, user: str) -> dict:
 def create_calendar(body: CalendarIn, s: auth.Session = CAL):
     c = conn()
     cid = _id(body.id)
-    blob, key = _b64(body.blob, MAX_BLOB, "Kalender-Daten"), _b64(body.key, MAX_WRAP, "Schlüssel-Daten")
+    blob, key = _b64(body.blob, MAX_BLOB, "calendar data"), _b64(body.key, MAX_WRAP, "key data")
     if not _keys(c, s.user):
-        raise HTTPException(409, "Bitte zuerst den Kalender einrichten.")
+        raise HTTPException(409, "Please set up the calendar first.")
     if c.execute("SELECT COUNT(*) AS n FROM cal_calendars WHERE owner = ?", (s.user,)).fetchone()["n"] >= MAX_CALENDARS:
-        raise HTTPException(400, f"Höchstens {MAX_CALENDARS} Kalender.")
+        raise HTTPException(400, f"At most {MAX_CALENDARS} calendars.")
     if c.execute("SELECT 1 FROM cal_calendars WHERE id = ?", (cid,)).fetchone():
         if _role(c, cid, s.user) == "owner":            # repeated request (offline queue): fine
             return _calendar(c, cid, s.user)
-        raise HTTPException(409, "Diese Kennung ist schon vergeben.")
+        raise HTTPException(409, "This ID is already taken.")
     with tx(c):
         seq = _next_seq(c)
         c.execute("INSERT INTO cal_calendars (id, owner, blob, seq, created_at) VALUES (?,?,?,?,?)", (cid, s.user, blob, seq, int(time.time())))
@@ -363,7 +363,7 @@ def update_calendar(cid: str, body: BlobIn, s: auth.Session = CAL):
     c = conn()
     _need(c, _id(cid), s.user, "owner")
     with tx(c):
-        c.execute("UPDATE cal_calendars SET blob = ?, seq = ? WHERE id = ?", (_b64(body.blob, MAX_BLOB, "Kalender-Daten"), _next_seq(c), cid))
+        c.execute("UPDATE cal_calendars SET blob = ?, seq = ? WHERE id = ?", (_b64(body.blob, MAX_BLOB, "calendar data"), _next_seq(c), cid))
     return _calendar(c, cid, s.user)
 
 
@@ -386,14 +386,14 @@ def share(cid: str, user: str, body: MemberIn, s: auth.Session = CAL):
     _need(c, _id(cid), s.user, "owner")
     user = (user or "").strip().lower()
     if body.role not in ROLES:
-        raise HTTPException(400, "Rolle muss „reader“ oder „editor“ sein.")
+        raise HTTPException(400, "The role must be “reader” or “editor”.")
     if user == s.user:
-        raise HTTPException(400, "Du bist schon Besitzer dieses Kalenders.")
+        raise HTTPException(400, "You already own this calendar.")
     if not _person(c, user):
-        raise HTTPException(404, "Diese Person gibt es nicht.")
+        raise HTTPException(404, "This person does not exist.")
     if not _keys(c, user):
-        raise HTTPException(409, f"{user} hat den Kalender noch nicht eingerichtet.")
-    key = _b64(body.key, MAX_WRAP, "Schlüssel-Daten")
+        raise HTTPException(409, f"{user} has not set up the calendar yet.")
+    key = _b64(body.key, MAX_WRAP, "key data")
     with tx(c):
         seq = _next_seq(c)
         c.execute("INSERT INTO cal_members (calendar, user, role, key, seq) VALUES (?,?,?,?,?) "
@@ -408,7 +408,7 @@ def unshare(cid: str, user: str, s: auth.Session = CAL):
     _need(c, _id(cid), s.user, "owner")
     user = (user or "").strip().lower()
     if user == s.user:
-        raise HTTPException(400, "Den Besitzer kann man nicht entfernen.")
+        raise HTTPException(400, "The owner cannot be removed.")
     with tx(c):
         c.execute("DELETE FROM cal_members WHERE calendar = ? AND user = ?", (cid, user))
         c.execute("UPDATE cal_calendars SET seq = ? WHERE id = ?", (_next_seq(c), cid))
@@ -438,7 +438,7 @@ def sync(since: int = 0, calendar: str | None = None, s: auth.Session = CAL):
     if since and since < _meta(c, "purged"):
         return {"reset": True, "cursor": cursor, "calendars": [], "events": []}
     if calendar and _id(calendar) not in cals:
-        raise HTTPException(404, "Kalender nicht gefunden.")
+        raise HTTPException(404, "Calendar not found.")
     events = []
     for cid in ([calendar] if calendar else cals):
         part = (cid, 0 if cals[cid] > since else since, cursor)
@@ -457,16 +457,16 @@ def put_event(eid: str, body: EventIn, s: auth.Session = CAL):
     """Create, change, move to another calendar or restore from the trash."""
     c = conn()
     eid, cal = _id(eid), _id(body.calendar)
-    blob = _b64(body.blob, MAX_BLOB, "Termin-Daten")
+    blob = _b64(body.blob, MAX_BLOB, "event data")
     _need(c, cal, s.user, "owner", "editor")
     with tx(c):
         old = c.execute("SELECT * FROM cal_events WHERE id = ?", (eid,)).fetchone()
         if old is not None:
             if _role(c, old["calendar"], s.user) not in ("owner", "editor"):
                 raise HTTPException(403 if _role(c, old["calendar"], s.user) else 404,
-                                    "Diesen Termin kannst du nicht ändern." if _role(c, old["calendar"], s.user) else "Termin nicht gefunden.")
+                                    "You cannot change this event." if _role(c, old["calendar"], s.user) else "Event not found.")
             if body.base is not None and body.base != old["seq"]:
-                raise HTTPException(409, {"message": f"Der Termin wurde inzwischen von {old['by']} geändert.", "event": _event(old)})
+                raise HTTPException(409, {"message": f"The event was changed by {old['by']} in the meantime.", "event": _event(old)})
         seq = _next_seq(c)
         c.execute("DELETE FROM cal_gone WHERE id = ? AND calendar = ?", (eid, cal))
         if old is not None and old["calendar"] != cal:
@@ -484,7 +484,7 @@ def delete_event(eid: str, s: auth.Session = CAL):
     c = conn()
     old = c.execute("SELECT * FROM cal_events WHERE id = ?", (_id(eid),)).fetchone()
     if old is None or _role(c, old["calendar"], s.user) is None:
-        raise HTTPException(404, "Termin nicht gefunden.")
+        raise HTTPException(404, "Event not found.")
     _need(c, old["calendar"], s.user, "owner", "editor")
     if old["deleted_at"] is not None:
         return {"id": eid, "seq": old["seq"]}
@@ -533,14 +533,14 @@ _tests: dict[str, float] = {}
 def _short(v: str) -> str:
     """Id of a reminder: goes along with the message as its topic, there 32 characters are the limit."""
     if len(_id(v)) > 32:
-        raise HTTPException(400, "Ungültige Kennung.")
+        raise HTTPException(400, "Invalid ID.")
     return v
 
 
 def _own_device(c, did: str, user: str):
     d = c.execute("SELECT * FROM cal_push WHERE id = ? AND user = ?", (_id(did), user)).fetchone()
     if d is None:
-        raise HTTPException(404, "Auf diesem Gerät sind keine Erinnerungen eingeschaltet.")
+        raise HTTPException(404, "Reminders are not switched on on this device.")
     return d
 
 
@@ -558,19 +558,19 @@ def push_devices(s: auth.Session = CAL):
 @router.put("/push/{did}")
 def push_register(did: str, body: DeviceIn, s: auth.Session = CAL):
     """Switch the reminders on for the browser that asks (or renew what the server knows about it). They hang on its sign-in:
-    signing out, here or in the Verwaltung, switches them off."""
+    signing out, here or in the administration, switches them off."""
     c = conn()
     did = _id(did)
     if not push.address(body.endpoint):
-        raise HTTPException(400, "Den Dienst für Mitteilungen dieses Browsers kennt der Server nicht.")
-    p256dh, secret = _b64(body.p256dh, 200, "Schlüssel-Daten"), _b64(body.auth, 100, "Schlüssel-Daten")
+        raise HTTPException(400, "The server does not know the message service of this browser.")
+    p256dh, secret = _b64(body.p256dh, 200, "key data"), _b64(body.auth, 100, "key data")
     try:
         ec.EllipticCurvePublicKey.from_encoded_point(ec.SECP256R1(), push.unb64(p256dh.rstrip("=")))
     except ValueError:
-        raise HTTPException(400, "Ungültige Schlüssel-Daten.")
+        raise HTTPException(400, "Invalid key data.")
     if len(push.unb64(secret.rstrip("="))) != 16:
-        raise HTTPException(400, "Ungültige Schlüssel-Daten.")
-    card = _b64(body.card, push.MAX_CARD, "Geräte-Daten")
+        raise HTTPException(400, "Invalid key data.")
+    card = _b64(body.card, push.MAX_CARD, "device data")
     name = re.sub(r"[^\w .·-]", "", body.name)[:60] or "Browser"
     try:
         with tx(c):
@@ -592,7 +592,7 @@ def push_list(did: str, body: ListIn, s: auth.Session = CAL):
     """What rings when on one device of the person, made by any of the person's devices. An older state never replaces a newer one."""
     c = conn()
     if len(body.items) > push.MAX_ITEMS:
-        raise HTTPException(413, f"Höchstens {push.MAX_ITEMS} Erinnerungen.")
+        raise HTTPException(413, f"At most {push.MAX_ITEMS} reminders.")
     for i in body.items:
         _short(i.id)
         _b64(i.box, push.MAX_BOX)
@@ -612,7 +612,7 @@ def push_test(did: str, body: TestIn, s: auth.Session = CAL):
     d = _own_device(c, did, s.user)
     now = push.ms()
     if now - _tests.get(did, 0) < 5000:
-        raise HTTPException(429, "Bitte warte ein paar Sekunden.")
+        raise HTTPException(429, "Please wait a few seconds.")
     _tests[did] = now
     status, _ = push.post(d, {"id": _short(body.id), "at": now, "exp": now + push.HOUR, "box": _b64(body.box, push.MAX_BOX)}, 3600, body.id)
     if 200 <= status < 300:
@@ -620,10 +620,10 @@ def push_test(did: str, body: TestIn, s: auth.Session = CAL):
         return {"ok": True}
     if push.sender.gone(c, did, status):
         _tests.pop(did, None)                # the browser signs up anew and tries again at once
-        raise HTTPException(410, "Dieses Gerät ist für Mitteilungen nicht mehr angemeldet. Schalte die Erinnerungen aus und wieder ein.")
+        raise HTTPException(410, "This device is no longer signed up for messages. Switch the reminders off and on again.")
     if not status or status == 429 or status >= 500:
-        raise HTTPException(503, "Der Dienst für Mitteilungen ist gerade nicht erreichbar. Hat der Server Internet? Versuche es später noch einmal.")
-    raise HTTPException(503, f"Der Dienst für Mitteilungen hat die Probe abgelehnt (Antwort {status}). Schalte die Erinnerungen aus und wieder ein.")
+        raise HTTPException(503, "The message service cannot be reached right now. Is the server connected to the internet? Try again later.")
+    raise HTTPException(503, f"The message service refused the test (answer {status}). Switch the reminders off and on again.")
 
 
 @router.post("/push/flush")

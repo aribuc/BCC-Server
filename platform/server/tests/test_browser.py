@@ -128,7 +128,7 @@ def test_old_copy_pauses_next_to_the_new_one(client, pc_ben, anna, monkeypatch):
     push(client, new, [{"id": "t:new", "blob": b("tabs")}])
     # from now on the old one gets a reason instead of data, but it can still sign out
     for r in (changes(old), client.post(f"{U}/push", json={"epoch": first["epoch"], "items": [{"id": "b:1", "blob": b("1"), "base": 0}]}, headers=old)):
-        assert r.status_code == 410 and "alte entfernen" in r.json()["detail"]
+        assert r.status_code == 410 and "remove this old one" in r.json()["detail"]
     # nobody else is concerned: other device, other person, the new one itself
     assert [i["id"] for i in changes(phone, "since=2").json()["items"]] == ["t:old", "t:new"]
     assert changes(pc_ben).status_code == 200 and "old" not in changes(phone).json()

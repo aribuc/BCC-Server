@@ -22,7 +22,7 @@ _ph = PasswordHasher()
 # "alerts" = server messages in the Android app (admin password, only the message stream)
 # "calendar" = calendar app: only /api/calendar/* (end-to-end encrypted blocks)
 # "browser" = browser extension: only /api/browser/* and what it needs to open the person's own key, no files
-# "photos" = photo sorting app: only /api/photos/* (own files, Familie, Handy-Backup), no website, no Verwaltung
+# "photos" = photo sorting app: only /api/photos/* (own files, Familie, Handy-Backup), no website, no administration
 COOKIE = {"admin": "bcc_admin", "nas": "bcc_nas", "dev": "bcc_dev", "pcsync": "bcc_pcsync", "photos": "bcc_photos", "alerts": "bcc_alerts", "calendar": "bcc_calendar", "browser": "bcc_browser"}
 ROLE_FOR_APP = {"admin": "admin", "nas": "user", "dev": "user", "pcsync": "user", "photos": "user", "alerts": "admin", "calendar": "user", "browser": "user"}
 
@@ -51,7 +51,7 @@ def verify_user_pw(name: str, pw: str) -> bool:
     stored = row["pw_hash"]
     good = False
     if stored is None:
-        return False  # no PIN set (admin must set one in the Verwaltung)
+        return False  # no PIN set (admin must set one in the administration)
     if stored.startswith("scrypt$"):
         good = _verify_scrypt(stored, pw)
     else:
@@ -72,10 +72,10 @@ def parse_srp(d: dict | None) -> tuple[str, int, str] | None:
     try:
         salt, v, iters = srp.b64d(str(d["salt"])), srp.b64d(str(d["v"])), int(d["iter"])
     except (KeyError, TypeError, ValueError) as e:
-        raise HTTPException(400, "Ungültige Anmeldedaten.") from e
+        raise HTTPException(400, "Invalid sign-in details.") from e
     vi = int.from_bytes(v, "big")
     if not 16 <= len(salt) <= 64 or len(v) != srp.NBYTES or not 1 < vi < srp.N - 1 or not config.SRP_MIN_ITER <= iters <= 10_000_000:
-        raise HTTPException(400, "Ungültige Anmeldedaten.")
+        raise HTTPException(400, "Invalid sign-in details.")
     return srp.b64e(salt), iters, srp.b64e(v)
 
 
@@ -88,9 +88,9 @@ def store_srp(name: str, d: dict | None) -> None:
 def validate_name(name: str) -> str:
     name = (name or "").strip().lower()
     if not NAME_RE.match(name):
-        raise HTTPException(400, "Name: 2–31 Zeichen, Kleinbuchstaben, Ziffern und -, beginnt mit einem Buchstaben.")
+        raise HTTPException(400, "Name: 2 to 31 characters, lower-case letters, digits and -, starting with a letter.")
     if name in config.RESERVED_NAMES:
-        raise HTTPException(400, f"Der Name „{name}“ ist reserviert.")
+        raise HTTPException(400, f"The name “{name}” is reserved.")
     return name
 
 
@@ -98,7 +98,7 @@ def validate_pin(pw: str, minimum: int = config.MIN_PIN) -> str:
     if pw is None or len(pw) < minimum:
         raise HTTPException(400, f"Mindestens {minimum} Zeichen.")
     if "\n" in pw or "\r" in pw or len(pw) > 256:
-        raise HTTPException(400, "Ungültige Zeichen im Passwort.")
+        raise HTTPException(400, "Invalid characters in the password.")
     return pw
 
 
@@ -214,11 +214,11 @@ def session_for(app: str | tuple):
     def dep(request: Request) -> Session:
         # CSRF: browsers cannot send custom headers cross-site without CORS (which we never allow)
         if request.method not in ("GET", "HEAD") and request.headers.get("x-bcc-request") != "1":
-            raise HTTPException(403, "Ungültige Anfrage.")
+            raise HTTPException(403, "Invalid request.")
         token = _token_from(request, apps[0])
         if not token:
             print(f"auth 401 {apps} {say(request.url.path)}: no token ({say(client_ip(request))})", flush=True)
-            raise HTTPException(401, "Nicht angemeldet.")
+            raise HTTPException(401, "Not signed in.")
         now = int(time.time())
         c = db.conn()
         row = c.execute("SELECT s.*, u.role FROM sessions s JOIN users u ON u.name = s.user WHERE token_hash = ?",
@@ -228,7 +228,7 @@ def session_for(app: str | tuple):
             print(f"auth 401 {apps} {say(request.url.path)}: {why} ({say(client_ip(request))})", flush=True)
             if row is not None and _expired(row, now):     # wrong app: refuse, but keep the session
                 c.execute(f"DELETE FROM sessions WHERE token_hash = ? AND NOT {db.RINGS}", (_th(token),))
-            raise HTTPException(401, "Sitzung abgelaufen – bitte neu anmelden.")
+            raise HTTPException(401, "Your session has expired. Please sign in again.")
         # automatic refreshes (dashboard polling) must not keep an idle session alive
         if now - row["last_seen"] > 30 and request.headers.get("x-bcc-background") != "1":
             c.execute("UPDATE sessions SET last_seen = ?, ip = ? WHERE token_hash = ?", (now, client_ip(request), _th(token)))
@@ -240,10 +240,10 @@ def session_for(app: str | tuple):
 def login(request: Request, response: Response, app: str, name: str, pw: str) -> dict:
     ip = client_ip(request)
     if request.headers.get("x-bcc-request") != "1":
-        raise HTTPException(403, "Ungültige Anfrage.")
+        raise HTTPException(403, "Invalid request.")
     wait = throttle.check(ip)
     if wait:
-        raise HTTPException(429, f"Zu viele Fehlversuche. Bitte in {max(1, wait // 60)} Minute(n) erneut versuchen.")
+        raise HTTPException(429, f"Too many wrong tries. Please try again in {max(1, wait // 60)} minute(s).")
     name = (name or "").strip().lower()
     row = db.conn().execute("SELECT role, kind FROM users WHERE name = ?", (name,)).fetchone()
     # family devices (e.g. the family laptop) only use the network drive, never the NAS website
@@ -252,7 +252,7 @@ def login(request: Request, response: Response, app: str, name: str, pw: str) ->
     if row is None or row["role"] != ROLE_FOR_APP[app] or not verify_user_pw(name, pw):
         throttle.fail(ip)
         db.log_event("login_failed", name[:40], ip, app)
-        raise HTTPException(401, "Benutzername oder PIN falsch.")
+        raise HTTPException(401, "Wrong name or PIN.")
     throttle.success(ip)
     if app == "nas":
         sync_samba(name, pw)

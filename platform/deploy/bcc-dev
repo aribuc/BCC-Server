@@ -8,14 +8,14 @@ Commands for chats  (ssh bcc-git '<command> ...'  - put the whole command in sin
   logs <unit> [lines]                    log of a service (bcc-api, caddy, kernel, ...)
   test [<ref>]                           backend tests of a commit, sealed off (no network, no data)
   build android|windows [--ref R]        test build only (tests + compile), nothing is published
-  release server [--ref R]               server + websites: waits for the admin's approval in the Verwaltung
-  release android|windows (--notes "Was ist neu" | --minor) [--ref R]
+  release server [--ref R]               server + websites: waits for the admin's approval in the administration
+  release android|windows (--notes "What is new" | --minor) [--ref R]
                                          BCC app / BCC-Sync: tests, build, publish (no approval needed)
   publish-app <id> <platform> <version> <filename> (--notes "..." | --minor) [--name "..."]  < file
                                          own app (e.g. photo app): checked and published
                                          platform: android|windows|linux|browser|firefox (browser: gets signed here, installed
                                          copies update themselves; firefox: .xpi already signed by Mozilla)
-  publish-model <name> <sha256>  < file  KI model (.onnx) for the photo editor: /updates/models/
+  publish-model <name> <sha256>  < file  AI model (.onnx) for the photo editor: /updates/models/
   requests [n]                           the last releases and their state
   log <id> [--follow]                    log of a release
   cancel <id>                            withdraw a release that still waits for approval
@@ -87,10 +87,10 @@ def git(*args, check=True) -> str:
 
 def resolve(ref: str) -> str:
     if not REF_RE.match(ref) or ".." in ref:
-        die("ungültige Referenz")
+        die("invalid reference")
     sha = git("rev-parse", "--verify", "--quiet", f"{ref}^{{commit}}", check=False).strip()
     if not re.fullmatch(r"[0-9a-f]{40}", sha):
-        die(f"Commit nicht gefunden: {ref} (erst pushen)")
+        die(f"commit not found: {ref} (push it first)")
     return sha
 
 
@@ -101,7 +101,7 @@ def notify(prio: int, title: str, msg: str):
 # ---------------------------------------------------------------- requests
 def _path(rid: str) -> str:
     if not ID_RE.match(rid):
-        die("ungültige Nummer")
+        die("invalid number")
     return f"{REQ}/{rid}.json"
 
 
@@ -110,7 +110,7 @@ def load(rid: str) -> dict:
         with open(_path(rid)) as f:
             return json.load(f)
     except OSError:
-        die(f"Unbekannte Nummer: {rid}")
+        die(f"unknown number: {rid}")
 
 
 def save(r: dict):
@@ -159,14 +159,14 @@ def parse_opts(argv, allowed: dict) -> tuple[dict, list]:
         if a in allowed:
             if allowed[a]:
                 if i + 1 >= len(argv):
-                    die(f"{a} braucht einen Wert")
+                    die(f"{a} needs a value")
                 opts[a] = argv[i + 1]
                 i += 2
             else:
                 opts[a] = True
                 i += 1
         elif a.startswith("--"):
-            die(f"unbekannte Option {a}")
+            die(f"unknown option {a}")
         else:
             pos.append(a)
             i += 1
@@ -188,8 +188,8 @@ def cmd_help(argv):
 def backup_line(b: dict) -> str:
     """One status line from /var/lib/bcc/backup.json (bcc-backup writes "result", not "state")."""
     last = b.get("last_ok")
-    when = f"{datetime.datetime.fromtimestamp(last):%d.%m. %H:%M}" if last else "noch nie"
-    return f"Backup: {b.get('result') or '?'} – {b.get('message', '')} (zuletzt ok: {when})"
+    when = f"{datetime.datetime.fromtimestamp(last):%d %b %H:%M}" if last else "never"
+    return f"Backup: {b.get('result') or '?'} – {b.get('message', '')} (last ok: {when})"
 
 
 def cmd_status(argv):
@@ -210,7 +210,7 @@ def cmd_status(argv):
     except (OSError, ValueError):
         pass
     s = state()
-    print(f"Server-Stand: {s.get('server_sha', '?')[:10]}  App: {s.get('android_version', '?')}  BCC-Sync: {s.get('windows_version', '?')}")
+    print(f"Server version: {s.get('server_sha', '?')[:10]}  App: {s.get('android_version', '?')}  BCC-Sync: {s.get('windows_version', '?')}")
     cmd_requests(["5"])
 
 
@@ -219,10 +219,10 @@ def cmd_disk(argv):
     def out(cmd):
         print(run(cmd, capture_output=True, text=True).stdout.rstrip())
     out(["df", "-h", "--output=target,size,used,avail,pcent", "/var"])
-    print("Größte Ordner:")
+    print("Largest folders:")
     lines = run(["du", "-xh", "--max-depth=3", "/var"], capture_output=True, text=True).stdout.splitlines()
     print("\n".join(sorted(lines, key=lambda line: _bytes(line.split("\t")[0]), reverse=True)[:20]))
-    print("Build-Zwischenspeicher (auf /srv):")
+    print("Build cache (on /srv):")
     out(["du", "-sh", CACHE])
     print("Docker:")
     out(["docker", "system", "df"])
@@ -266,7 +266,7 @@ def export(sha: str, dest: str):
             stdin=a.stdout)
     a.wait()
     if a.returncode or t.returncode:
-        raise RuntimeError("Export des Commits fehlgeschlagen")
+        raise RuntimeError("exporting the commit failed")
     no_links(dest, ".")
 
 
@@ -278,7 +278,7 @@ def no_links(tree: str, *paths: str):
         bad = [full] if os.path.realpath(full) != os.path.normpath(os.path.join(os.path.realpath(tree), p)) else \
             [os.path.join(d, n) for d, dirs, files in os.walk(full) for n in dirs + files if os.path.islink(os.path.join(d, n))]
         if bad:
-            raise RuntimeError(f"Verknüpfung statt Datei: {os.path.relpath(bad[0], tree)} – abgebrochen")
+            raise RuntimeError(f"link instead of a file: {os.path.relpath(bad[0], tree)} – stopped")
 
 
 def sandbox_tests(tree: str, out=None) -> bool:
@@ -299,7 +299,7 @@ def sandbox_tests(tree: str, out=None) -> bool:
 
 def cmd_test(argv):
     sha = resolve(argv[0] if argv else "main")
-    print(f"Tests für {sha[:10]} (abgeschottet: kein Netz, keine Daten) …", flush=True)
+    print(f"Tests for {sha[:10]} (sealed off: no network, no data) …", flush=True)
     tree = f"{WORK}/test-{sha[:12]}"
     try:
         export(sha, tree)
@@ -326,18 +326,18 @@ def cmd_release(argv):
         r.update(changes_since(sha, state().get("server_sha")))
     else:
         if ("--notes" in opts) == ("--minor" in opts):
-            die('genau eins von --notes "Was ist neu" oder --minor angeben')
+            die('give exactly one of --notes "What is new" or --minor')
         r["minor"] = "--minor" in opts
         r["notes"] = "" if r["minor"] else clean_notes(opts["--notes"])
         r.update(changes_since(sha, state().get(f"{kind}_sha")))
     save(r)
     if kind == "server":
-        notify(3, "BCC: Update wartet auf Freigabe",
-               f"Server/Websites-Update {r['id']} ({len(r['subjects'])} Änderung(en)). Freigeben: Verwaltung → Updates.")
-        print(f"{r['id']}: wartet auf Freigabe in der Verwaltung (Updates). Stand: ssh bcc-git log {r['id']} --follow")
+        notify(3, "BCC: an update waits for your approval",
+               f"Server/websites update {r['id']} ({len(r['subjects'])} change(s)). Approve: Administration → Updates.")
+        print(f"{r['id']}: waits for approval in the administration (Updates). State: ssh bcc-git log {r['id']} --follow")
     else:
         start(r["id"])
-        print(f"{r['id']}: läuft (Tests → Build → Veröffentlichen). Verfolgen: ssh bcc-git log {r['id']} --follow")
+        print(f"{r['id']}: running (tests → build → publish). Follow it: ssh bcc-git log {r['id']} --follow")
 
 
 def cmd_build(argv):
@@ -351,7 +351,7 @@ def cmd_build(argv):
          "by": "chat", "minor": True, "notes": ""}
     save(r)
     start(r["id"])
-    print(f"{r['id']}: Probe-Build läuft (wird nicht veröffentlicht). Verfolgen: ssh bcc-git log {r['id']} --follow")
+    print(f"{r['id']}: test build is running (it is not published). Follow it: ssh bcc-git log {r['id']} --follow")
 
 
 def start(rid: str):
@@ -361,13 +361,13 @@ def start(rid: str):
 def cmd_publish_app(argv):
     opts, pos = parse_opts(argv, {"--notes": True, "--minor": False, "--name": True})
     if len(pos) != 4:
-        die("publish-app <id> <platform> <version> <dateiname> (--notes \"…\" | --minor) [--name \"…\"]  < datei")
+        die("publish-app <id> <platform> <version> <filename> (--notes \"…\" | --minor) [--name \"…\"]  < file")
     app, platform, version, fname = pos
     if not re.fullmatch(r"[a-z][a-z0-9-]{1,30}", app) or platform not in ("android", "windows", "linux", "browser", "firefox") \
             or not re.fullmatch(r"[0-9][0-9A-Za-z.+-]{0,39}", version) or not re.fullmatch(r"[A-Za-z0-9][A-Za-z0-9._ +-]{0,99}", fname):
-        die("ungültige Angaben (id: klein/ziffern/-, platform: android|windows|linux|browser|firefox, version z. B. 1.2.0)")
+        die("invalid details (id: lower case/digits/-, platform: android|windows|linux|browser|firefox, version for example 1.2.0)")
     if ("--notes" in opts) == ("--minor" in opts):
-        die('genau eins von --notes "Was ist neu" oder --minor angeben')
+        die('give exactly one of --notes "What is new" or --minor')
     notes = "" if "--minor" in opts else clean_notes(opts["--notes"])      # check before receiving the file
     rid = new_id()
     d = f"{UPLOADS}/{rid}"
@@ -379,26 +379,26 @@ def cmd_publish_app(argv):
             size += len(chunk)
             if size > 1024 ** 3:
                 shutil.rmtree(d)
-                die("Datei größer als 1 GB")
+                die("file larger than 1 GB")
             h.update(chunk)
             f.write(chunk)
     if size == 0:
         shutil.rmtree(d)
-        die("keine Datei empfangen (Datei mit < datei übergeben)")
+        die("no file received (pass the file with < file)")
     r = {"id": rid, "kind": "app", "created": int(time.time()), "status": "queued", "by": "chat", "app": app,
          "platform": platform, "version": version, "file": target, "sha256": h.hexdigest(), "size": size,
          "name": opts.get("--name", "")[:60], "minor": "--minor" in opts,
          "notes": notes}
     save(r)
     start(rid)
-    print(f"{rid}: {size // 1024} KB empfangen (SHA-256 {r['sha256'][:16]}…), wird geprüft und veröffentlicht. "
+    print(f"{rid}: {size // 1024} KB received (SHA-256 {r['sha256'][:16]}…), it is being checked and published. "
           f"Verfolgen: ssh bcc-git log {rid} --follow")
 
 
 def cmd_publish_model(argv):
     opts, pos = parse_opts(argv, {})
     if len(pos) != 2 or not re.fullmatch(r"[a-z][a-z0-9-]{1,30}", pos[0]) or not re.fullmatch(r"[0-9a-f]{64}", pos[1]):
-        die("publish-model <name> <sha256>  < datei.onnx   (name: klein/ziffern/-)")
+        die("publish-model <name> <sha256>  < file.onnx   (name: lower case/digits/-)")
     name, want = pos
     rid = new_id()
     d = f"{UPLOADS}/{rid}"
@@ -410,24 +410,24 @@ def cmd_publish_model(argv):
             size += len(chunk)
             if size > 200 * 1024 ** 2:
                 shutil.rmtree(d)
-                die("Modell größer als 200 MB")
+                die("model larger than 200 MB")
             h.update(chunk)
             f.write(chunk)
     if size == 0 or h.hexdigest() != want:
         shutil.rmtree(d)
-        die("keine Datei empfangen" if size == 0 else "Prüfsumme stimmt nicht – nichts gespeichert")
+        die("no file received" if size == 0 else "the checksum is wrong – nothing was saved")
     r = {"id": rid, "kind": "model", "created": int(time.time()), "status": "queued", "by": "chat", "model": name,
          "file": target, "sha256": want, "size": size}
     save(r)
     start(rid)
-    print(f"{rid}: {size // 1024} KB empfangen, Prüfsumme stimmt. Verfolgen: ssh bcc-git log {rid} --follow")
+    print(f"{rid}: {size // 1024} KB received, the checksum is right. Follow it: ssh bcc-git log {rid} --follow")
 
 
 def cmd_requests(argv):
     n = int(argv[0]) if argv and argv[0].isdigit() else 15
     files = sorted((f for f in os.listdir(REQ) if f.endswith(".json")), reverse=True)[:min(n, 100)] if os.path.isdir(REQ) else []
     if not files:
-        print("Noch keine Releases.")
+        print("No releases yet.")
     for f in files:
         with open(f"{REQ}/{f}") as fh:
             r = json.load(fh)
@@ -456,7 +456,7 @@ def cmd_log(argv):
         if not follow or r["status"] in FINAL or time.time() > deadline:
             break
         if r["status"] == "waiting":
-            print("… wartet auf Freigabe in der Verwaltung", flush=True)
+            print("… waits for approval in the administration", flush=True)
             time.sleep(30)
         else:
             time.sleep(2)
@@ -470,10 +470,10 @@ def cmd_cancel(argv):
         die("cancel <nummer>")
     r = load(argv[0])
     if r["status"] != "waiting":
-        die(f"Nur wartende Releases können zurückgezogen werden (Status: {r['status']}).")
+        die(f"Only releases that are waiting can be withdrawn (status: {r['status']}).")
     r.update(status="cancelled", finished=int(time.time()))
     save(r)
-    print("zurückgezogen")
+    print("withdrawn")
 
 
 # ---------------------------------------------------------------- internal (Verwaltung via bcc-priv, systemd)
@@ -482,7 +482,7 @@ def cmd_approve(argv):
         die("approve <id> <admin>")
     r = load(argv[0])
     if r["status"] != "waiting":
-        die(f"Status ist {r['status']}")
+        die(f"The status is {r['status']}")
     r.update(status="queued", approved_by=argv[1], approved_at=int(time.time()))
     save(r)
     start(r["id"])
@@ -493,7 +493,7 @@ def cmd_reject(argv):
         die("reject <id> <admin>")
     r = load(argv[0])
     if r["status"] != "waiting":
-        die(f"Status ist {r['status']}")
+        die(f"The status is {r['status']}")
     r.update(status="rejected", rejected_by=argv[1], finished=int(time.time()))
     save(r)
 
@@ -503,7 +503,7 @@ def fetch(url: str, dest: str, limit: int, seconds: int = 30):
     r = run(["curl", "-fsSL", "--proto", "=https", "--connect-timeout", "20", "--max-time", str(seconds),
              "--max-filesize", str(limit), "-o", dest, "--", url], capture_output=True, text=True)
     if r.returncode != 0:
-        raise RuntimeError("GitHub ist gerade nicht erreichbar. Hat der Server Internet?")
+        raise RuntimeError("GitHub cannot be reached right now. Is the server connected to the internet?")
 
 
 def newest_update() -> dict | None:
@@ -524,11 +524,11 @@ def newest_update() -> dict | None:
             ok = run(["ssh-keygen", "-Y", "verify", "-f", SIGNERS, "-I", "bcc-update", "-n", "bcc-update", "-s", f"{d}/sig"],
                      stdin=f, capture_output=True).returncode == 0
         if not ok:
-            raise RuntimeError("Die Unterschrift des Updates stimmt nicht – es wird nicht angeboten")
+            raise RuntimeError("The signature of the update is wrong – it is not offered")
         with open(f"{d}/json") as f:
             u = json.load(f)
     if u["version"] != version:              # an older release, signed back then, under a new name
-        raise RuntimeError("Das Update gibt sich als eine andere Version aus – es wird nicht angeboten")
+        raise RuntimeError("The update pretends to be another version – it is not offered")
     return u
 
 
@@ -547,14 +547,14 @@ def requests() -> list[dict]:
 
 
 def cmd_update_check(argv):
-    """At every start and every night; "--again": the button in the Verwaltung (also offers again what was refused or failed)."""
+    """At every start and every night; "--again": the button in the administration (also offers again what was refused or failed)."""
     import fcntl
     again = argv == ["--again"]
     with open(f"{BASE}/run.lock", "w") as lock:
         try:
             fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
         except BlockingIOError:
-            die("Gerade wird schon etwas installiert") if again else sys.exit()
+            die("Something is already being installed") if again else sys.exit()
         known = [r for r in requests() if r["kind"] == "update"]
         cut_off = [r for r in known if r["status"] in ("queued", "running")]
         for r in cut_off:                    # nothing else holds the lock: the power went out in the middle, go on
@@ -564,11 +564,11 @@ def cmd_update_check(argv):
         if cut_off:
             return
         if not os.path.exists(SIGNERS):
-            die("Updates sind auf diesem Server noch nicht eingerichtet") if again else sys.exit()
+            die("Updates are not set up on this server yet") if again else sys.exit()
         try:
             u = newest_update()
         except (RuntimeError, ValueError, KeyError) as e:
-            text = str(e) if isinstance(e, RuntimeError) else "GitHub hat etwas Unerwartetes geantwortet"
+            text = str(e) if isinstance(e, RuntimeError) else "GitHub answered something unexpected"
             if again:
                 die(text)
             print(text)                      # no Internet tonight is no failed service
@@ -579,12 +579,12 @@ def cmd_update_check(argv):
             return
         for r in known:
             if r["status"] == "waiting":
-                r.update(status="cancelled", result="Es gibt eine neuere Version", finished=int(time.time()))
+                r.update(status="cancelled", result="There is a newer version", finished=int(time.time()))
                 save(r)
         r = {"id": new_id(), "kind": "update", "created": int(time.time()), "status": "waiting", "by": "github",
              **{k: u[k] for k in ("version", "sha", "sha256", "size", "notes")}}
         save(r)
-    notify(3, "BCC: Update verfügbar", f"{r['notes'][:300]} Installieren: Verwaltung → Updates.")
+    notify(3, "BCC: update available", f"{r['notes'][:300]} Install it: Administration → Updates.")
 
 
 def job_update(job, tree):
@@ -592,18 +592,18 @@ def job_update(job, tree):
     r, before = job.r, f"{WORK}/before"
     if not os.path.isdir(tree):              # it is there already when the power went out while installing
         if r["version"] <= installed_version():
-            raise RuntimeError("Diese oder eine neuere Version läuft schon")
+            raise RuntimeError("This version or a newer one is already running")
         if min(shutil.disk_usage(p).free for p in (WORK, INSTALLED)) < 1_000_000_000:
-            raise RuntimeError("Zu wenig Platz auf der Systemplatte – nichts installiert")
-        job.say("Paket herunterladen")
+            raise RuntimeError("Not enough space on the system disk – nothing was installed")
+        job.say("Downloading the package")
         fetch(f"https://github.com/{PROJECT}/releases/download/server-{r['version']}/bcc-update.tar.gz", f"{tree}.tar.gz", r["size"], 3600)
         with open(f"{tree}.tar.gz", "rb") as f:
             if hashlib.file_digest(f, "sha256").hexdigest() != r["sha256"]:
-                raise RuntimeError("Das Paket ist nicht das unterschriebene – nichts installiert")
+                raise RuntimeError("The package is not the signed one – nothing was installed")
         shutil.rmtree(f"{tree}.new", ignore_errors=True)
         os.makedirs(f"{tree}.new")
         job.sh(["tar", "-xzf", f"{tree}.tar.gz", "--no-same-owner", "-C", f"{tree}.new"])
-        job.say("Die jetzige Version aufheben")
+        job.say("Keeping the current version")
         shutil.rmtree(before, ignore_errors=True)
         shutil.copytree(INSTALLED, before, symlinks=True)
         old, copy = sqlite3.connect(DB), sqlite3.connect(f"{BASE}/before-update.db")      # only for an emergency, by hand
@@ -617,16 +617,16 @@ def job_update(job, tree):
     save(r)
     try:
         if r["tries"] > 2:
-            raise RuntimeError("Die Installation wurde zweimal unterbrochen")
-        job.say("Installieren (freigegeben von %s)" % r.get("approved_by"))
+            raise RuntimeError("The installation was interrupted twice")
+        job.say("Installing (approved by %s)" % r.get("approved_by"))
         job.sh(["bash", f"{tree}/deploy/install.sh", tree], cwd=tree)
     except (RuntimeError, OSError) as e:
-        job.say(f"FEHLER: {e}. Die Version von vorher kommt zurück")
+        job.say(f"ERROR: {e}. The version from before comes back")
         try:
             job.sh(["bash", f"{before}/deploy/install.sh", before], cwd=before)
         except (RuntimeError, OSError):
-            raise RuntimeError("Das Update hat nicht geklappt, und auch die Version von vorher startet nicht. Bitte ins Protokoll sehen.") from e
-        raise RuntimeError("Das Update hat nicht geklappt. Der Server läuft wieder mit der Version von vorher.") from e
+            raise RuntimeError("The update did not work, and the version from before does not start either. Please look at the log.") from e
+        raise RuntimeError("The update did not work. The server runs the version from before again.") from e
     return "Update installiert"
 
 
@@ -645,13 +645,13 @@ class Job:
         """run, output into the log, raise on error"""
         r = run(cmd, stdout=self.log, stderr=subprocess.STDOUT, **kw)
         if r.returncode != 0:
-            raise RuntimeError(f"{os.path.basename(cmd[0])} {' '.join(cmd[1:3])} … fehlgeschlagen ({r.returncode})")
+            raise RuntimeError(f"{os.path.basename(cmd[0])} {' '.join(cmd[1:3])} … failed ({r.returncode})")
 
     def out(self, cmd) -> str:
         r = run(cmd, capture_output=True, text=True)
         self.log.write(r.stderr)
         if r.returncode != 0:
-            raise RuntimeError(f"{cmd[0]} fehlgeschlagen")
+            raise RuntimeError(f"{cmd[0]} failed")
         return r.stdout
 
 
@@ -738,15 +738,15 @@ def fingerprint(root, paths) -> str:
 def job_server(job, tree):
     build_web(job, tree)
     shutil.copytree(f"{tree}/web/dist", f"{tree}/dist", dirs_exist_ok=True)
-    job.say("Installieren (freigegeben von %s)" % job.r.get("approved_by"))
+    job.say("Installing (approved by %s)" % job.r.get("approved_by"))
     job.sh(["bash", f"{tree}/deploy/install.sh", tree], cwd=tree)
     set_state(server_sha=job.r["sha"])
-    return "Server und Websites ausgerollt"
+    return "Server and websites are installed"
 
 
 def job_android(job, tree):
     a = f"{tree}/android"
-    build_web(job, tree)                                   # the app contains the Verwaltung
+    build_web(job, tree)                                   # the app contains the administration
     os.makedirs(f"{a}/app/src/main/res/raw", exist_ok=True)
     shutil.copyfile(f"{SITE}/bcc-root-ca.crt", f"{a}/app/src/main/res/raw/bcc_root.crt")
     shutil.rmtree(f"{a}/app/src/main/assets/admin", ignore_errors=True)
@@ -763,7 +763,7 @@ def job_android(job, tree):
     ensure_image(job, ANDROID_IMAGE, "android-builder.Dockerfile")
     os.makedirs(f"{CACHE}/gradle", exist_ok=True)
     as_build(f"{CACHE}/gradle")
-    job.say("App bauen (ohne Signierschlüssel)")
+    job.say("Building the app (without the signing key)")
     container(job, ANDROID_IMAGE, [(a, "/src", "rw"), (f"{CACHE}/gradle", "/cache", "rw")],
               ["gradle", "--no-daemon", "-q", "assembleRelease"],
               env={"GRADLE_USER_HOME": "/cache", "BCC_VERSION_CODE": str(code), "BCC_VERSION_NAME": f"1.0.{code}"})
@@ -771,10 +771,10 @@ def job_android(job, tree):
     mp = f"{a}/app/build/outputs/mapping/release/mapping.txt"
     no_links(a, os.path.relpath(built, a), os.path.relpath(mp, a))
     if not os.path.exists(built):
-        raise RuntimeError("keine unsignierte APK gefunden")
+        raise RuntimeError("no unsigned APK found")
     if job.r.get("dry"):
-        return f"Probe-Build ok ({os.path.getsize(built) // 1024} KB) – nicht veröffentlicht"
-    job.say("Signieren (eigener Container ohne Netz, ohne Code aus dem Repository)")
+        return f"Test build fine ({os.path.getsize(built) // 1024} KB) – not published"
+    job.say("Signing (own container without network, without code from the repository)")
     sd = f"{WORK}/sign-{job.r['id']}"
     os.makedirs(sd, mode=0o700)
     shutil.copyfile(built, f"{sd}/in.apk")
@@ -786,7 +786,7 @@ def job_android(job, tree):
             capture_output=True, text=True)
     job.log.write(r.stdout + r.stderr)
     if r.returncode != 0 or ANDROID_CERT_SHA256 not in r.stdout.replace(":", "").lower():
-        raise RuntimeError("Signieren/Prüfen der App fehlgeschlagen")
+        raise RuntimeError("signing/checking the app failed")
     apk = f"{sd}/out.apk"
     sha = hashlib.sha256(open(apk, "rb").read()).hexdigest()
     install_file(apk, f"{SITE}/bcc.apk")
@@ -802,7 +802,7 @@ def job_android(job, tree):
             os.remove(f"{BASE}/mappings/{old_map}")
     shutil.rmtree(sd, ignore_errors=True)
     set_state(android_sha=job.r["sha"], android_version=f"1.0.{code}")
-    return f"BCC-App 1.0.{code} veröffentlicht"
+    return f"BCC app 1.0.{code} published"
 
 
 def job_windows(job, tree):
@@ -827,15 +827,15 @@ def job_windows(job, tree):
               env={"NUGET_PACKAGES": "/nuget", "DOTNET_CLI_TELEMETRY_OPTOUT": "1", "DOTNET_NOLOGO": "1"}, root=True)
     as_build(w)
     ensure_image(job, NSIS_IMAGE, "nsis.Dockerfile")
-    job.say("Installer bauen (ohne Netz)")
+    job.say("Building the installer (without network)")
     container(job, NSIS_IMAGE, [(w, "/src", "rw")], ["makensis", "-V2", f"-DVERSION={version}.0", "installer.nsi"], network=False)
     setup = f"{w}/out/bcc-sync-setup.exe"
     no_links(w, "out/bcc-sync-setup.exe", "out/BCC-Sync.exe")
     with open(setup, "rb") as f:
         if f.read(2) != b"MZ":
-            raise RuntimeError("Installer ist keine Windows-Programmdatei")
+            raise RuntimeError("the installer is not a Windows program")
     if job.r.get("dry"):
-        return f"Probe-Build ok ({os.path.getsize(setup) // 1024} KB) – nicht veröffentlicht"
+        return f"Test build fine ({os.path.getsize(setup) // 1024} KB) – not published"
     install_file(setup, f"{SITE}/bcc-sync-setup.exe")
     install_file(f"{w}/out/BCC-Sync.exe", f"{SITE}/bcc-sync.exe")
     sha = hashlib.sha256(open(setup, "rb").read()).hexdigest()
@@ -844,7 +844,7 @@ def job_windows(job, tree):
                 "minor": job.r["minor"]}, job.r["minor"], "version", version))
     write_text(f"{SITE}/updates/windows.inputs", inputs)
     set_state(windows_sha=job.r["sha"], windows_version=version)
-    return f"BCC-Sync {version} veröffentlicht"
+    return f"BCC-Sync {version} published"
 
 
 def sign_own_apk(job, src: str) -> str:
@@ -853,7 +853,7 @@ def sign_own_apk(job, src: str) -> str:
     The APK is only inspected and signed by build tools in containers without network; its code never runs."""
     r = job.r
     if r["app"] in ("app", "bcc"):
-        raise RuntimeError("diese App-id ist für die BCC-App reserviert")
+        raise RuntimeError("this app id is reserved for the BCC app")
     ensure_image(job, ANDROID_IMAGE, "android-builder.Dockerfile")   # may be gone after a Docker clean-up
     sd = f"{WORK}/sign-{r['id']}"
     os.makedirs(sd, mode=0o700)
@@ -862,8 +862,8 @@ def sign_own_apk(job, src: str) -> str:
     p = run(base + ["-v", f"{sd}:/s:ro", ANDROID_IMAGE, "aapt2", "dump", "packagename", "/s/in.apk"], capture_output=True, text=True)
     pkg, want = p.stdout.strip(), f"de.bccfamilie.{r['app']}"
     if p.returncode != 0 or pkg != want:
-        raise RuntimeError(f"Paketname ist {pkg or '?'} – erwartet {want}")
-    job.say("Signieren (eigener Container ohne Netz, ohne Code aus dem Repository)")
+        raise RuntimeError(f"the package name is {pkg or '?'} – expected {want}")
+    job.say("Signing (own container without network, without code from the repository)")
     s = run(base + ["-v", f"{KEYS}/android:/keys:ro", "-v", f"{sd}:/s", ANDROID_IMAGE, "sh", "-c",
                     "export BCC_PW=\"$(cat /keys/password)\" && zipalign -f -p 4 /s/in.apk /s/aligned.apk && "
                     "apksigner sign --ks /keys/release.jks --ks-pass env:BCC_PW --key-pass env:BCC_PW --out /s/out.apk /s/aligned.apk && "
@@ -871,7 +871,7 @@ def sign_own_apk(job, src: str) -> str:
             capture_output=True, text=True)
     job.log.write(s.stdout + s.stderr)
     if s.returncode != 0 or ANDROID_CERT_SHA256 not in s.stdout.replace(":", "").lower():
-        raise RuntimeError("Signieren/Prüfen der App fehlgeschlagen")
+        raise RuntimeError("signing/checking the app failed")
     # bcc-app-publish --trusted only takes root-owned files from the upload folder
     out = os.path.join(os.path.dirname(os.path.realpath(src)), "signed-" + os.path.basename(src))
     shutil.copyfile(f"{sd}/out.apk", out)
@@ -884,7 +884,7 @@ def job_app(job):
     r = job.r
     real = os.path.realpath(r["file"])
     if not real.startswith(UPLOADS + "/") or hashlib.sha256(open(real, "rb").read()).hexdigest() != r["sha256"]:
-        raise RuntimeError("Datei verändert oder am falschen Ort")
+        raise RuntimeError("the file was changed or is in the wrong place")
     if r["platform"] == "android":
         real = sign_own_apk(job, real)
     args = ["/usr/local/sbin/bcc-app-publish", "--trusted", r["app"], r["platform"], real, r["version"]]
@@ -894,17 +894,17 @@ def job_app(job):
     env = {k: v for k, v in os.environ.items() if not k.startswith("SUDO_")}
     job.sh(args, env=env)
     shutil.rmtree(os.path.dirname(real), ignore_errors=True)
-    return f"{r['app']} {r['platform']} {r['version']} veröffentlicht"
+    return f"{r['app']} {r['platform']} {r['version']} published"
 
 
 def job_model(job):
     r = job.r
     real = os.path.realpath(r["file"])
     if not real.startswith(UPLOADS + "/") or hashlib.sha256(open(real, "rb").read()).hexdigest() != r["sha256"]:
-        raise RuntimeError("Datei verändert oder am falschen Ort")
+        raise RuntimeError("the file was changed or is in the wrong place")
     env = {k: v for k, v in os.environ.items() if not k.startswith("SUDO_")}
     job.sh(["/usr/local/sbin/bcc-app-publish", "--trusted", "--model", r["model"], real, r["sha256"]], env=env)
-    return f"Modell {r['model']} veröffentlicht"
+    return f"Model {r['model']} published"
 
 
 def end_interrupted(mine: str):
@@ -916,7 +916,7 @@ def end_interrupted(mine: str):
         except (OSError, ValueError):
             continue
         if name.endswith(".json") and o.get("status") == "running" and o["id"] != mine:
-            o.update(status="failed", result="Abgebrochen, weil der Server ausging. Bitte noch einmal einreichen.", finished=int(time.time()))
+            o.update(status="failed", result="Stopped because the server went off. Please submit it again.", finished=int(time.time()))
             save(o)
 
 
@@ -927,7 +927,7 @@ def cmd_run(argv):
         die("run <id>")
     r = load(argv[0])
     if r["status"] != "queued":
-        die(f"Status ist {r['status']}")
+        die(f"The status is {r['status']}")
     lock = open(f"{BASE}/run.lock", "w")
     fcntl.flock(lock, fcntl.LOCK_EX)
     end_interrupted(r["id"])
@@ -945,12 +945,12 @@ def cmd_run(argv):
         else:
             job.say(f"Commit {r['sha'][:10]} holen")
             export(r["sha"], tree)
-            job.say("Tests (abgeschottet: kein Netz, keine Daten)")
+            job.say("Tests (sealed off: no network, no data)")
             if not sandbox_tests(tree, out=job.log):
-                raise RuntimeError("Tests fehlgeschlagen – nichts ausgerollt")
+                raise RuntimeError("the tests failed – nothing was installed")
             result = {"server": job_server, "android": job_android, "windows": job_windows}[r["kind"]](job, tree)
         if result is None:
-            r.update(status="unchanged", result="keine Änderung am Code – nichts veröffentlicht")
+            r.update(status="unchanged", result="no change in the code – nothing published")
         else:
             r.update(status="done", result=result)
         job.say(r["result"])
@@ -958,11 +958,11 @@ def cmd_run(argv):
             notify(2, "BCC: " + result, (r.get("notes") or "Release " + r["id"])[:300])
     except Exception as e:  # noqa: BLE001
         r.update(status="failed", result=str(e)[:300])
-        job.say("FEHLER: " + str(e))
+        job.say("ERROR: " + str(e))
         if r["kind"] == "update":
-            notify(4, "BCC: Update fehlgeschlagen", str(e)[:200])
+            notify(4, "BCC: update failed", str(e)[:200])
         else:
-            notify(4, "BCC: Release fehlgeschlagen", f"{r['id']} ({r['kind']}): {str(e)[:200]}")
+            notify(4, "BCC: release failed", f"{r['id']} ({r['kind']}): {str(e)[:200]}")
     finally:
         r["finished"] = int(time.time())
         save(r)
@@ -987,7 +987,7 @@ INTERNAL = {"approve": cmd_approve, "reject": cmd_reject, "run": cmd_run, "updat
 
 if __name__ == "__main__":
     if os.geteuid() != 0:
-        die("nur über sudo")
+        die("only with sudo")
     os.umask(0o022)
     caller = os.environ.get("SUDO_USER")
     cmd, args = (sys.argv[1], sys.argv[2:]) if len(sys.argv) > 1 else ("help", [])
@@ -996,4 +996,4 @@ if __name__ == "__main__":
     elif cmd in INTERNAL and caller != GIT_USER:      # never for the chat access
         INTERNAL[cmd](args)
     else:
-        die(f"unbekannter Befehl: {cmd} (ssh bcc-git help)")
+        die(f"unknown command: {cmd} (ssh bcc-git help)")

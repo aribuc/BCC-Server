@@ -38,10 +38,10 @@ for svc in caddy vaultwarden homeassistant; do
   docker tag "$old" "bcc-rollback/$svc:prev" >/dev/null
 
   if ! docker pull -q "$image" >/dev/null 2>&1; then
-    add "$svc" fehler "Download fehlgeschlagen (kein Internet?)"; continue
+    add "$svc" fehler "Download failed (no internet?)"; continue
   fi
   new=$(docker image inspect -f '{{.Id}}' "$image")
-  if [ "$new" = "$old" ]; then add "$svc" aktuell "keine neue Version"; continue; fi
+  if [ "$new" = "$old" ]; then add "$svc" aktuell "no new version"; continue; fi
 
   created=$(docker image inspect -f '{{.Created}}' "$image")
   age_days=$(( ( $(date +%s) - $(date -d "$created" +%s) ) / 86400 ))
@@ -59,7 +59,7 @@ for svc in caddy vaultwarden homeassistant; do
     docker tag "bcc-rollback/$svc:prev" "$image"
     (cd "$dir" && docker compose up -d --force-recreate >/dev/null 2>&1)
     if wait_ok "$svc"; then
-      add "$svc" zurueckgerollt "neue Version $digest lief nicht richtig – alte Version wieder aktiv"
+      add "$svc" zurueckgerollt "the new version $digest did not run properly – the old one is back"
     else
       add "$svc" fehler "does not run with the old version either – please check"
     fi

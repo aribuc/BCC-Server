@@ -125,7 +125,7 @@ def test_vpn_pool_upload(client, env):
     j = r.json()
     assert j["added"] == 3
     errs = {e["name"]: e["error"] for e in j["errors"]}
-    assert set(errs) == {"kopie.conf", "kaputt.conf"} and "schon hinterlegt" in errs["kopie.conf"]
+    assert set(errs) == {"kopie.conf", "kaputt.conf"} and "already been added" in errs["kopie.conf"]
     lst = client.get("/api/admin/vpn").json()
     assert lst["pool_left"] == 3
     labels = sorted(p["label"] for p in lst["profiles"])
@@ -135,7 +135,7 @@ def test_vpn_pool_upload(client, env):
     for row in db.conn().execute("SELECT blob, keyhash FROM vpn_profiles"):
         assert "K56DE9" not in row["blob"] and len(row["keyhash"]) == 64
     again = client.post("/api/admin/vpn/pool", json={"files": [files[0]]}, headers=H).json()
-    assert again["added"] == 0 and "schon hinterlegt" in again["errors"][0]["error"]
+    assert again["added"] == 0 and "already been added" in again["errors"][0]["error"]
     add_user("anna", "4817")
     assert client.post("/api/admin/vpn", json={"user": "anna", "label": "X", "config": conf(0)}, headers=H).status_code == 400
     # at most 20 files at once, nothing stored then
@@ -209,8 +209,8 @@ def test_vpn_duplicate_race(client, env, monkeypatch):
     f = {"name": "wg_a.conf", "config": conf(0)}
     assert client.post("/api/admin/vpn/pool", json={"files": [f]}, headers=H).json()["added"] == 1
     j = client.post("/api/admin/vpn/pool", json={"files": [f]}, headers=H).json()
-    assert j["added"] == 0 and "schon hinterlegt" in j["errors"][0]["error"]
+    assert j["added"] == 0 and "already been added" in j["errors"][0]["error"]
     add_user("anna", "4817")
     r = client.post("/api/admin/vpn", json={"user": "anna", "label": "X", "config": conf(0)}, headers=H)
-    assert r.status_code == 400 and "schon hinterlegt" in r.json()["detail"]
+    assert r.status_code == 400 and "already been added" in r.json()["detail"]
     assert db.conn().execute("SELECT COUNT(*) FROM vpn_profiles").fetchone()[0] == 1

@@ -1,6 +1,6 @@
 """VPN profiles (FRITZ!Box WireGuard) handed to the BCC app, so nobody has to scan a QR code on the phone.
 
-Flow: the admin creates a connection per device in the FRITZ!Box, uploads its config file in the Verwaltung and
+Flow: the admin creates a connection per device in the FRITZ!Box, uploads its config file in the administration and
 assigns it to a person. The BCC app of that person picks it up once (only from the home network) and the
 server deletes it right away. The FRITZ!Box stays the only place where VPN access is granted or revoked -
 the server never gets the FRITZ!Box password.
@@ -38,7 +38,7 @@ def _keys() -> tuple[bytes, bytes]:
     except OSError:
         raw = b""
     if len(raw) < 32:
-        raise HTTPException(503, "Der Schlüssel für VPN-Zugänge fehlt auf dem Server (Update einspielen).")
+        raise HTTPException(503, "The key for VPN access is missing on the server (install an update).")
     return (hmac.new(raw, b"bcc-vpn-enc", hashlib.sha256).digest(), hmac.new(raw, b"bcc-vpn-mac", hashlib.sha256).digest())
 
 
@@ -65,7 +65,7 @@ def unseal(blob: str) -> str:
     raw = base64.b64decode(blob)
     nonce, tag, ct = raw[:16], raw[16:48], raw[48:]
     if not hmac.compare_digest(tag, hmac.new(mk, nonce + ct, hashlib.sha256).digest()):
-        raise HTTPException(500, "VPN-Zugang ist beschädigt – bitte in der Verwaltung neu hochladen.")
+        raise HTTPException(500, "This VPN access is damaged. Please upload it again in the administration.")
     return bytes(a ^ b for a, b in zip(ct, _stream(ek, nonce, len(ct)))).decode()
 
 
@@ -73,7 +73,7 @@ def unseal(blob: str) -> str:
 def parse(text: str) -> dict:
     """Minimal check of a WireGuard config (wg-quick format of the FRITZ!Box). Returns endpoint + warning."""
     if not text or len(text) > 4000:
-        raise HTTPException(400, "Das ist keine WireGuard-Datei der FRITZ!Box.")
+        raise HTTPException(400, "This is not a WireGuard file of a FRITZ!Box.")
     sec, seen = None, {}
     for line in text.replace("\r", "").split("\n"):
         line = line.split("#", 1)[0].strip()
@@ -86,25 +86,25 @@ def parse(text: str) -> dict:
             k, v = line.split("=", 1)
             seen.setdefault(f"{sec}.{k.strip().lower()}", v.strip())
     if not B64KEY.match(seen.get("interface.privatekey", "")) or not seen.get("interface.address"):
-        raise HTTPException(400, "In der Datei fehlt der Geräteschlüssel – ist das die Datei für ein Einzelgerät?")
+        raise HTTPException(400, "The device key is missing in the file. Is this the file for a single device?")
     if not B64KEY.match(seen.get("peer.publickey", "")):
-        raise HTTPException(400, "In der Datei fehlt der Schlüssel der FRITZ!Box.")
+        raise HTTPException(400, "The key of the FRITZ!Box is missing in the file.")
     ep = seen.get("peer.endpoint", "")
     host = ep.rsplit(":", 1)[0].strip("[]") if ":" in ep else ""
     if not host:
-        raise HTTPException(400, "In der Datei fehlt die Adresse der FRITZ!Box (Endpoint).")
+        raise HTTPException(400, "The address of the FRITZ!Box (Endpoint) is missing in the file.")
     warn = None
     try:
         ipaddress.ip_address(host)
-        warn = (f"In der Datei steht eine feste IP ({host}) statt der MyFRITZ-Adresse – nach dem nächtlichen IP-Wechsel "
-                "geht das nicht mehr. Besser MyFRITZ einrichten und die Verbindung neu erzeugen.")
+        warn = (f"The file has a fixed IP address ({host}) instead of the MyFRITZ address. After the nightly change of the IP address "
+                "it would stop working. Better set up MyFRITZ and create the connection again.")
     except ValueError:
         pass
     key = seen["interface.privatekey"]
     return {"endpoint": ep[:200], "warning": warn, "keyhash": hashlib.sha256(key.encode()).hexdigest()}
 
 
-DUPLICATE = "Diese Datei ist schon hinterlegt."
+DUPLICATE = "This file has already been added."
 POOL_MAX = 20
 
 
@@ -112,7 +112,7 @@ def _known(keyhash: str) -> bool:
     return db.conn().execute("SELECT 1 FROM vpn_profiles WHERE keyhash = ?", (keyhash,)).fetchone() is not None
 
 
-# ---------------------------------------------------------------- Verwaltung
+# ---------------------------------------------------------------- administration
 def _row(r) -> dict:
     return {"id": r["id"], "user": r["user"], "label": r["label"], "endpoint": r["endpoint"], "created_at": r["created_at"],
             "claimed_at": r["claimed_at"], "claimed_by": r["claimed_by"], "waiting": r["blob"] is not None,
@@ -137,10 +137,10 @@ def vpn_add(body: AddIn, request: Request, s: auth.Session = ADMIN):
     user = (body.user or "").strip().lower()
     row = db.conn().execute("SELECT kind FROM users WHERE name = ?", (user,)).fetchone()
     if row is None or row["kind"] == "device":
-        raise HTTPException(400, "Unbekannte Person.")
+        raise HTTPException(400, "Unknown person.")
     label = " ".join((body.label or "").split())[:60]
     if not label:
-        raise HTTPException(400, "Bitte einen Namen angeben, z. B. „Handy Mama“.")
+        raise HTTPException(400, "Please enter a name, for example “Mum's phone”.")
     info = parse(body.config)
     if _known(info["keyhash"]):
         raise HTTPException(400, DUPLICATE)
@@ -149,7 +149,7 @@ def vpn_add(body: AddIn, request: Request, s: auth.Session = ADMIN):
                                 (user, label, info["endpoint"], seal(body.config.strip() + "\n"), int(time.time()), info["keyhash"]))
     except sqlite3.IntegrityError:
         raise HTTPException(400, DUPLICATE)
-    db.log_event("admin_action", s.user, auth.client_ip(request), f"VPN-Zugang „{label}“ für {user} hinterlegt")
+    db.log_event("admin_action", s.user, auth.client_ip(request), f"VPN access “{label}” added for {user}")
     return {"id": cur.lastrowid, "warning": info["warning"]}
 
 
@@ -166,7 +166,7 @@ class PoolIn(BaseModel):
 def vpn_pool(body: PoolIn, request: Request, s: auth.Session = ADMIN):
     """Many FRITZ!Box files at once as stock (no person): every new device takes one by itself."""
     if not body.files or len(body.files) > POOL_MAX:
-        raise HTTPException(400, f"Bitte 1 bis {POOL_MAX} Dateien auf einmal hochladen.")
+        raise HTTPException(400, f"Please upload 1 to {POOL_MAX} files at a time.")
     added, errors, warnings, seen = 0, [], [], set()
     now = int(time.time())
     for f in body.files:
@@ -190,7 +190,7 @@ def vpn_pool(body: PoolIn, request: Request, s: auth.Session = ADMIN):
         if info["warning"] and info["warning"] not in warnings:
             warnings.append(info["warning"])
     if added:
-        db.log_event("admin_action", s.user, auth.client_ip(request), f"{added} VPN-Zugänge auf Vorrat hinterlegt")
+        db.log_event("admin_action", s.user, auth.client_ip(request), f"{added} VPN accesses added as a reserve")
     return {"added": added, "errors": errors, "warnings": warnings}
 
 
@@ -198,9 +198,9 @@ def vpn_pool(body: PoolIn, request: Request, s: auth.Session = ADMIN):
 def vpn_delete(pid: int, request: Request, s: auth.Session = ADMIN):
     r = db.conn().execute("SELECT label, user FROM vpn_profiles WHERE id = ?", (pid,)).fetchone()
     if r is None:
-        raise HTTPException(404, "Nicht gefunden.")
+        raise HTTPException(404, "Not found.")
     db.conn().execute("DELETE FROM vpn_profiles WHERE id = ?", (pid,))
-    db.log_event("admin_action", s.user, auth.client_ip(request), f"VPN-Zugang „{r['label']}“ ({r['user'] or 'Vorrat'}) entfernt")
+    db.log_event("admin_action", s.user, auth.client_ip(request), f"VPN access “{r['label']}” ({r['user'] or 'reserve'}) removed")
     return {"ok": True}
 
 
@@ -253,5 +253,5 @@ def vpn_claim(request: Request, s: auth.Session = NAS):
         if r is None:
             return {"config": None}
     text = unseal(r["blob"])
-    db.log_event("vpn_claimed", s.user, auth.client_ip(request), f"VPN-Zugang „{r['label']}“ abgeholt")
+    db.log_event("vpn_claimed", s.user, auth.client_ip(request), f"VPN access “{r['label']}” picked up")
     return {"config": text, "label": r["label"]}

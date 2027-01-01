@@ -38,11 +38,11 @@ def device_folder(name: str) -> str:
 def _app_request(request: Request) -> str:
     """Apps send X-BCC-Request: 1 (blocks forged form posts from other websites). Returns the client IP."""
     if request.headers.get("x-bcc-request") != "1":
-        raise HTTPException(403, "Ungültige Anfrage.")
+        raise HTTPException(403, "Invalid request.")
     ip = auth.client_ip(request)
     wait = auth.throttle.check(ip)
     if wait:
-        raise HTTPException(429, f"Zu viele Fehlversuche. Bitte in {max(1, wait // 60)} Minute(n) erneut versuchen.")
+        raise HTTPException(429, f"Too many wrong tries. Please try again in {max(1, wait // 60)} minute(s).")
     return ip
 
 
@@ -54,7 +54,7 @@ def _check_pin(ip: str, body: LoginIn, app: str, devices: bool) -> tuple[str, bo
     if not ok or not auth.verify_user_pw(name, body.password):
         auth.throttle.fail(ip)
         db.log_event("login_failed", name[:40], ip, app)
-        raise HTTPException(401, "Benutzername oder PIN falsch.")
+        raise HTTPException(401, "Wrong name or PIN.")
     auth.throttle.success(ip)
     db.log_event("login_ok", name, ip, app)
     return name, row["kind"] == "device"
@@ -93,7 +93,7 @@ def info(s: auth.Session = NAS):
 def app_report(body: ReportIn, request: Request):
     """Crash/error reports of the Android app -> server log (journalctl -u bcc-api). Home network (or VPN) only."""
     if request.headers.get("x-bcc-request") != "1":
-        raise HTTPException(403, "Ungültige Anfrage.")
+        raise HTTPException(403, "Invalid request.")
     print(f"APP REPORT from {say(auth.client_ip(request))}: " + say(body.text[:6000].replace("\n", " | ")), flush=True)
     return {"ok": True}
 
@@ -102,7 +102,7 @@ def app_report(body: ReportIn, request: Request):
 @router.post("/api/sync/login")
 def sync_login(body: LoginIn, request: Request):
     """People (own files + family folder) and family devices (only their folder). The session is restricted:
-    no NAS website, no Verwaltung (a stolen token is of little use)."""
+    no NAS website, no administration (a stolen token is of little use)."""
     ip = _app_request(request)
     name, device = _check_pin(ip, body, "sync", devices=True)
     token = auth.create_session(name, "dev" if device else "pcsync", ip, request.headers.get("user-agent", ""))

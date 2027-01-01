@@ -73,14 +73,14 @@ def serve(srv: socket.socket, load, idle: float = IDLE) -> None:
                     try:
                         sess = load()
                     except Exception as e:      # model missing/unreadable: say why (paths only, never picture data)
-                        print(f"bcc-inpaint: Modell nicht ladbar: {type(e).__name__}: {e}", file=sys.stderr, flush=True)
+                        print(f"bcc-inpaint: the model cannot be loaded: {type(e).__name__}: {e}", file=sys.stderr, flush=True)
                         _reply(c, b"")
                         continue
                 _reply(c, run(sess, req))
             except (OSError, ValueError, ConnectionError):
                 pass
             except Exception as e:              # model error: say no, keep serving; never log picture data
-                print(f"bcc-inpaint: Fehler {type(e).__name__}", file=sys.stderr, flush=True)
+                print(f"bcc-inpaint: error {type(e).__name__}", file=sys.stderr, flush=True)
                 try:
                     _reply(c, b"")
                 except OSError:
@@ -97,7 +97,7 @@ def load_lama():
     with open(path, "rb") as f:
         data = f.read()
     if hashlib.sha256(data).hexdigest() != m["sha256"]:
-        raise RuntimeError("Prüfsumme des Modells stimmt nicht")
+        raise RuntimeError("The checksum of the model is wrong")
     o = ort.SessionOptions()
     o.intra_op_num_threads = os.cpu_count() or 2
     return ort.InferenceSession(data, sess_options=o, providers=["CPUExecutionProvider"])

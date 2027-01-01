@@ -102,14 +102,14 @@ def check(user: str, rel: str, incoming: int) -> None:
         return
     if is_family(rel):
         if family_used() + incoming > family_share():
-            raise HTTPException(507, "Der Familienordner ist voll (sein Anteil am NAS ist aufgebraucht). "
-                                     "Bitte dort erst Dateien löschen.")
+            raise HTTPException(507, "The family folder is full (its share of the storage is used up). "
+                                     "Please delete files there first.")
     elif user_used(user) + incoming > share():
-        raise HTTPException(507, "Dein Speicherplatz ist voll. Bitte erst Dateien löschen.")
+        raise HTTPException(507, "Your storage is full. Please delete files first.")
 
 
 def overview() -> dict:
-    """For the Verwaltung: every part with its use."""
+    """For the administration: every part with its use."""
     s = share()
     rows = [{"name": p, "used": user_used(p), "quota": s} for p in persons()]
     rows.append({"name": FAMILY, "used": family_used(), "quota": family_share()})

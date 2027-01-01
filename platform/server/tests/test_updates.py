@@ -90,7 +90,7 @@ def test_offers_and_installs_a_newer_release(hub):
     hub.cmd_update_check([])
     hub.cmd_update_check(["--again"])
     [r] = hub.requests()                            # offered once, nothing happens by itself
-    assert (r["status"], r["version"], r["notes"], hub.told, hub.started) == ("waiting", NEW, "Neues", ["BCC: Update verfügbar"], [])
+    assert (r["status"], r["version"], r["notes"], hub.told, hub.started) == ("waiting", NEW, "Neues", ["BCC: update available"], [])
     r = run(hub, r["id"])
     assert (r["status"], hub.ran.read_text()) == ("done", "new\n")
     assert os.listdir(hub.WORK) == []
@@ -150,7 +150,7 @@ def test_version_from_before_comes_back(hub):
     hub.cmd_update_check([])
     [r] = hub.requests()
     r = run(hub, r["id"])
-    assert (r["status"], hub.ran.read_text()) == ("failed", "broken\nold\n") and "Version von vorher" in r["result"]
+    assert (r["status"], hub.ran.read_text()) == ("failed", "broken\nold\n") and "version from before" in r["result"]
     hub.cmd_update_check([])
     assert len(hub.requests()) == 1                 # not offered again every night
 

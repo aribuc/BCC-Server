@@ -1,4 +1,4 @@
-"""Verwaltung: updates from GitHub and releases from the chats (approve server/website releases), chat keys (git-only access).
+"""administration: updates from GitHub and releases from the chats (approve server/website releases), chat keys (git-only access).
 
 Releases are written by bcc-dev (root) into /var/lib/bcc-deploy/requests (readable for group nas).
 Approving needs the admin password again - a stolen session alone can't put code live.
@@ -62,7 +62,7 @@ def deploy_check(s: auth.Session = ADMIN):
 @router.get("/deploy/{rid}/log")
 def deploy_log(rid: str, s: auth.Session = ADMIN):
     if not ID_RE.match(rid):
-        raise HTTPException(400, "Ungültige Nummer.")
+        raise HTTPException(400, "Invalid number.")
     try:
         with open(os.path.join(config.DEPLOY_DIR, "logs", f"{rid}.log"), errors="replace") as f:
             text = f.read()
@@ -78,14 +78,14 @@ class ApproveIn(BaseModel):
 @router.post("/deploy/{rid}/approve")
 def deploy_approve(rid: str, body: ApproveIn, request: Request, s: auth.Session = ADMIN):
     if not ID_RE.match(rid):
-        raise HTTPException(400, "Ungültige Nummer.")
+        raise HTTPException(400, "Invalid number.")
     ip = auth.client_ip(request)
     if auth.throttle.check(ip):
-        raise HTTPException(429, "Zu viele Fehlversuche – bitte später erneut.")
+        raise HTTPException(429, "Too many wrong tries. Please try again later.")
     if not auth.verify_user_pw(s.user, body.password):
         auth.throttle.fail(ip)
         db.log_event("login_failed", s.user, ip, "deploy-approve")
-        raise HTTPException(403, "Admin-Passwort falsch.")
+        raise HTTPException(403, "The admin password is wrong.")
     auth.throttle.success(ip)
     try:
         priv.run("deploy-approve", rid, s.user)
@@ -98,7 +98,7 @@ def deploy_approve(rid: str, body: ApproveIn, request: Request, s: auth.Session 
 @router.post("/deploy/{rid}/reject")
 def deploy_reject(rid: str, request: Request, s: auth.Session = ADMIN):
     if not ID_RE.match(rid):
-        raise HTTPException(400, "Ungültige Nummer.")
+        raise HTTPException(400, "Invalid number.")
     try:
         priv.run("deploy-reject", rid, s.user)
     except priv.PrivError as e:
@@ -122,7 +122,7 @@ def devkeys(s: auth.Session = ADMIN):
     try:
         return priv.run_json("devkey-info")
     except priv.PrivError as e:
-        raise HTTPException(500, f"Schlüssel nicht lesbar: {e}") from e
+        raise HTTPException(500, f"Keys cannot be read: {e}") from e
 
 
 @router.post("/devkeys")
@@ -130,22 +130,22 @@ def devkey_add(body: KeyIn, request: Request, s: auth.Session = ADMIN):
     name = re.sub(r"[^A-Za-z0-9._@-]", "-", (body.name or "").strip())[:40].strip("-")
     key = (body.key or "").strip()
     if not name or not key or len(key) > 16000:
-        raise HTTPException(400, "Bitte Namen und öffentlichen Schlüssel angeben.")
+        raise HTTPException(400, "Please enter a name and the public key.")
     try:
         out = priv.run_json("devkey-add", name, stdin=key)
     except priv.PrivError as e:
         raise HTTPException(400, str(e)) from e
-    db.log_event("admin_action", s.user, auth.client_ip(request), f"Chat-Schlüssel {name} hinzugefügt")
+    db.log_event("admin_action", s.user, auth.client_ip(request), f"Chat key {name} added")
     return out
 
 
 @router.post("/devkeys/remove")
 def devkey_remove(body: KeyRemoveIn, request: Request, s: auth.Session = ADMIN):
     if not re.match(r"^SHA256:[A-Za-z0-9+/]{43}\Z", body.fingerprint or ""):
-        raise HTTPException(400, "Ungültiger Fingerabdruck.")
+        raise HTTPException(400, "Invalid fingerprint.")
     try:
         priv.run("devkey-remove", body.fingerprint)
     except priv.PrivError as e:
         raise HTTPException(400, str(e)) from e
-    db.log_event("admin_action", s.user, auth.client_ip(request), f"Chat-Schlüssel {body.fingerprint[:20]}… entfernt")
+    db.log_event("admin_action", s.user, auth.client_ip(request), f"Chat key {body.fingerprint[:20]}… removed")
     return {"ok": True}

@@ -40,7 +40,7 @@ while [ $# -gt 0 ]; do
     --state) STATE=${2:-}; shift 2 ;;
     --data-here) DATA=1; shift ;;
     --check) CHECK=1; shift ;;
-    *) echo "ERROR Unbekannte Angabe: $1"; exit 1 ;;
+    *) echo "ERROR Unknown option: $1"; exit 1 ;;
   esac
 done
 
@@ -162,7 +162,7 @@ for _ in 1 2 3; do
   done
   udevadm settle -t 10 || true
 done
-[ -z "$(volumes)" ] || fail "Diese Platte wird gerade benutzt. Starte den Computer neu und versuch es noch einmal."
+[ -z "$(volumes)" ] || fail "This disk is being used right now. Restart the computer and try again."
 
 for part in $(lsblk -nrpo NAME,TYPE "$DEV" | awk '$2 == "part" { print $1 }'); do wipefs -af "$part"; done
 wipefs -af "$DEV"
@@ -192,7 +192,7 @@ udevadm settle -t 20 || true
 part() { case $DEV in *[0-9]) echo "${DEV}p$1" ;; *) echo "$DEV$1" ;; esac; }
 last=$([ -n "$DATA" ] && echo 4 || echo 3)
 for _ in $(seq 40); do [ -b "$(part "$last")" ] && break; sleep 0.25; done
-[ -b "$(part "$last")" ] || fail "Die Platte nimmt die neue Einteilung nicht an. Wahrscheinlich ist sie defekt."
+[ -b "$(part "$last")" ] || fail "The disk does not accept the new layout. It is probably broken."
 wipefs -af "$(part 1)" "$(part 2)" "$(part 3)" ${DATA:+"$(part 4)"}
 
 mkfs.vfat -F 32 -n BCC-EFI "$(part 2)"

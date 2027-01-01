@@ -181,7 +181,7 @@ def test_limits(client, anna, service):
     for n in range(push.MAX_DEVICES):
         device(client, who[n], service, f"device-{n:04d}")
     r = client.put(f"{CAL}/push/device-9999", json={"name": "x", **service.browser(), "card": CARD}, headers=who[-1])
-    assert r.status_code == 400 and "höchstens 10" in r.json()["detail"]
+    assert r.status_code == 400 and "at most 10" in r.json()["detail"]
     device(client, who[0], service, "device-0000")                              # renewing one of them is fine
     did, full = "device-0000", [item(n, NOW + n * 1000 + 1000) for n in range(push.MAX_ITEMS + 1)]
     send_list(client, anna, full, did, code=413)
@@ -256,7 +256,7 @@ def test_older_state_never_replaces_a_newer_one(client, anna, service):
     event(client, anna)
     send_list(client, anna, [item(2, NOW + push.HOUR)])
     r = send_list(client, anna, [item(1, NOW + push.HOUR)], seq=old, code=409)
-    assert "neuere" in r["detail"] and waiting() == ["02"]
+    assert "newer" in r["detail"] and waiting() == ["02"]
     send_list(client, anna, [item(1, NOW + push.HOUR)], rev=0, code=409)
     # a number from the future does not lock the others out
     send_list(client, anna, [item(3, NOW + push.HOUR)], seq=10 ** 9)
@@ -550,11 +550,11 @@ def test_test_reminder(client, anna, service, clock):
     clock.forward(5000)
     service.code = 403
     r = client.post(url, json=body, headers=anna)
-    assert r.status_code == 503 and "403" in r.json()["detail"] and client.get(CAL + "/push", headers=anna).json()["devices"][0]["error"] == "Antwort 403"
+    assert r.status_code == 503 and "403" in r.json()["detail"] and client.get(CAL + "/push", headers=anna).json()["devices"][0]["error"] == "answer 403"
     clock.forward(5000)
     service.code = 410
     r = client.post(url, json=body, headers=anna)
-    assert r.status_code == 410 and "nicht mehr angemeldet" in r.json()["detail"]
+    assert r.status_code == 410 and "no longer signed up" in r.json()["detail"]
     assert client.post(url, json=body, headers=anna).status_code == 404
     service.code = 201                                                  # the browser signs up anew and tries again, without waiting
     device(client, anna, service)

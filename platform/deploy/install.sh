@@ -206,7 +206,7 @@ chmod 644 /srv/stacks/caddy/site/updates/apps.json
 # the start page offers only the parts that are switched on
 printf '{"features": [%s]}\n' "$(for f in $BCC_FEATURES; do ! feature "$f" || printf '"%s" ' "$f"; done | sed 's/ $//; s/ /, /g')" > /srv/stacks/caddy/site/updates/server.json
 chmod 644 /srv/stacks/caddy/site/updates/server.json
-bcc-app-publish --reindex || echo "WARN: Programm-Liste nicht neu geschrieben"
+bcc-app-publish --reindex || echo "WARN: list of programs not written again"
 # AI models of the photo editor (322 MB, only what is missing): in the background, nobody waits for them. Without internet again later.
 install -m 644 "$SRC/deploy/models.txt" /usr/local/share/bcc-models.txt
 cat > /etc/systemd/system/bcc-models.service <<'EOF'

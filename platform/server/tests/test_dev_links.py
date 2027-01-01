@@ -60,7 +60,7 @@ def test_a_link_among_the_windows_results_is_not_published(dev, tmp_path, monkey
         else:
             (w / "out" / "BCC-Sync.exe").symlink_to(dev.secret)
     monkeypatch.setattr(dev, "container", build)
-    with pytest.raises(RuntimeError, match="Verknüpfung"):
+    with pytest.raises(RuntimeError, match="link instead"):
         dev.job_windows(dev.job, str(tmp_path / "tree"))
     assert "top secret" not in published(dev)
 
@@ -72,7 +72,7 @@ def test_a_linked_result_folder_is_not_published(dev, tmp_path, monkeypatch):
     (other / "bcc-sync-setup.exe").write_text("MZ top secret setup")
     (other / "BCC-Sync.exe").write_text("MZ top secret exe")
     monkeypatch.setattr(dev, "container", lambda *a, **k: (w / "out").exists() or (w / "out").symlink_to(other))
-    with pytest.raises(RuntimeError, match="Verknüpfung"):
+    with pytest.raises(RuntimeError, match="link instead"):
         dev.job_windows(dev.job, str(tmp_path / "tree"))
     assert "top secret" not in published(dev)
 
@@ -84,7 +84,7 @@ def test_windows_results_without_links_are_published(dev, tmp_path, monkeypatch)
         (w / "out").mkdir(exist_ok=True)
         (w / "out" / ("bcc-sync-setup.exe" if cmd[0] == "makensis" else "BCC-Sync.exe")).write_bytes(b"MZ good")
     monkeypatch.setattr(dev, "container", build)
-    assert "veröffentlicht" in dev.job_windows(dev.job, str(tmp_path / "tree"))
+    assert "published" in dev.job_windows(dev.job, str(tmp_path / "tree"))
     assert (dev.site / "bcc-sync.exe").read_bytes() == b"MZ good"
 
 
@@ -98,7 +98,7 @@ def test_a_link_among_the_built_websites_does_not_reach_the_app_build(dev, tmp_p
         d.mkdir(parents=True)
         (d / "index.js").symlink_to(dev.secret)
     monkeypatch.setattr(dev, "container", web)
-    with pytest.raises(RuntimeError, match="Verknüpfung"):
+    with pytest.raises(RuntimeError, match="link instead"):
         dev.job_android(dev.job, str(tree))
     assert not [p for p in (tree / "android").rglob("*") if p.is_file() and "top secret" in p.read_text()]
 
@@ -113,7 +113,7 @@ def test_a_linked_app_is_not_signed(dev, tmp_path, monkeypatch):
         d.mkdir(parents=True)
         (d / "app-release-unsigned.apk").symlink_to(dev.secret)
     monkeypatch.setattr(dev, "container", gradle)
-    with pytest.raises(RuntimeError, match="Verknüpfung"):
+    with pytest.raises(RuntimeError, match="link instead"):
         dev.job_android(dev.job, str(tree))
 
 
@@ -125,5 +125,5 @@ def test_a_commit_with_a_link_is_refused(dev, tmp_path, monkeypatch):
         return subprocess.CompletedProcess(cmd, 0)
     monkeypatch.setattr(dev, "run", tar)
     monkeypatch.setattr(dev.subprocess, "Popen", lambda *a, **k: types.SimpleNamespace(stdout=None, returncode=0, wait=lambda: 0))
-    with pytest.raises(RuntimeError, match="Verknüpfung"):
+    with pytest.raises(RuntimeError, match="link instead"):
         dev.export(SHA, str(tmp_path / "work" / "x"))

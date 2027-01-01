@@ -1,4 +1,4 @@
-"""bcc-api – one backend for the websites (Verwaltung, NAS, Fotos, Kalender) and the apps."""
+"""bcc-api – one backend for the websites (administration, NAS, Fotos, Kalender) and the apps."""
 import os
 import threading
 import time
@@ -56,7 +56,7 @@ async def nas_offline(request, exc: FileNotFoundError):
     path = str(exc.filename or "")
     roots = [r for r in (config.NAS_MOUNT, config.STORE, os.path.dirname(config.NAS_USERS)) if r]
     if any(path == r or path.startswith(r.rstrip("/") + "/") for r in roots):
-        return JSONResponse({"detail": "Die NAS-Platte ist gerade nicht erreichbar. Sie wird automatisch wieder eingebunden – bitte in ein paar Minuten nochmal versuchen."}, status_code=503)
+        return JSONResponse({"detail": "The disk with your files cannot be reached right now. It is connected again automatically. Please try again in a few minutes."}, status_code=503)
     raise exc
 
 app.add_middleware(safety.RateLimit)

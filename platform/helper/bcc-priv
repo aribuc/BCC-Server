@@ -28,7 +28,7 @@ Fixed sub-commands, strict argument checks. (Accounts/passwords live in bcc-api'
   devkey-info                             JSON: keys of the chat access (git only)
   devkey-add <name>     stdin: public key add a chat key (only git + bcc-dev, only from the home network)
   devkey-remove <fingerprint>             remove a chat key
-  deploy-approve <id> <admin>             start a waiting server release (Verwaltung > Updates)
+  deploy-approve <id> <admin>             start a waiting server release (administration > Updates)
   deploy-reject <id> <admin>              reject it
   update-check                            look on GitHub for a new signed version now
   encrypt-check                           JSON: NAS disk encrypted? can the changeover start? progress
@@ -302,7 +302,7 @@ def cmd_user_delete(argv):
 
 
 def cmd_smb_status(args):
-    """Network drive connections (who, from where, encrypted?) for the Verwaltung."""
+    """Network drive connections (who, from where, encrypted?) for the administration."""
     r = subprocess.run(["smbstatus", "-j"], capture_output=True, text=True, timeout=20)
     try:
         data = json.loads(r.stdout or "{}")
@@ -401,7 +401,7 @@ def cmd_journal(argv):
     print(json.dumps(out))
 
 
-# services the Verwaltung may restart; True = delayed (restarting it would cut the running request)
+# services the administration may restart; True = delayed (restarting it would cut the running request)
 SERVICES = {"ssh": False, "docker": True, "dnsmasq": False, "smbd": False,
             "fail2ban": False, "bcc-api": True, "unattended-upgrades": False, "smartmontools": False}
 CONTAINERS = {"caddy", "vaultwarden", "homeassistant"}
@@ -456,14 +456,14 @@ def cmd_schedule_set(argv):
         die("invalid json")
     rules = []
     for r in (c.get("rules") or [])[:10]:
-        name = re.sub(r"[^\w äöüÄÖÜß.+-]", "", str(r.get("name", "")))[:40].strip() or f"Regel {len(rules) + 1}"
+        name = re.sub(r"[^\w äöüÄÖÜß.+-]", "", str(r.get("name", "")))[:40].strip() or f"Rule {len(rules) + 1}"
         off, on = str(r.get("off", "")), str(r.get("on", ""))
         days = sorted({int(d) for d in r.get("days", []) if str(d).isdigit() and 0 <= int(d) <= 6})
         if not TIME_RE.match(off) or not TIME_RE.match(on):
-            die(f"{name}: Uhrzeit bitte als HH:MM")
+            die(f"{name}: please enter the time as HH:MM")
         enabled = bool(r.get("enabled"))
         if enabled and not days:
-            die(f"{name}: mindestens eine Nacht auswählen")
+            die(f"{name}: choose at least one night")
         rules.append({"name": name, "enabled": enabled, "off": off, "on": on, "days": days})
     os.makedirs("/etc/bcc", exist_ok=True)
     with open(SCHEDULE_CONF + ".tmp", "w") as f:
@@ -499,30 +499,30 @@ def cmd_schedule_set(argv):
 def cmd_autooff_test(argv):
     """Test: wake-up alarm in 3 minutes, then power off (graceful)."""
     if not os.path.exists(WAKEALARM):
-        die("Diese Hardware hat keinen Weck-Zeitgeber.")
+        die("This hardware has no wake-up timer.")
     sh("rtcwake", "-m", "no", "-u", "-s", "180")
     remind(int(time.time()) + 180)
     delayed("/usr/bin/systemctl", "poweroff", seconds=5)
 
 
 def cmd_backup_key(argv):
-    """Emergency key of the encrypted backup (for the Verwaltung, admin password checked there)."""
+    """Emergency key of the encrypted backup (for the administration, admin password checked there)."""
     try:
         key = open("/etc/bcc/borg-passphrase").read().strip()
     except OSError:
-        die("Kein Backup-Schlüssel vorhanden.")
+        die("There is no backup key.")
     print(json.dumps({"passphrase": key, "repo": "/srv/backup/borg-v2", "encryption": "repokey-blake2"}))
 
 
 def cmd_usb_list(argv):
-    """USB devices with their status (allowed / blocked) for the Verwaltung."""
+    """USB devices with their status (allowed / blocked) for the administration."""
     r = subprocess.run(["usbguard", "list-devices"], capture_output=True, text=True, timeout=15)
     out = []
     for line in r.stdout.splitlines():
         m = re.match(r'^(\d+): (allow|block|reject) id (\S+)(?: serial "([^"]*)")? name "([^"]*)"', line)
         if m:
             out.append({"id": int(m.group(1)), "status": m.group(2), "usb_id": m.group(3), "serial": m.group(4) or "",
-                        "name": m.group(5).strip() or "ohne Namen", "keyboard": "03:01:01" in line})
+                        "name": m.group(5).strip() or "no name", "keyboard": "03:01:01" in line})
     print(json.dumps({"active": r.returncode == 0, "devices": out}))
 
 
@@ -540,9 +540,9 @@ def cmd_power(argv):
 
 
 # jobs that must not be cut off by switching the server off; None = every unit of that name
-UNINTERRUPTED = {"bcc-backup.service": "Backup", "bcc-encrypt-nas.service": "Verschlüsselung der NAS-Platte",
+UNINTERRUPTED = {"bcc-backup.service": "Backup", "bcc-encrypt-nas.service": "Encrypting the data disk",
                  "bcc-container-update.service": "Update", "apt-daily-upgrade.service": "Update",
-                 "bcc-deploy@*.service": "Installation einer neuen Version"}
+                 "bcc-deploy@*.service": "Installing a new version"}
 
 
 def running_job():
@@ -564,17 +564,17 @@ def remind(wake):
 
 
 def cmd_power_until(argv):
-    """Shut down now and start again at the given time (Verwaltung > Übersicht). Without a sure alarm the server stays on."""
+    """Shut down now and start again at the given time (administration > Overview). Without a sure alarm the server stays on."""
     if len(argv) != 1 or not re.fullmatch(r"[0-9]{10}", argv[0]):
         die("usage: power-until <unix time>")
     wake, now = int(argv[0]), time.time()
     if not now + 4 * 60 <= wake <= now + 25 * 3600:
-        die("Der Zeitpunkt muss mindestens 5 Minuten und höchstens einen Tag entfernt sein.")
+        die("The time must be at least 5 minutes and at most one day away.")
     if not os.path.exists(WAKEALARM):
-        die("Diese Hardware hat keinen Weck-Zeitgeber.")
+        die("This hardware has no wake-up timer.")
     job = running_job()
     if job:
-        die(f"Gerade läuft: {job}. Bitte versuche es in ein paar Minuten noch einmal.")
+        die(f"Running right now: {job}. Please try again in a few minutes.")
     # the night mode may be counting down right now: the time chosen by hand wins
     subprocess.run(["systemctl", "stop", "bcc-autooff@*.service"], capture_output=True)
     subprocess.run(["rtcwake", "-m", "no", "-u", "-t", str(wake)], capture_output=True)
@@ -584,12 +584,12 @@ def cmd_power_until(argv):
     except (OSError, ValueError):
         alarm = 0
     if abs(alarm - wake) > 60:      # its clock may be off by a second or so
-        die("Der Wecker ließ sich nicht stellen. Zur Sicherheit bleibt der Server an.")
+        die("The alarm could not be set. To be safe, the server stays on.")
     try:
         # a new file in its place: the folder belongs to the API, a link in it must not lead root anywhere
         fd, tmp = tempfile.mkstemp(dir=os.path.dirname(SCHEDULE_STATE))
         with os.fdopen(fd, "w") as f:
-            json.dump({"time": int(now), "result": "von Hand ausgeschaltet, Wecker " + time.strftime("%d.%m. %H:%M", time.localtime(wake))}, f)
+            json.dump({"time": int(now), "result": "switched off by hand, alarm " + time.strftime("%d %b %H:%M", time.localtime(wake))}, f)
             os.fchown(f.fileno(), *nas_ids())
             os.fchmod(f.fileno(), 0o660)
         os.replace(tmp, SCHEDULE_STATE)
@@ -620,7 +620,7 @@ def cmd_container_restart(argv):
 
 def cmd_notify_test(argv):
     sh("/usr/local/sbin/bcc-notify", "3", "BCC: Testnachricht",
-       "Das ist eine Testnachricht aus der Verwaltung. Benachrichtigungen funktionieren.")
+       "This is a test message from the administration. Notifications work.")
 
 
 # ---------------------------------------------------------------- SSH keys
@@ -701,19 +701,19 @@ def cmd_ssh_key_add(argv):
         die("invalid name")
     raw = sys.stdin.read().strip()
     if "\n" in raw or "\r" in raw or len(raw) > 16000:
-        die("Bitte genau einen öffentlichen Schlüssel (eine Zeile) einfügen.")
+        die("Please paste exactly one public key (one line).")
     parts = raw.split()
     if len(parts) < 2 or parts[0] not in KEY_TYPES:
-        die("Das ist kein unterstützter öffentlicher SSH-Schlüssel (z. B. ssh-ed25519 AAAA…).")
+        die("This is not a supported public SSH key (for example ssh-ed25519 AAAA…).")
     line = f"{parts[0]} {parts[1]} {argv[0]}"   # options like command="…" are never accepted
     info = key_info(line)
     if not info:
-        die("Der Schlüssel ist ungültig.")
+        die("The key is invalid.")
     if info["type"] == "RSA" and info["bits"] < 3072:
-        die("RSA-Schlüssel müssen mindestens 3072 Bit haben – besser ssh-ed25519 verwenden.")
+        die("RSA keys need at least 3072 bits. Better use ssh-ed25519.")
     keys = read_keys()
     if any(k["fingerprint"] == info["fingerprint"] for k in keys):
-        die("Dieser Schlüssel ist schon eingetragen.")
+        die("This key is already there.")
     write_keys([k["line"] for k in keys] + [line])
     print(json.dumps({k: v for k, v in info.items()}))
 
@@ -724,9 +724,9 @@ def cmd_ssh_key_remove(argv):
     keys = read_keys()
     rest = [k for k in keys if k["fingerprint"] != argv[0]]
     if len(rest) == len(keys):
-        die("Schlüssel nicht gefunden.")
+        die("Key not found.")
     if not any(k["fingerprint"] for k in rest):
-        die("Das ist der letzte Schlüssel – ohne ihn könnte sich niemand mehr per SSH anmelden.")
+        die("This is the last key. Without it nobody could sign in by SSH any more.")
     write_keys([k["line"] for k in rest])
 
 
@@ -781,14 +781,14 @@ def cmd_devkey_add(argv):
     raw = sys.stdin.read().strip()
     parts = raw.split()
     if "\n" in raw or len(parts) < 2 or parts[0] not in KEY_TYPES:
-        die("Das ist kein unterstützter öffentlicher SSH-Schlüssel (z. B. ssh-ed25519 AAAA…).")
+        die("This is not a supported public SSH key (for example ssh-ed25519 AAAA…).")
     key = f"{parts[0]} {parts[1]} {argv[0]}"
     info = key_info(key)
     if not info or (info["type"] == "RSA" and info["bits"] < 3072):
-        die("Der Schlüssel ist ungültig (RSA mindestens 3072 Bit, besser ssh-ed25519).")
+        die("The key is invalid (RSA at least 3072 bits, better ssh-ed25519).")
     keys = read_dev_keys()
     if any(k["fingerprint"] == info["fingerprint"] for k in keys + read_keys()):
-        die("Dieser Schlüssel ist schon eingetragen.")
+        die("This key is already there.")
     write_dev_keys([k["line"] for k in keys] + [f"{DEV_OPTS} {key}"])
     print(json.dumps(info))
 
@@ -799,7 +799,7 @@ def cmd_devkey_remove(argv):
     keys = read_dev_keys()
     rest = [k for k in keys if k["fingerprint"] != argv[0]]
     if len(rest) == len(keys):
-        die("Schlüssel nicht gefunden.")
+        die("Key not found.")
     write_dev_keys([k["line"] for k in rest])
 
 
@@ -810,7 +810,7 @@ def cmd_encrypt_check(argv):
     """State of the NAS disk encryption (read-only)."""
     r = subprocess.run([ENCRYPT_NAS, "check"], capture_output=True, text=True, timeout=60)
     if r.returncode != 0 or not r.stdout.strip():
-        die(r.stderr.strip() or "Prüfung fehlgeschlagen")
+        die(r.stderr.strip() or "The check failed")
     print(r.stdout.strip())
 
 
@@ -820,22 +820,22 @@ def cmd_encrypt_start(argv):
     try:
         st = json.loads(r.stdout)
     except ValueError:
-        die("Prüfung fehlgeschlagen")
+        die("The check failed")
     if st.get("running"):
-        die("Die Verschlüsselung läuft schon.")
+        die("The encryption is already running.")
     if st.get("encrypted") and not st.get("resume"):
-        die("Die NAS-Platte ist schon verschlüsselt.")
+        die("The data disk is already encrypted.")
     if not st.get("resume") and st.get("problems"):
         die("; ".join(st["problems"]))
     sh("systemctl", "start", "--no-block", "bcc-encrypt-nas.service")
 
 
 def cmd_nas_key(argv):
-    """Recovery key of the encrypted NAS disk (for the Verwaltung, admin password checked there)."""
+    """Recovery key of the encrypted NAS disk (for the administration, admin password checked there)."""
     try:
         key = open("/etc/bcc/nas-recovery").read().strip()
     except OSError:
-        die("Die NAS-Platte ist noch nicht verschlüsselt.")
+        die("The data disk is not encrypted yet.")
     print(json.dumps({"key": key, "label": "bcc-nas", "type": "LUKS2"}))
 
 

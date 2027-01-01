@@ -45,8 +45,8 @@ def test_unknown_unit_still_refused(dev):
 
 
 def test_status_backup_line_uses_the_result_the_backup_writes(dev):
-    line = dev.backup_line({"result": "ok", "message": "Gesichert.", "last_ok": 0})
-    assert line.startswith("Backup: ok – Gesichert. (zuletzt ok: ")
+    line = dev.backup_line({"result": "ok", "message": "Backed up.", "last_ok": 0})
+    assert line.startswith("Backup: ok – Backed up. (last ok: ")
     assert "None" not in dev.backup_line({"message": "x"})
 
 

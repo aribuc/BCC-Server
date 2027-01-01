@@ -9,10 +9,10 @@ SRC="$(cd "$(dirname "$(readlink -f "$0")")/.." && pwd)"
 . /etc/os-release
 [ "${ID:-}" = debian ] && [ "${VERSION_ID%%.*}" -ge 13 ] 2>/dev/null || { echo "Das geht nur mit Debian 13 (oder neuer)."; exit 1; }
 [ "$(uname -m)" = x86_64 ] || { echo "Das geht nur auf einem PC mit 64 Bit (Intel oder AMD)."; exit 1; }
-[ -d /run/systemd/system ] || { echo "Das geht nur auf einem richtigen Computer, nicht in einem Container."; exit 1; }
+[ -d /run/systemd/system ] || { echo "This only works on a real computer, not in a container."; exit 1; }
 
 if ! command -v qrencode >/dev/null || ! command -v python3 >/dev/null || ! command -v lsblk >/dev/null; then
-  echo "Einen Moment, der Assistent wird vorbereitet (das kann ein paar Minuten dauern) …"
+  echo "One moment, the assistant is being prepared (this can take a few minutes) …"
   export DEBIAN_FRONTEND=noninteractive
   { apt-get -o DPkg::Lock::Timeout=600 -q update && apt-get -o DPkg::Lock::Timeout=600 -y -q install --no-install-recommends qrencode python3 util-linux mdadm; } >/dev/null \
     || { echo "The programs could not be downloaded. Does the computer have internet?"; exit 1; }

@@ -80,7 +80,7 @@ CREATE TABLE IF NOT EXISTS nodes (
     got         INTEGER NOT NULL DEFAULT 0,   -- chunks received so far
     complete    INTEGER NOT NULL DEFAULT 0,   -- 1 = all chunks there (only then in the feed)
     fp          TEXT,                 -- HMAC(space fingerprint key, plaintext SHA-256): same content -> same fp
-    by          TEXT NOT NULL,        -- who uploaded ("Hochgeladen von")
+    by          TEXT NOT NULL,        -- who uploaded ("Uploaded by")
     created_at  INTEGER NOT NULL,
     updated_at  INTEGER NOT NULL,
     deleted_at  INTEGER,
@@ -199,17 +199,17 @@ def who(s: auth.Session) -> str:
     return f"dev:{s.user}" if s.app == "dev" else s.user
 
 
-def _b64(v: str | None, limit: int, what: str = "Daten") -> str:
+def _b64(v: str | None, limit: int, what: str = "data") -> str:
     if not v or not B64_RE.match(v):
-        raise HTTPException(400, f"Ungültige {what}.")
+        raise HTTPException(400, f"Invalid {what}.")
     if len(v) > limit:
-        raise HTTPException(413, f"{what} zu groß.")
+        raise HTTPException(413, f"{what} too large.")
     return v
 
 
 def _nid(v: str) -> str:
     if not NODE_RE.match(v or ""):
-        raise HTTPException(400, "Ungültige Kennung.")
+        raise HTTPException(400, "Invalid ID.")
     return v
 
 
@@ -219,7 +219,7 @@ def _is_member(c, space: str, member: str) -> bool:
 
 def _need_member(c, space: str, member: str) -> None:
     if not _is_member(c, space, member):
-        raise HTTPException(404, "Nicht gefunden.")   # 404: foreign spaces are not even visible
+        raise HTTPException(404, "Not found.")   # 404: foreign spaces are not even visible
 
 
 def _my_spaces(c, member: str, v2: int = 0) -> list[str]:
@@ -254,7 +254,7 @@ def _tombstone(c, nid: str) -> None:
 def _node(c, nid: str, member: str):
     r = c.execute("SELECT * FROM nodes WHERE id = ?", (_nid(nid),)).fetchone()
     if r is None or not _is_member(c, r["space"], member):
-        raise HTTPException(404, "Nicht gefunden.")
+        raise HTTPException(404, "Not found.")
     return r
 
 
@@ -295,7 +295,7 @@ def _space_ok(space: str) -> str:
         return space
     if space.startswith("album:") and NODE_RE.match(space[6:]):
         return space
-    raise HTTPException(400, "Unbekannter Bereich.")
+    raise HTTPException(400, "Unknown space.")
 
 
 # ---------------------------------------------------------------- spaces
@@ -353,16 +353,16 @@ def create_space(body: SpaceIn, request: Request, s: auth.Session = STORE):
     c = conn()
     sid = _space_ok(body.id)
     if s.app == "dev" or (sid != "family" and sid != f"own:{s.user}" and not _is_album(sid)):
-        raise HTTPException(403, "Diesen Bereich kannst du nicht anlegen.")
-    pub, wrap = _b64(body.pub, 200, "Schlüssel-Daten"), _b64(body.wrap, MAX_WRAP, "Schlüssel-Daten")
+        raise HTTPException(403, "You cannot create this space.")
+    pub, wrap = _b64(body.pub, 200, "key data"), _b64(body.wrap, MAX_WRAP, "key data")
     now = int(time.time())
     with tx(c):
         if c.execute("SELECT 1 FROM spaces WHERE id = ?", (sid,)).fetchone():
-            raise HTTPException(409, "Den Bereich gibt es schon.")
+            raise HTTPException(409, "This space already exists.")
         c.execute("INSERT INTO spaces (id, pub, created_by, created_at) VALUES (?,?,?,?)", (sid, pub, s.user, now))
         c.execute("INSERT INTO space_members (space, member, wrap, granted_by, created_at) VALUES (?,?,?,?,?)",
                   (sid, s.user, wrap, s.user, now))
-    db.log_event("admin_action", s.user, auth.client_ip(request), f"Verschlüsselter Bereich {sid} angelegt")
+    db.log_event("admin_action", s.user, auth.client_ip(request), f"Encrypted space {sid} created")
     return {"ok": True}
 
 
@@ -374,21 +374,21 @@ def grant(space: str, body: GrantIn, request: Request, s: auth.Session = STORE):
     conn()
     space = _space_ok(space)
     if space.startswith("locked:"):
-        raise HTTPException(403, "Der gesperrte Ordner wird nur über die Geräte-Verwaltung freigegeben.")
+        raise HTTPException(403, "The locked folder is only shared through the device settings.")
     _need_member(c, space, who(s))
     member = (body.member or "").strip().lower()
-    wrap = _b64(body.wrap, MAX_WRAP, "Schlüssel-Daten")
+    wrap = _b64(body.wrap, MAX_WRAP, "key data")
     if member.startswith("dev:"):
         if _is_album(space):
-            raise HTTPException(403, "Geteilte Alben gibt es nur für Personen.")
+            raise HTTPException(403, "Shared albums are only for people.")
         if space != "family" or not c.execute("SELECT 1 FROM devices_pending WHERE device = ?", (member[4:],)).fetchone():
-            raise HTTPException(404, "Dieses Gerät wartet nicht auf Freischaltung.")
+            raise HTTPException(404, "This device is not waiting for approval.")
     else:
         if space != "family" and space != f"own:{member}" and not _is_album(space):
-            raise HTTPException(403, "Eigene Dateien bleiben privat.")
+            raise HTTPException(403, "Your own files stay private.")
         if not c.execute("SELECT 1 FROM cal_keys k JOIN users u ON u.name = k.user WHERE k.user = ? AND u.kind = 'person'",
                          (member,)).fetchone():
-            raise HTTPException(404, "Diese Person hat noch keinen BCC-Schlüssel.")
+            raise HTTPException(404, "This person has no BCC key yet.")
     with tx(c):
         # never replace a member's key wrap: a member could otherwise lock another one out (clients only grant the missing)
         if not c.execute("INSERT INTO space_members (space, member, wrap, granted_by, created_at) VALUES (?,?,?,?,?) "
@@ -400,7 +400,7 @@ def grant(space: str, body: GrantIn, request: Request, s: auth.Session = STORE):
             for n in c.execute("SELECT id FROM nodes WHERE space = ?", (space,)).fetchall():
                 c.execute("UPDATE nodes SET seq = ? WHERE id = ?", (_seq(c), n["id"]))
             _album_touch(c, space)
-    db.log_event("admin_action", s.user, auth.client_ip(request), f"Zugang zu {space} für {member} freigegeben")
+    db.log_event("admin_action", s.user, auth.client_ip(request), f"Access to {space} given to {member}")
     return {"ok": True}
 
 
@@ -410,18 +410,18 @@ def remove_member(space: str, member: str, request: Request, s: auth.Session = S
     c = conn()
     space, me = _space_ok(space), who(s)
     if not _is_album(space):
-        raise HTTPException(400, "Nur aus geteilten Alben lassen sich Personen entfernen.")
+        raise HTTPException(400, "People can only be removed from shared albums.")
     _need_member(c, space, me)
     owner = _album_owner(c, space)
     member = (member or "").strip().lower()
     if me != owner and member != me:
-        raise HTTPException(403, "Nur wer das Album angelegt hat, kann Personen entfernen.")
+        raise HTTPException(403, "Only the person who created the album can remove people.")
     if member == owner:
-        raise HTTPException(400, "Wer das Album angelegt hat, kann es nur löschen.")
+        raise HTTPException(400, "The person who created the album can only delete it.")
     with tx(c):
         if not c.execute("DELETE FROM space_members WHERE space = ? AND member = ?", (space, member)).rowcount:
-            raise HTTPException(404, "Diese Person ist nicht im Album.")
-    db.log_event("admin_action", s.user, auth.client_ip(request), f"{member} aus {space} entfernt")
+            raise HTTPException(404, "This person is not in the album.")
+    db.log_event("admin_action", s.user, auth.client_ip(request), f"{member} removed from {space}")
     return {"ok": True}
 
 
@@ -443,7 +443,7 @@ def device_request(body: PubIn, s: auth.Session = auth.session_for("dev")):
         return {"ok": True, "member": True}
     c.execute("INSERT INTO devices_pending (device, pub, requested_at) VALUES (?,?,?) "
               "ON CONFLICT(device) DO UPDATE SET pub = excluded.pub, requested_at = excluded.requested_at",
-              (s.user, _b64(body.pub, 200, "Schlüssel-Daten"), int(time.time())))
+              (s.user, _b64(body.pub, 200, "key data"), int(time.time())))
     return {"ok": True, "member": False}
 
 
@@ -473,26 +473,26 @@ class PrefIn(BaseModel):
 def _person(s: auth.Session) -> str:
     """Locked room and settings belong to a person; family devices never touch them."""
     if s.app == "dev":
-        raise HTTPException(403, "Das geht nur mit deinem eigenen Zugang.")
+        raise HTTPException(403, "This only works with your own account.")
     return s.user
 
 
 def _lock_device(d: LockDeviceIn) -> tuple[str, str, str]:
     name = (d.name or "").strip()
     if not DEVICE_RE.match(d.id or "") or not 1 <= len(name) <= 60:
-        raise HTTPException(400, "Ungültiges Gerät.")
-    return d.id, name, _b64(d.pub, 200, "Schlüssel-Daten")
+        raise HTTPException(400, "Invalid device.")
+    return d.id, name, _b64(d.pub, 200, "key data")
 
 
 def _did(did: str) -> str:
     if not DEVICE_RE.match(did or ""):
-        raise HTTPException(400, "Ungültiges Gerät.")
+        raise HTTPException(400, "Invalid device.")
     return did
 
 
 def _need_locked(c, me: str) -> None:
     if not c.execute("SELECT 1 FROM spaces WHERE id = ?", (f"locked:{me}",)).fetchone():
-        raise HTTPException(404, "Den gesperrten Ordner gibt es noch nicht.")
+        raise HTTPException(404, "The locked folder does not exist yet.")
 
 
 def _locked_empty(c, sid: str) -> bool:
@@ -506,11 +506,11 @@ def _right_room(c, me: str, skey: str | None) -> None:
     r = c.execute("SELECT s.pub, COALESCE(m.renewed, 0) AS renewed FROM spaces s LEFT JOIN lock_meta m ON m.person = ? WHERE s.id = ?",
                   (me, f"locked:{me}")).fetchone()
     if r is None:
-        raise HTTPException(404, "Nicht gefunden.")
+        raise HTTPException(404, "Not found.")
     if skey is None and r["renewed"]:
-        raise HTTPException(409, "Der gesperrte Ordner wurde neu eingerichtet. Bitte lade die Seite neu oder aktualisiere die BCC Gallerie.")
+        raise HTTPException(409, "The locked folder was set up again. Please reload the page or update BCC Gallerie.")
     if skey is not None and skey != r["pub"]:
-        raise HTTPException(409, "Der gesperrte Ordner wurde neu eingerichtet. Bitte sperre ihn und öffne ihn noch einmal.")
+        raise HTTPException(409, "The locked folder was set up again. Please lock it and open it once more.")
 
 
 def keep_old_code(c, person: str, kdf: str | None) -> None:
@@ -543,17 +543,17 @@ def locked_create(body: LockCreateIn, request: Request, s: auth.Session = STORE)
     c = conn()
     me = _person(s)
     sid = f"locked:{me}"
-    pub = _b64(body.pub, 200, "Schlüssel-Daten")
+    pub = _b64(body.pub, 200, "key data")
     dev_id, dev_name, dev_pub = _lock_device(body.device)
-    dev_wrap = _b64(body.device.wrap, MAX_WRAP, "Schlüssel-Daten")
+    dev_wrap = _b64(body.device.wrap, MAX_WRAP, "key data")
     now = int(time.time())
     with tx(c):
         there = c.execute("SELECT 1 FROM spaces WHERE id = ?", (sid,)).fetchone() is not None
         if there and not body.replace:
-            raise HTTPException(409, "Den gesperrten Ordner gibt es schon.")
+            raise HTTPException(409, "The locked folder already exists.")
         if there:
             if not _locked_empty(c, sid):
-                raise HTTPException(409, "Im gesperrten Ordner liegen noch Fotos. Neu einrichten geht nur, wenn er leer ist.")
+                raise HTTPException(409, "There are still photos in the locked folder. It can only be set up again when it is empty.")
             _purge_rows(c, [r["id"] for r in c.execute("SELECT id FROM nodes WHERE space = ?", (sid,)).fetchall()])
             c.execute("DELETE FROM lock_devices WHERE person = ?", (me,))
             c.execute("INSERT INTO lock_meta (person, renewed) VALUES (?, 1) "
@@ -566,7 +566,7 @@ def locked_create(body: LockCreateIn, request: Request, s: auth.Session = STORE)
         c.execute("INSERT INTO lock_devices (person, id, name, pub, wrap, created_at) VALUES (?,?,?,?,?,?)",
                   (me, dev_id, dev_name, dev_pub, dev_wrap, now))
     db.log_event("admin_action", me, auth.client_ip(request),
-                 "Leeren gesperrten Ordner neu eingerichtet" if there else "Gesperrter Ordner angelegt")
+                 "Empty locked folder set up again" if there else "Locked folder created")
     return {"ok": True}
 
 
@@ -582,7 +582,7 @@ def locked_device(body: LockDeviceIn, s: auth.Session = STORE):
         old = c.execute("SELECT pub, wrap FROM lock_devices WHERE person = ? AND id = ?", (me, dev_id)).fetchone()
         if old is not None and old["wrap"] is not None:
             if old["pub"] != dev_pub:
-                raise HTTPException(409, "Dieses Gerät ist schon mit einem anderen Schlüssel freigegeben.")
+                raise HTTPException(409, "This device is already approved with another key.")
             c.execute("UPDATE lock_devices SET name = ? WHERE person = ? AND id = ?", (dev_name, me, dev_id))
             return {"ok": True}
         c.execute("INSERT INTO lock_devices (person, id, name, pub, wrap, created_at) VALUES (?,?,?,?,NULL,?) "
@@ -596,14 +596,14 @@ def locked_grant(did: str, body: WrapIn, request: Request, s: auth.Session = STO
     c = conn()
     me = _person(s)
     _did(did)
-    wrap = _b64(body.wrap, MAX_WRAP, "Schlüssel-Daten")
+    wrap = _b64(body.wrap, MAX_WRAP, "key data")
     with tx(c):
         if not c.execute("UPDATE lock_devices SET wrap = ? WHERE person = ? AND id = ? AND wrap IS NULL",
                          (wrap, me, did)).rowcount:
             if c.execute("SELECT 1 FROM lock_devices WHERE person = ? AND id = ?", (me, did)).fetchone():
-                raise HTTPException(409, "Dieses Gerät ist schon freigegeben.")
-            raise HTTPException(404, "Dieses Gerät wartet nicht auf Freischaltung.")
-    db.log_event("admin_action", me, auth.client_ip(request), "Gesperrter Ordner: Gerät freigegeben")
+                raise HTTPException(409, "This device is already approved.")
+            raise HTTPException(404, "This device is not waiting for approval.")
+    db.log_event("admin_action", me, auth.client_ip(request), "Locked folder: device approved")
     return {"ok": True}
 
 
@@ -615,16 +615,16 @@ def locked_remove(did: str, request: Request, s: auth.Session = STORE):
     with tx(c):
         d = c.execute("SELECT wrap FROM lock_devices WHERE person = ? AND id = ?", (me, did)).fetchone()
         if d is None:
-            raise HTTPException(404, "Dieses Gerät gibt es nicht.")
+            raise HTTPException(404, "This device does not exist.")
         if d["wrap"] is not None:
             others = c.execute("SELECT COUNT(*) AS n FROM lock_devices WHERE person = ? AND id != ? AND wrap IS NOT NULL",
                                (me, did)).fetchone()["n"]
             rc = c.execute("SELECT rc_wrap FROM lock_meta WHERE person = ?", (me,)).fetchone()
             if not others and (rc is None or rc["rc_wrap"] is None):
-                raise HTTPException(409, "Das ist das letzte freigegebene Gerät und es gibt keine Notfallkopie – "
-                                         "ohne es wären die gesperrten Fotos für immer verloren.")
+                raise HTTPException(409, "This is the last approved device and there is no emergency copy. "
+                                         "Without it the locked photos would be lost forever.")
         c.execute("DELETE FROM lock_devices WHERE person = ? AND id = ?", (me, did))
-    db.log_event("admin_action", me, auth.client_ip(request), "Gesperrter Ordner: Gerät entfernt")
+    db.log_event("admin_action", me, auth.client_ip(request), "Locked folder: device removed")
     return {"ok": True}
 
 
@@ -632,12 +632,12 @@ def locked_remove(did: str, request: Request, s: auth.Session = STORE):
 def locked_recovery(body: WrapIn, request: Request, s: auth.Session = STORE):
     c = conn()
     me = _person(s)
-    wrap = _b64(body.wrap, MAX_WRAP, "Schlüssel-Daten")
+    wrap = _b64(body.wrap, MAX_WRAP, "key data")
     with tx(c):
         _need_locked(c, me)
         c.execute("INSERT INTO lock_meta (person, rc_wrap) VALUES (?,?) "
                   "ON CONFLICT(person) DO UPDATE SET rc_wrap = excluded.rc_wrap, rc_kdf = NULL", (me, wrap))     # sealed with the code of today
-    db.log_event("admin_action", me, auth.client_ip(request), "Gesperrter Ordner: Wiederherstellungscode erneuert")
+    db.log_event("admin_action", me, auth.client_ip(request), "Locked folder: recovery code renewed")
     return {"ok": True}
 
 
@@ -654,13 +654,13 @@ def prefs_put(key: str, body: PrefIn, s: auth.Session = STORE):
     c = conn()
     me = _person(s)
     if not PREF_RE.match(key):
-        raise HTTPException(400, "Ungültiger Name.")
+        raise HTTPException(400, "Invalid name.")
     blob = _b64(body.blob, MAX_PREF, "Einstellung")
     with tx(c):
         if body.seq is not None:
             r = c.execute("SELECT seq FROM store_prefs WHERE person = ? AND k = ?", (me, key)).fetchone()
             if (r["seq"] if r else 0) != body.seq:
-                raise HTTPException(409, "Die Einstellung wurde inzwischen geändert.")
+                raise HTTPException(409, "The setting was changed in the meantime.")
         seq = _seq(c)
         c.execute("INSERT INTO store_prefs (person, k, blob, seq) VALUES (?,?,?,?) "
                   "ON CONFLICT(person, k) DO UPDATE SET blob = excluded.blob, seq = excluded.seq", (me, key, blob, seq))
@@ -706,28 +706,28 @@ def put_node(nid: str, body: NodeIn, s: auth.Session = STORE):
     space = _space_ok(body.space)
     _need_member(c, space, me)
     if _is_album(space):
-        raise HTTPException(400, "Fotos kommen nur über Teilen in geteilte Alben.")
+        raise HTTPException(400, "Photos only get into shared albums by sharing them.")
     if body.kind not in ("dir", "file") or body.fkwrap_kind not in ("rk", "pub"):
-        raise HTTPException(400, "Ungültige Angaben.")
+        raise HTTPException(400, "Invalid details.")
     meta = _b64(body.meta, MAX_META, "Metadaten")
-    fkwrap = _b64(body.fkwrap, MAX_WRAP, "Schlüssel-Daten")
+    fkwrap = _b64(body.fkwrap, MAX_WRAP, "key data")
     if body.fp is not None and not FP_RE.match(body.fp):
-        raise HTTPException(400, "Ungültiger Fingerabdruck.")
+        raise HTTPException(400, "Invalid fingerprint.")
     if body.kind == "file":
         if not 0 <= body.size <= MAX_SIZE or body.size % 4096 or body.chunks != _chunks_for(body.size):
-            raise HTTPException(400, "Größe und Stückzahl passen nicht zusammen.")
+            raise HTTPException(400, "The size and the number of pieces do not match.")
     elif body.size or body.chunks or body.fp:
-        raise HTTPException(400, "Ordner haben keinen Inhalt.")
+        raise HTTPException(400, "Folders have no content.")
     now = int(time.time())
     with tx(c):
         if space.startswith("locked:") and (body.kind != "file" or body.parent is not None):
-            raise HTTPException(400, "Im gesperrten Ordner gibt es nur einzelne Dateien.")
+            raise HTTPException(400, "The locked folder only holds single files.")
         if space.startswith("locked:"):
             _right_room(c, me, body.skey)
         if body.parent is not None:
             p = c.execute("SELECT space, kind, deleted_at FROM nodes WHERE id = ?", (_nid(body.parent),)).fetchone()
             if p is None or p["space"] != space or p["kind"] != "dir" or body.parent == nid:
-                raise HTTPException(400, "Den Zielordner gibt es in diesem Bereich nicht.")
+                raise HTTPException(400, "The target folder does not exist in this space.")
         old = c.execute("SELECT * FROM nodes WHERE id = ?", (nid,)).fetchone()
         if old is None or old["deleted_at"] is None:
             _bring_back(c, body.parent, now)
@@ -741,25 +741,25 @@ def put_node(nid: str, body: NodeIn, s: auth.Session = STORE):
                        body.fp, s.user, now, now, _seq(c)))
             return {"ok": True, "created": True}
         if not _is_member(c, old["space"], me):
-            raise HTTPException(404, "Nicht gefunden.")
+            raise HTTPException(404, "Not found.")
         if _is_album(old["space"]):
-            raise HTTPException(400, "Fotos kommen nur über Teilen in geteilte Alben.")
+            raise HTTPException(400, "Photos only get into shared albums by sharing them.")
         if old["kind"] != body.kind or (body.kind == "file" and (old["size"] != body.size or old["chunks"] != body.chunks)):
-            raise HTTPException(409, "Art, Größe und Stückzahl lassen sich nicht ändern.")
+            raise HTTPException(409, "Kind, size and number of pieces cannot be changed.")
         if old["space"] != space:
             if old["space"].startswith("locked:") and space != f"own:{me}":
-                raise HTTPException(403, "Gesperrte Fotos lassen sich nur zurück in „Meine Dateien“ verschieben.")
+                raise HTTPException(403, "Locked photos can only be moved back to “My files”.")
             if space.startswith("locked:") and old["space"] != f"own:{me}":
-                raise HTTPException(403, "Nur eigene Fotos lassen sich sperren.")
+                raise HTTPException(403, "Only your own photos can be locked.")
             if body.kind == "dir":
-                raise HTTPException(400, "Ordner lassen sich nicht in einen anderen Bereich verschieben.")
+                raise HTTPException(400, "Folders cannot be moved to another space.")
             if {old["space"].split(":", 1)[0], space.split(":", 1)[0]} != {"own", "locked"}:   # own <-> locked: same person
                 _quota(c, space, old["size"])
         if body.kind == "dir" and body.parent is not None:     # no folder inside itself
             cur = body.parent
             while cur is not None:
                 if cur == nid:
-                    raise HTTPException(400, "Ein Ordner kann nicht in sich selbst liegen.")
+                    raise HTTPException(400, "A folder cannot be inside itself.")
                 cur = c.execute("SELECT parent FROM nodes WHERE id = ?", (cur,)).fetchone()["parent"]
         c.execute("UPDATE nodes SET space = ?, parent = ?, meta = ?, fkwrap = ?, fkwrap_kind = ?, fp = COALESCE(?, fp), "
                   "updated_at = ?, seq = ? WHERE id = ?",
@@ -797,25 +797,25 @@ def link(nid: str, body: LinkIn, s: auth.Session = STORE):
     nid, me = _nid(nid), who(s)
     space = _space_ok(body.space)
     if not _is_album(space):
-        raise HTTPException(400, "Teilen geht nur in geteilte Alben.")
+        raise HTTPException(400, "Sharing only works into shared albums.")
     _need_member(c, space, me)
     meta = _b64(body.meta, MAX_META, "Metadaten")
-    fkwrap = _b64(body.fkwrap, MAX_WRAP, "Schlüssel-Daten")
+    fkwrap = _b64(body.fkwrap, MAX_WRAP, "key data")
     if not FP_RE.match(body.fp or ""):
-        raise HTTPException(400, "Ungültiger Fingerabdruck.")
+        raise HTTPException(400, "Invalid fingerprint.")
     now = int(time.time())
     with tx(c):
         o = _node(c, body.src, me)
         if o["kind"] != "file" or not o["complete"] or o["deleted_at"] is not None or o["space"].startswith("locked:") \
                 or not o["meta"]:
-            raise HTTPException(400, "Dieses Foto lässt sich nicht teilen.")
+            raise HTTPException(400, "This photo cannot be shared.")
         src = o["src"] or o["id"]
         dup = c.execute("SELECT id FROM nodes WHERE space = ? AND fp = ? AND src = ? AND deleted_at IS NULL",
                         (space, body.fp, src)).fetchone()
         if dup:
             return {"id": dup["id"], "created": False}
         if c.execute("SELECT 1 FROM nodes WHERE id = ?", (nid,)).fetchone():
-            raise HTTPException(409, "Diese Nummer ist schon vergeben.")
+            raise HTTPException(409, "This number is already taken.")
         c.execute("INSERT INTO nodes (id, space, parent, kind, meta, fkwrap, fkwrap_kind, size, chunks, got, complete, fp, by, "
                   "created_at, updated_at, seq, src) VALUES (?,?,NULL,'file',?,?,'rk',?,?,?,1,?,?,?,?,?,?)",
                   (nid, space, meta, fkwrap, o["size"], o["chunks"], o["got"], body.fp, me, now, now, _seq(c), src))
@@ -849,19 +849,19 @@ def get_node(nid: str, s: auth.Session = STORE):
 async def _read_body(request: Request, limit: int) -> bytes:
     n = int(request.headers.get("content-length") or 0)
     if n > limit:
-        raise HTTPException(413, "Zu groß.")
+        raise HTTPException(413, "Too large.")
     buf = bytearray()
     async for part in request.stream():
         buf += part
         if len(buf) > limit:
-            raise HTTPException(413, "Zu groß.")
+            raise HTTPException(413, "Too large.")
     return bytes(buf)
 
 
 def require_disk() -> None:
     """The NAS SSD must be mounted (and unlocked) - else writes would silently land on the system disk."""
     if config.NAS_MOUNT and not os.path.ismount(config.NAS_MOUNT):
-        raise HTTPException(503, "Die NAS-Platte ist gerade nicht verbunden. Bitte später erneut versuchen.")
+        raise HTTPException(503, "The disk with your files is not connected right now. Please try again later.")
 
 
 def _write(path: str, data: bytes) -> None:
@@ -880,7 +880,7 @@ def _write(path: str, data: bytes) -> None:
         except OSError:
             pass
         if e.errno == errno.ENOSPC:
-            raise HTTPException(507, "Die NAS-Platte ist voll. Bitte erst Dateien löschen und den Papierkorb leeren.") from e
+            raise HTTPException(507, "The disk with your files is full. Please delete files and empty the trash first.") from e
         raise
 
 
@@ -889,7 +889,7 @@ def _still_there(c, nid: str):
     r = c.execute("SELECT complete FROM nodes WHERE id = ?", (nid,)).fetchone()
     if r is None:
         _remove_files(nid)
-        raise HTTPException(404, "Nicht gefunden.")
+        raise HTTPException(404, "Not found.")
     return r
 
 
@@ -898,14 +898,14 @@ async def put_chunk(nid: str, n: int, request: Request, s: auth.Session = STORE)
     c = conn()
     r = _node(c, nid, who(s))
     if r["src"]:
-        raise HTTPException(400, "Geteilte Fotos lassen sich nicht ändern.")
+        raise HTTPException(400, "Shared photos cannot be changed.")
     if r["kind"] != "file" or not 0 <= n < r["chunks"]:
-        raise HTTPException(400, "Ungültige Stück-Nummer.")
+        raise HTTPException(400, "Invalid piece number.")
     data = await _read_body(request, CHUNK + TAG)
     last = n == r["chunks"] - 1
     plain = len(data) - TAG
     if plain <= 0 or (not last and plain != CHUNK):
-        raise HTTPException(400, "Falsche Stückgröße.")
+        raise HTTPException(400, "Wrong piece size.")
     _write(os.path.join(_dir(r["id"]), f"c{n}"), data)
     with tx(c):
         if not _still_there(c, r["id"])["complete"] and \
@@ -922,9 +922,9 @@ async def put_thumb(nid: str, size: str, request: Request, s: auth.Session = STO
     c = conn()
     r = _node(c, nid, who(s))
     if r["src"]:
-        raise HTTPException(400, "Geteilte Fotos lassen sich nicht ändern.")
+        raise HTTPException(400, "Shared photos cannot be changed.")
     if r["kind"] != "file" or size not in THUMB_SIZES:
-        raise HTTPException(400, "Ungültige Vorschau.")
+        raise HTTPException(400, "Invalid preview.")
     data = await _read_body(request, MAX_THUMB)
     if len(data) <= TAG:
         raise HTTPException(400, "Leere Vorschau.")
@@ -936,7 +936,7 @@ async def put_thumb(nid: str, size: str, request: Request, s: auth.Session = STO
 
 def _blob(path: str):
     if not os.path.isfile(path):
-        raise HTTPException(404, "Nicht vorhanden.")
+        raise HTTPException(404, "Not there.")
     return FileResponse(path, media_type="application/octet-stream",
                         headers={"Cache-Control": "private, max-age=31536000, immutable"})
 
@@ -945,7 +945,7 @@ def _blob(path: str):
 def get_chunk(nid: str, n: int, s: auth.Session = STORE):
     r = _node(conn(), nid, who(s))
     if not 0 <= n < r["chunks"]:
-        raise HTTPException(404, "Nicht vorhanden.")
+        raise HTTPException(404, "Not there.")
     return _blob(os.path.join(_dir(r["id"]), f"c{n}"))
 
 
@@ -953,7 +953,7 @@ def get_chunk(nid: str, n: int, s: auth.Session = STORE):
 def get_thumb(nid: str, size: str, s: auth.Session = STORE):
     r = _node(conn(), nid, who(s))
     if size not in THUMB_SIZES:
-        raise HTTPException(404, "Nicht vorhanden.")
+        raise HTTPException(404, "Not there.")
     return _blob(os.path.join(_dir(r["id"]), f"t{size}"))
 
 
@@ -967,7 +967,7 @@ def get_thumbs(body: ThumbsIn, s: auth.Session = STORE):
     """Many previews in one answer (a fast scrolled photo grid would otherwise run into the rate limit). In the order of
     the ids: 4 bytes length (big endian), then the encrypted bytes; length 0 = there is none (or not mine)."""
     if body.size not in THUMB_SIZES:
-        raise HTTPException(400, "Ungültige Vorschau.")
+        raise HTTPException(400, "Invalid preview.")
     c, me, out = conn(), who(s), []
     for i in body.ids:
         data = b""
@@ -1069,17 +1069,17 @@ def _nodes_for(c, ids: list[str], me: str, locked: int = 0) -> list:
     """Trash, restore, purge. Photos of the locked room only when the locked UI says so (locked=1): an ordinary client
     (e.g. the BCC app mirroring a phone deletion) must never throw them away."""
     if not 1 <= len(ids) <= 5000:
-        raise HTTPException(400, "Ungültige Auswahl.")
+        raise HTTPException(400, "Invalid selection.")
     rows = [_node(c, i, me) for i in ids]
     if not locked and any(r["space"].startswith("locked:") for r in rows):
-        raise HTTPException(409, "Fotos im gesperrten Ordner lassen sich hier nicht löschen.")
+        raise HTTPException(409, "Photos in the locked folder cannot be deleted here.")
     return rows
 
 
 def _no_album(rows: list) -> list:
     """Shared album entries have no trash: restore and purge do not apply."""
     if any(_is_album(r["space"]) for r in rows):
-        raise HTTPException(400, "Geteilte Fotos haben keinen Papierkorb.")
+        raise HTTPException(400, "Shared photos have no trash.")
     return rows
 
 
@@ -1093,7 +1093,7 @@ def delete(body: IdsIn, locked: int = 0, s: auth.Session = STORE):
         for r in _nodes_for(c, body.ids, me, locked):
             if _is_album(r["space"]):     # shared album entry: the one who shared it or the album owner; gone at once
                 if r["by"] != me and _album_owner(c, r["space"]) != me:
-                    raise HTTPException(403, "Nur wer das Foto geteilt hat oder das Album angelegt hat, kann es entfernen.")
+                    raise HTTPException(403, "Only the person who shared the photo or created the album can remove it.")
                 if r["meta"]:
                     _tombstone(c, r["id"])
                     _album_touch(c, r["space"])
@@ -1160,7 +1160,7 @@ def purge(body: IdsIn, locked: int = 0, s: auth.Session = STORE):
         ids = []
         for r in _no_album(_nodes_for(c, left, who(s), locked)):
             if r["deleted_at"] is None:
-                raise HTTPException(409, "Nur Dateien im Papierkorb lassen sich endgültig löschen.")
+                raise HTTPException(409, "Only files in the trash can be deleted for good.")
             ids += _subtree(c, r["id"])
         _purge_rows(c, ids)
     return {"ok": True}
@@ -1262,10 +1262,10 @@ def exists(body: ExistsIn, s: auth.Session = STORE):
     c = conn()
     space = _space_ok(body.space)
     if space.startswith("locked:"):
-        raise HTTPException(400, "Im gesperrten Ordner gibt es keine Duplikate-Suche.")
+        raise HTTPException(400, "The locked folder has no search for duplicates.")
     _need_member(c, space, who(s))
     if len(body.fps) > 5000:
-        raise HTTPException(400, "Zu viele auf einmal.")
+        raise HTTPException(400, "Too many at once.")
     fps = [f for f in body.fps if FP_RE.match(f or "")]
     have = set()
     for i in range(0, len(fps), 500):
@@ -1282,7 +1282,7 @@ def duplicates(space: str, s: auth.Session = STORE):
     c = conn()
     space = _space_ok(space)
     if space.startswith("locked:"):
-        raise HTTPException(400, "Im gesperrten Ordner gibt es keine Duplikate-Suche.")
+        raise HTTPException(400, "The locked folder has no search for duplicates.")
     _need_member(c, space, who(s))
     groups: dict[str, list[str]] = {}
     for r in c.execute("SELECT id, fp FROM nodes WHERE space = ? AND kind = 'file' AND complete = 1 AND deleted_at IS NULL "
@@ -1299,7 +1299,7 @@ def rewrap(body: RewrapIn, s: auth.Session = STORE):
     c = conn()
     me = who(s)
     if len(body.items) > 1000:
-        raise HTTPException(400, "Zu viele auf einmal.")
+        raise HTTPException(400, "Too many at once.")
     done = 0
     with tx(c):
         for it in body.items:
@@ -1307,9 +1307,9 @@ def rewrap(body: RewrapIn, s: auth.Session = STORE):
             if r["fkwrap_kind"] != "pub":
                 continue
             if it.fp is not None and not FP_RE.match(it.fp):
-                raise HTTPException(400, "Ungültiger Fingerabdruck.")
+                raise HTTPException(400, "Invalid fingerprint.")
             c.execute("UPDATE nodes SET fkwrap = ?, fkwrap_kind = 'rk', fp = COALESCE(?, fp), seq = ? WHERE id = ?",
-                      (_b64(it.fkwrap, MAX_WRAP, "Schlüssel-Daten"), it.fp, _seq(c), r["id"]))
+                      (_b64(it.fkwrap, MAX_WRAP, "key data"), it.fp, _seq(c), r["id"]))
             done += 1
     return {"ok": True, "done": done}
 
@@ -1339,7 +1339,7 @@ def flags(body: FlagIn, s: auth.Session = STORE):
     me = who(s)
     r = _node(c, body.id, me)
     if r["space"].startswith("locked:"):
-        raise HTTPException(400, "Gesperrte Fotos haben keine Favoriten.")
+        raise HTTPException(400, "Locked photos have no favourites.")
     with tx(c):
         old = c.execute("SELECT favorite, archived FROM node_flags WHERE person = ? AND node = ?", (me, r["id"])).fetchone()
         fav = int(body.favorite if body.favorite is not None else (old["favorite"] if old else 0))
@@ -1353,9 +1353,9 @@ def flags(body: FlagIn, s: auth.Session = STORE):
 def _album(c, aid: str, me: str, write: bool = True):
     r = c.execute("SELECT * FROM albums WHERE id = ?", (_nid(aid),)).fetchone()
     if r is None or not _is_member(c, r["space"], me) or (r["owner"] != me and not r["shared"]):
-        raise HTTPException(404, "Album nicht gefunden.")
+        raise HTTPException(404, "Album not found.")
     if write and r["owner"] != me:
-        raise HTTPException(403, "Nur wer das Album angelegt hat, kann es ändern.")
+        raise HTTPException(403, "Only the person who created the album can change it.")
     return r
 
 
@@ -1365,25 +1365,25 @@ def put_album(aid: str, body: AlbumIn, s: auth.Session = STORE):
     me = who(s)
     space = _space_ok(body.space)
     if space.startswith("locked:"):
-        raise HTTPException(400, "Im gesperrten Ordner gibt es keine Alben.")
+        raise HTTPException(400, "The locked folder has no albums.")
     _need_member(c, space, me)
     meta = _b64(body.meta, MAX_META, "Metadaten")
     shared = int(body.shared)
     if _is_album(space):     # a shared album: one album row, same id as its room, always shared
         if _nid(aid) != space[6:]:
-            raise HTTPException(400, "Das Album gehört zu einem anderen Raum.")
+            raise HTTPException(400, "The album belongs to another space.")
         shared = 1
     with tx(c):
         old = c.execute("SELECT owner, space FROM albums WHERE id = ?", (_nid(aid),)).fetchone()
         if old is None:
             if _is_album(space) and _album_owner(c, space) != me:
-                raise HTTPException(403, "Nur wer das Album angelegt hat, kann es ändern.")
+                raise HTTPException(403, "Only the person who created the album can change it.")
             c.execute("INSERT INTO albums (id, owner, space, meta, shared, cover, seq) VALUES (?,?,?,?,?,?,?)",
                       (aid, me, space, meta, shared, body.cover, _seq(c)))
         else:
             _album(c, aid, me)
             if old["space"] != space:
-                raise HTTPException(400, "Alben bleiben in ihrem Bereich.")
+                raise HTTPException(400, "Albums stay in their space.")
             c.execute("UPDATE albums SET meta = ?, shared = ?, cover = ?, deleted_at = NULL, seq = ? WHERE id = ?",
                       (meta, shared, body.cover, _seq(c), aid))
     return {"ok": True}
@@ -1419,16 +1419,16 @@ def album_items(aid: str, body: AlbumItemsIn, s: auth.Session = STORE):
     c = conn()
     me = who(s)
     if len(body.add) + len(body.remove) > 5000:
-        raise HTTPException(400, "Zu viele auf einmal.")
+        raise HTTPException(400, "Too many at once.")
     now = int(time.time())
     with tx(c):
         a = _album(c, aid, me, write=False)
         if _is_album(a["space"]):
-            raise HTTPException(400, "Fotos kommen nur über Teilen in geteilte Alben.")
+            raise HTTPException(400, "Photos only get into shared albums by sharing them.")
         for nid in body.add:
             n = _node(c, nid, me)
             if n["space"] != a["space"]:
-                raise HTTPException(400, "Das Foto liegt in einem anderen Bereich.")
+                raise HTTPException(400, "The photo is in another space.")
             c.execute("INSERT OR IGNORE INTO album_items (album, node, added) VALUES (?,?,?)", (aid, n["id"], now))
         for nid in body.remove:
             c.execute("DELETE FROM album_items WHERE album = ? AND node = ?", (aid, _nid(nid)))

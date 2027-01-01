@@ -64,9 +64,9 @@ class RateLimit:
             limit = MAX_BODY.get(scope.get("path", ""), MAX_BODY[""])
             size = headers.get(b"content-length", b"")
             if size.isdigit() and int(size) > limit:
-                return await JSONResponse({"detail": "Zu groß."}, status_code=413, headers={"Connection": "close"})(scope, receive, send)
+                return await JSONResponse({"detail": "Too large."}, status_code=413, headers={"Connection": "close"})(scope, receive, send)
             return await self.app(scope, receive if size.isdigit() else _limited(receive, limit), send)
         if log:
             print(f"RATE LIMIT from {say(ip)} ({say(scope.get('path') or '')})", flush=True)
-        resp = JSONResponse({"detail": "Zu viele Anfragen – bitte kurz warten."}, status_code=429, headers={"Retry-After": "5"})
+        resp = JSONResponse({"detail": "Too many requests. Please wait a moment."}, status_code=429, headers={"Retry-After": "5"})
         await resp(scope, receive, send)

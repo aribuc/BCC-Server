@@ -3,7 +3,7 @@
 Server scripts send a message with /usr/local/sbin/bcc-notify -> POST /api/alerts/publish
 (only from the server itself, with the key in /etc/bcc/alerts-key). Messages are kept 7 days.
 A phone is switched on once with the admin password (session type "alerts": only this stream,
-no Verwaltung) and keeps one connection open; new messages arrive within about a second.
+no administration) and keeps one connection open; new messages arrive within about a second.
 """
 import asyncio
 import hmac
@@ -49,22 +49,22 @@ class LoginIn(BaseModel):
 def login(body: LoginIn, request: Request):
     """Admin password -> {"token"} for this phone (stays valid while the phone connects at least every 30 days)."""
     if request.headers.get("x-bcc-request") != "1":
-        raise HTTPException(403, "Ungültige Anfrage.")
+        raise HTTPException(403, "Invalid request.")
     ip = auth.client_ip(request)
     wait = auth.throttle.check(ip)
     if wait:
-        raise HTTPException(429, f"Zu viele Fehlversuche. Bitte in {max(1, wait // 60)} Minute(n) erneut versuchen.")
+        raise HTTPException(429, f"Too many wrong tries. Please try again in {max(1, wait // 60)} minute(s).")
     admins = [r["name"] for r in db.conn().execute("SELECT name FROM users WHERE role = 'admin'").fetchall()]
     name = next((a for a in admins if auth.verify_user_pw(a, body.password)), None)
     if name is None:
         auth.throttle.fail(ip)
         db.log_event("login_failed", "admin", ip, "alerts")
-        raise HTTPException(401, "Admin-Passwort falsch.")
+        raise HTTPException(401, "The admin password is wrong.")
     auth.throttle.success(ip)
     device = re.sub(r"[^\w .-]", "", body.device)[:60]
     agent = request.headers.get("user-agent", "")
     token = auth.create_session(name, "alerts", ip, agent)
-    db.log_event("admin_action", name, ip, f"Server-Nachrichten in der App eingeschaltet ({device or agent[:60]})")
+    db.log_event("admin_action", name, ip, f"Server messages switched on in the app ({device or agent[:60]})")
     return {"token": token}
 
 
@@ -94,7 +94,7 @@ def only_here(request: Request) -> None:
     key = _key()
     if not local or "x-forwarded-for" in request.headers or not key or \
             not hmac.compare_digest(request.headers.get("x-bcc-alert-key", ""), key):
-        raise HTTPException(403, "Nicht erlaubt.")
+        raise HTTPException(403, "Not allowed.")
 
 
 @router.post("/publish")
@@ -116,7 +116,7 @@ async def stream(since: str = "", wait: bool = True, s: auth.Session = ALERTS):
     since = id of the last message the phone has -> everything after it comes first.
     wait=false: only what is there, then the answer ends (for polling)."""
     if since and not re.match(r"^[A-Za-z0-9]{1,32}\Z", since):
-        raise HTTPException(400, "Ungültiger Wert für since.")
+        raise HTTPException(400, "Invalid value for since.")
     c = _c()
     newest = c.execute("SELECT coalesce(max(id), 0) FROM alerts").fetchone()[0]
     last = int(since) if since.isdigit() else newest      # unknown id (e.g. from the old ntfy) -> only new ones
@@ -128,7 +128,7 @@ async def stream(since: str = "", wait: bool = True, s: auth.Session = ALERTS):
         yield json.dumps({"id": str(newest), "time": int(time.time()), "event": "open"}) + "\n"
         quiet = 0.0
         while True:
-            # signed out in the Verwaltung (lost phone) or password changed: the open connection ends, too
+            # signed out in the administration (lost phone) or password changed: the open connection ends, too
             if wait and not db.conn().execute("SELECT 1 FROM sessions WHERE token_hash = ?", (auth._th(s.token),)).fetchone():
                 return
             rows = db.conn().execute("SELECT * FROM alerts WHERE id > ? ORDER BY id LIMIT 200", (last,)).fetchall()

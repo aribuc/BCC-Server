@@ -1,4 +1,4 @@
-"""API for the Verwaltung (admin app): /api/admin/*"""
+"""API for the administration (admin app): /api/admin/*"""
 import hashlib
 import os
 import re
@@ -80,13 +80,13 @@ def status(s: auth.Session = ADMIN):
         except (OSError, ValueError):
             out["container_updates"] = None
         out["problems"] = out["problems"] + [
-            f"Speicher: {'der Familienordner' if n == quota.FAMILY else n} hat seinen Anteil am NAS überschritten" for n in q["over"]]
+            f"Storage: {'the family folder' if n == quota.FAMILY else n} is above the limit" for n in q["over"]]
     except Exception:  # noqa: BLE001 – NAS disk missing: status page must still work
         out["storage"] = None
     return out
 
 
-APP_LABEL = {"admin": "Verwaltung", "nas": "NAS (Website / App)", "pcsync": "PC-Sync", "dev": "PC-Sync (Familien-Gerät)", "photos": "Foto-App", "alerts": "Server-Nachrichten (App)", "calendar": "Kalender-App", "browser": "Browser-Erweiterung"}
+APP_LABEL = {"admin": "Administration", "nas": "NAS (Website / App)", "pcsync": "PC sync", "dev": "PC sync (family device)", "photos": "Photo app", "alerts": "Server messages (app)", "calendar": "Calendar app", "browser": "Browser-Erweiterung"}
 
 
 def _agent_label(ua: str) -> str:
@@ -100,7 +100,7 @@ def _agent_label(ua: str) -> str:
                                ("Mac OS", "Mac"), ("Linux", "Linux")) if k in ua), "")
     br = next((n for k, n in (("Edg/", "Edge"), ("Firefox/", "Firefox"), ("Chrome/", "Chrome"), ("Safari/", "Safari"),
                               ("okhttp", "BCC-App")) if k in ua), "")
-    return " · ".join(x for x in (br, os_) if x) or (ua[:40] or "unbekannt")
+    return " · ".join(x for x in (br, os_) if x) or (ua[:40] or "unknown")
 
 
 @router.get("/sessions")
@@ -122,10 +122,10 @@ def sessions(request: Request, s: auth.Session = ADMIN):
 @router.post("/sessions/{sid}/end")
 def end_session(sid: str, request: Request, s: auth.Session = ADMIN):
     if not re.fullmatch(r"[0-9a-f]{64}", sid):
-        raise HTTPException(400, "Ungültige Sitzung.")
+        raise HTTPException(400, "Invalid session.")
     row = db.conn().execute("SELECT user, app FROM sessions WHERE token_hash = ?", (sid,)).fetchone()
     if row is None:
-        raise HTTPException(404, "Diese Anmeldung gibt es nicht mehr.")
+        raise HTTPException(404, "This sign-in no longer exists.")
     db.conn().execute("DELETE FROM sessions WHERE token_hash = ?", (sid,))
     db.log_event("admin_action", s.user, auth.client_ip(request), f"Abgemeldet: {row['user']} ({APP_LABEL.get(row['app'], row['app'])})")
     return {"ok": True}
@@ -134,15 +134,15 @@ def end_session(sid: str, request: Request, s: auth.Session = ADMIN):
 @router.post("/sessions/user/{name}/end")
 def end_user(name: str, request: Request, s: auth.Session = ADMIN):
     if name == s.user:
-        raise HTTPException(400, "Dich selbst meldest du über „Abmelden“ ab.")
+        raise HTTPException(400, "To sign yourself out, use “Sign out”.")
     n = db.conn().execute("DELETE FROM sessions WHERE user = ?", (name,)).rowcount
-    db.log_event("admin_action", s.user, auth.client_ip(request), f"Alle Geräte von {name} abgemeldet ({n})")
+    db.log_event("admin_action", s.user, auth.client_ip(request), f"All devices of {name} signed out ({n})")
     return {"ended": n}
 
 
 @router.get("/usb")
 def usb_devices(s: auth.Session = ADMIN):
-    return _priv_json("usb-list", what="USB-Geräte nicht lesbar", code=503) or {"active": False, "devices": []}
+    return _priv_json("usb-list", what="USB devices cannot be read", code=503) or {"active": False, "devices": []}
 
 
 @router.post("/usb/{dev}/allow")
@@ -151,7 +151,7 @@ def usb_allow(dev: int, request: Request, s: auth.Session = ADMIN):
         priv.run("usb-allow", str(dev))
     except priv.PrivError as e:
         raise HTTPException(400, str(e)) from e
-    db.log_event("admin_action", s.user, auth.client_ip(request), f"USB-Gerät {dev} dauerhaft erlaubt")
+    db.log_event("admin_action", s.user, auth.client_ip(request), f"USB device {dev} allowed permanently")
     return {"ok": True}
 
 
@@ -165,7 +165,7 @@ def errors(s: auth.Session = ADMIN):
     try:
         return system.errors()
     except priv.PrivError as e:
-        raise HTTPException(503, f"Protokoll nicht lesbar: {e}") from e
+        raise HTTPException(503, f"Log cannot be read: {e}") from e
 
 
 # ---------------------------------------------------------------- users
@@ -204,16 +204,16 @@ def create_user(body: NewUserIn, request: Request, s: auth.Session = ADMIN):
     pin = auth.validate_pin(body.pin)
     auth.parse_srp(body.srp)
     if body.kind not in ("person", "device"):
-        raise HTTPException(400, "Unbekannte Kontoart.")
+        raise HTTPException(400, "Unknown kind of account.")
     if db.conn().execute("SELECT 1 FROM users WHERE name = ?", (name,)).fetchone():
-        raise HTTPException(409, f"„{name}“ gibt es schon.")
+        raise HTTPException(409, f"“{name}” already exists.")
     if _forget_account(name):       # files of an earlier account with this name: nobody can open them, and they would block the new one
         routes_store.cleanup()
     cmd = "user-create" if body.kind == "person" else "device-create"
     try:
         priv.run(cmd, name, stdin=pin + "\n")   # also sets the network drive password
     except priv.PrivError as e:
-        raise HTTPException(500, f"Konto konnte nicht angelegt werden: {e}") from e
+        raise HTTPException(500, f"The account could not be created: {e}") from e
     db.conn().execute("INSERT INTO users (name, pw_hash, role, created_at, smb_synced, kind) VALUES (?, ?, 'user', ?, 1, ?)",
                       (name, auth.hash_pw(pin), int(time.time()), body.kind))
     auth.store_srp(name, body.srp)
@@ -222,7 +222,7 @@ def create_user(body: NewUserIn, request: Request, s: auth.Session = ADMIN):
             vault.invite(name)        # password manager account, master password is set by the person
         except Exception as e:  # noqa: BLE001 – the BCC account must not fail because of the vault
             print(f"vault invite {name}: {e}", flush=True)
-    what = "Benutzer" if body.kind == "person" else "Familien-Gerät"
+    what = "User" if body.kind == "person" else "Family device"
     db.log_event("admin_action", s.user, auth.client_ip(request), f"{what} {name} angelegt")
     return {"ok": True, "name": name, "kind": body.kind,
             "folder": f"Familie/{device_folder(name)}" if body.kind == "device" else None,
@@ -235,12 +235,12 @@ def set_pin(name: str, body: PinIn, request: Request, s: auth.Session = ADMIN):
     pin = auth.validate_pin(body.pin)
     auth.parse_srp(body.srp)
     if not db.conn().execute("SELECT 1 FROM users WHERE name = ? AND role = 'user'", (name,)).fetchone():
-        raise HTTPException(404, "Unbekannter Benutzer.")
+        raise HTTPException(404, "Unknown user.")
     db.conn().execute("UPDATE users SET pw_hash = ? WHERE name = ?", (auth.hash_pw(pin), name))
     auth.store_srp(name, body.srp)
     auth.sync_samba(name, pin, force=True)
     auth.end_user_sessions(name)  # log out everywhere with the old PIN
-    db.log_event("admin_action", s.user, auth.client_ip(request), f"PIN von {name} geändert")
+    db.log_event("admin_action", s.user, auth.client_ip(request), f"PIN of {name} changed")
     return {"ok": True}
 
 
@@ -265,21 +265,21 @@ def _forget_account(name: str) -> bool:
 def delete_user(name: str, body: DeleteIn, request: Request, background: BackgroundTasks, s: auth.Session = ADMIN):
     name = auth.validate_name(name)
     if body.confirm.strip().lower() != name:
-        raise HTTPException(400, f"Zum Bestätigen muss genau „{name}“ eingegeben werden.")
+        raise HTTPException(400, f"To confirm, type exactly “{name}”.")
     row = db.conn().execute("SELECT kind FROM users WHERE name = ? AND role = 'user'", (name,)).fetchone()
     if not row:
-        raise HTTPException(404, "Unbekannter Benutzer.")
+        raise HTTPException(404, "Unknown user.")
     if routes_store.last_family_key(name):
-        raise HTTPException(409, f"Nur „{name}“ kann den Familienordner öffnen – ohne dieses Konto wären alle Dateien darin verloren. "
-                                 "Bitte zuerst eine andere Person in der BCC-App oder auf der NAS-Website anmelden (oder den Familienordner leeren).")
+        raise HTTPException(409, f"Only “{name}” can open the family folder. Without this account all files in it would be lost. "
+                                 "Please let another person sign in to the BCC app or the file website first (or empty the family folder).")
     try:
         priv.run("user-delete" if row["kind"] == "person" else "device-delete", name)
     except priv.PrivError as e:
-        raise HTTPException(500, f"Löschen fehlgeschlagen, nichts gelöscht: {e}") from e
+        raise HTTPException(500, f"Deleting failed, nothing was deleted: {e}") from e
     _forget_account(name)
     background.add_task(routes_store.cleanup)       # the encrypted files (can be many); interrupted: the hourly clean-up goes on
     db.log_event("admin_action", s.user, auth.client_ip(request),
-                 f"{'Benutzer' if row['kind'] == 'person' else 'Familien-Gerät'} {name} gelöscht")
+                 f"{'User' if row['kind'] == 'person' else 'Family device'} {name} deleted")
     if row["kind"] == "person" and vault.available():
         try:
             vault.remove(name)
@@ -310,7 +310,7 @@ def vault_sync(request: Request, s: auth.Session = ADMIN):
         r = vault.sync(persons)
     except vault.VaultError as e:
         raise HTTPException(503, str(e))
-    db.log_event("admin_action", s.user, auth.client_ip(request), f"Passwort-Manager abgeglichen ({len(r['invited'])} neu)")
+    db.log_event("admin_action", s.user, auth.client_ip(request), f"Password manager synchronised ({len(r['invited'])} new)")
     return r
 
 
@@ -332,8 +332,8 @@ def unban(request: Request, s: auth.Session = ADMIN):
     try:
         priv.run("unban")
     except priv.PrivError as e:
-        raise HTTPException(500, f"Sperren konnten nicht aufgehoben werden: {e}") from e
-    db.log_event("admin_action", s.user, auth.client_ip(request), "Alle Sperren aufgehoben")
+        raise HTTPException(500, f"The blocks could not be removed: {e}") from e
+    db.log_event("admin_action", s.user, auth.client_ip(request), "All blocks removed")
     return {"ok": True}
 
 
@@ -351,15 +351,15 @@ CONTAINERS = {"caddy", "vaultwarden", "homeassistant"}
 @router.post("/power")
 def power(body: PowerIn, request: Request, s: auth.Session = ADMIN):
     if body.action not in ("reboot", "poweroff") or (body.until is not None and body.action != "poweroff"):
-        raise HTTPException(400, "Unbekannte Aktion.")
+        raise HTTPException(400, "Unknown action.")
     if not auth.verify_user_pw(s.user, body.password):
-        raise HTTPException(400, "Passwort ist falsch.")
+        raise HTTPException(400, "The password is wrong.")
     if body.until is not None:
         try:
             wake = priv.run_json("power-until", str(body.until))["wake"]
         except priv.PrivError as e:
             raise HTTPException(409, str(e)) from e
-        db.log_event("admin_action", s.user, auth.client_ip(request), "Server: Herunterfahren bis " + time.strftime("%d.%m. %H:%M", time.localtime(wake)))
+        db.log_event("admin_action", s.user, auth.client_ip(request), "Server: shut down until " + time.strftime("%d %b %H:%M", time.localtime(wake)))
         return {"ok": True, "wake": wake}
     text = "Neustart" if body.action == "reboot" else "Herunterfahren"
     db.log_event("admin_action", s.user, auth.client_ip(request), f"Server: {text}")
@@ -385,7 +385,7 @@ class ScheduleIn(BaseModel):
 
 @router.get("/schedule")
 def schedule(s: auth.Session = ADMIN):
-    return _priv_json("schedule-get", what="Nachtmodus nicht lesbar", code=503) or {}
+    return _priv_json("schedule-get", what="Night mode cannot be read", code=503) or {}
 
 
 @router.post("/schedule")
@@ -396,7 +396,7 @@ def schedule_set(body: ScheduleIn, request: Request, s: auth.Session = ADMIN):
     except priv.PrivError as e:
         raise HTTPException(400, str(e)) from e
     active = [f"{r.name} ({r.off}–{r.on})" for r in body.rules if r.enabled]
-    db.log_event("admin_action", s.user, auth.client_ip(request), "Nachtmodus: " + (", ".join(active) or "aus"))
+    db.log_event("admin_action", s.user, auth.client_ip(request), "Night mode: " + (", ".join(active) or "off"))
     return r
 
 
@@ -407,8 +407,8 @@ class TestIn(BaseModel):
 @router.post("/schedule/test")
 def schedule_test(body: TestIn, request: Request, s: auth.Session = ADMIN):
     if not auth.verify_user_pw(s.user, body.password):
-        raise HTTPException(400, "Passwort ist falsch.")
-    db.log_event("admin_action", s.user, auth.client_ip(request), "Test: aus und in 3 Minuten wieder an")
+        raise HTTPException(400, "The password is wrong.")
+    db.log_event("admin_action", s.user, auth.client_ip(request), "Test: off, and on again in 3 minutes")
     try:
         priv.run("autooff-test")
     except priv.PrivError as e:
@@ -419,26 +419,26 @@ def schedule_test(body: TestIn, request: Request, s: auth.Session = ADMIN):
 @router.post("/services/{sid}/restart")
 def restart_service(sid: str, request: Request, s: auth.Session = ADMIN):
     if sid not in LABELS:
-        raise HTTPException(404, "Unbekannter Dienst.")
+        raise HTTPException(404, "Unknown service.")
     try:
         priv.run("service-restart", sid)
     except priv.PrivError as e:
-        raise HTTPException(500, f"Neustart von {LABELS[sid]} fehlgeschlagen: {e}") from e
+        raise HTTPException(500, f"Restarting {LABELS[sid]} failed: {e}") from e
     system._cache.pop("services", None)
-    db.log_event("admin_action", s.user, auth.client_ip(request), f"Dienst {LABELS[sid]} neu gestartet")
+    db.log_event("admin_action", s.user, auth.client_ip(request), f"Service {LABELS[sid]} restarted")
     return {"ok": True}
 
 
 @router.post("/containers/{name}/restart")
 def restart_container(name: str, request: Request, s: auth.Session = ADMIN):
     if name not in CONTAINERS:
-        raise HTTPException(404, "Unbekannter Container.")
+        raise HTTPException(404, "Unknown container.")
     try:
         priv.run("container-restart", name)
     except priv.PrivError as e:
-        raise HTTPException(500, f"Neustart von {name} fehlgeschlagen: {e}") from e
+        raise HTTPException(500, f"Restarting {name} failed: {e}") from e
     system._cache.pop("docker", None)
-    db.log_event("admin_action", s.user, auth.client_ip(request), f"Container {name} neu gestartet")
+    db.log_event("admin_action", s.user, auth.client_ip(request), f"Container {name} restarted")
     return {"ok": True}
 
 
@@ -461,34 +461,34 @@ class SshRemoveIn(BaseModel):
 
 @router.get("/ssh")
 def ssh_info(s: auth.Session = ADMIN):
-    return _priv_json("ssh-info", what="SSH-Status nicht lesbar")
+    return _priv_json("ssh-info", what="SSH status cannot be read")
 
 
 @router.post("/ssh/keys")
 def ssh_add(body: SshKeyIn, request: Request, s: auth.Session = ADMIN):
     name = re.sub(r"[^A-Za-z0-9._@-]", "-", (body.name or "").strip())[:40].strip("-")
     if not name:
-        raise HTTPException(400, "Bitte einen Namen für das Gerät angeben, z. B. mia-laptop.")
+        raise HTTPException(400, "Please enter a name for the device, for example mia-laptop.")
     key = (body.key or "").strip()
     if not key or len(key) > 16000:
-        raise HTTPException(400, "Bitte den öffentlichen Schlüssel einfügen.")
+        raise HTTPException(400, "Please paste the public key.")
     try:
         out = priv.run_json("ssh-key-add", name, stdin=key)
     except priv.PrivError as e:
         raise HTTPException(400, str(e)) from e
-    db.log_event("admin_action", s.user, auth.client_ip(request), f"SSH-Schlüssel {name} hinzugefügt")
+    db.log_event("admin_action", s.user, auth.client_ip(request), f"SSH key {name} added")
     return out
 
 
 @router.post("/ssh/keys/remove")
 def ssh_remove(body: SshRemoveIn, request: Request, s: auth.Session = ADMIN):
     if not re.match(r"^SHA256:[A-Za-z0-9+/]{43}\Z", body.fingerprint or ""):
-        raise HTTPException(400, "Ungültiger Fingerabdruck.")
+        raise HTTPException(400, "Invalid fingerprint.")
     try:
         priv.run("ssh-key-remove", body.fingerprint)
     except priv.PrivError as e:
         raise HTTPException(400, str(e)) from e
-    db.log_event("admin_action", s.user, auth.client_ip(request), f"SSH-Schlüssel {body.fingerprint[:20]}… entfernt")
+    db.log_event("admin_action", s.user, auth.client_ip(request), f"SSH key {body.fingerprint[:20]}… removed")
     return {"ok": True}
 
 
@@ -498,7 +498,7 @@ def backup_now(request: Request, s: auth.Session = ADMIN):
     try:
         priv.run("backup-now")
     except priv.PrivError as e:
-        raise HTTPException(500, f"Backup konnte nicht gestartet werden: {e}") from e
+        raise HTTPException(500, f"The backup could not be started: {e}") from e
     db.log_event("admin_action", s.user, auth.client_ip(request), "Backup gestartet")
     return {"ok": True}
 
@@ -511,8 +511,8 @@ class KeyIn(BaseModel):
 def backup_key(body: KeyIn, request: Request, s: auth.Session = ADMIN):
     """Show the emergency key of the encrypted backup (admin password required, logged)."""
     if not auth.verify_user_pw(s.user, body.password):
-        raise HTTPException(400, "Passwort ist falsch.")
-    db.log_event("admin_action", s.user, auth.client_ip(request), "Backup-Notfallschlüssel angezeigt")
+        raise HTTPException(400, "The password is wrong.")
+    db.log_event("admin_action", s.user, auth.client_ip(request), "Emergency key of the backup shown")
     try:
         return priv.run_json("backup-key")
     except priv.PrivError as e:
@@ -533,12 +533,12 @@ def nas_encryption(s: auth.Session = ADMIN):
 def nas_encryption_start(body: KeyIn, request: Request, s: auth.Session = ADMIN):
     """Start the changeover (admin password required, logged). NAS + network drive pause for a while."""
     if not auth.verify_user_pw(s.user, body.password):
-        raise HTTPException(400, "Passwort ist falsch.")
+        raise HTTPException(400, "The password is wrong.")
     try:
         priv.run("encrypt-start")
     except priv.PrivError as e:
         raise HTTPException(400, str(e)) from e
-    db.log_event("admin_action", s.user, auth.client_ip(request), "NAS-Verschlüsselung gestartet")
+    db.log_event("admin_action", s.user, auth.client_ip(request), "Encryption of the data disk started")
     return {"ok": True}
 
 
@@ -546,8 +546,8 @@ def nas_encryption_start(body: KeyIn, request: Request, s: auth.Session = ADMIN)
 def nas_encryption_key(body: KeyIn, request: Request, s: auth.Session = ADMIN):
     """Show the recovery key of the encrypted NAS disk (admin password required, logged)."""
     if not auth.verify_user_pw(s.user, body.password):
-        raise HTTPException(400, "Passwort ist falsch.")
-    db.log_event("admin_action", s.user, auth.client_ip(request), "NAS-Notfallschlüssel angezeigt")
+        raise HTTPException(400, "The password is wrong.")
+    db.log_event("admin_action", s.user, auth.client_ip(request), "Emergency key of the data disk shown")
     try:
         return priv.run_json("nas-key")
     except priv.PrivError as e:
@@ -573,7 +573,7 @@ def get_server_code(s: auth.Session = ADMIN):
         with open(config.ROOT_CA) as f:
             return {"code": server_code(f.read()), "address": netconf.IP}
     except (OSError, ValueError) as e:
-        raise HTTPException(503, "Das Zertifikat des Servers ist noch nicht da. Versuch es in ein paar Minuten noch einmal.") from e
+        raise HTTPException(503, "The certificate of the server is not there yet. Try again in a few minutes.") from e
 
 
 @router.get("/cert-qr")
@@ -584,15 +584,15 @@ def cert_qr(s: auth.Session = ADMIN):
         svg = subprocess.run(["qrencode", "-t", "SVG", "-m", "2", "-o", "-", CERT_URL],
                              capture_output=True, text=True, timeout=10, check=True).stdout
     except (OSError, subprocess.SubprocessError) as e:
-        raise HTTPException(500, "QR-Code konnte nicht erzeugt werden.") from e
+        raise HTTPException(500, "The QR code could not be made.") from e
     return {"url": CERT_URL, "svg": svg}
 
 
 # ---------------------------------------------------------------- notifications
 @router.post("/notify/test")
 def notify_test(request: Request, s: auth.Session = ADMIN):
-    _priv_json("notify-test", what="Testnachricht konnte nicht gesendet werden")
-    db.log_event("admin_action", s.user, auth.client_ip(request), "Testnachricht gesendet")
+    _priv_json("notify-test", what="The test message could not be sent")
+    db.log_event("admin_action", s.user, auth.client_ip(request), "Test message sent")
     return {"ok": True}
 
 
@@ -600,12 +600,12 @@ def notify_test(request: Request, s: auth.Session = ADMIN):
 @router.post("/settings/password")
 def change_admin_pw(body: AdminPwIn, request: Request, s: auth.Session = ADMIN):
     if not auth.verify_user_pw(s.user, body.current):
-        raise HTTPException(400, "Aktuelles Passwort ist falsch.")
+        raise HTTPException(400, "The current password is wrong.")
     new = auth.validate_pin(body.new, config.MIN_ADMIN_PW)
     auth.parse_srp(body.srp)
     db.conn().execute("UPDATE users SET pw_hash = ? WHERE name = ?", (auth.hash_pw(new), s.user))
     auth.store_srp(s.user, body.srp)
     db.conn().execute("DELETE FROM sessions WHERE user = ? AND token_hash != ?",
                       (s.user, auth._th(s.token)))
-    db.log_event("admin_action", s.user, auth.client_ip(request), "Admin-Passwort geändert")
+    db.log_event("admin_action", s.user, auth.client_ip(request), "Admin password changed")
     return {"ok": True}

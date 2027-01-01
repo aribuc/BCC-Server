@@ -45,13 +45,13 @@ def _take(user: str) -> None:
     """Blocks (in a worker thread) while the same person's previous job runs; then counts this one."""
     with _lock:
         if not _lock.wait_for(lambda: user not in _running, timeout=WAIT):
-            raise HTTPException(429, "Radierer ist gerade beschäftigt.")
+            raise HTTPException(429, "The eraser is busy right now.")
         now = time.monotonic()
         q = _recent.setdefault(user, deque())
         while q and now - q[0] > 60:
             q.popleft()
         if len(q) >= PER_MINUTE:
-            raise HTTPException(429, "Zu viele Radierer-Aufträge – bitte kurz warten.")
+            raise HTTPException(429, "Too many jobs for the eraser. Please wait a moment.")
         q.append(now)
         _running.add(user)
 
@@ -93,5 +93,5 @@ async def erase(request: Request, s: auth.Session = EDIT):
             _running.discard(s.user)
             _lock.notify_all()
     if len(out) != OUT:
-        raise HTTPException(503, "Radierer gerade nicht da.")
+        raise HTTPException(503, "The eraser is not available right now.")
     return Response(out, media_type="application/octet-stream", headers={"Cache-Control": "no-store"})

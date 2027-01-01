@@ -15,17 +15,17 @@ case "$1" in
   user-delete) rm -rf "$BCC_NAS_USERS/$2" ;;
   device-create) echo '{"folder": "x"}' ;;
   bans) echo '{"sshd": []}' ;;
-  power-until) [ "$2" = 1000000000 ] && { echo "Gerade läuft: Backup." >&2; exit 1; } || echo '{"wake": '$2'}' ;;
+  power-until) [ "$2" = 1000000000 ] && { echo "Running right now: Backup." >&2; exit 1; } || echo '{"wake": '$2'}' ;;
   schedule-get) echo '{"rules": [{"name": "Jede Nacht", "enabled": true, "off": "23:00", "on": "06:30", "days": [0, 1, 2, 3, 4], "next": ""}], "rtc": true, "last": {"time": 1798000000, "result": "von Hand ausgeschaltet, Wecker 23.12. 07:00"}}' ;;
   smart|docker|journal) echo '[]' ;;
   encrypt-check) echo '{"ok": true, "problems": [], "encrypted": false, "running": false, "resume": false, "state": null, "used": 1000}' ;;
-  nas-key) [ -f "$BCC_NAS_KEY" ] && echo '{"key": "ABCDE-FGHIJ", "label": "bcc-nas", "type": "LUKS2"}' || { echo "Die NAS-Platte ist noch nicht verschlüsselt." >&2; exit 1; } ;;
+  nas-key) [ -f "$BCC_NAS_KEY" ] && echo '{"key": "ABCDE-FGHIJ", "label": "bcc-nas", "type": "LUKS2"}' || { echo "The data disk is not encrypted yet." >&2; exit 1; } ;;
   devkey-info) echo '{"keys": []}' ;;
   devkey-add) read k; echo '{"fingerprint": "SHA256:x", "type": "ED25519", "bits": 256, "comment": "'$2'"}' ;;
-  deploy-approve|deploy-reject) [ -f "$BCC_DEPLOY_DIR/requests/$2.json" ] || { echo "Unbekannte Nummer" >&2; exit 1; } ;;
+  deploy-approve|deploy-reject) [ -f "$BCC_DEPLOY_DIR/requests/$2.json" ] || { echo "Unknown number" >&2; exit 1; } ;;
   ssh-info) echo '{"user": "bccsysusr", "keys": [], "logins": [], "failed_30d": 0, "config": {"passwordauthentication": "no"}}' ;;
-  ssh-key-add) read k; case "$k" in "ssh-ed25519 AAAA"*) echo '{"fingerprint": "SHA256:x", "type": "ED25519", "bits": 256, "comment": "'$2'"}' ;; *) echo "Das ist kein unterstützter öffentlicher SSH-Schlüssel" >&2; exit 1 ;; esac ;;
-  ssh-key-remove) [ "$2" = "SHA256:LAST000000000000000000000000000000000000000" ] && { echo "Das ist der letzte Schlüssel" >&2; exit 1; } || true ;;
+  ssh-key-add) read k; case "$k" in "ssh-ed25519 AAAA"*) echo '{"fingerprint": "SHA256:x", "type": "ED25519", "bits": 256, "comment": "'$2'"}' ;; *) echo "This is not a supported public SSH key" >&2; exit 1 ;; esac ;;
+  ssh-key-remove) [ "$2" = "SHA256:LAST000000000000000000000000000000000000000" ] && { echo "This is the last key" >&2; exit 1; } || true ;;
 esac
 """
 

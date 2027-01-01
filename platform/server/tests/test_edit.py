@@ -88,7 +88,7 @@ def test_erase_needs_request_header_403(client, sock, anna):
 
 def test_erase_no_service_503(client, sock, anna):
     r = client.post("/api/edit/erase", content=JOB, headers=anna)
-    assert r.status_code == 503 and r.json()["detail"] == "Radierer gerade nicht da."
+    assert r.status_code == 503 and r.json()["detail"] == "The eraser is not available right now."
 
 
 def test_erase_rate_limit_429(client, sock, anna):

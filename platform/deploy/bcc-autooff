@@ -22,7 +22,7 @@ busy() {   # prints a reason when something must not be interrupted
   running bcc-backup.service && { echo "a backup is running"; return; }
   running bcc-encrypt-nas.service && { echo "the NAS disk is being encrypted"; return; }
   running bcc-container-update.service apt-daily-upgrade.service && { echo "Updates laufen"; return; }
-  running 'bcc-deploy@*.service' && { echo "ein Release wird ausgerollt"; return; }
+  running 'bcc-deploy@*.service' && { echo "a new version is being installed"; return; }
   [ "$(who | grep -c pts)" -gt 0 ] && { echo "jemand ist per SSH angemeldet"; return; }
   # uploads/downloads/streaming: more than 20 MB over the network in one minute
   local n a b

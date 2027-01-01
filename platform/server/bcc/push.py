@@ -151,12 +151,12 @@ def register(c, did: str, user: str, session: str, name: str, endpoint: str, p25
     """Switch the reminders on for a device, or renew it: new address, new card, new sign-in."""
     old = c.execute("SELECT * FROM cal_push WHERE id = ?", (did,)).fetchone()
     if old is not None and old["user"] != user:
-        raise Refused(409, "Diese Kennung ist schon vergeben.")
+        raise Refused(409, "This ID is already taken.")
     # one browser has one session and one address: what it had before under another id is over
     c.execute("DELETE FROM cal_push WHERE id != ? AND (session = ? OR endpoint = ?)", (did, session, endpoint))
     if old is None:
         if c.execute("SELECT COUNT(*) AS n FROM cal_push WHERE user = ?", (user,)).fetchone()["n"] >= MAX_DEVICES:
-            raise Refused(400, f"Erinnerungen gehen auf höchstens {MAX_DEVICES} Geräten. Schalte sie zuerst auf einem anderen aus.")
+            raise Refused(400, f"Reminders work on at most {MAX_DEVICES} devices. Switch them off on another one first.")
         c.execute("INSERT INTO cal_push (id, session, user, name, endpoint, p256dh, auth, card, created_at) VALUES (?,?,?,?,?,?,?,?,?)",
                   (did, session, user, name, endpoint, p256dh, auth, card, int(time.time())))
     else:
@@ -197,9 +197,9 @@ def replace(c, d, seq: int, rev: int, start: int, until: int, items: list) -> in
     """The new list of a device: complete for everything that rings after `start`. items: objects with id, at, exp, box."""
     now = ms()
     if not now - BACK - HOUR <= start <= now + HOUR or not start < until <= now + AHEAD or len(items) > MAX_ITEMS:
-        raise Refused(400, "Ungültige Liste.")
+        raise Refused(400, "Invalid list.")
     if rev != d["rev"] or seq < d["seq"]:
-        raise Refused(409, "Es gibt schon eine neuere Liste.")
+        raise Refused(409, "There is already a newer list.")
     keep = {i.id for i in items}
     for r in c.execute("SELECT id FROM cal_push_queue WHERE device = ? AND sent = 0 AND at > ?", (d["id"], start)).fetchall():
         if r["id"] not in keep:
@@ -287,7 +287,7 @@ class Sender:
         if status in (404, 410):
             c.execute("DELETE FROM cal_push WHERE id = ?", (did,))
             return True
-        c.execute("UPDATE cal_push SET error = ? WHERE id = ?", (f"Antwort {status}" if status else "nicht erreichbar", did))
+        c.execute("UPDATE cal_push SET error = ? WHERE id = ?", (f"answer {status}" if status else "cannot be reached", did))
         return False
 
     def look_after(self) -> None:
