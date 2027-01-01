@@ -613,7 +613,8 @@ AIR = r"""
 exec 9> /run/air.lock; flock 9
 [ -e /run/air.ok ] && exit 0
 set -e
-printf '[Match]\nType=ether\nKind=!*\n[Link]\nUnmanaged=yes\n' > /etc/systemd/network/10-test.network; networkctl reload
+printf '[Match]\nType=ether\nKind=!*\n[Link]\nUnmanaged=yes\n' > /etc/systemd/network/10-test.network
+for i in $(seq 200); do networkctl reload 2> /dev/null && break; sleep 0.2; done      # this channel is there long before D-Bus
 modprobe mac80211_hwsim radios=2
 for i in $(seq 100); do [ -e /sys/class/net/wlan1 ] && break; sleep 0.1; done
 mkdir -p /run/air; cat > /run/air/ap.conf <<'C'
