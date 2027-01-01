@@ -33,7 +33,10 @@ slowly() {
   wait $pid
 }
 
-network() { bcc_net_resolve || fail "Der Server hat gerade keine Verbindung zum Router. Prüfe Netzwerkkabel oder WLAN und versuch es noch einmal."; }
+network() {   # after a restart a step begins at once, the WLAN needs a moment longer
+  for _ in $(seq 45); do bcc_net_resolve && return; sleep 2; done
+  fail "Der Server hat gerade keine Verbindung zum Router. Prüfe Netzwerkkabel oder WLAN und versuch es noch einmal."
+}
 
 online() {   # <address …>: one of them answers
   local u

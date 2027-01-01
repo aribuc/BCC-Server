@@ -610,7 +610,6 @@ def glatt() -> None:
 # A WLAN inside the machine (mac80211_hwsim, two made-up cards): one is the access point and sits in a room of its own together with the
 # real network card, so the system itself only has the other one and no cable.
 AIR = r"""
-exec 9> /run/air.lock; flock 9
 [ -e /run/air.ok ] && exit 0
 set -e
 printf '[Match]\nType=ether\nKind=!*\n[Link]\nUnmanaged=yes\n' > /etc/systemd/network/10-test.network
