@@ -6,6 +6,7 @@ import { Alert, Button, Card, Field, Input, useToast } from "@ui/components";
 import { PageHead } from "@ui/shell";
 import type { Status } from "../types";
 import { serverQr } from "../qr";
+import { IP } from "../address";
 import NetworkDriveCard from "./NetworkDrive";
 import VaultCard from "./VaultCard";
 import BackupKeyCard from "./BackupKeyCard";
@@ -138,7 +139,7 @@ function DeviceCard() {
             Scan this with the camera in your home Wi-Fi, or open the address in the browser. The page shows the steps for exactly this device: on
             <strong> Android</strong> the BCC app, otherwise the <strong>BCC certificate</strong>, so that the browser does not warn.
           </p>
-          <Alert tone="info">For names like nas.bcc.home.arpa the device also has to use the server as its DNS server: set it in your router, or by hand (DNS = 192.168.178.89).</Alert>
+          <Alert tone="info">For names like nas.bcc.home.arpa the device also has to use the server as its DNS server: set it in your router, or by hand (DNS = {IP}).</Alert>
         </div>
       </div>
     </Card>

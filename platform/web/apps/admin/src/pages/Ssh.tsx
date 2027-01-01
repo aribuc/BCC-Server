@@ -6,6 +6,7 @@ import { Alert, Badge, Button, Card, Dialog, Dot, Empty, Field, FullSpinner, Inp
 import { PageHead } from "@ui/shell";
 import { dateTime } from "@ui/format";
 import DevKeysCard from "./DevKeysCard";
+import { IP } from "../address";
 
 interface Key { fingerprint: string | null; type: string; bits: number; comment: string }
 interface Login { ts: number; method: string; user: string; ip: string; key: string }
@@ -105,7 +106,7 @@ export default function Ssh() {
             </div>
           </Card>
           <Card title="How to connect" icon={<Terminal size={18} />}>
-            <div className="mono small" style={{ padding: "8px 12px", background: "var(--bg-sunken)", borderRadius: 8 }}>ssh {info.user}@192.168.178.89</div>
+            <div className="mono small" style={{ padding: "8px 12px", background: "var(--bg-sunken)", borderRadius: 8 }}>ssh {info.user}@{IP}</div>
             <p className="small faint" style={{ marginBottom: 0 }}>Only works from a device whose key is in the list.</p>
           </Card>
         </div>

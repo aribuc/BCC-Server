@@ -3,9 +3,9 @@ import { Check, Copy, HardDrive, Laptop, RefreshCw, Users as UsersIcon } from "l
 import { get } from "@ui/api";
 import { Card } from "@ui/components";
 import type { UserRow } from "../types";
+import { IP } from "../address";
 
-const IP = "192.168.178.89";
-const win = (share: string) => "\\\\" + IP + "\\" + share;   // \192.168.178.89\share
+const win = (share: string) => "\\\\" + IP + "\\" + share;
 const smb = (share: string) => `smb://${IP}/${share}`;
 
 /** Address in monospace with a copy button. */

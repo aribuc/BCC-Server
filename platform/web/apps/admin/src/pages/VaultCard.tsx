@@ -2,6 +2,7 @@ import { useEffect, useState } from "react";
 import { KeyRound, RefreshCw } from "lucide-react";
 import { get, post } from "@ui/api";
 import { Alert, Badge, Button, Card, useToast } from "@ui/components";
+import { IP } from "../address";
 
 interface VaultInfo { available: boolean; error?: string; url: string; accounts: { name: string; email: string; state: "active" | "invited" | "missing" }[] }
 
@@ -57,11 +58,11 @@ export default function VaultCard() {
                 with the email <span className="mono">name@bcc.home.arpa</span> and a long master password.</li>
               <li>Install the Bitwarden app (Android, iPhone, Windows, browser extension) → choose
                 <strong> “Self-hosted”</strong> when signing in → enter only the <strong>server URL</strong> <span className="mono">{info.url}</span> and leave all other fields empty.</li>
-              <li>Phone or iPad: install the BCC certificate once (<a href="https://192.168.178.89/bcc-root-ca.crt">download</a>,
+              <li>Phone or iPad: install the BCC certificate once (<a href={`https://${IP}/bcc-root-ca.crt`}>download</a>,
                 then in the settings “Security → Install a certificate → CA certificate”).</li>
               <li>Shared passwords: create an organization “Family” on the website and invite the others.</li>
             </ol>
-            <p className="small" style={{ margin: 0 }}><a href="https://192.168.178.89/#passwoerter" target="_blank" rel="noreferrer">Detailed guide on the start page</a></p>
+            <p className="small" style={{ margin: 0 }}><a href={`https://${IP}/#passwoerter`} target="_blank" rel="noreferrer">Detailed guide on the start page</a></p>
             <p className="faint" style={{ margin: 0 }}>Away from home everything works offline (the vault is stored encrypted on the device). New entries sync in your home Wi-Fi or with a VPN.</p>
           </div>
         </div>

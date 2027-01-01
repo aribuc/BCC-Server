@@ -35,6 +35,7 @@ for f in "${CERTS[@]}"; do [ -f "$f" ]; : > "$f"; done
 install -d platform/android/app/src/main/res/raw
 : > platform/android/app/src/main/res/raw/bcc_root.crt                  # the first server puts its own one here (bcc-dev)
 sed -i "s/FIRST = \"$FIRST\"/FIRST = \"\"/" platform/android/app/src/main/java/net/bcc/app/Server.kt \
-  platform/calendar-android/app/src/main/java/de/bccfamilie/kalender/Server.kt platform/store-android/app/src/main/java/de/bccfamilie/store/Server.kt
+  platform/calendar-android/app/src/main/java/de/bccfamilie/kalender/Server.kt platform/store-android/app/src/main/java/de/bccfamilie/store/Server.kt \
+  platform/web/apps/admin/src/address.ts
 sed -i "s#\"https://$FIRST\(:8443\)\?\"#\"\"#" gallerie/app/src/main/java/de/bcc/fotos/data/Nas.kt mediasorter/src/nas.rs mediasorter/installer/src/bcc.rs
 git -c safe.directory='*' --no-pager diff --stat

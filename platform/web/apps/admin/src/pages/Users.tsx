@@ -6,6 +6,7 @@ import { Alert, Badge, Button, Card, Dialog, Empty, Field, FullSpinner, Input, M
 import { avatarColor, PageHead } from "@ui/shell";
 import { bytes, date, relTime } from "@ui/format";
 import type { UserRow } from "../types";
+import { IP } from "../address";
 import Invite from "./Invite";
 
 interface Split { disk_total: number; share: number; parts: number; rows: { name: string; used: number; quota: number }[]; over: string[] }
@@ -161,7 +162,7 @@ export default function Users() {
               {mode.account === "device" && (
                 <Alert tone="info">
                   A family device (e.g. the family laptop) has <strong>no NAS folder of its own</strong> and cannot sign in to the NAS.
-                  It gets a folder in the family folder and a network drive that shows <strong>only this folder</strong>, e.g. <span className="mono">family-laptop</span> → network drive <span className="mono">\\192.168.178.89\family-laptop</span>.
+                  It gets a folder in the family folder and a network drive that shows <strong>only this folder</strong>, e.g. <span className="mono">family-laptop</span> → network drive <span className="mono">{`\\\\${IP}\\family-laptop`}</span>.
                 </Alert>
               )}
               <Field label="Name" hint={mode.account === "device" ? "Lower-case letters, e.g. family-laptop. This is the user name for the network drive." : "Lower-case letters, e.g. anna. Used to sign in."}>
