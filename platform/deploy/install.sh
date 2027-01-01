@@ -195,7 +195,7 @@ systemctl enable --now bcc-update-check.timer >/dev/null 2>&1
 echo "== publishing own apps (bcc-app-publish) =="
 netinstall 755 "$SRC/deploy/bcc-app-publish" /usr/local/sbin/bcc-app-publish
 install -d -m 755 /srv/stacks/caddy/site/updates /srv/stacks/caddy/site/updates/apps /srv/stacks/caddy/site/updates/browser /srv/stacks/caddy/site/apps
-[ -f /srv/stacks/caddy/site/updates/apps.json ] || echo '{"apps": []}' > /srv/stacks/caddy/site/updates/apps.json
+[ -s /srv/stacks/caddy/site/updates/apps.json ] || echo '{"apps": []}' > /srv/stacks/caddy/site/updates/apps.json
 chmod 644 /srv/stacks/caddy/site/updates/apps.json
 bcc-app-publish --reindex || echo "WARN: Programm-Liste nicht neu geschrieben"
 # AI models of the photo editor (322 MB, only what is missing): in the background, nobody waits for them. Without internet again later.
@@ -427,8 +427,9 @@ fi
 chmod 600 /etc/bcc/borg-passphrase
 install -m 755 "$SRC/deploy/bcc-healthcheck" /usr/local/sbin/bcc-healthcheck
 install -d -m 755 /usr/local/share/bcc && install -m 644 "$SRC/deploy/features.sh" /usr/local/share/bcc/features.sh
-# the first server has these two units since before install.sh existed: only written where they are missing
-if [ ! -f /etc/systemd/system/bcc-healthcheck.timer ]; then
+# the first server has these two units since before install.sh existed: only written where they are missing.
+# -s and not -f, here and everywhere in this file: after a power cut a file can be there and empty
+if [ ! -s /etc/systemd/system/bcc-healthcheck.service ] || [ ! -s /etc/systemd/system/bcc-healthcheck.timer ]; then
   cat > /etc/systemd/system/bcc-healthcheck.service <<'EOF'
 [Unit]
 Description=BCC: are disks, services and the last backup all right?
@@ -446,7 +447,6 @@ OnUnitActiveSec=15min
 WantedBy=timers.target
 EOF
 fi
-# outside: after a power cut in between the files are there, but nothing is switched on
 systemctl daemon-reload
 systemctl enable --now bcc-healthcheck.timer >/dev/null 2>&1
 install -m 755 "$SRC/deploy/bcc-backup" /usr/local/sbin/bcc-backup
@@ -551,7 +551,7 @@ EOF2
 systemctl daemon-reload
 systemctl enable bcc-dns-filter.timer >/dev/null 2>&1
 systemctl start bcc-dns-filter.timer >/dev/null 2>&1 || true
-[ -f /etc/dnsmasq.d/bcc-block.conf ] || /usr/local/sbin/bcc-dns-filter || echo "DNS lists not loaded yet (timer tries again)"
+[ -s /etc/dnsmasq.d/bcc-block.conf ] || /usr/local/sbin/bcc-dns-filter || echo "DNS lists not loaded yet (timer tries again)"
 # safety: the home DNS (*.bcc.home.arpa) must keep running - without our files if dnsmasq refuses them
 systemctl reset-failed dnsmasq 2>/dev/null || true
 if ! dnsmasq --test >/dev/null 2>&1 || ! systemctl restart dnsmasq; then
@@ -580,7 +580,7 @@ chown root:nas /etc/bcc/ha-key && chmod 640 /etc/bcc/ha-key
 install -m 600 /etc/bcc/ha-key $HA/config/bcc/auth-key
 install -m 755 "$SRC/deploy/homeassistant/bcc-auth.py" $HA/config/bcc/bcc-auth.py
 install -m 644 "$SRC/deploy/homeassistant-compose.yml" $HA/docker-compose.yml
-if [ ! -f $HA/config/configuration.yaml ]; then
+if [ ! -s $HA/config/configuration.yaml ]; then
   cat > $HA/config/configuration.yaml <<'EOF'
 # BCC: written once by install.sh - change freely in Home Assistant afterwards (this file is kept).
 default_config:
@@ -610,7 +610,7 @@ automation: !include automations.yaml
 script: !include scripts.yaml
 scene: !include scenes.yaml
 EOF
-  for f in automations.yaml; do [ -f $HA/config/$f ] || echo "[]" > $HA/config/$f; done
+  for f in automations.yaml; do [ -s $HA/config/$f ] || echo "[]" > $HA/config/$f; done
   for f in scripts.yaml scenes.yaml; do [ -f $HA/config/$f ] || : > $HA/config/$f; done
 fi
 # its port 8123 only for Caddy (Docker network); from the home network it goes through https://...:8446

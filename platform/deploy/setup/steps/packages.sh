@@ -9,7 +9,7 @@ if [ ${#missing[@]} -gt 0 ]; then
   echo "missing: ${missing[*]}"
   OOPS="Die Programme ließen sich nicht laden. Ist der Router online? Danach einfach noch einmal versuchen."
   # nothing may start before it has its settings: dnsmasq and Samba would answer the whole network, USBGuard would lock the keyboard out
-  [ -e /usr/sbin/policy-rc.d ] || { printf '#!/bin/sh\n# BCC setup, removed again in a moment\nexit 101\n' > /usr/sbin/policy-rc.d; chmod 755 /usr/sbin/policy-rc.d; }
+  [ -s /usr/sbin/policy-rc.d ] || { printf '#!/bin/sh\n# BCC setup, removed again in a moment\nexit 101\n' > /usr/sbin/policy-rc.d; chmod 755 /usr/sbin/policy-rc.d; }
   trap 'grep -qs "BCC setup" /usr/sbin/policy-rc.d && rm -f /usr/sbin/policy-rc.d' EXIT
   dpkg --configure -a
   slowly 5 20 20 "Die Paketliste wird geladen …" "${APT[@]}" update
