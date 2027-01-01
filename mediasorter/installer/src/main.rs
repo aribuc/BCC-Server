@@ -87,7 +87,7 @@ fn run_install(weak: &slint::Weak<SetupWindow>, t: Target, setup: PathBuf, optio
         if let Err(e) = result {
             return fail(&weak, e);
         }
-        if bcc::sync_installed() {
+        if bcc::CA_PEM.is_empty() || bcc::sync_installed() {
             finish(&weak, setup, SYNC_NOTE_SKIPPED.into());
         } else {
             set_ui(&weak, |w| w.set_page(2));

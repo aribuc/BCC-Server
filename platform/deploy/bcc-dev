@@ -627,7 +627,15 @@ def job_update(job, tree):
         except (RuntimeError, OSError):
             raise RuntimeError("The update did not work, and the version from before does not start either. Please look at the log.") from e
         raise RuntimeError("The update did not work. The server runs the version from before again.") from e
-    return "Update installiert"
+    if os.path.exists(f"{tree}/deploy/apps.json") and not os.path.isdir(f"{KEYS}/android"):      # a server with its own key builds its own apps
+        job.say("Getting the newest apps")
+        with tempfile.TemporaryDirectory(dir=WORK) as d:
+            shutil.copyfile(f"{tree}/deploy/apps.json", f"{d}/apps.json")
+            try:
+                job.sh(["bash", "-c", 'python3 -I "$1" "$2" 3>&1', "apps", f"{tree}/deploy/setup/steps/apps.py", d])
+            except (RuntimeError, OSError) as e:                       # the server itself is fine
+                job.say(f"Not all apps could be made ready: {e}")
+    return "Update installed"
 
 
 class Job:

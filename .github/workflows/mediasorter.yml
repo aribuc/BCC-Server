@@ -1,9 +1,15 @@
 # Builds MediaSorter and its setup on a real Windows and tries both there.
-# Only runs when started by hand:
+# For everybody, without the certificate and the address of the first server (platform/deploy/for-everyone.sh).
+# Runs as a part of apps.yml or when started by hand:
 #   gh workflow run mediasorter.yml -R aribuc/BCC-Server                 everything
 #   gh workflow run mediasorter.yml -R aribuc/BCC-Server -f run=123      only try it, with the setup from run 123
 name: MediaSorter for Windows
 on:
+  workflow_call:
+    inputs:
+      run:
+        type: string
+        default: ''
   workflow_dispatch:
     inputs:
       run:
@@ -86,12 +92,14 @@ jobs:
             "$n $($f.VersionInfo.FileVersion) $($f.Length) $($s.Status) $($s.SignerCertificate.Subject) $((Get-FileHash $f.FullName).Hash)"
             if ($s.Status -ne 'Valid' -or $s.SignerCertificate.Subject -notmatch 'CN=Microsoft Corporation' -or $f.VersionInfo.FileVersion -notlike '1.31.0.*.402979a') { throw "$n is not the expected file" }
           }
+      - run: platform/deploy/for-everyone.sh
+        working-directory: ${{ github.workspace }}
       - name: Build program and setup
         run: |
           cargo build --release --locked --bin media-sorter
           cargo build --release --locked -p mediasorter-setup
           v=$(sed -n 's/^version = "\(.*\)"/\1/p' installer/Cargo.toml)
-          mkdir -p ../done; cp target/release/MediaSorter-Setup.exe "../done/MediaSorter-Setup-$v.exe"; ls -l ../done; sha256sum ../done/*
+          mkdir -p ../done; cp target/release/MediaSorter-Setup.exe "../done/MediaSorter-Setup-$v.exe"; ls -l ../done; sha256sum ../done/*; ../platform/deploy/for-everyone.sh check ../done/* target/release/media-sorter.exe
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: setup
@@ -107,17 +115,16 @@ jobs:
       - run: git config --global core.autocrlf false
         working-directory: ${{ github.workspace }}
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-      - name: Get the new and the old setup
+      - name: Get the setup
         env: { GH_TOKEN: "${{ github.token }}", RUN: "${{ inputs.run || github.run_id }}" }
         run: |
           gh run download "$RUN" -R "$GITHUB_REPOSITORY" -D "$RUNNER_TEMP/new"
-          gh release download mediasorter-1.0.4 -R "$GITHUB_REPOSITORY" -p '*.exe' -D "$RUNNER_TEMP/old"
           n=$(find "$RUNNER_TEMP/new" -name 'MediaSorter-Setup-*.exe'); sha256sum "$n"
           echo "MS_NEW=$(cygpath -w "$n")" >> "$GITHUB_ENV"
           echo "MS_VERSION=$(sed -n 's/^version = "\(.*\)"/\1/p' installer/Cargo.toml)" >> "$GITHUB_ENV"
       - name: Really install, update, start, remove
         shell: powershell
-        run: ./tools/setup_probe.ps1 -Old "$env:RUNNER_TEMP\old\MediaSorter-Setup-1.0.4.exe" -New $env:MS_NEW -Version $env:MS_VERSION -Pictures "$env:GITHUB_WORKSPACE\pictures"
+        run: ./tools/setup_probe.ps1 -New $env:MS_NEW -Version $env:MS_VERSION -Pictures "$env:GITHUB_WORKSPACE\pictures"
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         if: always()
         with:

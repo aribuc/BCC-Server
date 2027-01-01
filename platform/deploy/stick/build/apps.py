@@ -1,9 +1,11 @@
 #!/usr/bin/env python3
-"""Collects the newest finished apps from the releases of the GitHub repository for the installation stick.
+"""Collects the newest finished apps from the releases of the GitHub repository (tag "apps-…", made by deploy/apps-release.sh).
 
   apps.py <output folder> [--repo owner/name] [--dry]        needs "gh", signed in (in a workflow: GH_TOKEN)
 
-Writes the files and apps.json: [{"app", "platform", "version", "name", "notes", "file", "sha256"}]. The files are already signed;
+For the installation stick with the files. --dry: only the list, for the signed updates - the servers fetch the files themselves.
+
+Writes the files and apps.json: [{"app", "platform", "version", "name", "notes", "file", "url", "sha256"}]. The files are already signed;
 the setup wizard hands them to deploy/bcc-app-publish on the new server (the BCC app itself has its own place there).
 Every file is checked against the checksum GitHub calculated at the upload.
 
@@ -17,16 +19,17 @@ import re
 import subprocess
 import sys
 
-# app id on the server, platform, name, beginning of the release tag, file name (group 1 = version)
+# app id on the server, platform, name, file name (group 1 = version)
 APPS = [
-    ("bcc", "android", "BCC", "bcc-app-", r"BCC-App-([\d.]+)\.apk"),
-    ("fotos", "android", "BCC Gallerie", "gallerie-", r"BCC-Gallerie-([\d.]+)\.apk"),
-    ("kalender", "android", "BCC Kalender", "kalender-", r"BCC-Kalender-([\d.]+)\.apk"),
-    ("store", "android", "BCC Store", "store-", r"BCC-Store-([\d.]+)\.apk"),
-    ("browser-sync", "browser", "BCC Browser-Sync", "browser-sync-", r"BCC-Browser-Sync-([\d.]+)-chromium\.zip"),
-    ("mediasorter", "windows", "MediaSorter", "mediasorter-", r"MediaSorter-Setup-([\d.]+)\.exe"),
-    ("mediasorter", "linux", "MediaSorter", "mediasorter-", r"mediasorter-([\d.]+)-\d+-x86_64\.pkg\.tar\.gz"),
+    ("bcc", "android", "BCC", r"BCC-App-([\d.]+)\.apk"),
+    ("fotos", "android", "BCC Gallerie", r"BCC-Gallerie-([\d.]+)\.apk"),
+    ("kalender", "android", "BCC Kalender", r"BCC-Kalender-([\d.]+)\.apk"),
+    ("store", "android", "BCC Store", r"BCC-Store-([\d.]+)\.apk"),
+    ("browser-sync", "browser", "BCC Browser-Sync", r"BCC-Browser-Sync-([\d.]+)-chromium\.zip"),
+    ("mediasorter", "windows", "MediaSorter", r"MediaSorter-Setup-([\d.]+)\.exe"),
+    ("mediasorter", "linux", "MediaSorter", r"mediasorter-([\d.]+)-\d+-x86_64\.pkg\.tar\.gz"),
 ]
+TAG = "apps-"
 MAX_NOTES = 600             # limit of bcc-app-publish
 
 
@@ -54,11 +57,11 @@ def plain(text: str) -> str:
     return cut[:end + 1] if end > 100 else cut.rsplit(" ", 1)[0] + " …"
 
 
-def newest(releases: list[dict], tag: str, pattern: str) -> tuple[dict, dict, str] | None:
+def newest(releases: list[dict], pattern: str) -> tuple[dict, dict, str] | None:
     """-> (release, file, version) of the highest finished version that really has such a file."""
     best = None
     for r in releases:
-        if r.get("draft") or r.get("prerelease") or not r["tag_name"].startswith(tag):
+        if r.get("draft") or r.get("prerelease") or not r["tag_name"].startswith(TAG):
             continue
         for a in r["assets"]:
             m = re.fullmatch(pattern, a["name"])
@@ -78,19 +81,19 @@ def main(argv: list[str]) -> int:
     os.makedirs(folder, exist_ok=True)
     pages = json.loads(gh("api", "--paginate", "--slurp", f"repos/{repo}/releases?per_page=100"))
     releases = [r for page in pages for r in page]
-    if not any(newest(releases, tag, pattern) for *_, tag, pattern in APPS):
-        print("No app is released yet: this stick comes without apps (setup/steps/apps.py says so while setting up).")
+    if not any(newest(releases, pattern) for *_, pattern in APPS):
+        print("No app is released yet: so there are none in here (setup/steps/apps.py says so while setting up).")
         return 0
     out, total = [], 0
-    for app, platform, name, tag, pattern in APPS:
-        found = newest(releases, tag, pattern)
+    for app, platform, name, pattern in APPS:
+        found = newest(releases, pattern)
         if not found:
-            print(f"MISSING: {name} for {platform} (no release {tag}* with {pattern})", file=sys.stderr)
+            print(f"MISSING: {name} for {platform} (no release {TAG}* with {pattern})", file=sys.stderr)
             return 1
         release, asset, version = found
         want = str(asset.get("digest") or "").removeprefix("sha256:")
         entry = {"app": app, "platform": platform, "version": version, "name": name, "notes": plain(release.get("body") or ""),
-                 "file": asset["name"], "sha256": want}
+                 "file": asset["name"], "url": asset["browser_download_url"], "sha256": want}
         if not dry:
             path = os.path.join(folder, asset["name"])
             gh("release", "download", release["tag_name"], "-R", repo, "-p", asset["name"], "-O", path, "--clobber")

@@ -65,13 +65,11 @@ fun parseRoot(data: ByteArray): X509Certificate? = runCatching {
     }
 }.getOrNull()
 
-/** Trusts [builtIn] and the one root that was confirmed with its code ([file] keeps it). */
+/** Trusts [builtIn] (empty in the app for everybody) and the one root that was confirmed with its code ([file] keeps it). */
 @SuppressLint("CustomX509TrustManager")
 class ServerTrust(private val builtIn: List<X509Certificate>, private val file: File? = null) : X509TrustManager {
     @Volatile private var roots = builtIn + listOfNotNull(file?.takeIf { it.isFile }?.let { f -> runCatching { f.readBytes() }.getOrNull() }?.let(::parseRoot))
     @Volatile private var checker = checker(roots)
-
-    init { require(builtIn.isNotEmpty()) { "BCC-Zertifikat fehlt" } }
 
     /** From now on [root] is trusted too, in place of one that was confirmed earlier. */
     @Synchronized
@@ -87,6 +85,7 @@ class ServerTrust(private val builtIn: List<X509Certificate>, private val file: 
 
     override fun checkServerTrusted(chain: Array<out X509Certificate>, authType: String) {
         try {
+            if (roots.isEmpty()) throw CertificateException("No server confirmed yet")
             checker.checkServerTrusted(chain, authType)
         } catch (e: CertificateException) {
             throw if (unknown(chain)) UnknownServerException(e) else e

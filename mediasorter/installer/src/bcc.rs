@@ -4,7 +4,8 @@ use std::path::{Path, PathBuf};
 
 use anyhow::{bail, Context, Result};
 
-/// Built-in BCC root certificate (from platform/deploy), its content pinned with SHA-256.
+/// Root certificate of the first BCC server, its content pinned with SHA-256. Empty in the setup for everybody
+/// (platform/deploy/for-everyone.sh): then there is neither a certificate to set up nor a server with BCC-Sync.
 pub const CA_PEM: &[u8] = include_bytes!("../assets/bcc_root.crt");
 pub const CA_SHA256: &str = "5cfaf157999f3358c68004628f673a63ed39bbd5453c8f6c08decdc457be6c64";
 const SERVER: &str = "https://192.168.178.89";
@@ -75,7 +76,7 @@ pub fn admin_install_ca() -> i32 {
 
 /// Sets up the certificate (one Windows prompt) if it is missing.
 pub fn ensure_ca(setup_exe: &Path) -> Result<()> {
-    if !ca_missing() {
+    if CA_PEM.is_empty() || !ca_missing() {
         return Ok(());
     }
     let code = crate::win::run_elevated(setup_exe, "--admin-cert")?;
@@ -160,6 +161,9 @@ mod tests {
 
     #[test]
     fn ca_is_the_pinned_bcc_root() {
+        if CA_PEM.is_empty() {
+            return;
+        }
         assert_eq!(sha256_hex(CA_PEM), CA_SHA256);
         let der = ca_der().unwrap();
         assert_eq!(der[0], 0x30, "DER beginnt mit SEQUENCE");

@@ -1,4 +1,5 @@
-"""The finished apps of the payload (apps/apps.json) go where the start page and the BCC Store look for them. Started by apps.sh as root.
+"""The finished apps of a list (apps.json) go where the start page and the BCC Store look for them. Started as root by apps.sh (setup, the
+files are on the stick) and by bcc-dev (signed update, the files come from the release on GitHub; the signed list has their checksums).
 
 The files are already signed. The BCC app has a place of its own (like in deploy/bcc-dev), everything else goes through bcc-app-publish.
 An app that is already there in this or a newer version (restored server) stays as it is.
@@ -12,6 +13,8 @@ import subprocess
 import sys
 
 SITE = "/srv/stacks/caddy/site"
+RELEASES = "https://github.com/aribuc/BCC-Server/releases/download/"
+MAX = 500 * 1024 ** 2
 UPLOADS = "/var/lib/bcc-deploy/uploads"        # the only place bcc-app-publish takes files from
 FIRST_ONLY = {("bcc-vpn", "linux")}           # address and certificate of the first server are built in: useless and wrong elsewhere
 
@@ -33,6 +36,13 @@ def put(path, text):
         f.write(text)
     os.chmod(path + ".neu", 0o644)
     os.replace(path + ".neu", path)
+
+
+def fetch(url, path):
+    if not url.startswith(RELEASES):
+        raise ValueError("not in the list's place")
+    subprocess.run(["curl", "-fsSL", "--proto", "=https", "--connect-timeout", "20", "--max-time", "1800", "--max-filesize", str(MAX),
+                    "-o", path, "--", url], check=True, stdin=subprocess.DEVNULL)
 
 
 def bcc_app(path, x):
@@ -65,7 +75,10 @@ def main(folder):
         if have >= number(x["version"]):
             print(f"{x['name']} {x['platform']}: {have} is already there")
             continue
+        loaded = not os.path.exists(path)
         try:
+            if loaded:
+                fetch(x.get("url") or "", path)
             with open(path, "rb") as f:
                 if hashlib.file_digest(f, "sha256").hexdigest() != x["sha256"]:
                     raise ValueError("wrong checksum")
@@ -84,6 +97,9 @@ def main(folder):
         except (OSError, ValueError, subprocess.SubprocessError) as e:
             print(f"{x['name']} {x['platform']}: {e}")
             bad.append(x["name"])
+        finally:
+            if loaded and os.path.exists(path):
+                os.unlink(path)
     if bad:                                   # the server itself is fine: say it and go on
         say.write(f"INFO Not all apps could be made ready ({', '.join(dict.fromkeys(bad))}). The server runs anyway.\n")
 

@@ -1,8 +1,8 @@
-﻿# Tries the finished setup on a real Windows the way somebody clicks through it: install the old setup, update with the new one,
+﻿# Tries the finished setup on a real Windows the way somebody clicks through it: install it, install it again over itself,
 # start the program, use it with photos, remove it again. Takes screenshots. Only meant for a throw-away computer
 # (GitHub), because it removes MediaSorter at the end.
 # The file starts with a BOM: without it Windows PowerShell reads the umlauts wrong.
-param([string]$Old, [string]$New, [string]$Version, [string]$Pictures)
+param([string]$New, [string]$Version, [string]$Pictures)
 $ErrorActionPreference = 'Stop'
 Add-Type -AssemblyName UIAutomationClient, UIAutomationTypes, System.Windows.Forms, System.Drawing
 $A = [System.Windows.Automation.AutomationElement]; $K = [System.Windows.Automation.ControlType]
@@ -33,17 +33,16 @@ function Press($Window, [string]$Name, [int]$Sec = 40) {
 function Installed { (Get-ItemProperty 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Uninstall\MediaSorter' -ErrorAction SilentlyContinue).DisplayVersion }
 $folder = "$env:LOCALAPPDATA\Programs\MediaSorter"
 
-# 1. old setup
-$p = Start-Process $Old -PassThru; $f = Window $p.Id
-Press $f 'Installieren'; Press $f 'Nein, danke' 120; Press $f 'Schließen'; $p.WaitForExit(20000) | Out-Null
-"old one installed: $(Installed)"
-
-# 2. update with the new one and start it
+# 1. install
 $p = Start-Process $New -PassThru; $f = Window $p.Id; Start-Sleep 2; Shot 'setup-1'
-Press $f 'Aktualisieren'; $null = WaitFor 'question about BCC-Sync' { $f.FindFirst('Descendants', (New-Object System.Windows.Automation.PropertyCondition($A::NameProperty, 'Nein, danke'))) } 120
-Shot 'setup-2'; Press $f 'Nein, danke'; Start-Sleep 2; Shot 'setup-3'; Press $f 'MediaSorter starten'; $p.WaitForExit(20000) | Out-Null
+Press $f 'Installieren'; Press $f 'Schließen' 120; $p.WaitForExit(20000) | Out-Null
+"installed: $(Installed)"
+
+# 2. once more over it, like an update, and start it
+$p = Start-Process $New -PassThru; $f = Window $p.Id; Start-Sleep 2; Shot 'setup-2'
+Press $f 'Aktualisieren'; Start-Sleep 2; Press $f 'MediaSorter starten' 120; Shot 'setup-3'; $p.WaitForExit(20000) | Out-Null
 if ((Installed) -ne $Version) { throw "Windows says version $(Installed) instead of $Version" }
-"new one installed: $(Installed)"
+"updated: $(Installed)"
 $m = WaitFor 'running program' { Get-Process MediaSorter -ErrorAction SilentlyContinue | Select-Object -First 1 }
 $f = Window $m.Id; Start-Sleep 8; Shot 'program'; $m.Refresh()
 if ($m.HasExited) { throw 'MediaSorter has quit' }

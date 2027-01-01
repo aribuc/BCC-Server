@@ -40,6 +40,7 @@ echo "Building the websites …"
 (cd "$T/web" && npm install --ignore-scripts --no-audit --no-fund --loglevel=error && npm run build) > "$T/web.log" 2>&1 || { tail -30 "$T/web.log"; exit 1; }
 mv "$T/web/dist" "$T/dist"
 find "$T/dist" -maxdepth 1 -type f -delete
+python3 platform/deploy/stick/build/apps.py "$T/deploy" --dry                     # the list of the newest apps, signed along with everything else
 rm -rf "$T/server/tests" "$T/deploy/setup/tests" "$T/deploy/stick/tests"
 version=$(sed -n '1s/ .*//p' "$T/deploy/release")
 [[ $version =~ ^[0-9]{10}$ ]] || stop "The version is missing in the package."
