@@ -1674,7 +1674,7 @@ fn windows_tool_dirs(env: &dyn Fn(&str) -> Option<OsString>) -> Vec<PathBuf> {
     if let Some(local) = env("LOCALAPPDATA") {
         let winget = PathBuf::from(local).join("Microsoft").join("WinGet");
         dirs.push(winget.join("Links"));
-        // winget-Pakete: Packages\Gyan.FFmpeg_…\ffmpeg-7.1-full_build\bin
+        // winget packages: Packages\Gyan.FFmpeg_…\ffmpeg-7.1-full_build\bin
         if let Ok(packages) = std::fs::read_dir(winget.join("Packages")) {
             for package in packages.flatten() {
                 if !package.file_name().to_string_lossy().to_ascii_lowercase().contains("ffmpeg") {
@@ -2211,7 +2211,7 @@ mod tests {
     /// Creates test media with ffmpeg; `None` (test is skipped) if ffmpeg is missing.
     fn ffmpeg_make(dir: &Path, name: &str, args: &[&str]) -> Option<PathBuf> {
         let Some(ffmpeg) = ffmpeg_path() else {
-            eprintln!("ffmpeg fehlt – Test übersprungen");
+            eprintln!("ffmpeg is missing, test skipped");
             return None;
         };
         let out = dir.join(name);
@@ -2222,7 +2222,7 @@ mod tests {
             .status()
             .ok()?;
         if !status.success() {
-            eprintln!("ffmpeg konnte {name} nicht erzeugen – Test übersprungen");
+            eprintln!("ffmpeg could not make {name}, test skipped");
             return None;
         }
         Some(out)

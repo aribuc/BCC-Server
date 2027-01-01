@@ -25,7 +25,7 @@ use crate::thumbnails::Pixels;
 
 /// Mandatory attribution, show it visibly on or below the map.
 pub const ATTRIBUTION: &str = "© OpenStreetMap contributors";
-pub const USER_AGENT: &str = "MediaSorter/0.1 (desktop photo organizer)";
+pub const USER_AGENT: &str = "MediaSorter/0.1 (+https://github.com/aribuc/BCC-Server)";
 pub const DEFAULT_TILE_URL: &str = "https://tile.openstreetmap.org/{z}/{x}/{y}.png";
 pub const TILE_SIZE: u32 = 256;
 /// Highest zoom level of the OSM standard tiles.
@@ -1157,7 +1157,7 @@ mod tests {
     fn network_fetches_real_tile() {
         let dir = TempDir::new("network");
         let fetcher = TileFetcher::with_cache_dir(&dir.0);
-        let tile = fetcher.fetch(0, 0, 0).expect("Kachel 0/0/0 von tile.openstreetmap.org");
+        let tile = fetcher.fetch(0, 0, 0).expect("tile 0/0/0 of tile.openstreetmap.org");
         assert_eq!((tile.width, tile.height), (TILE_SIZE, TILE_SIZE));
         assert!(dir.0.join("0").join("0").join("0.png").is_file());
         assert_eq!(fetcher.request_count(), 1);

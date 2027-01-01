@@ -1,7 +1,7 @@
 # Design rules: photo app like the BCC app and the BCC websites
 
-Basic idea: Material 3 Expressive, like Google's own apps (Google Photos, Settings, Files).
-Round, friendly, springy movements. No invented styles of our own.
+Basic idea: Material 3 Expressive, Google's open design system for everybody (https://m3.material.io).
+Round, friendly, springy movements. Logos, pictures and texts are our own.
 
 ## 1. Theme (Android, Jetpack Compose)
 - `MaterialExpressiveTheme(colorScheme, motionScheme = MotionScheme.expressive(), shapes)`
