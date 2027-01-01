@@ -113,7 +113,7 @@ def render(v: dict, cols: int, rows: int) -> list[list[tuple[str, str]]]:
     size = len(m) + 2 * QUIET
     side, bottom = words(v)
     if v.get("stage") == "ask" and (v.get("wlan") or {}).get("kept"):
-        bottom += "  Anderes WLAN: Taste W"
+        bottom += "  Another Wi-Fi: key W"
     foot = 4 if v.get("stage") in ("run", "restart") else 2
     scale = next((s for s in range(8, 1, -1) if size * s + 40 <= cols and (size * s + 1) // 2 + foot + 1 <= rows), 1)
     qr = draw_qr(m, scale)
@@ -132,7 +132,7 @@ def render(v: dict, cols: int, rows: int) -> list[list[tuple[str, str]]]:
         n = min(cols - 6, 100)
         full = round(n * run.get("percent", 0) / 100)
         out.append([(SOFT, "  "), (ACCENT, "█" * full), (SOFT, "░" * (n - full))])
-        note = "angehalten" if run.get("error") or run.get("need") else left_text(run.get("left", 0))
+        note = "paused" if run.get("error") or run.get("need") else left_text(run.get("left", 0))
         out.append([(SOFT, "  "), (BOLD, f"{int(run.get('percent', 0))} %"), (SOFT, f"  {note}  ·  {bottom}"[:cols - 10])])
     else:
         out.append([(SOFT, "  "), (OK if v.get("stage") in ("finish", "gone") else SOFT, bottom[:cols - 4])])

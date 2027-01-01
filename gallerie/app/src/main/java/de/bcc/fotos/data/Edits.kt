@@ -2,15 +2,15 @@ package de.bcc.fotos.data
 
 // Same as platform/web/apps/nas/src/photos/gallery.ts (editedName, withEdits).
 
-private val EDITED = Regex("""_bearbeitet(_[0-9]+)?$""")
+private val EDITED = Regex("""_(edited|bearbeitet)(_[0-9]+)?$""")
 
-/** Name of the edited version: "stem_bearbeitet.jpg", then _2, _3 … (`taken` in lower case). */
+/** Name of the edited version: "stem_edited.jpg", then _2, _3 … (`taken` in lower case). */
 fun editedName(name: String, taken: Set<String>, ext: String = "jpg"): String {
     val dot = name.lastIndexOf('.')
     val stem = (if (dot > 0) name.substring(0, dot) else name).replace(EDITED, "")
-    var out = "${stem}_bearbeitet.$ext"
+    var out = "${stem}_edited.$ext"
     var i = 2
-    while (out.lowercase() in taken) out = "${stem}_bearbeitet_${i++}.$ext"
+    while (out.lowercase() in taken) out = "${stem}_edited_${i++}.$ext"
     return out
 }
 

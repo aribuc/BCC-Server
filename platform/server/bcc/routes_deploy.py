@@ -91,7 +91,7 @@ def deploy_approve(rid: str, body: ApproveIn, request: Request, s: auth.Session 
         priv.run("deploy-approve", rid, s.user)
     except priv.PrivError as e:
         raise HTTPException(400, str(e)) from e
-    db.log_event("admin_action", s.user, ip, f"Release {rid} freigegeben")
+    db.log_event("admin_action", s.user, ip, f"Release {rid} approved")
     return {"ok": True}
 
 
@@ -103,7 +103,7 @@ def deploy_reject(rid: str, request: Request, s: auth.Session = ADMIN):
         priv.run("deploy-reject", rid, s.user)
     except priv.PrivError as e:
         raise HTTPException(400, str(e)) from e
-    db.log_event("admin_action", s.user, auth.client_ip(request), f"Release {rid} abgelehnt")
+    db.log_event("admin_action", s.user, auth.client_ip(request), f"Release {rid} declined")
     return {"ok": True}
 
 

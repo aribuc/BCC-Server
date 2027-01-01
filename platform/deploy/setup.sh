@@ -5,10 +5,10 @@
 # The easier way to a new server is the installation stick (INSTALLATION.md); how the wizard works: deploy/setup/README.md
 set -euo pipefail
 SRC="$(cd "$(dirname "$(readlink -f "$0")")/.." && pwd)"
-[ "$(id -u)" -eq 0 ] || { echo "Bitte so starten:  sudo bash $0"; exit 1; }
+[ "$(id -u)" -eq 0 ] || { echo "Please start it like this:  sudo bash $0"; exit 1; }
 . /etc/os-release
-[ "${ID:-}" = debian ] && [ "${VERSION_ID%%.*}" -ge 13 ] 2>/dev/null || { echo "Das geht nur mit Debian 13 (oder neuer)."; exit 1; }
-[ "$(uname -m)" = x86_64 ] || { echo "Das geht nur auf einem PC mit 64 Bit (Intel oder AMD)."; exit 1; }
+[ "${ID:-}" = debian ] && [ "${VERSION_ID%%.*}" -ge 13 ] 2>/dev/null || { echo "This only works with Debian 13 (or newer)."; exit 1; }
+[ "$(uname -m)" = x86_64 ] || { echo "This only works on a PC with 64 bit (Intel or AMD)."; exit 1; }
 [ -d /run/systemd/system ] || { echo "This only works on a real computer, not in a container."; exit 1; }
 
 if ! command -v qrencode >/dev/null || ! command -v python3 >/dev/null || ! command -v lsblk >/dev/null; then

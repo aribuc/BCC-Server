@@ -635,7 +635,7 @@ c = sqlite3.connect("/var/lib/bcc/bcc.db", timeout=30)
 there = {r[0] for r in c.execute("SELECT name FROM sqlite_master WHERE type = 'table'")}
 users = [r[0] for r in c.execute("SELECT DISTINCT user FROM surf_entities WHERE deleted = 0")] if "surf_entities" in there else []
 if len(users) > 1:      # only one person used it (12/2026): data of others is not deleted without asking
-    print("BCC Surf: Daten von mehreren Konten (" + ", ".join(sorted(users)) + ") - NICHT geloescht, erst nachfragen")
+    print("BCC Surf: data of several accounts (" + ", ".join(sorted(users)) + ") - NOT deleted, ask first")
 else:
     for t in ("surf_entities", "surf_store", "surf_tokens", "surf_qr"):
         c.execute(f"DROP TABLE IF EXISTS {t}")

@@ -76,7 +76,7 @@ fun CleanupScreen(
     var tries by remember { mutableIntStateOf(0) }
     var tab by rememberSaveable { mutableIntStateOf(0) }
 
-    // An error when reading NEVER looks like "nothing remembered": error message with "Erneut versuchen", nothing is stored.
+    // An error when reading NEVER looks like "nothing remembered": error message with "Try again", nothing is stored.
     LaunchedEffect(tries) {
         keptError = null
         try {

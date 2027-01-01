@@ -184,7 +184,7 @@ class AdminActivity : Activity() {
             h2{color:#22202b}a{display:inline-block;margin-top:18px;padding:12px 22px;border-radius:12px;color:#fff;
             background:#6231dd;text-decoration:none;font-weight:600}
             @media(prefers-color-scheme:dark){body{background:#16131e;color:#c4c3cb}h2{color:#eae9ee}a{background:#cdbbff;color:#2b0d77}}</style></head>
-            <body><h2>$title</h2><p>$text</p><a href="$HOME">Erneut versuchen</a></body></html>
+            <body><h2>$title</h2><p>$text</p><a href="$HOME">Try again</a></body></html>
         """.trimIndent()
         web.loadDataWithBaseURL(HOME, html, "text/html", "utf-8", null)
     }

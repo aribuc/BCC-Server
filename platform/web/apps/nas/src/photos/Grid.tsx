@@ -554,7 +554,7 @@ function SelBar({ chosen, clear, reload, lockable, onKeep, shared, bin }: { bin?
           <Button onClick={() => setConfirm(false)} disabled={busy}>Cancel</Button>
           <Button variant="danger" loading={busy} onClick={() => act(() => d.toTrash(chosen.map((p) => p.id)), `${n} moved to the trash.`)}>{n} to the trash</Button>
         </>}>
-        <p className="muted" style={{ margin: 0 }}>{n} {n === 1 ? "photo/video goes" : "photos/videos go"} to the trash and {n === 1 ? "kann" : "can"} be restored there for 30 days.</p>
+        <p className="muted" style={{ margin: 0 }}>{n} {n === 1 ? "photo/video goes" : "photos/videos go"} to the trash and can be restored there for 30 days.</p>
       </Dialog>
       <Dialog open={pasteAsk} onClose={() => !busy && setPasteAsk(false)} title="Paste the edits"
         footer={<>
@@ -565,7 +565,7 @@ function SelBar({ chosen, clear, reload, lockable, onKeep, shared, bin }: { bin?
         <p className="muted" style={{ margin: 0 }}>
           {pasteStep ?? <>The copied edits are applied to {count(targets.length)}. The crop and the markings of the photos stay.
             {" "}“Replace” keeps the originals, “As a copy” adds new photos.
-            {skipped > 0 && <> {skipped} {skipped === 1 ? "selected photo/video cannot" : "selected photos/videos cannot"} be edited and {skipped === 1 ? "bleibt" : "bleiben"} as {skipped === 1 ? "es ist" : "sie sind"}.</>}</>}
+            {skipped > 0 && <> {skipped} {skipped === 1 ? "selected photo/video cannot" : "selected photos/videos cannot"} be edited and {skipped === 1 ? "stays as it is" : "stay as they are"}.</>}</>}
         </p>
       </Dialog>
     </>

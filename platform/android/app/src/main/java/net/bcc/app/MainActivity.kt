@@ -419,7 +419,7 @@ fun MainScreen(api: NasApi, me: String, onLogout: () -> Unit) {
                 ToggleFloatingActionButton(checked = fabOpen, onCheckedChange = { fabOpen = it },
                     modifier = Modifier.animateFloatingActionButton(visible = showFab || fabOpen, alignment = Alignment.BottomEnd)) {
                     val icon by remember { derivedStateOf { if (checkedProgress > 0.5f) Icons.Filled.Close else Icons.Filled.Add } }
-                    Icon(rememberVectorPainter(icon), if (fabOpen) "Close" else "Neu", Modifier.animateIcon({ checkedProgress }))
+                    Icon(rememberVectorPainter(icon), if (fabOpen) "Close" else "New", Modifier.animateIcon({ checkedProgress }))
                 }
             }) {
                 FloatingActionButtonMenuItem(onClick = { fabOpen = false; mkdir = true }, text = { Text("New folder") },
@@ -866,7 +866,7 @@ fun VpnDialog(onClose: () -> Unit) {
                 TextButton(onClick = onClose) { Text("Close") }
             }
         })
-    if (confirmRemove) ConfirmDialog("Unterwegs-Zugang entfernen?", "The VPN is disconnected and its setup deleted. After that you can remove the device in the FRITZ!Box too.",
+    if (confirmRemove) ConfirmDialog("Remove access from anywhere?", "The VPN is disconnected and its setup deleted. After that you can remove the device in the FRITZ!Box too.",
         "Remove", { confirmRemove = false }) { HomeVpn.remove(c); configured = false; Alerts.start(c) }
 }
 
@@ -889,7 +889,7 @@ private fun VpnAutoSetup(api: NasApi) {
     }
     val consent = rememberLauncherForActivityResult(ActivityResultContracts.StartActivityForResult()) { Alerts.start(c) }
     ask?.let { text ->
-        AlertDialog(onDismissRequest = {}, title = { Text("Unterwegs-Zugang eingerichtet") }, text = { Text(text) },
+        AlertDialog(onDismissRequest = {}, title = { Text("Access from anywhere is set up") }, text = { Text(text) },
             confirmButton = {
                 TextButton(onClick = {
                     ask = null

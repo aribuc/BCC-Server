@@ -311,7 +311,7 @@ fn builder() -> std::result::Result<ort::environment::EnvironmentBuilder, String
         }
     }
     if !dll.is_file() {
-        return Err(format!("{} fehlt", dll.display()));
+        return Err(format!("{} is missing", dll.display()));
     }
     ort::init_from(dll).map_err(|e| e.to_string())
 }
@@ -547,7 +547,7 @@ impl FaceModels {
             self.recognizer.run(ort::inputs![tensor]).map_err(|e| anyhow!("SFace did not work: {e}"))?;
         let (_, values) = outputs[0].try_extract_tensor::<f32>().map_err(|e| anyhow!("{e}"))?;
         if values.len() != EMBEDDING_DIM {
-            bail!("SFace lieferte {} statt {EMBEDDING_DIM} Werte", values.len());
+            bail!("SFace returned {} instead of {EMBEDDING_DIM} values", values.len());
         }
         let mut embedding = values.to_vec();
         normalize(&mut embedding);

@@ -426,7 +426,7 @@ def _read_schedule():
     except (OSError, ValueError):
         c = {}
     if "rules" not in c:
-        c = {"rules": [{"name": "Jede Nacht", "enabled": bool(c.get("enabled")), "off": c.get("off", "23:30"),
+        c = {"rules": [{"name": "Every night", "enabled": bool(c.get("enabled")), "off": c.get("off", "23:30"),
                         "on": c.get("on", "06:30"), "days": c.get("days", [0, 1, 2, 3, 4, 5, 6])}]} if c else {"rules": []}
     return c
 
@@ -619,7 +619,7 @@ def cmd_container_restart(argv):
 
 
 def cmd_notify_test(argv):
-    sh("/usr/local/sbin/bcc-notify", "3", "BCC: Testnachricht",
+    sh("/usr/local/sbin/bcc-notify", "3", "BCC: test message",
        "This is a test message from the administration. Notifications work.")
 
 
@@ -849,7 +849,7 @@ def bcc_dev(*args):
     env = {k: v for k, v in os.environ.items() if not k.startswith("SUDO_")}
     r = subprocess.run(["/usr/local/sbin/bcc-dev", *args], capture_output=True, text=True, env=env)
     if r.returncode != 0:
-        die(r.stderr.strip().removeprefix("bcc-dev: ") or "fehlgeschlagen")
+        die(r.stderr.strip().removeprefix("bcc-dev: ") or "did not work")
 
 
 COMMANDS = {

@@ -233,7 +233,7 @@ fun AccountSheet(api: NasApi, me: String, onDismiss: () -> Unit, onLogout: () ->
                 refresh()
             }
             Spacer(Modifier.height(12.dp))
-            SettingRow(0, 3, Icons.Outlined.Language, "Unterwegs-Zugang (VPN)",
+            SettingRow(0, 3, Icons.Outlined.Language, "Access from anywhere (VPN)",
                 if (vpnOn) "Set up – switches on by itself when you are out" else "Set up the FRITZ!Box VPN in the app", onClick = { vpnOpen = true })
             SettingRow(1, 3, Icons.Outlined.Notifications, "Server messages",
                 if (alertsOn) "On – warnings from the server arrive here" else "Off – switch them on with the admin password",
@@ -327,7 +327,7 @@ private fun Meter(label: String, used: Long?, quota: Long?) {
     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
         Row(verticalAlignment = Alignment.Bottom) {
             Text(label, Modifier.weight(1f), style = MaterialTheme.typography.titleSmall)
-            Text(if (used == null) "" else if (pct >= 1f) "voll" else if (bad) "almost full" else "${(pct * 100).toInt()} %", style = MaterialTheme.typography.labelLarge,
+            Text(if (used == null) "" else if (pct >= 1f) "full" else if (bad) "almost full" else "${(pct * 100).toInt()} %", style = MaterialTheme.typography.labelLarge,
                 color = if (bad) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurfaceVariant)
         }
         LinearProgressIndicator(progress = { fill.value.coerceIn(0f, 1f) }, modifier = Modifier.fillMaxWidth().height(10.dp), color = color,

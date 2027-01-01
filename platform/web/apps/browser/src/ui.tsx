@@ -34,7 +34,7 @@ const rel = new Intl.RelativeTimeFormat("en", { numeric: "auto" });
 /** Later than now = the clock of the other device is ahead. */
 export function ago(t: number): string {
   const s = (t - Date.now()) / 1000, a = Math.abs(s);
-  return a < 60 || s > 0 ? "gerade eben" : a < 3600 ? rel.format(Math.round(s / 60), "minute") : a < 86_400 ? rel.format(Math.round(s / 3600), "hour") : rel.format(Math.round(s / 86_400), "day");
+  return a < 60 || s > 0 ? "just now" : a < 3600 ? rel.format(Math.round(s / 60), "minute") : a < 86_400 ? rel.format(Math.round(s / 3600), "hour") : rel.format(Math.round(s / 86_400), "day");
 }
 export const site = (u: string) => { try { return new URL(u).hostname.replace(/^www\./, ""); } catch { return u; } };
 

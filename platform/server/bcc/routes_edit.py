@@ -82,7 +82,7 @@ def _ask(data: bytes) -> bytes:
 async def erase(request: Request, s: auth.Session = EDIT):
     data = await _read_body(request, REQ)
     if len(data) != REQ:
-        raise HTTPException(400, "Falscher Bildausschnitt.")
+        raise HTTPException(400, "Wrong part of the picture.")
     await run_in_threadpool(_take, s.user)
     try:
         out = await run_in_threadpool(_ask, data)

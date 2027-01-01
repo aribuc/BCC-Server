@@ -448,7 +448,7 @@ component DupCard inherits Rectangle {
     in property <DupItem> item;
     callback clicked();
     accessible-role: button;
-    accessible-label: item.name + (item.keep ? ", bleibt" : ", to the trash");
+    accessible-label: item.name + (item.keep ? ", stays" : ", to the trash");
     accessible-action-default => { root.clicked(); }
 
     picture := Rectangle {

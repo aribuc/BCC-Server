@@ -26,7 +26,7 @@ function sharedNote(albumId: string): string {
   const { owner, members } = d.sharedInfo(albumId);
   if (owner && owner !== d.me()) return `by ${owner}`;
   const others = members.filter((m) => m !== d.me());
-  return others.length ? `with ${others.join(", ")}` : "nur du";
+  return others.length ? `with ${others.join(", ")}` : "only you";
 }
 
 /** Runs `fn` once now and again whenever the browser tab comes back to the front. */

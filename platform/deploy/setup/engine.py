@@ -159,7 +159,7 @@ class Engine:
             for x in self.m.sources() if self.s["mode"] != "change" else []:
                 d = by.get(x.get("disk")) or next((d for d in found if self.m.same_disk(d, x)), None)
                 if d:
-                    d["content"] = {**d["content"], "what": "bcc-backup", "text": "Backup eines BCC-Servers", "keep": False, "locked": False}
+                    d["content"] = {**d["content"], "what": "bcc-backup", "text": "Backup of a BCC server", "keep": False, "locked": False}
                     sources.append({**x, "disk": d["id"], "model": d["model"], "size_text": d["size_text"]})
         except Exception as e:  # noqa: BLE001 - the page says that nothing was found, the reason is in the log
             self.m.log(f"disks: {type(e).__name__}: {e}")

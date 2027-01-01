@@ -96,7 +96,7 @@ def validate_name(name: str) -> str:
 
 def validate_pin(pw: str, minimum: int = config.MIN_PIN) -> str:
     if pw is None or len(pw) < minimum:
-        raise HTTPException(400, f"Mindestens {minimum} Zeichen.")
+        raise HTTPException(400, f"At least {minimum} characters.")
     if "\n" in pw or "\r" in pw or len(pw) > 256:
         raise HTTPException(400, "Invalid characters in the password.")
     return pw

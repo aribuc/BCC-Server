@@ -95,7 +95,7 @@ const NAMES: [RegExp, string][] = [
   [/^(DIV[3-6]|MP4[123]|AP41|COL[01]|MPG[34]|DVX3|3IVD)$/, "DivX 3"], [/^(DV[A-Z0-9]{2}|CDV.|SL25)$/, "DV"], [/^(IV[0-9]{2}|RT21)$/, "Indeo"], [/^CVID$/, "Cinepak"],
   [/^(WMV.|WVC1|WMVA|WVP2)$/, "Windows Media"], [/^(MPG[12]|MPEG|M[12]V1|PIM[12]|VCR2)$/, "MPEG-2"], [/^(CRAM|MSVC|WHAM|MRLE|RLE )$/, "Microsoft Video"],
   [/^(H263|U263|S263|FLV1|I263|M263|L263|VIVO)$/, "H.263"], [/^(HEVC|H265|X265|HVC1)$/, "H.265"], [/^(TSCC|TSC2)$/, "TechSmith"], [/^FPS1$/, "Fraps"], [/^(HFYU|FFVH|LAGS|FFV1|ULRG|ULY.)$/, "Huffyuv"]];
-export const codecName = (codec: string) => NAMES.find(([r]) => r.test(codec.toUpperCase()))?.[1] ?? (codec.replace(/[^\x21-\x7e]/g, "") || "unbekannt");
+export const codecName = (codec: string) => NAMES.find(([r]) => r.test(codec.toUpperCase()))?.[1] ?? (codec.replace(/[^\x21-\x7e]/g, "") || "unknown");
 
 function kindOf(codec: string): VideoKind | null {
   const c = codec.toUpperCase();

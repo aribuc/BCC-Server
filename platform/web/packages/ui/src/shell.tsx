@@ -276,20 +276,20 @@ export function LoginScreen({ icon, title, subtitle, fixedName, notice, onLogin 
           {notice && !error && <Alert tone="info">{notice}</Alert>}
           {error && <Alert>{error}</Alert>}
           {!fixedName && (
-            <Field label="Benutzername">
+            <Field label="User name">
               {(id) => (
                 <Input id={id} icon={<User size={16} />} value={name} onChange={(e) => setName(e.target.value)}
                   autoComplete="username" autoCapitalize="none" autoCorrect="off" spellCheck={false} required autoFocus />
               )}
             </Field>
           )}
-          <Field label={fixedName ? "Admin-Passwort" : "PIN oder Passwort"}>
+          <Field label={fixedName ? "Admin password" : "PIN or password"}>
             {(id) => (
               <Input id={id} type="password" icon={<KeyRound size={16} />} value={pw} onChange={(e) => setPw(e.target.value)}
                 autoComplete="current-password" required autoFocus={!!fixedName} />
             )}
           </Field>
-          <div className="login-actions"><Button variant="primary" type="submit" loading={busy}>Anmelden</Button></div>
+          <div className="login-actions"><Button variant="primary" type="submit" loading={busy}>Sign in</Button></div>
         </form>
         </div>
         <div className="login-foot"><ThemePicker labels /></div>

@@ -111,7 +111,7 @@ export function UploadProvider({ children, onDone }: { children: ReactNode; onDo
                     <div className="faint" style={{ fontSize: ".75rem" }}>
                       {j.state === "error" ? <span style={{ color: "var(--bad)" }}>{j.error}</span>
                         : j.state === "done" ? (j.known ? "already in the gallery, skipped" : bytes(j.size))
-                          : j.state === "queued" ? "wartet…" : `${bytes(j.loaded)} of ${bytes(j.size)}`}
+                          : j.state === "queued" ? "waiting…" : `${bytes(j.loaded)} of ${bytes(j.size)}`}
                     </div>
                   </div>
                   {j.state === "done" ? <CheckCircle2 size={18} color="var(--ok)" />

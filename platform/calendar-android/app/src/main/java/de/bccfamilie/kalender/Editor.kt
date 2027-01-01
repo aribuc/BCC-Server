@@ -420,16 +420,16 @@ private fun CustomRepeatDialog(start: LocalDate, current: String?, onDismiss: ()
                 }
             }
             Text("Ends", style = MaterialTheme.typography.titleSmall)
-            Row(verticalAlignment = Alignment.CenterVertically) { RadioButton(end == "never", { end = "never" }); Text("Nie") }
+            Row(verticalAlignment = Alignment.CenterVertically) { RadioButton(end == "never", { end = "never" }); Text("Never") }
             Row(verticalAlignment = Alignment.CenterVertically) {
-                RadioButton(end == "until", { end = "until" }); Text("Am ")
+                RadioButton(end == "until", { end = "until" }); Text("On ")
                 Text(until.format(Fmt.dayShort), Modifier.clickable { end = "until"; pickUntil = true }.padding(8.dp), color = MaterialTheme.colorScheme.primary)
             }
             Row(verticalAlignment = Alignment.CenterVertically) {
                 RadioButton(end == "count", { end = "count" }); Text("After ")
                 OutlinedTextField(count, { count = it.filter(Char::isDigit).take(4); end = "count" }, Modifier.width(80.dp), singleLine = true,
                     keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number))
-                Text(" Mal")
+                Text(" times")
             }
         }
     }, confirmButton = {

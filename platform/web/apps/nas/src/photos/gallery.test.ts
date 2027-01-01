@@ -147,10 +147,11 @@ t("archive hidden from the timeline", () => {
 });
 
 t("edit: name of the edited copy", () => {
-  eq(editedName("IMG_1.HEIC", new Set()), "IMG_1_bearbeitet.jpg");
-  eq(editedName("IMG_1.jpg", new Set(["img_1_bearbeitet.jpg"])), "IMG_1_bearbeitet_2.jpg");
-  eq(editedName("IMG_1.jpg", new Set(["img_1_bearbeitet.jpg", "img_1_bearbeitet_2.jpg"])), "IMG_1_bearbeitet_3.jpg");
-  eq(editedName("noext", new Set()), "noext_bearbeitet.jpg");
+  eq(editedName("IMG_1.HEIC", new Set()), "IMG_1_edited.jpg");
+  eq(editedName("IMG_1.jpg", new Set(["img_1_edited.jpg"])), "IMG_1_edited_2.jpg");
+  eq(editedName("IMG_1.jpg", new Set(["img_1_edited.jpg", "img_1_edited_2.jpg"])), "IMG_1_edited_3.jpg");
+  eq(editedName("noext", new Set()), "noext_edited.jpg");
+  eq(editedName("IMG_1_bearbeitet_2.jpg", new Set()), "IMG_1_edited.jpg");   // from an older version
 });
 t("edit: the hidden original is not shown, the edit can go back", () => {
   const out = withEdits([p("o", { hiddenBy: "v" }), p("v", { orig: "o" })]);
@@ -211,8 +212,8 @@ t("paste: an edited photo keeps its crop and drawing, takes tone and filter from
 });
 
 t("video: names, who may edit, who may save a still", () => {
-  eq(editedName("a.MOV", new Set(), "mp4"), "a_bearbeitet.mp4");
-  eq(editedName("a_bearbeitet.mp4", new Set(["a_bearbeitet.mp4"]), "mp4"), "a_bearbeitet_2.mp4");
+  eq(editedName("a.MOV", new Set(), "mp4"), "a_edited.mp4");
+  eq(editedName("a_edited.mp4", new Set(["a_edited.mp4"]), "mp4"), "a_edited_2.mp4");
   eq(frameName("a.mp4", new Set(["a_standbild.jpg"])), "a_standbild_2.jpg");
   eq(frameName("clip.mov", new Set()), "clip_standbild.jpg");
   const v = (x: Partial<Photo> = {}) => p("v", { name: "v.mp4", mime: "video/mp4", video: true, ...x });

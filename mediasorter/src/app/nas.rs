@@ -846,7 +846,7 @@ fn favorite_changes(previous: &HashMap<i64, bool>, items: &[NasMedia]) -> Vec<(i
 fn ca_label() -> String {
     match nas::ca_path() {
         Some(path) if path.is_file() => "bcc-root-ca.crt (saved)".to_owned(),
-        _ if nas::shipped_ca().is_some() => "bcc-root-ca.crt (mitgeliefert)".to_owned(),
+        _ if nas::shipped_ca().is_some() => "bcc-root-ca.crt (included)".to_owned(),
         _ => String::new(),
     }
 }

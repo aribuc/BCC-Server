@@ -1,5 +1,5 @@
 [Unit]
-Description=BCC Radierer (LaMa) - ohne Netz, ohne Schreibrechte
+Description=BCC eraser (LaMa) - without a network, without the right to write
 Requires=bcc-inpaint.socket
 
 [Service]

@@ -21,17 +21,18 @@ class SaveTest {
     private fun p(id: Long, orig: Long? = null, hiddenBy: Long? = null) = NasMedia(id = id, name = "$id.jpg", orig = orig, hiddenBy = hiddenBy)
 
     @Test fun editedNames() {
-        assertEquals("IMG_1_bearbeitet.jpg", editedName("IMG_1.HEIC", emptySet()))
-        assertEquals("IMG_1_bearbeitet_2.jpg", editedName("IMG_1.jpg", setOf("img_1_bearbeitet.jpg")))
-        assertEquals("IMG_1_bearbeitet_3.jpg", editedName("IMG_1.jpg", setOf("img_1_bearbeitet.jpg", "img_1_bearbeitet_2.jpg")))
-        assertEquals("IMG_1_bearbeitet_2.jpg", editedName("IMG_1_bearbeitet.jpg", setOf("img_1_bearbeitet.jpg")))
-        assertEquals("noext_bearbeitet.jpg", editedName("noext", emptySet()))
+        assertEquals("IMG_1_edited.jpg", editedName("IMG_1.HEIC", emptySet()))
+        assertEquals("IMG_1_edited_2.jpg", editedName("IMG_1.jpg", setOf("img_1_edited.jpg")))
+        assertEquals("IMG_1_edited_3.jpg", editedName("IMG_1.jpg", setOf("img_1_edited.jpg", "img_1_edited_2.jpg")))
+        assertEquals("IMG_1_edited_2.jpg", editedName("IMG_1_edited.jpg", setOf("img_1_edited.jpg")))
+        assertEquals("noext_edited.jpg", editedName("noext", emptySet()))
+        assertEquals("IMG_1_edited.jpg", editedName("IMG_1_bearbeitet_2.jpg", emptySet()))   // from an older version
     }
 
     /** Same cases as gallery.test.ts "video: names, who may edit, who may save a still". */
     @Test fun videoNamesAndWhoMayEdit() {
-        assertEquals("a_bearbeitet.mp4", editedName("a.MOV", emptySet(), "mp4"))
-        assertEquals("a_bearbeitet_2.mp4", editedName("a_bearbeitet.mp4", setOf("a_bearbeitet.mp4"), "mp4"))
+        assertEquals("a_edited.mp4", editedName("a.MOV", emptySet(), "mp4"))
+        assertEquals("a_edited_2.mp4", editedName("a_edited.mp4", setOf("a_edited.mp4"), "mp4"))
         assertEquals("a_standbild_2.jpg", frameName("a.mp4", setOf("a_standbild.jpg")))
         assertEquals("clip_standbild.jpg", frameName("clip.mov", emptySet()))
         fun v(space: String = SPACE_GALLERY, mime: String = "video/mp4") = NasMedia(id = 1, name = "v.mp4", space = space, kind = "video", mime = mime)

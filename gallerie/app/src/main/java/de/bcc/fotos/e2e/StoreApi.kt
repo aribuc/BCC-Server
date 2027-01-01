@@ -119,7 +119,7 @@ class StoreApi(
     }
 
     /**
-     * Save the edited version `jpeg` of `photo` in the same folder ("name_bearbeitet.jpg"), like the website.
+     * Save the edited version `jpeg` of `photo` in the same folder ("name_edited.jpg"), like the website.
      * Favourite, archive and albums go along. `replace`: the version has x.orig (the real original) + x.edit (recipe), the
      * original is only hidden (x.hiddenBy); if `photo` already was a version, it goes to the trash. Otherwise: a copy.
      * If it breaks off in the middle, the new version stays visible as a copy: nothing gets lost.
@@ -174,7 +174,7 @@ class StoreApi(
     }
 
     /**
-     * Save the edited video `file` (MP4) in the same folder ("name_bearbeitet.mp4"), otherwise like [saveEdit]:
+     * Save the edited video `file` (MP4) in the same folder ("name_edited.mp4"), otherwise like [saveEdit]:
      * favourite, archive, albums go along; `replace` hides the original, an older version goes to the trash.
      */
     fun saveVideoEdit(video: NasMedia, file: java.io.File, recipe: JSONObject, replace: Boolean, w: Int, h: Int, dur: Double,

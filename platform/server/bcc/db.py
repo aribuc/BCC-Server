@@ -42,7 +42,7 @@ CREATE TABLE IF NOT EXISTS file_owner (
 CREATE TABLE IF NOT EXISTS vpn_profiles (
     id          INTEGER PRIMARY KEY AUTOINCREMENT,
     user        TEXT REFERENCES users(name) ON DELETE CASCADE,   -- NULL = stock (Vorrat), any new device may take it
-    label       TEXT NOT NULL,        -- e.g. "Handy Mama"
+    label       TEXT NOT NULL,        -- e.g. "Mum's phone"
     endpoint    TEXT,                 -- FRITZ!Box address (shown in the administration)
     blob        TEXT,                 -- encrypted config; NULL once the app has picked it up
     created_at  INTEGER NOT NULL,

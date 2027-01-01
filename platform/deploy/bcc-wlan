@@ -194,7 +194,7 @@ class Screen:
 
 
 def strength(signal: float) -> str:
-    return "sehr gut" if signal > -60 else "gut" if signal > -72 else "schwach"
+    return "very good" if signal > -60 else "good" if signal > -72 else "weak"
 
 
 def choose(s: Screen, search: Search) -> bytes | None:
@@ -211,12 +211,12 @@ def choose(s: Screen, search: Search) -> bytes | None:
         if search.hint:
             lines += [(BAD, search.hint), ("", "")]
         elif not search.done:
-            lines += [(SOFT, "WLANs werden gesucht …"), ("", "")]
+            lines += [(SOFT, "Looking for Wi-Fi networks …"), ("", "")]
         for i, n in list(enumerate(names))[top:top + room]:
-            text = "Anderes WLAN (Name selbst eintippen)" if n == OTHER else f"{shown(n)[:34]:<36}{strength(dict(search.found).get(n, -99.0))}"
+            text = "Another Wi-Fi (type its name)" if n == OTHER else f"{shown(n)[:34]:<36}{strength(dict(search.found).get(n, -99.0))}"
             lines.append((ACCENT if i == pos else SOFT, ("> " if i == pos else "  ") + text))
         lines += [("", ""), (SOFT, "Arrow keys: choose     Enter: next" + ("" if s.until_online else "     Esc: back")), ("", ""),
-                  (SOFT, "Mit einem Netzwerkkabel geht es auch: einfach einstecken." if s.until_online else "")]
+                  (SOFT, "A network cable works too: just plug it in." if s.until_online else "")]
         s.draw(lines)
         k = s.key(1)
         if k in ("\x1b[A", "\x1b[B"):
@@ -231,7 +231,7 @@ def choose(s: Screen, search: Search) -> bytes | None:
 def main() -> int:
     until_online = sys.argv[1:] == ["--until-online"]
     if os.geteuid() or not sys.stdin.isatty():
-        print("Bitte am Server selbst aufrufen: sudo bcc-wlan", file=sys.stderr)
+        print("Please start it at the server itself: sudo bcc-wlan", file=sys.stderr)
         return 1
     if not cards():
         print("This computer has no Wi-Fi card that the server can use.", file=sys.stderr)

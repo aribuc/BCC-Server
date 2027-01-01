@@ -26,7 +26,7 @@ pub struct Target {
 
 impl Target {
     pub fn for_user() -> Result<Self> {
-        let env = |k: &str| std::env::var_os(k).map(PathBuf::from).with_context(|| format!("{k} fehlt"));
+        let env = |k: &str| std::env::var_os(k).map(PathBuf::from).with_context(|| format!("{k} is missing"));
         let local = env("LOCALAPPDATA")?;
         let roaming = env("APPDATA")?;
         Ok(Self {

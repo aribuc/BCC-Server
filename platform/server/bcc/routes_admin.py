@@ -223,7 +223,7 @@ def create_user(body: NewUserIn, request: Request, s: auth.Session = ADMIN):
         except Exception as e:  # noqa: BLE001 – the BCC account must not fail because of the vault
             print(f"vault invite {name}: {e}", flush=True)
     what = "User" if body.kind == "person" else "Family device"
-    db.log_event("admin_action", s.user, auth.client_ip(request), f"{what} {name} angelegt")
+    db.log_event("admin_action", s.user, auth.client_ip(request), f"{what} {name} created")
     return {"ok": True, "name": name, "kind": body.kind,
             "folder": f"Familie/{device_folder(name)}" if body.kind == "device" else None,
             "share": SHARE_PREFIX + name if body.kind == "device" else None}
@@ -298,8 +298,8 @@ def vault_status(s: auth.Session = ADMIN):
         have = {u["email"]: u for u in vault.users()}
     except vault.VaultError as e:
         return {"available": True, "error": str(e), "url": vault.PUBLIC_URL, "accounts": []}
-    acc = [{"name": p, "email": vault.email(p), "state": "fehlt" if vault.email(p) not in have
-            else "eingeladen" if have[vault.email(p)]["invited"] else "aktiv"} for p in persons]
+    acc = [{"name": p, "email": vault.email(p), "state": "missing" if vault.email(p) not in have
+            else "invited" if have[vault.email(p)]["invited"] else "active"} for p in persons]
     return {"available": True, "url": vault.PUBLIC_URL, "accounts": acc}
 
 
@@ -361,12 +361,12 @@ def power(body: PowerIn, request: Request, s: auth.Session = ADMIN):
             raise HTTPException(409, str(e)) from e
         db.log_event("admin_action", s.user, auth.client_ip(request), "Server: shut down until " + time.strftime("%d %b %H:%M", time.localtime(wake)))
         return {"ok": True, "wake": wake}
-    text = "Neustart" if body.action == "reboot" else "Herunterfahren"
+    text = "Restart" if body.action == "reboot" else "Shutting down"
     db.log_event("admin_action", s.user, auth.client_ip(request), f"Server: {text}")
     try:
         priv.run("power", body.action)
     except priv.PrivError as e:
-        raise HTTPException(500, f"{text} fehlgeschlagen: {e}") from e
+        raise HTTPException(500, f"{text} did not work: {e}") from e
     return {"ok": True}
 
 
@@ -499,7 +499,7 @@ def backup_now(request: Request, s: auth.Session = ADMIN):
         priv.run("backup-now")
     except priv.PrivError as e:
         raise HTTPException(500, f"The backup could not be started: {e}") from e
-    db.log_event("admin_action", s.user, auth.client_ip(request), "Backup gestartet")
+    db.log_event("admin_action", s.user, auth.client_ip(request), "Backup started")
     return {"ok": True}
 
 

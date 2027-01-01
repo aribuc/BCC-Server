@@ -832,13 +832,13 @@ fun EditorScreen(
                             }
                             "blur" -> if (blur > 0) Row(verticalAlignment = Alignment.CenterVertically) {
                                 Box(Modifier.weight(1f)) { EdSliderRow("Strength", "$blur", blur.toFloat(), 1f..100f, null) { r = withBlur(r, it.roundToInt()) } }
-                                TextButton(onClick = { r = withBlur(r, 0) }, enabled = !busy) { Text("Aus") }
+                                TextButton(onClick = { r = withBlur(r, 0) }, enabled = !busy) { Text("Off") }
                             }
                             "light" -> if (light != null) Column {
                                 Text("Tap where the light should go.", color = Color(0xFFAAAAAA), style = MaterialTheme.typography.bodySmall)
                                 Row(verticalAlignment = Alignment.CenterVertically) {
                                     Box(Modifier.weight(1f)) { EdSliderRow("Strength", "${light.amount}", light.amount.toFloat(), 1f..100f, null) { r = withStep(r, light.copy(amount = it.roundToInt())) } }
-                                    TextButton(onClick = { r = withStep(r, light.copy(amount = 0)) }, enabled = !busy) { Text("Aus") }
+                                    TextButton(onClick = { r = withStep(r, light.copy(amount = 0)) }, enabled = !busy) { Text("Off") }
                                 }
                             }
                             "sky" -> if (sky != null) Column {
@@ -848,7 +848,7 @@ fun EditorScreen(
                                 }
                                 Row(verticalAlignment = Alignment.CenterVertically) {
                                     Box(Modifier.weight(1f)) { EdSliderRow("Strength", "${sky.amount}", sky.amount.toFloat(), 1f..100f, null) { r = withStep(r, sky.copy(amount = it.roundToInt())) } }
-                                    TextButton(onClick = { r = withStep(r, sky.copy(amount = 0)) }, enabled = !busy) { Text("Aus") }
+                                    TextButton(onClick = { r = withStep(r, sky.copy(amount = 0)) }, enabled = !busy) { Text("Off") }
                                 }
                             }
                             else -> Text("Choose a tool.", color = Color(0xFFAAAAAA), style = MaterialTheme.typography.bodySmall)

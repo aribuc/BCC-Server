@@ -329,7 +329,7 @@ class Syncer(private val c: Context) {
         val left = todo.size - done
         return buildString {
             append("Photos: ")
-            append(if (done == 0 && left == 0) "all ${media.size} backed up" else "$done gesichert")
+            append(if (done == 0 && left == 0) "all ${media.size} backed up" else "$done backed up")
             if (left > 0) append(", $left still to do")
             if (unreadable > 0) append(" ($unreadable cannot be read on the phone)")
             if (skipped > 0) append(", $skipped in the locked folder (not uploaded)")
@@ -380,7 +380,7 @@ class Syncer(private val c: Context) {
             }
         }
         val left = todo.size - done
-        return "${f.label}: " + (if (todo.isEmpty()) "up to date (${docs.size} files)" else "$done gesichert") + (if (left > 0) ", $left still to do" else "") +
+        return "${f.label}: " + (if (todo.isEmpty()) "up to date (${docs.size} files)" else "$done backed up") + (if (left > 0) ", $left still to do" else "") +
             (if (unreadable > 0) " ($unreadable cannot be read on the phone)" else "")
     }
 

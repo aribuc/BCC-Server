@@ -40,12 +40,12 @@ export function colOf(x: Record<string, unknown> | undefined): number | undefine
   return typeof v === "number" && Number.isInteger(v) && v >= 0 && v <= 0xffffff ? v : undefined;
 }
 
-/** Name of an edited copy: IMG_1.HEIC -> IMG_1_bearbeitet.jpg, then _bearbeitet_2 ... (`taken` = names in lower case). */
+/** Name of an edited copy: IMG_1.HEIC -> IMG_1_edited.jpg, then _edited_2 ... (`taken` = names in lower case). */
 export function editedName(name: string, taken: Set<string>, ext = "jpg"): string {
   const dot = name.lastIndexOf(".");
-  const stem = (dot > 0 ? name.slice(0, dot) : name).replace(/_bearbeitet(_\d+)?$/, "");
-  let out = `${stem}_bearbeitet.${ext}`;
-  for (let i = 2; taken.has(out.toLowerCase()); i++) out = `${stem}_bearbeitet_${i}.${ext}`;
+  const stem = (dot > 0 ? name.slice(0, dot) : name).replace(/_(edited|bearbeitet)(_\d+)?$/, "");
+  let out = `${stem}_edited.${ext}`;
+  for (let i = 2; taken.has(out.toLowerCase()); i++) out = `${stem}_edited_${i}.${ext}`;
   return out;
 }
 

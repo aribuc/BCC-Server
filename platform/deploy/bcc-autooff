@@ -21,9 +21,9 @@ running() { systemctl list-units --no-legend --plain --state=active,activating,r
 busy() {   # prints a reason when something must not be interrupted
   running bcc-backup.service && { echo "a backup is running"; return; }
   running bcc-encrypt-nas.service && { echo "the NAS disk is being encrypted"; return; }
-  running bcc-container-update.service apt-daily-upgrade.service && { echo "Updates laufen"; return; }
+  running bcc-container-update.service apt-daily-upgrade.service && { echo "updates are running"; return; }
   running 'bcc-deploy@*.service' && { echo "a new version is being installed"; return; }
-  [ "$(who | grep -c pts)" -gt 0 ] && { echo "jemand ist per SSH angemeldet"; return; }
+  [ "$(who | grep -c pts)" -gt 0 ] && { echo "somebody is signed in by SSH"; return; }
   # uploads/downloads/streaming: more than 20 MB over the network in one minute
   local n a b
   n=/sys/class/net/$( . /etc/bcc/net.conf 2>/dev/null; echo "${BCC_IFACE:-enp2s0}")/statistics

@@ -296,7 +296,7 @@ class StoreTest {
     private suspend fun edited(name: String, times: Int): Pair<String, List<String>> {
         suspend fun up(n: String) = fs.upload("Galerie/2026/12", n, 5, "image/jpeg", n, { data(n.hashCode() and 0xfff).inputStream() })
         val o = up("$name.jpg")
-        val v = (1..times).map { up("${name}_bearbeitet_$it.jpg").also { id -> x(id, "orig" to o) } }
+        val v = (1..times).map { up("${name}_edited_$it.jpg").also { id -> x(id, "orig" to o) } }
         x(o, "hiddenBy" to v.last())
         if (times > 1) fs.deleteIds(v.dropLast(1))
         return o to v

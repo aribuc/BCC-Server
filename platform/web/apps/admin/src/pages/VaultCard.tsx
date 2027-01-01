@@ -3,7 +3,7 @@ import { KeyRound, RefreshCw } from "lucide-react";
 import { get, post } from "@ui/api";
 import { Alert, Badge, Button, Card, useToast } from "@ui/components";
 
-interface VaultInfo { available: boolean; error?: string; url: string; accounts: { name: string; email: string; state: "aktiv" | "eingeladen" | "fehlt" }[] }
+interface VaultInfo { available: boolean; error?: string; url: string; accounts: { name: string; email: string; state: "active" | "invited" | "missing" }[] }
 
 /** Password manager (Vaultwarden): accounts follow the BCC accounts; how to connect the Bitwarden apps. */
 export default function VaultCard() {
@@ -43,8 +43,8 @@ export default function VaultCard() {
               {info.accounts.map((a) => (
                 <div className="list-row" key={a.name}>
                   <div className="grow"><strong>{a.name}</strong> <span className="faint mono">{a.email}</span></div>
-                  <Badge tone={a.state === "aktiv" ? "ok" : a.state === "eingeladen" ? "warn" : "bad"}>
-                    {a.state === "aktiv" ? "set up" : a.state === "eingeladen" ? "no master password yet" : "no access"}
+                  <Badge tone={a.state === "active" ? "ok" : a.state === "invited" ? "warn" : "bad"}>
+                    {a.state === "active" ? "set up" : a.state === "invited" ? "no master password yet" : "no access"}
                   </Badge>
                 </div>
               ))}

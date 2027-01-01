@@ -176,7 +176,7 @@ def parse_opts(argv, allowed: dict) -> tuple[dict, list]:
 def clean_notes(t: str) -> str:
     t = " ".join(t.split())
     if not 3 <= len(t) <= 600:
-        die("--notes: 3–600 Zeichen")
+        die("--notes: 3–600 characters")
     return t
 
 
@@ -200,7 +200,7 @@ def cmd_status(argv):
         print(f"  {u:12} {active(u)}")
     print("Container:")
     print(run(["docker", "ps", "-a", "--format", "  {{.Names}}\t{{.Status}}"], capture_output=True, text=True).stdout.rstrip())
-    print("Speicher:")
+    print("Storage:")
     print(run(["df", "-h", "--output=target,size,used,avail,pcent", "/", "/var", "/srv", "/srv/nas", "/srv/backup"],
               capture_output=True, text=True).stdout.rstrip())
     try:
@@ -240,7 +240,7 @@ def _bytes(h: str) -> float:
 
 def cmd_logs(argv):
     if not argv or len(argv) > 2:
-        die("logs <unit> [zeilen]")
+        die("logs <unit> [lines]")
     unit, n = argv[0], (argv[1] if len(argv) == 2 else "100")
     if not n.isdigit() or not 1 <= int(n) <= 2000:
         die("zeilen: 1–2000")
@@ -308,7 +308,7 @@ def cmd_test(argv):
         die(str(e))
     ok = sandbox_tests(tree)
     shutil.rmtree(tree, ignore_errors=True)
-    print("TESTS OK" if ok else "TESTS FEHLGESCHLAGEN")
+    print("TESTS OK" if ok else "TESTS FAILED")
     sys.exit(0 if ok else 1)
 
 
@@ -438,7 +438,7 @@ def cmd_requests(argv):
 
 def cmd_log(argv):
     if not argv or len(argv) > 2:
-        die("log <nummer> [--follow]")
+        die("log <number> [--follow]")
     rid, follow = argv[0], argv[1:] == ["--follow"]
     r = load(rid)
     print(f"{rid}: {r['kind']} – {r['status']}" + (f" ({r.get('result')})" if r.get("result") else ""), flush=True)
@@ -467,7 +467,7 @@ def cmd_log(argv):
 
 def cmd_cancel(argv):
     if len(argv) != 1:
-        die("cancel <nummer>")
+        die("cancel <number>")
     r = load(argv[0])
     if r["status"] != "waiting":
         die(f"Only releases that are waiting can be withdrawn (status: {r['status']}).")
@@ -685,7 +685,7 @@ def container(job, image, mounts, cmd, env=None, network=True, workdir="/src", r
 
 def ensure_image(job, tag, dockerfile):
     if run(["docker", "image", "inspect", tag], capture_output=True).returncode != 0:
-        job.say(f"Build-Umgebung {tag} anlegen (einmalig)")
+        job.say(f"Creating the build environment {tag} (once)")
         job.sh(["docker", "build", "-q", "-t", tag, "-f", f"{SHARE}/{dockerfile}", SHARE])
 
 
@@ -694,7 +694,7 @@ def as_build(path):
 
 
 def build_web(job, tree):
-    job.say("Websites bauen")
+    job.say("Building the websites")
     os.makedirs(f"{CACHE}/npm", exist_ok=True)
     as_build(f"{CACHE}/npm")
     container(job, NODE_IMAGE, [(f"{tree}/web", "/src", "rw"), (f"{CACHE}/npm", "/npm", "rw")],
@@ -827,7 +827,7 @@ def job_windows(job, tree):
     now = int(time.time())
     version = f"1.{(now - 1767225600) // 86400}.{(now % 86400) // 60}"
     os.makedirs(f"{CACHE}/nuget", exist_ok=True)
-    job.say("BCC-Sync bauen")
+    job.say("Building BCC-Sync")
     # the .NET SDK image only works as root (named mutex) -> root without any capability; it owns only these two folders
     run(["chown", "-R", "root:root", w, f"{CACHE}/nuget"], check=True)
     container(job, DOTNET_IMAGE, [(w, "/src", "rw"), (f"{CACHE}/nuget", "/nuget", "rw")],
@@ -951,7 +951,7 @@ def cmd_run(argv):
         elif r["kind"] == "update":
             result = job_update(job, tree)
         else:
-            job.say(f"Commit {r['sha'][:10]} holen")
+            job.say(f"Fetching commit {r['sha'][:10]}")
             export(r["sha"], tree)
             job.say("Tests (sealed off: no network, no data)")
             if not sandbox_tests(tree, out=job.log):

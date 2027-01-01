@@ -224,7 +224,7 @@ export default function App() {
         area={area}
         nav={area === "dateien" ? FILES_NAV : area === "fotos" ? photosNav : []}
         user={user}
-        accountNote="NAS-Konto"
+        accountNote="Account"
         onLogout={logout}
         accountItems={[
           { label: "New recovery code", icon: <KeyRound size={18} />, onClick: renewCode },

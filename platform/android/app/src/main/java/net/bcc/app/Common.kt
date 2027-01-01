@@ -367,7 +367,7 @@ fun MoveDialog(api: NasApi, count: Int, exclude: List<String>, onDismiss: () -> 
         try { onMove(dir); onDismiss() } catch (_: Exception) {}
         busy = false; go = false
     }
-    AlertDialog(onDismissRequest = onDismiss, title = { Text("$count ${if (count == 1) "Element" else "Elemente"} verschieben") },
+    AlertDialog(onDismissRequest = onDismiss, title = { Text("Move $count ${if (count == 1) "item" else "items"}") },
         text = {
             Column {
                 Row(verticalAlignment = Alignment.CenterVertically) {

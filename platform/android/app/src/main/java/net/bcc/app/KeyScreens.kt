@@ -247,7 +247,7 @@ fun KeySheet(onClose: () -> Unit) {
         AlertDialog(onDismissRequest = { pairReq = null }, title = { Text("Approve the device?") },
             text = { Text("“${r.name}” wants to open your encrypted files. Only approve it if this is your device and you see the code yourself right now.") },
             confirmButton = { TextButton(onClick = {
-                scope.launch { try { km?.approve(r); toast(c, "Freigegeben."); BccKeys.version.value++ } catch (e: Exception) { toast(c, e.message ?: "Error") }; pairReq = null }
+                scope.launch { try { km?.approve(r); toast(c, "Approved."); BccKeys.version.value++ } catch (e: Exception) { toast(c, e.message ?: "Error") }; pairReq = null }
             }) { Text("Approve") } },
             dismissButton = { TextButton(onClick = { pairReq = null }) { Text("Cancel") } })
     }

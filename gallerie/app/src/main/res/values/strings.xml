@@ -93,8 +93,8 @@
     <!-- Albums -->
     <string name="favorites">Favourites</string>
     <plurals name="album_count">
-        <item quantity="one">%1$d Element</item>
-        <item quantity="other">%1$d Elemente</item>
+        <item quantity="one">%1$d item</item>
+        <item quantity="other">%1$d items</item>
     </plurals>
     <string name="empty_albums_title">No albums yet</string>
     <string name="empty_albums_text">Albums that you make on the website appear here.</string>
@@ -312,7 +312,7 @@
     </plurals>
     <plurals name="restored_n">
         <item quantity="one">Restored</item>
-        <item quantity="other">%1$d Elemente wiederhergestellt</item>
+        <item quantity="other">%1$d items restored</item>
     </plurals>
     <plurals name="delete_title_n">
         <item quantity="one">Move to the trash?</item>
@@ -386,7 +386,7 @@
     <string name="storage_own">Your storage</string>
     <string name="storage_family">Family folder</string>
     <string name="storage_of">%1$s of %2$s</string>
-    <string name="storage_full">voll</string>
+    <string name="storage_full">full</string>
     <string name="storage_almost">almost full</string>
     <string name="all_backed_up">All photos are on the server</string>
     <string name="auto_delete_title">Delete from the phone after the backup</string>
@@ -436,7 +436,7 @@
     <string name="family_title">Show the family folder</string>
     <string name="family_sub">Photos and videos of the family in the timeline (only to look at)</string>
     <string name="import_title">Bring over from the BCC app</string>
-    <string name="import_tile">Aus BCC-App</string>
+    <string name="import_tile">From the BCC app</string>
     <string name="import_action">Bring into the Gallerie</string>
     <string name="import_all">Bring all</string>
     <string name="import_none_title">Nothing to bring over</string>
@@ -551,7 +551,7 @@ Compare it with the check code that the waiting device shows itself. Only approv
     <string name="cleanup_kept_failed">The remembered photos could not be loaded (%1$s). Cleaning up is locked until that works.</string>
     <string name="cleanup_keep">Keep</string>
     <string name="cleanup_trash">Move to trash</string>
-    <string name="cleanup_kept_done">Gemerkt.</string>
+    <string name="cleanup_kept_done">Remembered.</string>
     <string name="cleanup_selected">%1$d selected</string>
     <string name="cleanup_burst_n">%1$d photos in a row</string>
     <string name="cleanup_empty_title">Nothing to clean up</string>

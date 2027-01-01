@@ -79,7 +79,7 @@ export const seal = async (key: AesKey, plain: Bytes, aad: string) => b64(await 
 
 /** Throws when the key is wrong or the data was changed. */
 export async function openRaw(key: AesKey, raw: Bytes, aad: string): Promise<Bytes> {
-  if (raw.length <= 28) throw new Error("zu kurz");
+  if (raw.length <= 28) throw new Error("too short");
   const pt = await subtle.decrypt({ name: "AES-GCM", iv: buf(raw.subarray(0, 12)), additionalData: buf(utf8(aad)) },
     await aes(key, "decrypt"), buf(raw.subarray(12)));
   return new Uint8Array(pt);
@@ -181,7 +181,7 @@ export async function eciesWrap(recipient: Bytes, key: Bytes, info: string, aad:
 
 export async function eciesUnwrap(priv: CryptoKey, wrapped: string, info: string, aad: string): Promise<Bytes> {
   const raw = unb64(wrapped);
-  if (raw.length <= 65 + 28) throw new Error("zu kurz");
+  if (raw.length <= 65 + 28) throw new Error("too short");
   const kek = await hkdf(await ecdh(priv, await publicFromRaw(raw.subarray(0, 65))), info);
   return openRaw(kek, raw.subarray(65), aad);
 }

@@ -1450,7 +1450,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
                 refreshAfter()
                 true
             } catch (e: CancellationException) {
-                problem = "Abgebrochen."
+                problem = "Cancelled."
                 false
             } catch (e: de.bcc.fotos.editor.VideoEditException) {
                 problem = e.message

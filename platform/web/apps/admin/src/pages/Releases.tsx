@@ -61,7 +61,7 @@ export default function Releases() {
     catch (e) { toast("bad", (e as Error).message); }
   };
   const showLog = async (r: Rel) => {
-    try { setLog({ rel: r, text: (await get<{ log: string }>(`/api/admin/deploy/${r.id}/log`)).log || "(noch kein Protokoll)" }); }
+    try { setLog({ rel: r, text: (await get<{ log: string }>(`/api/admin/deploy/${r.id}/log`)).log || "(no log yet)" }); }
     catch (e) { toast("bad", (e as Error).message); }
   };
 

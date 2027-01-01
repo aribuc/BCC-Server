@@ -179,7 +179,7 @@ def vpn_pool(body: PoolIn, request: Request, s: auth.Session = ADMIN):
             errors.append({"name": name, "error": e.detail})
             continue
         seen.add(info["keyhash"])
-        label = " ".join(re.sub(r"\.conf$", "", name, flags=re.I).split())[:60] or "Vorrat"
+        label = " ".join(re.sub(r"\.conf$", "", name, flags=re.I).split())[:60] or "Spare"
         try:
             db.conn().execute("INSERT INTO vpn_profiles (user, label, endpoint, blob, created_at, keyhash) VALUES (NULL,?,?,?,?,?)",
                               (label, info["endpoint"], seal(f.config.strip() + "\n"), now, info["keyhash"]))

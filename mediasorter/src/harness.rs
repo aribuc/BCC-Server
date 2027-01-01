@@ -459,7 +459,7 @@ impl Platform for HarnessPlatform {
                 match self.step() {
                     Some(delay) => next_action = Instant::now() + delay,
                     None => {
-                        println!("[harness] Skript beendet");
+                        println!("[harness] script finished");
                         return Ok(());
                     }
                 }
@@ -529,5 +529,5 @@ pub fn install_from_env() {
         eprintln!("[harness] the platform could not be set: {error}");
         std::process::exit(2);
     }
-    println!("[harness] aktiv, Fenster {}x{}", size.0, size.1);
+    println!("[harness] active, window {}x{}", size.0, size.1);
 }

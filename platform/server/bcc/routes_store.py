@@ -655,7 +655,7 @@ def prefs_put(key: str, body: PrefIn, s: auth.Session = STORE):
     me = _person(s)
     if not PREF_RE.match(key):
         raise HTTPException(400, "Invalid name.")
-    blob = _b64(body.blob, MAX_PREF, "Einstellung")
+    blob = _b64(body.blob, MAX_PREF, "Setting")
     with tx(c):
         if body.seq is not None:
             r = c.execute("SELECT seq FROM store_prefs WHERE person = ? AND k = ?", (me, key)).fetchone()
@@ -709,7 +709,7 @@ def put_node(nid: str, body: NodeIn, s: auth.Session = STORE):
         raise HTTPException(400, "Photos only get into shared albums by sharing them.")
     if body.kind not in ("dir", "file") or body.fkwrap_kind not in ("rk", "pub"):
         raise HTTPException(400, "Invalid details.")
-    meta = _b64(body.meta, MAX_META, "Metadaten")
+    meta = _b64(body.meta, MAX_META, "Metadata")
     fkwrap = _b64(body.fkwrap, MAX_WRAP, "key data")
     if body.fp is not None and not FP_RE.match(body.fp):
         raise HTTPException(400, "Invalid fingerprint.")
@@ -799,7 +799,7 @@ def link(nid: str, body: LinkIn, s: auth.Session = STORE):
     if not _is_album(space):
         raise HTTPException(400, "Sharing only works into shared albums.")
     _need_member(c, space, me)
-    meta = _b64(body.meta, MAX_META, "Metadaten")
+    meta = _b64(body.meta, MAX_META, "Metadata")
     fkwrap = _b64(body.fkwrap, MAX_WRAP, "key data")
     if not FP_RE.match(body.fp or ""):
         raise HTTPException(400, "Invalid fingerprint.")
@@ -927,7 +927,7 @@ async def put_thumb(nid: str, size: str, request: Request, s: auth.Session = STO
         raise HTTPException(400, "Invalid preview.")
     data = await _read_body(request, MAX_THUMB)
     if len(data) <= TAG:
-        raise HTTPException(400, "Leere Vorschau.")
+        raise HTTPException(400, "Empty preview.")
     _write(os.path.join(_dir(r["id"]), f"t{size}"), data)
     with tx(c):
         _still_there(c, r["id"])
@@ -1367,7 +1367,7 @@ def put_album(aid: str, body: AlbumIn, s: auth.Session = STORE):
     if space.startswith("locked:"):
         raise HTTPException(400, "The locked folder has no albums.")
     _need_member(c, space, me)
-    meta = _b64(body.meta, MAX_META, "Metadaten")
+    meta = _b64(body.meta, MAX_META, "Metadata")
     shared = int(body.shared)
     if _is_album(space):     # a shared album: one album row, same id as its room, always shared
         if _nid(aid) != space[6:]:

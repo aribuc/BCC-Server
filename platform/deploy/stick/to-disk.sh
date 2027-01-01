@@ -323,7 +323,7 @@ sync -f "$T"
 echo "=== copied, the rest of this log is written by the installed system $(date '+%F %T') ==="
 cp "$LOG" "$T/var/log/bcc-setup.log"; chmod 600 "$T/var/log/bcc-setup.log"
 # last: from now on the boot menu of the stick starts this disk
-printf 'BCC-Server, eingerichtet am %s\n' "$(date '+%d.%m.%Y %H:%M')" > "$T/boot/bcc-server"
+printf 'BCC-Server, set up on %s\n' "$(date '+%Y-%m-%d %H:%M')" > "$T/boot/bcc-server"
 sync -f "$T"
 umount -R "$T"
 blockdev --flushbufs "$DEV"

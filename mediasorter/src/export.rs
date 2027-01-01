@@ -350,7 +350,7 @@ fn flatten(image: DynamicImage) -> RgbImage {
     RgbImage::from_raw(w, h, data).unwrap_or_else(|| RgbImage::new(w, h))
 }
 
-/// Writes `<stem> (bearbeitet).jpg` next to `source` (or `… (bearbeitet 2).jpg`
+/// Writes `<stem> (edited).jpg` next to `source` (or `… (edited 2).jpg`
 /// etc. if that exists) in full resolution. The original is never touched.
 pub fn save_edited_copy(source: &Path, edits: &EditStack) -> Result<PathBuf> {
     let destination = edited_copy_path(source);
@@ -366,7 +366,7 @@ pub fn save_edited_copy(source: &Path, edits: &EditStack) -> Result<PathBuf> {
     export_one(source, Some(edits), &destination, &alternative, &options)
 }
 
-/// First free `<stem> (bearbeitet[ n]).jpg` next to `source`.
+/// First free `<stem> (edited[ n]).jpg` next to `source`.
 pub fn edited_copy_path(source: &Path) -> PathBuf {
     (1..)
         .map(|n| edited_copy_name(source, n))
@@ -385,7 +385,7 @@ fn edited_copy_name(source: &Path, n: u32) -> PathBuf {
     } else {
         format!(" {n}")
     };
-    dir.join(format!("{stem} (bearbeitet{suffix}).jpg"))
+    dir.join(format!("{stem} (edited{suffix}).jpg"))
 }
 
 fn encode_jpeg(
@@ -1237,7 +1237,7 @@ mod tests {
         };
 
         let copy = save_edited_copy(&source, &edits).unwrap();
-        assert_eq!(copy, dir.join("Foto (bearbeitet).jpg"));
+        assert_eq!(copy, dir.join("Foto (edited).jpg"));
         assert_eq!(fs::read(&source).unwrap(), before);
         assert_eq!(image::image_dimensions(&copy).unwrap(), (20, 40));
         let exif = exif_of(&copy).unwrap();
@@ -1246,7 +1246,7 @@ mod tests {
             .is_none());
 
         let second = save_edited_copy(&source, &edits).unwrap();
-        assert_eq!(second, dir.join("Foto (bearbeitet 2).jpg"));
+        assert_eq!(second, dir.join("Foto (edited 2).jpg"));
         fs::remove_dir_all(dir).unwrap();
     }
 

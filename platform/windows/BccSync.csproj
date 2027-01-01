@@ -11,7 +11,7 @@
     <Version>1.0.0</Version>
     <Product>BCC-Sync</Product>
     <Company>BCC Familie</Company>
-    <Description>Synchronisiert PC-Ordner mit dem BCC-NAS</Description>
+    <Description>Synchronises folders of the PC with the BCC server</Description>
     <DebugType>none</DebugType>
     <Optimize>true</Optimize>
     <GenerateDocumentationFile>false</GenerateDocumentationFile>

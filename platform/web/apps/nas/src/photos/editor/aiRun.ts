@@ -26,7 +26,7 @@ function call(job: JobIn, name: ModelName, model: Uint8Array | null): Promise<Ui
   if (!worker) {
     worker = new Worker(new URL("./aiWorker.ts", import.meta.url), { type: "module" });
     worker.onmessage = (e: MessageEvent<AiReply>) => { waiting.get(e.data.id)?.(e.data); waiting.delete(e.data.id); };
-    worker.onerror = (e) => { for (const f of waiting.values()) f({ id: 0, ok: false, error: e.message || "KI-Fehler" }); waiting.clear(); worker?.terminate(); worker = null; sent.clear(); };
+    worker.onerror = (e) => { for (const f of waiting.values()) f({ id: 0, ok: false, error: e.message || "AI error" }); waiting.clear(); worker?.terminate(); worker = null; sent.clear(); };
   }
   const id = nextId++;
   // the model goes over once per worker; after that the worker keeps its session

@@ -28,8 +28,8 @@ export function AddMenu({ list, reload, onUpload }: { list: Photo[]; reload: () 
     <>
       <InFrame at="top"><Menu items={items} /></InFrame>
       <InFrame at="fab"><Menu items={items} fab /></InFrame>
-      {pick === "album" && <PhotoPicker photos={d.timeline(list).filter(d.shareable)} busy={false} title="Photos for a shared album" verb="teilen" onClose={() => setPick(null)} onPick={(ids) => { setPick(null); setShare(chosen(ids)); }} />}
-      {pick === "collage" && <PhotoPicker photos={d.timeline(list).filter(canCollage)} busy={false} title="Photos for the collage" verb="verwenden" least={2} most={9} onClose={() => setPick(null)} onPick={(ids) => { setPick(null); setCollage(chosen(ids)); }} />}
+      {pick === "album" && <PhotoPicker photos={d.timeline(list).filter(d.shareable)} busy={false} title="Photos for a shared album" verb="share" onClose={() => setPick(null)} onPick={(ids) => { setPick(null); setShare(chosen(ids)); }} />}
+      {pick === "collage" && <PhotoPicker photos={d.timeline(list).filter(canCollage)} busy={false} title="Photos for the collage" verb="use" least={2} most={9} onClose={() => setPick(null)} onPick={(ids) => { setPick(null); setCollage(chosen(ids)); }} />}
       {share && <ShareSheet photos={share} onDone={(ok) => { setShare(null); if (ok) reload(); }} />}
       {collage && <Suspense fallback={null}><CollageEditor photos={collage} save={(j) => saveCollage(collage, j)}
         onDone={(saved) => { setCollage(null); if (saved) { toast("ok", "Collage saved."); reload(); } }} /></Suspense>}

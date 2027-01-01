@@ -336,12 +336,12 @@ fun FilesScreen(api: NasApi, me: String, path: String, root: String, onNavigate:
 
     rename?.let { r ->
         TextDialog("Rename", r.name, "Save", { rename = null }) { name ->
-            api.rename(joinPath(path, r.name), name); toast(c, "Umbenannt."); load()
+            api.rename(joinPath(path, r.name), name); toast(c, "Renamed."); load()
         }
     }
     moving?.let { names ->
         MoveDialog(api, names.size, names.map { joinPath(path, it) }, { moving = null }) { dest ->
-            try { api.move(names.map { joinPath(path, it) }, dest); toast(c, "Verschoben."); selected = emptySet(); load() }
+            try { api.move(names.map { joinPath(path, it) }, dest); toast(c, "Moved."); selected = emptySet(); load() }
             catch (e: Exception) { toastError(c, e); throw e }
         }
     }

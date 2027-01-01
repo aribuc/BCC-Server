@@ -139,7 +139,7 @@ def check_file(platform: str, path: str) -> str:
     low = path.lower()
     ext = next((e for e in EXT[platform] if low.endswith(e)), None)
     if not ext:
-        die(f"{platform} erwartet {' / '.join(EXT[platform])}")
+        die(f"{platform} expects {' / '.join(EXT[platform])}")
     if os.path.getsize(path) > MAX_SIZE:
         die("file larger than 1 GB")
     with open(path, "rb") as f:
@@ -391,7 +391,7 @@ def publish(app: str, platform: str, path: str, version: str, name: str, notes: 
 def publish_model(name: str, path: str, sha256: str) -> str:
     """Stores an ONNX model as <name>-<sha8>.onnx and lists it in models.json; the old file goes only after that."""
     if not MODEL_RE.match(name or ""):
-        die("Modellname: 2–31 Zeichen, Kleinbuchstaben/Ziffern/-")
+        die("Model name: 2–31 characters, lower-case letters/digits/-")
     if not re.fullmatch(r"[0-9a-f]{64}", sha256 or ""):
         die("sha256: 64 Hex-Zeichen")
     import stat
@@ -437,7 +437,7 @@ def publish_model(name: str, path: str, sha256: str) -> str:
             os.remove(os.path.join(MODELS, old))
         except OSError:
             pass
-    print(f"Modell {name}: /updates/models/{fname}")
+    print(f"Model {name}: /updates/models/{fname}")
     return fname
 
 
@@ -457,7 +457,7 @@ def remove(app: str, platform: str | None) -> None:
     if os.path.isdir(os.path.join(APPS, app)) and not os.listdir(os.path.join(APPS, app)):
         os.rmdir(os.path.join(APPS, app))
     rebuild_index()
-    print("entfernt")
+    print("removed")
 
 
 def fetch_models(listing: str) -> None:
@@ -508,7 +508,7 @@ def main(argv: list[str]) -> None:
         return
     if argv[:1] == ["--fetch-models"]:
         if not TRUSTED or len(argv) != 2:
-            die("--trusted --fetch-models <liste>")
+            die("--trusted --fetch-models <list>")
         fetch_models(argv[1])
         return
     pos, opt = [], {"--name": "", "--notes": ""}

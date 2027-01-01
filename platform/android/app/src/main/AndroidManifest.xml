@@ -81,7 +81,7 @@
             android:name=".AdminActivity"
             android:configChanges="orientation|screenSize|screenLayout|keyboardHidden|smallestScreenSize|uiMode"
             android:exported="false"
-            android:label="BCC Verwaltung"
+            android:label="BCC Administration"
             android:windowSoftInputMode="adjustResize" />
 
         <provider
@@ -112,7 +112,7 @@
             android:name=".SyncActivity"
             android:enableOnBackInvokedCallback="true"
             android:exported="false"
-            android:label="Backup &amp; Foto-Sync"
+            android:label="Backup &amp; photo sync"
             android:windowSoftInputMode="adjustResize" />
 
         <service

@@ -107,7 +107,7 @@ def main() -> int:
             domains |= d
     except Exception as e:  # keep the old list
         _status(ok=False, error=f"list not loaded: {e}")
-        print(f"bcc-dns-filter: {e} - alte Liste bleibt", file=sys.stderr)
+        print(f"bcc-dns-filter: {e} - the old list stays", file=sys.stderr)
         return 1
     old = None
     if os.path.exists(OUT):
@@ -125,7 +125,7 @@ def main() -> int:
             with open(OUT, "w") as f:
                 f.write(old)
         _status(ok=False, error=why[:300])
-        print(f"bcc-dns-filter: {why} - alte Liste bleibt", file=sys.stderr)
+        print(f"bcc-dns-filter: {why} - the old list stays", file=sys.stderr)
         return 1
 
     test = subprocess.run(["dnsmasq", "--test"], capture_output=True, text=True)
@@ -138,7 +138,7 @@ def main() -> int:
         subprocess.run(["systemctl", "restart", "dnsmasq"], capture_output=True, text=True)
         return rc
     _status(ok=True, error=None, lists=counts, blocked=len(domains), updated_at=int(time.time()))
-    print(f"bcc-dns-filter: {len(domains)} Domains gesperrt")
+    print(f"bcc-dns-filter: {len(domains)} domains blocked")
     return 0
 
 

@@ -279,7 +279,7 @@ def lasting_name(dev):
 
 
 def about(disk):
-    return {"disk": lasting_name(disk["name"]), "model": (disk["model"] or "Festplatte").strip(), "size": disk["size"],
+    return {"disk": lasting_name(disk["name"]), "model": (disk["model"] or "Disk").strip(), "size": disk["size"],
             "serial": (disk["serial"] or "").strip()}
 
 

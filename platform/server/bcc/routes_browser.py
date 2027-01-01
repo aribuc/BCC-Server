@@ -153,7 +153,7 @@ def push(body: PushIn, s: auth.Session = ACTIVE):
         if not ID_RE.match(i.id):
             raise HTTPException(400, "Invalid entry.")
         if i.blob is not None:
-            _b64(i.blob, MAX_BLOB[i.id[0]], "Eintrag")
+            _b64(i.blob, MAX_BLOB[i.id[0]], "Entry")
     done, conflicts = [], []
     with tx(c):
         f = _feed(c, me)

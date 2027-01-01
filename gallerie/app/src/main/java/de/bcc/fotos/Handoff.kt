@@ -81,11 +81,11 @@ object Handoff {
         FileProvider.getUriForFile(app, "${app.packageName}.files", file)
     }
 
-    /** Name of the edited version: "IMG_1.jpg" → "IMG_1_bearbeitet.jpg". */
+    /** Name of the edited version: "IMG_1.jpg" → "IMG_1_edited.jpg". */
     fun editedName(name: String): String {
         val base = safeName(name)
         val dot = base.lastIndexOf('.')
-        return if (dot > 0) base.substring(0, dot) + "_bearbeitet" + base.substring(dot) else base + "_bearbeitet"
+        return if (dot > 0) base.substring(0, dot) + "_edited" + base.substring(dot) else base + "_edited"
     }
 
     /** "Bearbeiten mit …": all apps that can edit the format. `null` if there is none. */
