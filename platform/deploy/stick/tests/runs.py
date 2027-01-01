@@ -607,6 +607,113 @@ def glatt() -> None:
     v.off()
 
 
+# A WLAN inside the machine (mac80211_hwsim, two made-up cards): one is the access point and sits in a room of its own together with the
+# real network card, so the system itself only has the other one and no cable.
+AIR = r"""
+exec 9> /run/air.lock; flock 9
+[ -e /run/air.ok ] && exit 0
+set -e
+printf '[Match]\nType=ether\nKind=!*\n[Link]\nUnmanaged=yes\n' > /etc/systemd/network/10-test.network; networkctl reload
+modprobe mac80211_hwsim radios=2
+for i in $(seq 100); do [ -e /sys/class/net/wlan1 ] && break; sleep 0.1; done
+mkdir -p /run/air; cat > /run/air/ap.conf <<'C'
+ctrl_interface=/run/air/ctrl
+network={
+  ssid="Zuhause & Büro"
+  mode=2
+  frequency=2437
+  key_mgmt=WPA-PSK
+  proto=RSN
+  pairwise=CCMP
+  psk="wlan12345"
+}
+C
+card=$(basename "$(ls -d /sys/class/net/e*/device | head -1 | xargs dirname)")
+ip netns add air
+iw phy "$(cat /sys/class/net/wlan0/phy80211/name)" set netns name air
+ip link set "$card" netns air
+ip -n air link add br0 type bridge; ip -n air link set "$card" master br0; ip -n air link set "$card" up; ip -n air link set br0 up
+ip netns exec air wpa_supplicant -B -D nl80211 -i wlan0 -b br0 -c /run/air/ap.conf
+for i in $(seq 100); do ip netns exec air wpa_cli -p /run/air/ctrl -i wlan0 status | grep -q wpa_state=COMPLETED && break; sleep 0.1; done
+ip -n air link set wlan0 master br0
+touch /run/air.ok
+"""
+
+
+def wlan() -> None:
+    """A laptop without a socket for the cable: the network comes from the list on its screen, and is still there after every restart."""
+    v = machine("wlan", "uefi", [D("w1", 70, "sata", "SATA0011")], 1)
+    v.start(); v.ready = 0
+    say(f"wlan: System antwortet nach {v.wait_ready(0, 240):.0f} s")
+    # the system on the disk must not use the cable for a moment before the air is there
+    v.run("sed -i '/^# the WLAN chosen at the screen/i cp /etc/systemd/network/10-test.network \"$T/etc/systemd/network/\"' /opt/bcc-setup/deploy/stick/to-disk.sh; "
+          "grep -q 10-test /opt/bcc-setup/deploy/stick/to-disk.sh")
+    v.run(AIR)
+
+    def until(what: str, seconds: float) -> bool:
+        end = time.time() + seconds
+        while time.time() < end:
+            if v.ask(what)[0] == 0:
+                return True
+            time.sleep(1)
+        return False
+
+    def type_(text: str) -> None:
+        for c in text:
+            v.key(c)
+            time.sleep(0.15)
+        v.key("ret")
+    conf = "/etc/wpa_supplicant/wpa_supplicant-wlan1.conf"
+    check(until("pgrep -f bcc-wlan", 40), "wlan: ohne Kabel kommt die WLAN-Liste von selbst")
+    time.sleep(8); v.shot("liste")
+    v.key("ret"); time.sleep(1)
+    type_("falsch123")
+    check(until(f"[ -e {conf} ]", 20), "wlan: Netz gewählt, Passwort getippt")
+    time.sleep(1); v.shot("verbindet")
+    check(until(f"[ ! -e {conf} ]", 100), "wlan: ein falsches Passwort wird nicht behalten")
+    time.sleep(2); v.shot("falsches-passwort")
+    type_("wlan12345")
+    check(until("ip -4 route show default | grep -q 'dev wlan1'", 90), "wlan: mit dem richtigen Passwort verbunden")
+    v.ip = v.run("ip -4 -o addr show dev wlan1 scope global | awk '{print $4}'").split("/")[0]
+    time.sleep(6)
+    url = v.qr(120)
+    check(v.ip in url, "wlan: danach kommt der QR-Code", url.split("#")[0])
+    v.shot("qr-code")
+
+    stop, ready = threading.Event(), v.wait_ready
+
+    def air() -> None:                                      # the restart in the middle of the setup
+        while not stop.wait(2):
+            try:
+                code, out = v.ask(AIR, 30, picture=False)
+                if code:
+                    say(f"wlan: das nachgebaute WLAN geht nicht: {out[-300:]}")
+            except (Stuck, OSError):
+                pass
+
+    def wait(*a) -> float:                                  # and the one after it
+        took = ready(*a)
+        v.run(AIR)
+        check(until("ip -4 route show default | grep -q 'dev wlan1'", 60), "wlan: nach dem Neustart von selbst wieder verbunden")
+        return took
+    threading.Thread(target=air, daemon=True).start()
+    v.wait_ready = wait
+    follow(v)
+    person = Person(v, url)
+    sheet = person.wait()
+    stop.set()
+    person.wait = lambda: sheet
+    finish(v, person, backup=False)
+    check(v.run(f"stat -c '%a %U' {conf}").strip() == "600 root", "wlan: das WLAN-Passwort kann nur root lesen")
+    check("off" in v.run("iw dev wlan1 get power_save"), "wlan: die Karte schläft nicht ein")
+    check(v.ask("grep -rqs wlan12345 /var/log || journalctl --no-pager | grep -q wlan12345")[0] == 1, "wlan: das WLAN-Passwort steht in keinem Protokoll")
+    check(v.ask("[ -x /usr/local/sbin/bcc-wlan ]")[0] == 0, "wlan: bcc-wlan ist auf dem fertigen Server")
+    # a device whose firmware is not on the stick
+    out = v.run("echo 'test: Direct firmware load for cmmb_vega_12mhz.inp failed with error -2' > /dev/kmsg; bcc-drivers; dpkg-query -W -f '${db:Status-Status}' firmware-siano", 300, check=False)
+    check(out.endswith("installed"), "wlan: fehlende Firmware wird gefunden und installiert", out[-400:])
+    v.off()
+
+
 def drei() -> None:
     d = [D("d1", 120, "usb", "USBGROSS"), D("d2", 40, "nvme", "KLEINSSD"), D("d3", 80, "sata", "MITTEL03")]
     # foreign data: Windows on the small one, a Linux with LVM on the middle one, somebody's files on the USB disk
@@ -723,7 +830,7 @@ M=$(mktemp -d); sudo mount "${L}p1" "$M"; tr -d - < /proc/sys/kernel/random/uuid
 
 def main() -> int:
     try:
-        {"zwei": zwei, "eine": eine, "glatt": glatt, "drei": drei, "debian": debian, "schirm": schirm, "start": start}[RUN]()
+        {"zwei": zwei, "eine": eine, "glatt": glatt, "drei": drei, "debian": debian, "schirm": schirm, "start": start, "wlan": wlan}[RUN]()
     except Exception as e:  # noqa: BLE001
         bad.append(str(e)[:300])
         say("ABBRUCH " + (traceback.format_exc() if not isinstance(e, Stuck) else str(e)))

@@ -1,0 +1,24 @@
+#!/bin/bash
+# Finds devices that still miss a file for their driver (firmware) and installs the Debian package with it. Linux itself finds the
+# driver, and the stick brings the firmware of nearly every WLAN and network card (stick/packages-stick.list): this is for the rest.
+#   bcc-drivers          as root with internet, by install.sh. What it installs works from the next start on.
+set -uo pipefail
+LIST=https://deb.debian.org/debian/dists/trixie/non-free-firmware/Contents-all.gz
+
+missing=$(journalctl -k -b -o cat --no-pager | sed -nE 's/.*[Ff]irmware load for ([^ ]+) failed.*/\1/p' | sort -u)
+[ -n "$missing" ] || { echo "drivers: nothing missing"; exit 0; }
+contents=$(curl -sSf -m 60 "$LIST" | zcat) || { echo "drivers: no list from Debian"; exit 0; }
+want=$(for f in $missing; do
+  case $f in
+    b43/*) echo firmware-b43-installer ;;              # old Broadcom cards: Debian may not pack these files, the package fetches them
+    b43legacy/*) echo firmware-b43legacy-installer ;;
+    *) awk -v f="usr/lib/firmware/$f" '$1 == f {sub(/.*\//, "", $2); print $2}' <<<"$contents" ;;
+  esac
+done | grep -E '^firmware-[a-z0-9-]+$' | sort -u)
+new=()
+for p in $want; do [ "$(dpkg-query -W -f '${db:Status-Status}' "$p" 2>/dev/null)" = installed ] || new+=("$p"); done
+[ ${#new[@]} -gt 0 ] || { echo "drivers: nothing Debian could add"; exit 0; }
+echo "drivers: ${new[*]}"
+export DEBIAN_FRONTEND=noninteractive
+apt-get -q -o DPkg::Lock::Timeout=300 update >/dev/null
+for p in "${new[@]}"; do apt-get -q -y -o DPkg::Lock::Timeout=300 install --no-install-recommends "$p" >/dev/null || echo "drivers: $p did not work"; done

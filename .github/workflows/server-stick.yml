@@ -2,14 +2,14 @@
 # Von Hand:      gh workflow run server-stick.yml -R aribuc/BCC-Server -f laeufe="zwei eine"
 # Beim Bauen:    wenn sich .github/stick-laeufe.txt im Zweig "installer" ändert (steht darin, welche Läufe)
 # Steht dort auch "bild=<Nummer eines Laufs>", wird nicht gebaut, sondern dessen Image genommen (spart acht Minuten).
-# Läufe: zwei (UEFI + Wiederherstellen), eine (eine Platte, altes BIOS, Stromausfälle), glatt (eine Platte, nichts geht schief), drei (drei Platten mit fremden Daten), debian (eigenes Debian 13)
+# Läufe: zwei (UEFI + Wiederherstellen), eine (eine Platte, altes BIOS, Stromausfälle), glatt (eine Platte, nichts geht schief), drei (drei Platten mit fremden Daten), debian (eigenes Debian 13), wlan (ein Laptop ohne Netzwerkkabel)
 # Das fertige Image liegt danach im Cache "stick-image-…" und, mit "behalten", als Artefakt da. Veröffentlicht wird hier nichts.
 name: Server-Stick
 on:
   workflow_dispatch:
     inputs:
       laeufe:
-        description: Welche Läufe (zwei eine glatt drei debian), leer = nur bauen
+        description: Welche Läufe (zwei eine glatt drei debian wlan), leer = nur bauen
         default: zwei eine glatt drei debian
       behalten:
         description: Image als Artefakt behalten (3 Tage)
@@ -43,7 +43,7 @@ jobs:
           [ "$VON" = workflow_dispatch ] && l=$EINGABE || l=$(sed 's/#.*//' .github/stick-laeufe.txt | xargs)
           python3 - "$l" <<'P' | tee -a "$GITHUB_OUTPUT"
           import json, re, sys
-          print("laeufe=" + json.dumps([x for x in sys.argv[1].split() if x in ("zwei", "eine", "glatt", "drei", "debian", "schirm", "start")]))
+          print("laeufe=" + json.dumps([x for x in sys.argv[1].split() if x in ("zwei", "eine", "glatt", "drei", "debian", "schirm", "start", "wlan")]))
           print("bild=" + "".join(re.findall(r"\bbild=(\d+)", sys.argv[1])))
           P
   image:

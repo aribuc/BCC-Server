@@ -261,6 +261,13 @@ mv "$conf.bcc" "$conf"
 systemctl --root="$T" disable smbd.service nmbd.service usbguard.service usbguard-dbus.service || true
 systemctl --root="$T" enable ssh.service docker.service fstrim.timer systemd-networkd.service systemd-resolved.service
 systemctl --root="$T" enable bcc-setup.service bcc-setup-screen.service
+# the WLAN chosen at the screen (bcc-wlan): it must be there again after the restart
+for c in /etc/wpa_supplicant/wpa_supplicant-*.conf; do
+  [ -f "$c" ] || continue
+  install -m 600 "$c" "$T/etc/wpa_supplicant/"
+  card=$(basename "$c" .conf)
+  systemctl --root="$T" enable "wpa_supplicant@${card#wpa_supplicant-}.service"
+done
 
 # ---------------------------------------------------------------- 6. start
 STEP=6

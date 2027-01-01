@@ -18,5 +18,6 @@ The last step removes the wizard, its state, its firewall rule and its services 
 ## Trying it
 
 - `python3 -m pytest deploy/setup/tests` – rules for disks and plan, the sealed channel.
+- `../bcc-wlan` – the list of WLANs. `screen.py` opens it when there is no cable. Tests: `tests/test_wlan.py`, with a made-up radio: run `wlan` in `stick/tests/runs.py`.
 - `node deploy/setup/tests/paths.mjs` – every way through the pages with a pretend computer (`--pictures <folder>` for pictures).
 - `deploy/stick/tests/runs.py` – complete installations in virtual machines, started by `.github/workflows/server-stick.yml`.

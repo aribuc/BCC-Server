@@ -750,6 +750,13 @@ EOF2
 systemctl daemon-reload
 systemctl enable bcc-netcheck.service >/dev/null 2>&1
 
+# made with the stick: it looks after the network and the drivers itself (somebody's own Debian has its own ways)
+if [ -f /etc/systemd/network/20-bcc-lan.network ]; then
+  install -m 755 "$SRC/deploy/bcc-wlan" /usr/local/sbin/bcc-wlan
+  install -m 755 "$SRC/deploy/bcc-drivers" /usr/local/sbin/bcc-drivers
+  bcc-drivers || true
+fi
+
 bash "$SRC/deploy/harden.sh"
 bash "$SRC/deploy/power.sh"
 bash "$SRC/deploy/usbguard.sh"

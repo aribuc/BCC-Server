@@ -1,5 +1,6 @@
 # Only for the installation stick and the system it copies to a disk: what a Debian installer would normally add.
-# The server packages are in packages-server.list. No WLAN firmware on purpose: the server needs a network cable.
+# The server packages are in packages-server.list. A card without its firmware finds no
+# network to fetch it from, so the firmware of all usual WLAN cards is in here. bcc-drivers looks for the rest later.
 
 # kernel and start
 linux-image-amd64
@@ -22,7 +23,7 @@ live-boot
 live-boot-initramfs-tools
 squashfs-tools
 
-# firmware: processors, graphics (picture, power saving), wired network cards
+# firmware: processors, graphics (picture, power saving), network cards
 intel-microcode
 amd64-microcode
 firmware-linux-free
@@ -33,6 +34,19 @@ firmware-intel-misc
 firmware-amd-graphics
 firmware-bnx2
 firmware-bnx2x
+
+# WLAN (bcc-wlan)
+wpasupplicant
+iw
+wireless-regdb
+firmware-iwlwifi
+firmware-atheros
+firmware-ath9k-htc
+firmware-brcm80211
+firmware-mediatek
+firmware-libertas
+firmware-ti-connectivity
+firmware-zd1211
 
 # German console
 locales

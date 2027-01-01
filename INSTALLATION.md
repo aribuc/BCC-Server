@@ -9,7 +9,7 @@ Du brauchst dafür ungefähr eine halbe Stunde. Davon arbeitet der Server die me
 - **Einen Computer**, der dein Server werden soll: ein normaler PC, ein Mini-PC oder ein alter Laptop (kein Raspberry Pi), am besten mit 4 GB Arbeitsspeicher oder mehr.
   Ein Laptop ist eine gute Wahl: Er braucht wenig Strom, und Bildschirm und Tastatur sind schon dran. Du kannst ihn danach zuklappen, er läuft weiter. Lass das Netzteil dran.
 - **Eine Platte ab 64 GB** darin. Besser sind zwei: Auf die zweite kommt jede Nacht eine verschlüsselte Sicherung.
-- **Ein Netzwerkkabel** zum Router. WLAN geht nicht. Am Router musst du nichts einstellen.
+- **Ein Netzwerkkabel** zum Router oder **WLAN**. Mit Kabel ist der Server schneller und fällt seltener aus. Am Router musst du nichts einstellen.
 - **Einen Bildschirm** für den Anfang. Eine Tastatur brauchst du nur, wenn der Computer nicht von selbst vom Stick startet.
 - **Einen USB-Stick** ab 2 GB. Er wird dabei gelöscht.
 - **Ein Handy** im WLAN zu Hause.
@@ -50,13 +50,16 @@ Genauso mit [balenaEtcher](https://etcher.balena.io). Oder mit dem Programm „L
 
 ## 2. Vom Stick starten
 
-1. Stick, Netzwerkkabel und Bildschirm an den Computer, der dein Server wird. Dann einschalten.
+1. Stick, Netzwerkkabel (wenn du eins hast) und Bildschirm an den Computer, der dein Server wird. Dann einschalten.
 2. Startet er nicht vom Stick: Tastatur anstecken, neu starten und dabei mehrmals **F12** drücken (bei manchen **F11**, **F8** oder **Esc**).
    In der Liste den Stick wählen. An den Einstellungen des Computers musst du nichts ändern.
 
 <img src="docs/bilder-installation/1-startmenue.png" width="400" alt="Startmenü des Sticks"> <img src="docs/bilder-installation/2-qr-code.png" width="400" alt="Bildschirm mit QR-Code">
 
 Das Menü startet von selbst. Nach etwa einer halben Minute steht ein QR-Code auf dem Bildschirm.
+
+**Ohne Kabel** kommt vorher eine Liste der WLANs: mit den Pfeiltasten deins wählen, **Enter**, Passwort eintippen, **Enter**. Der Server merkt es sich.
+Nimm dein normales WLAN, nicht das Gast-WLAN. Die Treiber der meisten WLAN-Karten sind schon auf dem Stick.
 
 ## 3. Fragen am Handy beantworten
 
@@ -112,6 +115,8 @@ Der Nachtmodus ist danach aus. Schalte ihn in der Verwaltung wieder an, wenn du 
 |---|---|
 | Der Bildschirm bleibt schwarz | Neu starten und im Menü „Einrichten mit anderem Bild“ wählen |
 | „Kein Netzwerkkabel“ | Kabel an Server und Router prüfen. Es geht von selbst weiter |
+| Die WLAN-Liste kommt nicht | Dann kennt der Server die WLAN-Karte nicht. Nimm ein Kabel, am Laptop ohne Anschluss mit einem USB-Netzwerkadapter |
+| Neuer Router oder neues WLAN-Passwort | Bildschirm und Tastatur an den Server, mit „Für Notfälle direkt am Server“ vom Notfall-Zettel anmelden, dann `sudo bcc-wlan` |
 | Das Handy öffnet die Seite nicht | Ist es im WLAN zu Hause, nicht im Gast-WLAN? Mobile Daten kurz ausschalten |
 | Eine Platte fehlt in der Liste | Kabel prüfen, dann „Noch einmal suchen“ |
 | „Da hat etwas nicht geklappt“ | „Noch einmal versuchen“. Was fertig ist, bleibt fertig |

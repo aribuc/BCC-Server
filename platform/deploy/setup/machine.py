@@ -273,7 +273,7 @@ class Machine:
                     except subprocess.TimeoutExpired:
                         pass                                       # waits for a disk that does not answer
                 minutes = round(QUIET / 60)
-                return (f"Hier ging es {minutes} Minuten lang nicht weiter. Prüfe, ob das Netzwerkkabel und die Kabel der Platten fest sitzen, und versuch es noch einmal."
+                return (f"Hier ging es {minutes} Minuten lang nicht weiter. Prüfe, ob das WLAN da ist und alle Kabel fest sitzen, und versuch es noch einmal."
                         if gone else "Eine Platte antwortet nicht mehr. Prüfe ihre Kabel, schalte den Server aus und wieder an. Danach geht es hier weiter.")
         code = p.wait()
         self.child = None

@@ -1,0 +1,14 @@
+# BCC server: the WLAN card gets its address from the router too. Which network it is: deploy/bcc-wlan.
+[Match]
+Type=wlan
+WLANInterfaceType=station
+
+[Network]
+DHCP=yes
+LLMNR=no
+MulticastDNS=no
+
+[DHCPv4]
+ClientIdentifier=mac
+# a plugged-in cable (1024) goes first
+RouteMetric=2048

@@ -89,7 +89,8 @@ cat > "$W/iso/LIESMICH.txt" <<'T'
 Das ist der Installations-Stick des BCC-Servers.
 
 Stick in den Computer stecken, der dein Server werden soll, Netzwerkkabel und Bildschirm
-anschliessen und vom Stick starten. Den Rest zeigt der Bildschirm.
+anschliessen und vom Stick starten. Ohne Netzwerkkabel fragt er nach deinem WLAN.
+Den Rest zeigt der Bildschirm.
 
 An diesem Computer hier ist nichts zu tun. Bitte nicht formatieren, wenn Windows danach fragt.
 T

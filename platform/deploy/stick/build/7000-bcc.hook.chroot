@@ -42,5 +42,7 @@ chmod 755 /etc/initramfs-tools/scripts/init-top/bcc-hello
 # kernel packages: links in / like after a normal installation
 # the network comes from systemd-networkd (files/system/etc/systemd/network), names from systemd-resolved
 systemctl enable systemd-networkd systemd-resolved
+# WLAN has one service per card (bcc-wlan), the general one is for desktops
+systemctl disable wpa_supplicant.service
 
 printf 'do_symlinks = yes\ndo_bootloader = no\ndo_initrd = yes\nlink_in_boot = no\n' > /etc/kernel-img.conf

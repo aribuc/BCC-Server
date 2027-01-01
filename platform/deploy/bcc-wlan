@@ -1,0 +1,270 @@
+#!/usr/bin/python3 -I
+"""Connects the server to the WLAN: a list of the networks in reach, the password, done. It is kept for every start.
+
+  bcc-wlan                   as root at the server's own keyboard, e.g. after a new router or password
+  bcc-wlan --until-online    for the setup (setup/screen.py): also ends as soon as a cable brings the network
+
+Name and password go into /etc/wpa_supplicant/wpa_supplicant-<card>.conf, readable for root only. The address comes from
+systemd-networkd (25-bcc-wlan.network). A plugged-in cable still goes first.
+"""
+import glob
+import json
+import os
+import re
+import select
+import subprocess
+import sys
+import termios
+import textwrap
+import threading
+import time
+import tty
+
+CONF = "/etc/wpa_supplicant/wpa_supplicant-{}.conf"
+BOLD, SOFT, ACCENT, BAD = "1;37", "0;37", "0;35", "0;31"      # the same as in setup/screen.py
+OTHER = b""                                                  # the last line of the list: a network that hides its name
+
+
+def sh(*cmd: str, timeout: int = 20) -> str:
+    try:
+        return subprocess.run(cmd, capture_output=True, text=True, errors="replace", timeout=timeout, env={**os.environ, "LC_ALL": "C"}).stdout
+    except (OSError, subprocess.SubprocessError):
+        return ""
+
+
+def cards() -> list[str]:
+    return sorted(p.split("/")[4] for p in glob.glob("/sys/class/net/*/phy80211"))
+
+
+def shown(name: bytes) -> str:
+    """Anybody near can call a network what he likes: nothing in the name may control the screen."""
+    return "".join(c if c.isprintable() else "?" for c in name.decode(errors="replace"))
+
+
+def networks(text: str) -> list[tuple[bytes, float]]:
+    """What "iw scan" found -> (name, signal), strongest first. Only networks with a password: an open one is no place for a server."""
+    best: dict[bytes, float] = {}
+    for one in re.split(r"^BSS ", text, flags=re.M)[1:]:
+        name, signal = re.search(r"^\tSSID: (.+)$", one, re.M), re.search(r"^\tsignal: (-?[\d.]+)", one, re.M)
+        if name and signal and re.search(r"Authentication suites:.*\b(PSK|SAE)\b", one):
+            raw = re.sub(rb"\\x([0-9a-f]{2})", lambda m: bytes([int(m[1], 16)]), name[1].encode())
+            if raw.strip(b"\0"):
+                best[raw] = max(best.get(raw, -999.0), float(signal[1]))
+    return sorted(best.items(), key=lambda x: -x[1])
+
+
+def wrong(password: str) -> str:
+    """-> what is wrong with it, or nothing. These are the rules of every WLAN (WPA)."""
+    if not 8 <= len(password) <= 63:
+        return "Ein WLAN-Passwort hat 8 bis 63 Zeichen."
+    return "" if all(" " <= c <= "~" for c in password) else "Umlaute und ß kommen in einem WLAN-Passwort nicht vor."
+
+
+def config(name: bytes, password: str) -> str:
+    return ("ctrl_interface=DIR=/run/wpa_supplicant\n"
+            "country=DE\n"                                   # channels 12 and 13
+            f"network={{\n\tssid={name.hex()}\n\tscan_ssid=1\n\tpsk=\"{password}\"\n"
+            "\tkey_mgmt=WPA-PSK WPA-PSK-SHA256 SAE\n\tieee80211w=1\n}\n")
+
+
+def online(card: str = "") -> bool:
+    """Is there a way to a router? With a card: has this card an address?"""
+    if card:
+        return bool(sh("ip", "-4", "-o", "addr", "show", "dev", card, "scope", "global").strip())
+    try:
+        return bool(json.loads(sh("ip", "-j", "-4", "route", "show", "default") or "[]"))
+    except ValueError:
+        return False
+
+
+def wake(card: str) -> str:
+    """Switches the card on. -> what the person has to do for that, or nothing"""
+    for r in glob.glob("/sys/class/rfkill/rfkill*"):
+        try:
+            if open(f"{r}/type").read().strip() == "wlan":
+                if open(f"{r}/hard").read().strip() == "1":
+                    return "Das WLAN ist an diesem Computer ausgeschaltet. Schalte es ein: mit dem Schalter am Gehäuse oder der Taste mit dem Funk-Zeichen."
+                open(f"{r}/soft", "w").write("0")
+        except OSError:
+            pass
+    sh("ip", "link", "set", card, "up")
+    return ""
+
+
+def keep(card: str, text: str | None) -> None:
+    """Saves the network and starts with it, now and after every restart. None: forget it."""
+    unit, path = f"wpa_supplicant@{card}.service", CONF.format(card)
+    if text is None:
+        sh("systemctl", "disable", "--now", unit)
+        if os.path.exists(path):
+            os.unlink(path)
+        return
+    with os.fdopen(os.open(path + ".new", os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o600), "w") as f:
+        f.write(text)
+        f.flush()
+        os.fsync(f.fileno())
+    os.replace(path + ".new", path)
+    sh("systemctl", "enable", unit)
+    sh("systemctl", "stop", unit)
+    sh("ip", "-4", "addr", "flush", "dev", card)             # a new network: the old address must go
+    sh("systemctl", "start", unit)
+
+
+def join(card: str, name: bytes, password: str) -> str:
+    """-> nothing when the server is connected, else what went wrong. Then the network from before is back."""
+    path = CONF.format(card)
+    before = open(path).read() if os.path.exists(path) else None
+    keep(card, config(name, password))
+    end, linked, trouble = time.monotonic() + 45, False, ""
+    while time.monotonic() < end and not trouble:
+        time.sleep(0.5)
+        if not linked and "wpa_state=COMPLETED" in sh("wpa_cli", "-i", card, "status"):
+            linked, end = True, time.monotonic() + 45
+            sh("networkctl", "reconfigure", card)            # asks the router of this network for an address
+        elif linked and online(card):
+            return ""
+        if not linked and "TEMP-DISABLED" in sh("wpa_cli", "-i", card, "list_networks"):
+            trouble = "Das hat nicht geklappt. Stimmt das Passwort? Achte auf Groß- und Kleinschreibung."
+    keep(card, before)
+    return trouble or ("Das Passwort stimmt, aber der Router gibt dem Server keine Adresse. Starte den Router neu und versuch es noch einmal." if linked else
+                       "Das hat nicht geklappt. Stimmt das Passwort? Steht der Computer nah genug am Router?")
+
+
+class Search(threading.Thread):
+    """Looks for networks again and again, so the list can be used meanwhile."""
+
+    def __init__(self, card: str):
+        super().__init__(daemon=True)
+        self.card, self.found, self.done, self.hint, self.stop = card, [], False, "", False
+
+    def run(self) -> None:
+        while not self.stop:
+            self.hint = wake(self.card)
+            text = sh("iw", "dev", self.card, "scan", timeout=30)
+            if text:                                         # nothing: the card is busy, asked again in a moment
+                self.found, self.done = networks(text), True
+            time.sleep(10 if text else 2)
+
+
+class Screen:
+    def __init__(self, fd: int, until_online: bool):
+        self.fd, self.old, self.until_online = fd, termios.tcgetattr(fd), until_online
+        tty.setcbreak(fd)
+        termios.tcflush(fd, termios.TCIFLUSH)
+        os.write(fd, b"\x1b[?25l\x1b[2J")
+
+    def close(self) -> None:
+        termios.tcsetattr(self.fd, termios.TCSADRAIN, self.old)
+        os.write(self.fd, b"\x1b[0m\x1b[?25h\x1b[2J\x1b[H")
+
+    def draw(self, lines: list[tuple[str, str]]) -> None:
+        cols, rows = os.get_terminal_size(self.fd)
+        out = [("", ""), (ACCENT, "BCC-Server"), ("", "")]
+        for style, text in lines:
+            out += [(style, x) for x in ([text] if len(text) <= 70 and len(text) < cols - 4 else textwrap.wrap(text, min(70, cols - 6)))]
+        os.write(self.fd, ("\x1b[H" + "\r\n".join(f"\x1b[0;{s or SOFT}m   {t}\x1b[0m\x1b[K" for s, t in out[:rows - 1]) + "\x1b[J").encode())
+
+    def key(self, seconds: float) -> str:
+        """"" = nothing pressed"""
+        if not select.select([self.fd], [], [], seconds)[0]:
+            return ""
+        raw = os.read(self.fd, 64)
+        return raw.decode(errors="ignore") if raw else sys.exit(1)
+
+    def ask(self, title: str, help_: str, note: str = "", check=lambda text: "") -> str | None:
+        """One line of text. None = back"""
+        text = ""
+        while True:
+            self.draw([(BOLD, title), ("", ""), (ACCENT, f"> {text}_"), ("", ""), *([(BAD, note), ("", "")] if note else []), (SOFT, help_), ("", ""),
+                       (SOFT, "Enter: weiter     Esc: zurück")])
+            k = self.key(2)
+            if k == "\x1b" or not k and self.until_online and online():
+                return None
+            if k.startswith("\x1b"):                         # arrows and the like
+                continue
+            for c in k:
+                if c in "\r\n":
+                    note = check(text)
+                    if not note:
+                        return text
+                elif c in "\x7f\b":
+                    text = text[:-1]
+                elif c.isprintable():
+                    text, note = text + c, ""
+
+
+def strength(signal: float) -> str:
+    return "sehr gut" if signal > -60 else "gut" if signal > -72 else "schwach"
+
+
+def choose(s: Screen, search: Search) -> bytes | None:
+    """The list. -> name of the network, OTHER, or None: leave"""
+    at: bytes | None = None                                  # the name and not the line: the list changes while somebody looks at it
+    while True:
+        if s.until_online and online():
+            return None
+        names = [n for n, _ in search.found] + [OTHER]
+        pos = names.index(at) if at in names else 0
+        room = max(3, os.get_terminal_size(s.fd).lines - 14)
+        top = max(0, min(pos - room // 2, len(names) - room))
+        lines = [(BOLD, "Wähle dein WLAN"), ("", "")]
+        if search.hint:
+            lines += [(BAD, search.hint), ("", "")]
+        elif not search.done:
+            lines += [(SOFT, "WLANs werden gesucht …"), ("", "")]
+        for i, n in list(enumerate(names))[top:top + room]:
+            text = "Anderes WLAN (Name selbst eintippen)" if n == OTHER else f"{shown(n)[:34]:<36}{strength(dict(search.found).get(n, -99.0))}"
+            lines.append((ACCENT if i == pos else SOFT, ("> " if i == pos else "  ") + text))
+        lines += [("", ""), (SOFT, "Pfeiltasten: wählen     Enter: weiter" + ("" if s.until_online else "     Esc: zurück")), ("", ""),
+                  (SOFT, "Mit einem Netzwerkkabel geht es auch: einfach einstecken." if s.until_online else "")]
+        s.draw(lines)
+        k = s.key(1)
+        if k in ("\x1b[A", "\x1b[B"):
+            pos = max(0, pos - 1) if k == "\x1b[A" else min(len(names) - 1, pos + 1)
+            at = names[pos]
+        elif k in ("\r", "\n"):
+            return names[pos]
+        elif k == "\x1b" and not s.until_online:
+            return None
+
+
+def main() -> int:
+    until_online = sys.argv[1:] == ["--until-online"]
+    if os.geteuid() or not sys.stdin.isatty():
+        print("Bitte am Server selbst aufrufen: sudo bcc-wlan", file=sys.stderr)
+        return 1
+    if not cards():
+        print("Dieser Computer hat keine WLAN-Karte, die der Server benutzen kann.", file=sys.stderr)
+        return 1
+    card = cards()[0]
+    search, s, note = Search(card), Screen(sys.stdin.fileno(), until_online), ""
+    search.start()
+    try:
+        name = None
+        while True:
+            if name is None:
+                name = choose(s, search)
+                if name is None:
+                    return 0
+                if name == OTHER:
+                    typed = s.ask("Wie heißt dein WLAN?", "Der Name steht meist unten auf dem Router.", check=lambda t: "" if 0 < len(t.encode()) <= 32 else "Der Name fehlt noch.")
+                    name = typed.encode() if typed else None
+                    continue
+            password = s.ask(f"Passwort für „{shown(name)}“", "Es steht meist unten auf dem Router, zum Beispiel als „WLAN-Netzwerkschlüssel“ oder „WPA2“.", note, wrong)
+            note = ""
+            if password is None:
+                name = None
+                continue
+            s.draw([(BOLD, f"Der Server verbindet sich mit „{shown(name)}“ …"), ("", ""), (SOFT, "Das dauert bis zu einer Minute.")])
+            note = join(card, name, password)
+            if not note:
+                s.draw([(BOLD, f"Verbunden mit „{shown(name)}“."), ("", ""), (SOFT, "Der Server merkt sich das WLAN. Gleich geht es weiter.")])
+                time.sleep(4)                                # the wizard looks at the network every three seconds
+                return 0
+    finally:
+        search.stop = True
+        s.close()
+
+
+if __name__ == "__main__":
+    sys.exit(main())

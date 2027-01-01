@@ -5,15 +5,20 @@
 
 The wizard writes what is shown to /run/bcc-setup/screen.json (machine.show).
 """
+import glob
 import json
 import os
+import re
+import select
 import signal
 import subprocess
 import sys
 import textwrap
 import time
+import tty
 
 VIEW = "/run/bcc-setup/screen.json"
+WLAN = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "bcc-wlan")
 QUIET = 4                                              # white border around the code, in modules
 # colours of the Linux console, taken from web/packages/ui/src/theme.css (dark)
 PALETTE = {0: "16131e", 1: "f2b8b5", 2: "6dd58c", 3: "ffc65c", 5: "cdbbff", 7: "c4c3cb", 15: "ffffff"}
@@ -71,6 +76,17 @@ def words(v: dict) -> tuple[list[tuple[str, str]], str]:
     return how, "Der Server wartet auf dich."
 
 
+def wlan() -> dict:
+    """-> {"card": is there one Linux can use, "kept": name of the chosen network}"""
+    kept = ""
+    for path in glob.glob("/etc/wpa_supplicant/wpa_supplicant-*.conf"):
+        try:
+            kept = bytes.fromhex(re.search(r"ssid=([0-9a-f]+)", open(path).read())[1]).decode(errors="replace")
+        except (OSError, TypeError, ValueError):
+            continue
+    return {"card": bool(glob.glob("/sys/class/net/*/phy80211")), "kept": "".join(c if c.isprintable() else "?" for c in kept)}
+
+
 def render(v: dict, cols: int, rows: int) -> list[list[tuple[str, str]]]:
     """-> one list of (style, text) per row; never wider or higher than the screen"""
     cols, rows = max(40, cols), max(12, rows)
@@ -79,7 +95,15 @@ def render(v: dict, cols: int, rows: int) -> list[list[tuple[str, str]]]:
         text = {"cable": ("Es steckt noch kein Netzwerkkabel.", "Verbinde den Server mit einem Netzwerkkabel mit deinem Router. Danach geht es von selbst weiter."),
                 "address": ("Der Router hat dem Server noch keine Adresse gegeben.",
                             "Das dauert manchmal eine Minute. Bleibt es dabei: Steckt das Kabel wirklich im Router? Ist der Router an? Ein anderes Kabel oder eine andere Buchse hilft oft.")}
+        w = v.get("wlan") or {}
+        if w.get("kept"):
+            text["cable"] = (f"Der Server verbindet sich mit dem WLAN „{w['kept']}“ …", "Einen Moment bitte. Bleibt es dabei: Ist der Router an? Sobald er da ist, geht es von selbst weiter.")
+        elif w.get("late") and not w["card"]:
+            text["cable"] = (text["cable"][0], text["cable"][1] + " WLAN geht an diesem Computer nicht: Er hat keine WLAN-Karte, die der Server kennt. "
+                             "Hat er keinen Anschluss für das Kabel, hilft ein USB-Netzwerkadapter.")
         head, body = text.get(v.get("problem") or "", ("Der Server startet …", "Einen Moment bitte."))
+        if v.get("problem") and w.get("card"):
+            body += " Für ein anderes WLAN oder ein neues Passwort: Taste W drücken."
         out = [[], [(ACCENT, "BCC-Server")], []] + [[(BOLD, x)] for x in textwrap.wrap(head, cols - 6)] + [[]] + [[(SOFT, x)] for x in textwrap.wrap(body, min(66, cols - 6))]
         run = v.get("run") or {}
         if run.get("text"):
@@ -88,6 +112,8 @@ def render(v: dict, cols: int, rows: int) -> list[list[tuple[str, str]]]:
     m = v["matrix"]
     size = len(m) + 2 * QUIET
     side, bottom = words(v)
+    if v.get("stage") == "ask" and (v.get("wlan") or {}).get("kept"):
+        bottom += "  Anderes WLAN: Taste W"
     foot = 4 if v.get("stage") in ("run", "restart") else 2
     scale = next((s for s in range(8, 1, -1) if size * s + 40 <= cols and (size * s + 1) // 2 + foot + 1 <= rows), 1)
     qr = draw_qr(m, scale)
@@ -140,6 +166,15 @@ def console(fd: int) -> None:
         subprocess.run(cmd, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, timeout=20, check=False)
     if os.get_terminal_size(fd).columns >= 200:
         subprocess.run(["setfont", "-d", "-C", os.ttyname(fd)], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, timeout=20, check=False)
+    tty.setcbreak(fd)
+
+
+def key(fd: int, seconds: float) -> str:
+    try:
+        return os.read(fd, 64).decode(errors="ignore").lower() if select.select([fd], [], [], seconds)[0] else ""
+    except OSError:
+        time.sleep(seconds)
+        return ""
 
 
 def main(argv: list[str]) -> int:
@@ -155,7 +190,7 @@ def main(argv: list[str]) -> int:
         os.write(fd, b"\x1b[2J")
     else:
         console(fd)
-    old, painted, stamp, view, missing = None, 0.0, None, {}, 0
+    old, painted, stamp, view, missing, pressed, alone = None, 0.0, None, {}, 0, "", time.monotonic()
     while True:
         try:
             now = os.stat(VIEW).st_mtime_ns
@@ -172,11 +207,23 @@ def main(argv: list[str]) -> int:
             os.write(fd, b"\x1b[2J\x1b[H")
             os.write(fd, ("Der Assistent ist fertig und hat sich weggeräumt." if view.get("stage") == "gone" else "Der Assistent ist beendet.").encode())
             bye()
-        lines = render(view, size.columns, size.lines)
+        if not terminal:
+            w = wlan()
+            if view.get("problem") != "cable" or w["kept"]:
+                alone = time.monotonic()
+            w["late"] = time.monotonic() - alone > 8         # before that a card may still be waking up
+            # no cable for a while and no WLAN chosen yet: ask for it. Later only when somebody wants to.
+            if w["card"] and (w["late"] or "w" in pressed and (view.get("problem") or view.get("stage") == "ask")):
+                subprocess.run([sys.executable, "-I", WLAN] + (["--until-online"] if view.get("problem") else []), stdin=fd, stdout=fd, stderr=subprocess.DEVNULL, check=False)
+                old, alone = None, time.monotonic()
+        lines = render(view if terminal else {**view, "wlan": w}, size.columns, size.lines)
         if (lines, size) != old or time.monotonic() - painted > 10:      # now and then again: something else may have written here
             os.write(fd, paint(lines, size.lines).encode())
             old, painted = (lines, size), time.monotonic()
-        time.sleep(0.5)
+        if terminal:
+            time.sleep(0.5)
+        else:
+            pressed = key(fd, 0.5)
 
 
 if __name__ == "__main__":
