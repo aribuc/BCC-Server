@@ -5,7 +5,7 @@
 #   for-everyone.sh                 prepares the checkout (outside of GitHub: for-everyone.sh here)
 #   for-everyone.sh check <file>…   is there really nothing of the first server in the finished programs?
 set -euo pipefail
-cd "$(dirname "$(readlink -f "$0")")/../.."
+FROM=$PWD; cd "$(dirname "$(readlink -f "$0")")/../.."
 CERTS=(gallerie/app/src/main/res/raw/bcc_ca.pem platform/calendar-android/app/src/main/res/raw/bcc_ca.pem
   platform/store-android/app/src/main/res/raw/bcc_ca.pem mediasorter/installer/assets/bcc_root.crt)
 FIRST='192\.168\.178\.89'
@@ -15,6 +15,7 @@ if [ "${1:-}" = check ]; then
   body=$(git -c safe.directory='*' show "HEAD:${CERTS[0]}" | grep -v -- ----- | tr -d '\r\n')
   T=$(mktemp -d); trap 'rm -rf -- "$T"' EXIT
   for f in "$@"; do
+    case $f in /*) ;; *) f=$FROM/$f ;; esac
     rm -rf "$T/x"; mkdir "$T/x"
     case $f in *.apk | *.zip) unzip -q "$f" -d "$T/x" ;; *.tar.gz) tar -xzf "$f" -C "$T/x" ;; *) cp "$f" "$T/x/" ;; esac
     # the certificate as text (its second line is enough) or in its binary form, the address as it stands
