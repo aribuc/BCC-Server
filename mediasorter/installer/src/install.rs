@@ -272,7 +272,7 @@ mod tests {
         std::fs::create_dir_all(&t.dir).unwrap();
         std::fs::write(t.dir.join("urlaub.jpg"), b"jpg").unwrap();
         let err = install(&archive(b"v1"), &t, &setup, Options { desktop: false }, |_| {}).unwrap_err();
-        assert!(err.to_string().contains("anderen Speicherort"), "{err}");
+        assert!(err.to_string().contains("choose another place"), "{err}");
         assert_eq!(std::fs::read(t.dir.join("urlaub.jpg")).unwrap(), b"jpg");
         assert!(uninstall(&t, true).is_err());
         assert!(t.dir.join("urlaub.jpg").is_file());
