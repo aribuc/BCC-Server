@@ -156,7 +156,7 @@ As of 1 January 2027. Everything ran on virtual computers with a real browser, i
 | Without a cable, in a simulated Wi-Fi, including restarts | ✅ works |
 | New computer: everything back from the backup, even after a power cut in the middle | ✅ works |
 | Only the system disk is broken: new disk, the data stays | ✅ works |
-| RAID: a disk breaks, a new one takes its place | 🔄 being tested |
+| RAID: a disk breaks, a new one takes its place | ✅ works |
 | The backup is damaged | ✅ the server comes back and says that something was broken |
 | One disk, power cuts in the middle of the setup | ✅ works, even after six power cuts |
 | On your own Debian 13 | ✅ works |
