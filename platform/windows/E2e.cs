@@ -79,7 +79,7 @@ namespace BccSync
         /// <summary>Throws CryptographicException when the key is wrong or the data was changed.</summary>
         public static byte[] OpenRaw(byte[] key, byte[] raw, string aad)
         {
-            if (raw.Length <= 28) throw new CryptographicException("zu kurz");
+            if (raw.Length <= 28) throw new CryptographicException("too short");
             return Gcm.Decrypt(key, Slice(raw, 0, 12), Utf8(aad), raw, 12, raw.Length - 12);
         }
         public static byte[] Open(byte[] key, string sealedB64, string aad) => OpenRaw(key, UnB64(sealedB64), aad);
@@ -96,7 +96,7 @@ namespace BccSync
 
         public static byte[] Pbkdf2(byte[] password, byte[] salt, int rounds)
         {
-            if (password.Length == 0) throw new ArgumentException("leeres Passwort");
+            if (password.Length == 0) throw new ArgumentException("empty password");
             using (var k = new Rfc2898DeriveBytes(password, salt, rounds, HashAlgorithmName.SHA256)) return k.GetBytes(32);
         }
         public static byte[] Pbkdf2(string password, byte[] salt, int rounds) => Pbkdf2(Utf8(password), salt, rounds);
@@ -123,7 +123,7 @@ namespace BccSync
             var le = n.ToByteArray();
             var o = new byte[len];
             for (int i = 0; i < len && i < le.Length; i++) o[len - 1 - i] = le[i];
-            for (int i = len; i < le.Length; i++) if (le[i] != 0) throw new ArgumentException("Zahl zu groß");
+            for (int i = len; i < le.Length; i++) if (le[i] != 0) throw new ArgumentException("number too big");
             return o;
         }
         static BigInteger Mod(BigInteger a, BigInteger m) { var r = a % m; return r.Sign < 0 ? r + m : r; }
@@ -171,7 +171,7 @@ namespace BccSync
                 if (((k >> i) & 1).IsOne) { r0 = Add(r0, r1); r1 = Double(r1); }
                 else { r1 = Add(r0, r1); r0 = Double(r0); }
             }
-            if (r0.Z.IsZero) throw new CryptographicException("ungültiger Schlüssel");
+            if (r0.Z.IsZero) throw new CryptographicException("not a valid key");
             var zi = Inv(r0.Z, P); var zi2 = Mod(zi * zi, P);
             return Tuple.Create(Mod(r0.X * zi2, P), Mod(r0.Y * zi2 * zi, P));
         }
@@ -179,7 +179,7 @@ namespace BccSync
         static BigInteger Scalar(byte[] d)
         {
             var k = ToBig(d);
-            if (d.Length != 32 || k.IsZero || k >= N) throw new CryptographicException("ungültiger Schlüssel");
+            if (d.Length != 32 || k.IsZero || k >= N) throw new CryptographicException("not a valid key");
             return k;
         }
 
@@ -193,9 +193,9 @@ namespace BccSync
         /// <summary>Checks that a raw public key is a point on P-256 (no attack with foreign points).</summary>
         static Tuple<BigInteger, BigInteger> Point(byte[] raw)
         {
-            if (raw.Length != 65 || raw[0] != 4) throw new CryptographicException("kein P-256-Schlüssel");
+            if (raw.Length != 65 || raw[0] != 4) throw new CryptographicException("not a P-256 key");
             var x = ToBig(Slice(raw, 1, 32)); var y = ToBig(Slice(raw, 33, 32));
-            if (x >= P || y >= P || Mod(y * y - (x * x * x + A * x + B), P) != 0) throw new CryptographicException("kein P-256-Schlüssel");
+            if (x >= P || y >= P || Mod(y * y - (x * x * x + A * x + B), P) != 0) throw new CryptographicException("not a P-256 key");
             return Tuple.Create(x, y);
         }
 
@@ -226,7 +226,7 @@ namespace BccSync
                     Scalar(d);
                     return d;
                 }
-            throw new CryptographicException("Schlüssel-Format unbekannt");
+            throw new CryptographicException("Unknown key format");
         }
 
         /// <summary>PKCS#8 of a scalar, the same bytes WebCrypto exports (with public key).</summary>
@@ -248,7 +248,7 @@ namespace BccSync
         public static byte[] EciesUnwrap(byte[] d, string wrapped, string info, string aad)
         {
             var raw = UnB64(wrapped);
-            if (raw.Length <= 65 + 28) throw new CryptographicException("zu kurz");
+            if (raw.Length <= 65 + 28) throw new CryptographicException("too short");
             var kek = Hkdf(Ecdh(d, Slice(raw, 0, 65)), info);
             return OpenRaw(kek, Slice(raw, 65), aad);
         }
@@ -347,7 +347,7 @@ namespace BccSync
             return h;
         }
 
-        static void Check(uint st) { if (st != 0) throw new CryptographicException($"Windows-Verschlüsselung: Fehler 0x{st:X8}"); }
+        static void Check(uint st) { if (st != 0) throw new CryptographicException($"Encryption of Windows: error 0x{st:X8}"); }
 
         public static byte[] Encrypt(byte[] key, byte[] nonce, byte[] aad, byte[] plain, int off = 0, int len = -1)
         {
@@ -360,7 +360,7 @@ namespace BccSync
         /// <summary>data[off..off+len) = ciphertext || tag.</summary>
         public static byte[] Decrypt(byte[] key, byte[] nonce, byte[] aad, byte[] data, int off, int len)
         {
-            if (len < 16) throw new CryptographicException("zu kurz");
+            if (len < 16) throw new CryptographicException("too short");
             var outp = new byte[len - 16];
             Run(key, nonce, aad, data, off, len - 16, outp, 0, data, off + len - 16, false);
             return outp;
@@ -368,7 +368,7 @@ namespace BccSync
 
         static void Run(byte[] key, byte[] nonce, byte[] aad, byte[] input, int inOff, int inLen, byte[] output, int outOff, byte[] tagBuf, int tagOff, bool enc)
         {
-            if (key.Length != 32 || nonce.Length != 12) throw new CryptographicException("ungültiger Schlüssel");
+            if (key.Length != 32 || nonce.Length != 12) throw new CryptographicException("not a valid key");
             Check(BCryptGenerateSymmetricKey(Alg, out var hKey, IntPtr.Zero, 0, key, key.Length, 0));
             var hIn = GCHandle.Alloc(input, GCHandleType.Pinned);
             var hOut = GCHandle.Alloc(output, GCHandleType.Pinned);
@@ -388,7 +388,7 @@ namespace BccSync
                 var pout = inLen > 0 ? hOut.AddrOfPinnedObject() + outOff : IntPtr.Zero;
                 uint st = enc ? BCryptEncrypt(hKey, pin, inLen, ref info, IntPtr.Zero, 0, pout, inLen, out _, 0)
                               : BCryptDecrypt(hKey, pin, inLen, ref info, IntPtr.Zero, 0, pout, inLen, out _, 0);
-                if (st == AuthTagMismatch) { Array.Clear(output, outOff, inLen); throw new CryptographicException("Daten passen nicht zum Schlüssel"); }
+                if (st == AuthTagMismatch) { Array.Clear(output, outOff, inLen); throw new CryptographicException("The data does not fit the key"); }
                 Check(st);
             }
             finally

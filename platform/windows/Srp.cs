@@ -29,11 +29,11 @@ namespace BccSync
         /// <summary>Client side of one login; <paramref name="a"/> only for tests.</summary>
         public static Proof Make(string name, string pin, byte[] salt, int iter, BigInteger b, BigInteger? a = null)
         {
-            if ((b % N).IsZero) throw new CryptographicException("Ungültige Server-Antwort");
+            if ((b % N).IsZero) throw new CryptographicException("The answer of the server is not valid");
             var av = a ?? E2e.ToBig(E2e.Random(32));
             var A = BigInteger.ModPow(G, av, N);
             var u = E2e.ToBig(H(Pad(A), Pad(b)));
-            if (u.IsZero) throw new CryptographicException("Ungültige Server-Antwort");
+            if (u.IsZero) throw new CryptographicException("The answer of the server is not valid");
             var x = X(name, pin, salt, iter);
             var s = BigInteger.ModPow(Mod(b - K * BigInteger.ModPow(G, x, N)), av + u * x, N);
             var key = H(Pad(s));

@@ -21,7 +21,7 @@ namespace BccSync
         {
             var file = Path.Combine(Config.Dir, "fehler.txt");
             try { Directory.CreateDirectory(Config.Dir); File.WriteAllText(file, DateTime.Now + Environment.NewLine + e); } catch { }
-            MessageBox.Show($"BCC-Sync hatte einen Fehler:{Environment.NewLine}{Environment.NewLine}{e?.Message}{Environment.NewLine}{Environment.NewLine}Details: {file}",
+            MessageBox.Show($"BCC-Sync had an error:{Environment.NewLine}{Environment.NewLine}{e?.Message}{Environment.NewLine}{Environment.NewLine}Details: {file}",
                 "BCC-Sync", MessageBoxButtons.OK, MessageBoxIcon.Error);
         }
 
@@ -104,11 +104,11 @@ namespace BccSync
             balloonIsUpdate = false;
             // never automatically: the user confirms in a window first
             var own = typeof(Updater).Assembly.GetName().Version;
-            if (MessageBox.Show($"Für BCC-Sync gibt es ein Update.{Environment.NewLine}{Environment.NewLine}" +
-                    $"Installiert: {own}{Environment.NewLine}Neu: {u.Version}{Environment.NewLine}{Environment.NewLine}" +
-                    (u.Notes.Length > 0 ? $"Was ist neu:{Environment.NewLine}{u.Notes}{Environment.NewLine}{Environment.NewLine}" : "") +
-                    "Jetzt installieren? BCC-Sync wird dafür kurz beendet und startet danach von selbst neu. " +
-                    "Windows fragt anschließend nach der Erlaubnis (Administrator).",
+            if (MessageBox.Show($"There is an update for BCC-Sync.{Environment.NewLine}{Environment.NewLine}" +
+                    $"Installed: {own}{Environment.NewLine}New: {u.Version}{Environment.NewLine}{Environment.NewLine}" +
+                    (u.Notes.Length > 0 ? $"What is new:{Environment.NewLine}{u.Notes}{Environment.NewLine}{Environment.NewLine}" : "") +
+                    "Install it now? BCC-Sync closes for a moment and then starts again by itself. " +
+                    "Windows then asks for permission (administrator).",
                     "BCC-Sync Update", MessageBoxButtons.YesNo, MessageBoxIcon.Information, MessageBoxDefaultButton.Button1) != DialogResult.Yes)
             {
                 balloonIsUpdate = true;      // can still be installed later (notification or tray menu)
@@ -119,33 +119,33 @@ namespace BccSync
                 try
                 {
                     var file = Updater.Download(u);
-                    ui.Post(_ => tray.ShowBalloonTip(5000, "BCC-Sync", "Update wird installiert – BCC-Sync startet gleich neu.", ToolTipIcon.Info), null);
+                    ui.Post(_ => tray.ShowBalloonTip(5000, "BCC-Sync", "Installing the update – BCC-Sync starts again in a moment.", ToolTipIcon.Info), null);
                     Process.Start(new ProcessStartInfo(file, "/S") { UseShellExecute = true, Verb = "runas" });
                 }
                 catch (System.ComponentModel.Win32Exception) { /* administrator prompt declined */ }
                 catch (Exception e)
                 {
-                    ui.Post(_ => tray.ShowBalloonTip(8000, "BCC-Sync", "Update fehlgeschlagen: " + e.Message, ToolTipIcon.Warning), null);
+                    ui.Post(_ => tray.ShowBalloonTip(8000, "BCC-Sync", "The update did not work: " + e.Message, ToolTipIcon.Warning), null);
                 }
             }) { IsBackground = true }.Start();
         }
-        public volatile string Status = "Bereit";
+        public volatile string Status = "Ready";
         public event Action Changed;
 
         public TrayApp(bool autostart, bool show, EventWaitHandle showEvent)
         {
             ui = SynchronizationContext.Current ?? new WindowsFormsSynchronizationContext();
             var menu = new ContextMenuStrip();
-            menu.Items.Add("Öffnen", null, (s, e) => ShowForm());
-            menu.Items.Add("Jetzt synchronisieren", null, (s, e) => SyncNow());
-            var pause = new ToolStripMenuItem("Pausieren") { CheckOnClick = true, Checked = Config.Load().Paused };
+            menu.Items.Add("Open", null, (s, e) => ShowForm());
+            menu.Items.Add("Synchronise now", null, (s, e) => SyncNow());
+            var pause = new ToolStripMenuItem("Pause") { CheckOnClick = true, Checked = Config.Load().Paused };
             pause.CheckedChanged += (s, e) => SetPaused(pause.Checked);
             menu.Items.Add(pause);
-            updateItem = new ToolStripMenuItem("Update installieren") { Visible = false };
+            updateItem = new ToolStripMenuItem("Install the update") { Visible = false };
             updateItem.Click += (s, e) => InstallUpdate();
             menu.Items.Add(updateItem);
             menu.Items.Add(new ToolStripSeparator());
-            menu.Items.Add("Beenden", null, (s, e) => Quit());
+            menu.Items.Add("Quit", null, (s, e) => Quit());
             tray = new NotifyIcon { Icon = Icons.App(), Text = "BCC-Sync", ContextMenuStrip = menu, Visible = true };
             tray.MouseClick += (s, e) => { if (e.Button == MouseButtons.Left) ShowForm(); };
             tray.BalloonTipClicked += (s, e) => { if (balloonIsUpdate) InstallUpdate(); };
@@ -161,9 +161,9 @@ namespace BccSync
                         pending = u;
                         ui.Post(_ =>
                         {
-                            updateItem.Text = $"Update auf {u.Version} installieren"; updateItem.Visible = true;
+                            updateItem.Text = $"Install the update to {u.Version}"; updateItem.Visible = true;
                             balloonIsUpdate = true;
-                            tray.ShowBalloonTip(15000, "BCC-Sync: Update verfügbar", (u.Notes.Length > 0 ? u.Notes + " – " : $"Version {u.Version} ist da. ") + "Hier klicken, um es zu installieren.", ToolTipIcon.Info);
+                            tray.ShowBalloonTip(15000, "BCC-Sync: update available", (u.Notes.Length > 0 ? u.Notes + " – " : $"Version {u.Version} is here. ") + "Click here to install it.", ToolTipIcon.Info);
                         }, null);
                     }
                     for (int i = 0; i < 12 * 60 && !stopping; i++) Thread.Sleep(60000);
@@ -203,7 +203,7 @@ namespace BccSync
         public void SetPaused(bool paused)
         {
             var c = Config.Load(); c.Paused = paused; c.Save();
-            Status = paused ? "Pausiert" : "Bereit";
+            Status = paused ? "Paused" : "Ready";
             if (!paused) SyncNow();
             Notify();
         }
@@ -275,21 +275,21 @@ namespace BccSync
                     string result; bool ok = true;
                     try
                     {
-                        Status = $"Synchronisiere {Path.GetFileName(p.Local.TrimEnd('\\'))} …";
+                        Status = $"Synchronising {Path.GetFileName(p.Local.TrimEnd('\\'))} …";
                         Notify();
                         if (!remotes.TryGetValue(acc.Name, out var remote)) remotes[acc.Name] = remote = OpenRemote(acc, token);
                         result = Syncer.Run(p, remote, acc.IsDevice, () => stopping, msg => { Status = $"{Path.GetFileName(p.Local.TrimEnd('\\'))}: {msg}"; Notify(); });
-                        ok = !result.Contains("fehlgeschlagen");
+                        ok = !result.Contains(" did not work – ");
                     }
                     catch (ApiException e) when (e.Code == 401)
                     {
-                        ok = false; result = "Anmeldung abgelaufen – Konto neu anmelden.";
+                        ok = false; result = "Sign-in expired – sign in to the account again.";
                         var c2 = Config.Load(); var a2 = c2.Accounts.FirstOrDefault(a => a.Name == acc.Name); if (a2 != null) { a2.Expired = true; c2.Save(); }
-                        ui.Post(_ => tray.ShowBalloonTip(5000, "BCC-Sync", $"Die Anmeldung von „{acc.Name}“ ist abgelaufen. Bitte im Fenster neu anmelden.", ToolTipIcon.Warning), null);
+                        ui.Post(_ => tray.ShowBalloonTip(5000, "BCC-Sync", $"The sign-in of “{acc.Name}” has expired. Please sign in again in the window.", ToolTipIcon.Warning), null);
                     }
                     catch (LockedException e) { ok = false; result = e.Message; }
-                    catch (System.Net.Http.HttpRequestException) { ok = false; result = "Server nicht erreichbar – im Heimnetz oder mit VPN wird es erneut versucht."; }
-                    catch (System.Threading.Tasks.TaskCanceledException) { ok = false; result = "Zeitüberschreitung – wird erneut versucht."; }
+                    catch (System.Net.Http.HttpRequestException) { ok = false; result = "The server cannot be reached – it is tried again at home in the Wi-Fi or with the VPN."; }
+                    catch (System.Threading.Tasks.TaskCanceledException) { ok = false; result = "This took too long – it is tried again."; }
                     catch (Exception e) { ok = false; result = e.Message; }
                     if (!ok) errors++;
                     var c = Config.Load();
@@ -297,7 +297,7 @@ namespace BccSync
                     if (cp != null) { cp.LastRun = DateTimeOffset.UtcNow.ToUnixTimeSeconds(); cp.LastResult = result; cp.LastOk = ok; c.Save(); }
                 }
                 Native.BackgroundMode(false);
-                Status = errors == 0 ? $"Aktuell · {DateTime.Now:HH:mm}" : $"{errors} Ordner mit Problemen · {DateTime.Now:HH:mm}";
+                Status = errors == 0 ? $"Up to date · {DateTime.Now:HH:mm}" : $"{errors} folders with problems · {DateTime.Now:HH:mm}";
                 Notify();
                 if (form == null) Native.Trim();
             }
@@ -317,7 +317,7 @@ namespace BccSync
             if (a == null || a.KeyState == state) return;
             a.KeyState = state;
             c.Save();
-            if (state != null) ui.Post(_ => tray.ShowBalloonTip(8000, "BCC-Sync", $"„{account}“: {state}", ToolTipIcon.Info), null);
+            if (state != null) ui.Post(_ => tray.ShowBalloonTip(8000, "BCC-Sync", $"“{account}”: {state}", ToolTipIcon.Info), null);
             Notify();
         }
     }
@@ -355,7 +355,7 @@ namespace BccSync
             string hash;
             using (var sha = System.Security.Cryptography.SHA256.Create())
             using (var f = File.OpenRead(file)) hash = BitConverter.ToString(sha.ComputeHash(f)).Replace("-", "");
-            if (!hash.Equals(u.Sha256, StringComparison.OrdinalIgnoreCase)) { File.Delete(file); throw new Exception("Prüfsumme falsch – Update verworfen."); }
+            if (!hash.Equals(u.Sha256, StringComparison.OrdinalIgnoreCase)) { File.Delete(file); throw new Exception("Wrong checksum – update thrown away."); }
             return file;
         }
     }

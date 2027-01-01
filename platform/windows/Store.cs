@@ -45,7 +45,7 @@ namespace BccSync
                 var p = Srp.Make(name, pin, E2e.UnB64((string)st["salt"]), Convert.ToInt32(st["iter"]), Srp.FromB64((string)st["B"]));
                 var r = Call(HttpMethod.Post, "/api/auth/srp/finish", null, new Dictionary<string, object>
                     { ["sid"] = st["sid"], ["A"] = Srp.ToB64(p.A), ["M1"] = E2e.B64(p.M1), ["device"] = deviceId });
-                if (!Srp.CheckM2(p, (string)r["M2"])) throw new ApiException(0, "Der Server konnte sich nicht ausweisen – Anmeldung abgebrochen.");
+                if (!Srp.CheckM2(p, (string)r["M2"])) throw new ApiException(0, "The server could not prove who it is – sign-in stopped.");
                 return Tuple.Create((string)r["token"], (string)r["kind"], r.ContainsKey("folder") ? r["folder"] as string : null);
             }
             var old = LoginOld(name, pin);
@@ -70,7 +70,7 @@ namespace BccSync
     {
         public const string Family = "Familie";
 
-        public static string DeviceName() => $"BCC-Sync auf {Environment.MachineName}";
+        public static string DeviceName() => $"BCC-Sync on {Environment.MachineName}";
 
         static Dictionary<string, object> Device(Account a, string pub = null)
         {
@@ -102,7 +102,7 @@ namespace BccSync
                     d = E2e.NewScalar();
                     var c = Config.Load();
                     var ca = c.Accounts.FirstOrDefault(x => x.Name == a.Name);
-                    if (ca == null) throw new LockedException("Konto nicht gefunden.");
+                    if (ca == null) throw new LockedException("Account not found.");
                     ca.DevKey = a.DevKey = Protect(d);
                     c.Save();
                 }
@@ -111,11 +111,11 @@ namespace BccSync
             {
                 var me = Api.Call(HttpMethod.Get, "/api/keys/me", token);
                 var keys = me["keys"] as Dictionary<string, object>;
-                if (keys == null) throw new LockedException("Noch kein BCC-Schlüssel – bitte zuerst in der BCC-App einrichten.");
+                if (keys == null) throw new LockedException("No BCC key yet – please set it up in the BCC app first.");
                 var mk = Secret(a.Mk);
                 d = null;
                 if (mk != null) try { d = E2e.ScalarFromPkcs8(E2e.Open(mk, (string)keys["priv"], "priv")); } catch (CryptographicException) { }
-                if (d == null) throw new LockedException("Gesperrt – diesen PC freigeben (Konto auswählen › „Freigeben“).");
+                if (d == null) throw new LockedException("Locked – approve this PC (choose the account › “Approve”).");
                 var devs = (me["devices"] as ArrayList ?? new ArrayList()).Cast<Dictionary<string, object>>();
                 if (!devs.Any(x => (string)x["id"] == a.DeviceId))
                     Api.Call(HttpMethod.Put, "/api/keys", token, new Dictionary<string, object> { ["pub"] = keys["pub"], ["priv"] = keys["priv"], ["device"] = Device(a) });
@@ -131,7 +131,7 @@ namespace BccSync
             if (a.IsDevice && !spaces.ContainsKey("family"))
             {
                 Api.Call(HttpMethod.Post, "/api/store/devices/request", token, new Dictionary<string, object> { ["pub"] = E2e.B64(E2e.PublicFromScalar(d)) });
-                throw new LockedException("Wartet auf Freischaltung – in der BCC-App erscheint „Familiengerät freischalten?“.");
+                throw new LockedException("Waiting for approval – in the BCC app “Approve the family device?” appears.");
             }
             return spaces;
         }
@@ -161,12 +161,12 @@ namespace BccSync
             var code = E2e.NormalizeCode(input);
             var me = Api.Call(HttpMethod.Get, "/api/keys/me", token);
             var keys = me["keys"] as Dictionary<string, object>;
-            if (keys == null) throw new LockedException("Noch kein BCC-Schlüssel – bitte zuerst in der BCC-App einrichten.");
-            if (!E2e.ValidCode(code) || !(keys["mk_rc"] is string rcWrap) || !(keys["kdf"] is string kdf)) throw new LockedException("Code ungültig.");
+            if (keys == null) throw new LockedException("No BCC key yet – please set it up in the BCC app first.");
+            if (!E2e.ValidCode(code) || !(keys["mk_rc"] is string rcWrap) || !(keys["kdf"] is string kdf)) throw new LockedException("The code is not valid.");
             var rc = (Dictionary<string, object>)new JavaScriptSerializer().Deserialize<Dictionary<string, object>>(kdf)["rc"];
             byte[] mk;
             try { mk = E2e.Open(E2e.Pbkdf2(code, E2e.UnB64((string)rc["salt"]), Convert.ToInt32(rc["rounds"])), rcWrap, "mk"); }
-            catch (CryptographicException) { throw new LockedException("Code falsch."); }
+            catch (CryptographicException) { throw new LockedException("Wrong code."); }
             Keep(a, token, mk);
             Api.Call(HttpMethod.Put, "/api/keys", token, new Dictionary<string, object> { ["pub"] = keys["pub"], ["priv"] = keys["priv"], ["device"] = Device(a) });
         }
@@ -175,10 +175,10 @@ namespace BccSync
         {
             var keys = Api.Call(HttpMethod.Get, "/api/keys/me", token)["keys"] as Dictionary<string, object>;
             try { E2e.ScalarFromPkcs8(E2e.Open(mk, (string)keys["priv"], "priv")); }
-            catch (Exception) { throw new LockedException("Der Schlüssel passt nicht."); }
+            catch (Exception) { throw new LockedException("The key does not fit."); }
             var c = Config.Load();
             var ca = c.Accounts.FirstOrDefault(x => x.Name == a.Name);
-            if (ca == null) throw new LockedException("Konto nicht gefunden.");
+            if (ca == null) throw new LockedException("Account not found.");
             ca.Mk = a.Mk = Protect(mk);
             ca.KeyState = a.KeyState = null;
             c.Save();
@@ -351,7 +351,7 @@ namespace BccSync
             var parts = path.Split(new[] { '/' }, StringSplitOptions.RemoveEmptyEntries).ToList();
             var space = Own;
             if (parts.Count > 0 && parts[0] == BccKeys.Family) { space = "family"; parts.RemoveAt(0); }
-            if (!spaces.ContainsKey(space)) throw new LockedException(space == "family" ? "Kein Zugang zum Familienordner." : "Kein Schlüssel für die eigenen Dateien.");
+            if (!spaces.ContainsKey(space)) throw new LockedException(space == "family" ? "No access to the family folder." : "No key for your own files.");
             string dir = null;
             foreach (var p in parts)
             {
@@ -450,7 +450,7 @@ namespace BccSync
                     h.TransformFinalBlock(buf, 0, 0);
                     sha = h.Hash;
                 }
-                if (fs.Length != size) throw new IOException("Die Datei hat sich beim Lesen geändert.");
+                if (fs.Length != size) throw new IOException("The file changed while it was read.");
                 var chunks = E2e.ChunksFor(size);
                 var id = E2e.NewId();
                 var fk = E2e.NewKey();
@@ -476,12 +476,12 @@ namespace BccSync
                     {
                         var n = ReadFull(fs, buf);
                         var expect = (int)Math.Min(E2e.Chunk, size - (long)c * E2e.Chunk);
-                        if (n != expect) throw new IOException("Die Datei hat sich beim Hochladen geändert.");
+                        if (n != expect) throw new IOException("The file changed while it was uploaded.");
                         h.TransformBlock(buf, 0, n, null, 0);
                         if (c == chunks - 1)
                         {
                             h.TransformFinalBlock(buf, 0, 0);
-                            if (!E2e.Equal(h.Hash, sha)) throw new IOException("Die Datei hat sich beim Hochladen geändert.");
+                            if (!E2e.Equal(h.Hash, sha)) throw new IOException("The file changed while it was uploaded.");
                         }
                         Api.PutBytes($"/api/store/nodes/{id}/chunks/{c}", token, E2e.ChunkSeal(fk, prefix, id, c, c == chunks - 1, buf, n));
                     }

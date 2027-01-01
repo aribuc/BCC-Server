@@ -37,23 +37,23 @@ namespace BccSync
             Controls.Add(root);
 
             // --- accounts
-            root.Controls.Add(Header("Konten", "NAS-Konten auf diesem PC (Name + PIN wie auf der NAS-Website).",
-                Btn("Konto hinzufügen", AddAccount), Btn("Neu anmelden", Relogin), Btn("Freigeben", Unlock), Btn("Entfernen", RemoveAccount)));
-            Setup(accounts, ("Konto", 200), ("Status", 380));
+            root.Controls.Add(Header("Accounts", "Accounts of the server on this PC (name + PIN as on its website).",
+                Btn("Add an account", AddAccount), Btn("Sign in again", Relogin), Btn("Approve", Unlock), Btn("Remove", RemoveAccount)));
+            Setup(accounts, ("Account", 200), ("Status", 380));
             root.Controls.Add(accounts);
 
             // --- folders
-            root.Controls.Add(Header("Ordner", "Diese PC-Ordner werden ins NAS hochgeladen – automatisch bei jeder Änderung.",
-                Btn("Ordner hinzufügen", AddPair), Btn("Entfernen", RemovePair), Btn("Jetzt synchronisieren", () => app.SyncNow())));
-            Setup(pairs, ("Ordner am PC", 200), ("Ziel im NAS", 160), ("Konto", 80), ("Letzter Stand", 260));
+            root.Controls.Add(Header("Folder", "These folders of the PC are uploaded to the server – automatically with every change.",
+                Btn("Add a folder", AddPair), Btn("Remove", RemovePair), Btn("Synchronise now", () => app.SyncNow())));
+            Setup(pairs, ("Folder on the PC", 200), ("Target on the server", 160), ("Account", 80), ("Last result", 260));
             pairs.DoubleClick += (s, e) => { if (pairs.SelectedItems.Count > 0) System.Diagnostics.Process.Start("explorer.exe", ((Pair)pairs.SelectedItems[0].Tag).Local); };
             root.Controls.Add(pairs);
 
             // --- options
             var opts = new FlowLayoutPanel { AutoSize = true, Dock = DockStyle.Fill, Margin = new Padding(0, 8, 0, 0) };
-            var auto = new CheckBox { Text = "Mit Windows starten", AutoSize = true, Checked = Autostart.IsSet };
+            var auto = new CheckBox { Text = "Start with Windows", AutoSize = true, Checked = Autostart.IsSet };
             auto.CheckedChanged += (s, e) => { Autostart.Set(auto.Checked); var c = Config.Load(); c.AutostartOff = !auto.Checked; c.Save(); };
-            var paused = new CheckBox { Text = "Pausiert", AutoSize = true, Checked = Config.Load().Paused, Margin = new Padding(20, 3, 3, 3) };
+            var paused = new CheckBox { Text = "Paused", AutoSize = true, Checked = Config.Load().Paused, Margin = new Padding(20, 3, 3, 3) };
             paused.CheckedChanged += (s, e) => app.SetPaused(paused.Checked);
             opts.Controls.Add(auto);
             opts.Controls.Add(paused);
@@ -106,8 +106,8 @@ namespace BccSync
             accounts.BeginUpdate(); accounts.Items.Clear();
             foreach (var a in c.Accounts)
             {
-                var kind = a.IsDevice ? $"Familien-Gerät · nur {a.Folder}" : "Person · eigene Dateien + Familie";
-                var text = a.Expired ? "Anmeldung abgelaufen – „Neu anmelden“" : a.KeyState ?? "angemeldet · " + kind;
+                var kind = a.IsDevice ? $"Family device · only {a.Folder}" : "Person · own files + family";
+                var text = a.Expired ? "Sign-in expired – “Sign in again”" : a.KeyState ?? "signed in · " + kind;
                 var it = new ListViewItem(new[] { a.Name, text }) { Selected = a.Name == selA };
                 if (a.Expired) it.ForeColor = Color.Firebrick;
                 else if (a.KeyState != null) it.ForeColor = Color.DarkOrange;
@@ -125,21 +125,21 @@ namespace BccSync
                 pairs.Items.Add(it);
             }
             pairs.EndUpdate();
-            status.Text = (c.Paused ? "Pausiert" : app.Status) + "   ·   Server " + Api.Base.Replace("https://", "");
+            status.Text = (c.Paused ? "Paused" : app.Status) + "   ·   Server " + Api.Base.Replace("https://", "");
         }
 
         // ------------------------------------------------------------------ accounts
         void AddAccount() => Login(null);
-        void Relogin() { if (accounts.SelectedItems.Count > 0) Login(accounts.SelectedItems[0].Text); else Info("Bitte zuerst ein Konto auswählen."); }
+        void Relogin() { if (accounts.SelectedItems.Count > 0) Login(accounts.SelectedItems[0].Text); else Info("Please choose an account first."); }
 
         void Unlock()
         {
-            if (accounts.SelectedItems.Count == 0) { Info("Bitte zuerst ein Konto auswählen."); return; }
+            if (accounts.SelectedItems.Count == 0) { Info("Please choose an account first."); return; }
             var a = Config.Load().Accounts.FirstOrDefault(x => x.Name == accounts.SelectedItems[0].Text);
             if (a == null) return;
-            if (a.Expired) { Info("Bitte zuerst neu anmelden."); return; }
-            if (a.IsDevice) { Info("Familien-Geräte schaltet eine Person in der BCC-App frei: beim nächsten Öffnen erscheint dort „Familiengerät freischalten?“. Danach geht es hier von selbst weiter."); return; }
-            if (a.KeyState == null) { Info("Dieser PC braucht gerade keine Freigabe."); return; }
+            if (a.Expired) { Info("Please sign in again first."); return; }
+            if (a.IsDevice) { Info("A person approves family devices in the BCC app: the next time it is opened, “Approve the family device?” appears there. After that it goes on here by itself."); return; }
+            if (a.KeyState == null) { Info("This PC needs no approval right now."); return; }
             if (a.DeviceId == null) { var c = Config.Load(); var ca = c.Accounts.First(x => x.Name == a.Name); a.DeviceId = BccKeys.EnsureDeviceId(ca); c.Save(); }
             using (var d = new UnlockForm(a, Config.Unprotect(a.Token)))
                 if (d.ShowDialog(this) == DialogResult.OK) { app.SyncNow(); Fill(); }
@@ -167,11 +167,11 @@ namespace BccSync
 
         void RemoveAccount()
         {
-            if (accounts.SelectedItems.Count == 0) { Info("Bitte zuerst ein Konto auswählen."); return; }
+            if (accounts.SelectedItems.Count == 0) { Info("Please choose an account first."); return; }
             var name = accounts.SelectedItems[0].Text;
             var c = Config.Load();
             var used = c.Pairs.Count(p => p.Account == name);
-            if (MessageBox.Show(this, $"Konto „{name}“ entfernen?" + (used > 0 ? $"\n\n{used} Ordner dieses Kontos werden nicht mehr synchronisiert. Auf dem NAS bleibt alles erhalten." : ""),
+            if (MessageBox.Show(this, $"Remove the account “{name}”?" + (used > 0 ? $"\n\n{used} folders of this account are no longer synchronised. Everything stays on the server." : ""),
                 "BCC-Sync", MessageBoxButtons.OKCancel, MessageBoxIcon.Question) != DialogResult.OK) return;
             foreach (var p in c.Pairs.Where(p => p.Account == name)) Syncer.DeleteIndex(p);
             c.Pairs.RemoveAll(p => p.Account == name);
@@ -186,7 +186,7 @@ namespace BccSync
         void AddPair()
         {
             var c = Config.Load();
-            if (c.Accounts.Count == 0) { Info("Bitte zuerst ein Konto hinzufügen."); return; }
+            if (c.Accounts.Count == 0) { Info("Please add an account first."); return; }
             using (var d = new PairDialog(c.Accounts.ToArray()))
             {
                 if (d.ShowDialog(this) != DialogResult.OK) return;
@@ -201,9 +201,9 @@ namespace BccSync
 
         void RemovePair()
         {
-            if (pairs.SelectedItems.Count == 0) { Info("Bitte zuerst einen Ordner auswählen."); return; }
+            if (pairs.SelectedItems.Count == 0) { Info("Please choose a folder first."); return; }
             var p = (Pair)pairs.SelectedItems[0].Tag;
-            if (MessageBox.Show(this, $"„{p.Local}“ nicht mehr synchronisieren?\n\nAuf dem NAS und am PC bleibt alles erhalten.", "BCC-Sync",
+            if (MessageBox.Show(this, $"No longer synchronise “{p.Local}”?\n\nEverything stays on the server and on the PC.", "BCC-Sync",
                 MessageBoxButtons.OKCancel, MessageBoxIcon.Question) != DialogResult.OK) return;
             var c = Config.Load();
             c.Pairs.RemoveAll(x => x.Id == p.Id);
@@ -245,7 +245,7 @@ namespace BccSync
         {
             Grid.Controls.Add(new Label());
             Grid.Controls.Add(Error);
-            var cancel = new Button { Text = "Abbrechen", AutoSize = true, FlatStyle = FlatStyle.System, DialogResult = DialogResult.Cancel };
+            var cancel = new Button { Text = "Cancel", AutoSize = true, FlatStyle = FlatStyle.System, DialogResult = DialogResult.Cancel };
             var buttons = new FlowLayoutPanel { AutoSize = true, FlowDirection = FlowDirection.RightToLeft, Dock = DockStyle.Fill };
             buttons.Controls.Add(cancel); buttons.Controls.Add(Ok);
             Grid.Controls.Add(new Label());
@@ -259,14 +259,14 @@ namespace BccSync
         public string UserName, Token, Kind, Folder, DeviceId;
         readonly TextBox name = new TextBox(), pin = new TextBox { UseSystemPasswordChar = true }, server = new TextBox();
 
-        public LoginDialog(string fixedName) : base(fixedName == null ? "Konto hinzufügen" : "Neu anmelden")
+        public LoginDialog(string fixedName) : base(fixedName == null ? "Add an account" : "Sign in again")
         {
             if (fixedName != null) { name.Text = fixedName; name.ReadOnly = true; }
-            Row("Benutzername", name);
-            Row("PIN / Passwort", pin);
+            Row("User name", name);
+            Row("PIN / password", pin);
             server.Text = Api.Host;
-            Row("Server-Adresse", server);   // the router decides it - shown in its device list
-            Ok.Text = "Anmelden";
+            Row("Server address", server);   // the router decides it - shown in its device list
+            Ok.Text = "Sign in";
             Finish();
             Ok.Click += (s, e) =>
             {
@@ -275,7 +275,7 @@ namespace BccSync
                 {
                     var h = server.Text.Trim().Replace("https://", "").Replace("http://", "").TrimEnd('/').Split(':')[0];
                     if (!System.Text.RegularExpressions.Regex.IsMatch(h, "^[A-Za-z0-9][A-Za-z0-9.-]{0,252}$"))
-                        throw new ApiException(0, "Die Server-Adresse stimmt nicht (z. B. 192.168.178.89).");
+                        throw new ApiException(0, "The address of the server is not right (for example 192.168.178.20).");
                     if (h != Api.Host) Api.Host = h;
                     UserName = name.Text.Trim().ToLowerInvariant();
                     DeviceId = Config.Load().Accounts.FirstOrDefault(x => x.Name == UserName)?.DeviceId ?? E2e.NewId();
@@ -287,7 +287,7 @@ namespace BccSync
                 catch (Exception ex)
                 {
                     var inner = ex; while (inner.InnerException != null) inner = inner.InnerException;
-                    Error.Text = "Server " + Api.Host + " nicht erreichbar. Bist du im Heimnetz oder ist das VPN an?\nDie Adresse zeigt der Router in seiner Geräteliste.\n(" + inner.Message + ")";
+                    Error.Text = "The server " + Api.Host + " cannot be reached. Are you at home in the Wi-Fi, or is the VPN on?\nThe router shows the address in its list of devices.\n(" + inner.Message + ")";
                 }
                 finally { Ok.Enabled = true; Cursor = Cursors.Default; }
             };
@@ -301,37 +301,37 @@ namespace BccSync
         readonly ComboBox account = new ComboBox { DropDownStyle = ComboBoxStyle.DropDownList };
         readonly TextBox local = new TextBox { ReadOnly = true };
         readonly TextBox remote = new TextBox();
-        readonly CheckBox mirror = new CheckBox { Text = "Am PC gelöschte Dateien auch auf dem NAS löschen\n(sie liegen dann 30 Tage im NAS-Papierkorb)", AutoSize = true };
+        readonly CheckBox mirror = new CheckBox { Text = "Files deleted on the PC are deleted on the server too\n(they then lie in its trash for 30 days)", AutoSize = true };
 
         readonly Account[] accs;
         readonly Label hint = new Label { AutoSize = true, ForeColor = Color.DimGray, MaximumSize = new Size(320, 0) };
 
-        public PairDialog(Account[] accounts) : base("Ordner hinzufügen")
+        public PairDialog(Account[] accounts) : base("Add a folder")
         {
             accs = accounts;
             account.Items.AddRange(accounts.Select(a => (object)a.Name).ToArray());
             account.SelectedIndex = 0;
-            Row("Konto", account);
-            var pick = new Button { Text = "Ordner wählen …", AutoSize = true, FlatStyle = FlatStyle.System };
+            Row("Account", account);
+            var pick = new Button { Text = "Choose a folder …", AutoSize = true, FlatStyle = FlatStyle.System };
             var localRow = new TableLayoutPanel { ColumnCount = 2, AutoSize = true, Margin = Padding.Empty };
             localRow.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100));
             localRow.ColumnStyles.Add(new ColumnStyle(SizeType.AutoSize));
             local.Dock = DockStyle.Fill;
             localRow.Controls.Add(local); localRow.Controls.Add(pick);
-            Row("Ordner am PC", localRow);
-            Row("Ziel im NAS", remote);
+            Row("Folder on the PC", localRow);
+            Row("Target on the server", remote);
             Grid.Controls.Add(new Label());
             Grid.Controls.Add(hint);
             Grid.Controls.Add(new Label());
             Grid.Controls.Add(mirror);
-            Ok.Text = "Hinzufügen";
+            Ok.Text = "Add";
             Finish();
             account.SelectedIndexChanged += (s, e) => UpdateKind();
             UpdateKind();
 
             pick.Click += (s, e) =>
             {
-                using (var f = new FolderBrowserDialog { Description = "Welcher Ordner soll ins NAS?", ShowNewFolderButton = false })
+                using (var f = new FolderBrowserDialog { Description = "Which folder should go to the server?", ShowNewFolderButton = false })
                 {
                     if (f.ShowDialog(this) != DialogResult.OK) return;
                     local.Text = f.SelectedPath;
@@ -341,11 +341,11 @@ namespace BccSync
             Ok.Click += (s, e) =>
             {
                 var r = remote.Text.Replace('\\', '/').Trim().Trim('/');
-                if (!Directory.Exists(local.Text)) { Error.Text = "Bitte einen Ordner am PC wählen."; return; }
+                if (!Directory.Exists(local.Text)) { Error.Text = "Please choose a folder on the PC."; return; }
                 if (r.Length == 0 || r.Split('/').Any(x => x == ".." || x == "." || x.Length == 0) || (!Device && r.Equals("Familie", StringComparison.OrdinalIgnoreCase)))
-                { Error.Text = "Bitte ein Ziel im NAS angeben, z. B. „PC/Dokumente“ oder „Familie/Familien-Laptop“."; return; }
+                { Error.Text = "Please name a target on the server, for example “PC/Documents” or “Familie/Family laptop”."; return; }
                 if (Config.Load().Pairs.Any(p => string.Equals(p.Local.TrimEnd('\\'), local.Text.TrimEnd('\\'), StringComparison.OrdinalIgnoreCase) && p.Account == (string)account.SelectedItem))
-                { Error.Text = "Dieser Ordner wird für dieses Konto schon synchronisiert."; return; }
+                { Error.Text = "This folder is already synchronised for this account."; return; }
                 Result = new Pair { Account = (string)account.SelectedItem, Local = local.Text, Remote = r, MirrorDeletes = mirror.Checked && !Device };
                 DialogResult = DialogResult.OK;
             };
@@ -358,13 +358,13 @@ namespace BccSync
             var a = accs.FirstOrDefault(x => x.Name == (string)account.SelectedItem);
             if (Device)
             {
-                hint.Text = $"Familien-Gerät: landet immer in „{a.Folder}/…“. Hier nur den Unterordner angeben, z. B. „Bilder“. "
-                          + "Löschen am PC wird für Familien-Geräte nicht aufs NAS übertragen.";
+                hint.Text = $"Family device: always ends up in “{a.Folder}/…”. Only name the subfolder here, for example “Pictures”. "
+                          + "Deleting on the PC is not passed on to the server for family devices.";
                 mirror.Checked = false; mirror.Enabled = false;
             }
             else
             {
-                hint.Text = "z. B. „PC/Dokumente“ (eigene Dateien) oder „Familie/Urlaub“ (Familienordner). Fehlende Ordner werden angelegt.";
+                hint.Text = "For example “PC/Documents” (own files) or “Familie/Holiday” (family folder). Missing folders are created.";
                 mirror.Enabled = true;
             }
         }

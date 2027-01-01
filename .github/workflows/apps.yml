@@ -23,7 +23,7 @@ jobs:
       - run: platform/deploy/for-everyone.sh
       - name: Administration (part of the BCC app) and browser extension
         run: |
-          docker run --rm -v "$PWD/platform/web:/w" -w /w node:22-alpine sh -c 'apk add -q python3 && npm ci --no-audit --no-fund --loglevel=error && npm run build:admin && npm run build:browser' > /tmp/web.log 2>&1 || { tail -40 /tmp/web.log; exit 1; }
+          docker run --rm -v "$PWD/platform/web:/w" -w /w node:22-alpine sh -c 'apk add -q python3 rsvg-convert && npm ci --no-audit --no-fund --loglevel=error && npm run build:admin && npm run build:browser' > /tmp/web.log 2>&1 || { tail -40 /tmp/web.log; exit 1; }
           mkdir -p platform/android/app/src/main/assets && cp -r platform/web/dist/admin platform/android/app/src/main/assets/admin
       - name: Build environment, the same as on a server
         run: docker build -q -t builder - < platform/deploy/build/android-builder.Dockerfile

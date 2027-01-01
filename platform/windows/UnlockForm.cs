@@ -15,9 +15,9 @@ namespace BccSync
         readonly string token;
         readonly Label code = new Label { AutoSize = true, Font = new Font("Consolas", 22f, FontStyle.Bold), Margin = new Padding(0, 6, 0, 2) };
         readonly Label wait = new Label { AutoSize = true, ForeColor = Color.DimGray, MaximumSize = new Size(440, 0) };
-        readonly Button again = new Button { Text = "Neuen Code anzeigen", AutoSize = true, FlatStyle = FlatStyle.System, Visible = false };
+        readonly Button again = new Button { Text = "Show a new code", AutoSize = true, FlatStyle = FlatStyle.System, Visible = false };
         readonly TextBox rc = new TextBox { Width = 300, CharacterCasing = CharacterCasing.Upper };
-        readonly Button rcOk = new Button { Text = "Freigeben", AutoSize = true, FlatStyle = FlatStyle.System };
+        readonly Button rcOk = new Button { Text = "Approve", AutoSize = true, FlatStyle = FlatStyle.System };
         readonly Label error = new Label { AutoSize = true, ForeColor = Color.Firebrick, MaximumSize = new Size(440, 0) };
         readonly Timer timer = new Timer { Interval = 2500 };
         BccKeys.Pairing pairing;
@@ -27,7 +27,7 @@ namespace BccSync
         public UnlockForm(Account a, string token)
         {
             acc = a; this.token = token;
-            Text = $"Diesen PC freigeben – {a.Name}";
+            Text = $"Approve this PC – {a.Name}";
             Icon = Icons.App();
             Font = new Font("Segoe UI", 9.5f);
             AutoScaleMode = AutoScaleMode.Dpi;
@@ -41,19 +41,19 @@ namespace BccSync
                 AutoSize = true, Text = t, MaximumSize = new Size(440, 0), Margin = new Padding(0, bold ? 12 : 2, 0, 2),
                 Font = bold ? new Font("Segoe UI Semibold", 10.5f) : Font,
             };
-            p.Controls.Add(Text_("Deine Dateien im NAS sind Ende-zu-Ende verschlüsselt. Damit BCC-Sync sie hochladen kann, braucht dieser PC einmal deinen BCC-Schlüssel. Die PIN reicht dafür nicht – das ist Absicht."));
-            p.Controls.Add(Text_("Mit der BCC-App (empfohlen)", true));
-            p.Controls.Add(Text_("Auf dem Handy: Konto › BCC-Schlüssel › „Gerät koppeln“ › „Code eintippen statt scannen“ und diesen Code eingeben:"));
+            p.Controls.Add(Text_("Your files on the server are end-to-end encrypted. So that BCC-Sync can upload them, this PC needs your BCC key once. The PIN is not enough for that – this is on purpose."));
+            p.Controls.Add(Text_("With the BCC app (recommended)", true));
+            p.Controls.Add(Text_("On the phone: Account › BCC key › “Pair a device” › “Type the code instead of scanning” and enter this code:"));
             p.Controls.Add(code);
             p.Controls.Add(wait);
             p.Controls.Add(again);
-            p.Controls.Add(Text_("Mit dem Wiederherstellungscode", true));
-            p.Controls.Add(Text_("Der 24-stellige Code, den du beim Einrichten aufgeschrieben hast (Bindestriche und Leerzeichen sind egal)."));
+            p.Controls.Add(Text_("With the recovery code", true));
+            p.Controls.Add(Text_("The code with 24 characters that you wrote down while setting up (hyphens and spaces do not matter)."));
             var row = new FlowLayoutPanel { AutoSize = true, WrapContents = false, Margin = new Padding(0, 4, 0, 0) };
             row.Controls.Add(rc); row.Controls.Add(rcOk);
             p.Controls.Add(row);
             p.Controls.Add(error);
-            var close = new Button { Text = "Schließen", AutoSize = true, FlatStyle = FlatStyle.System, DialogResult = DialogResult.Cancel, Margin = new Padding(0, 14, 0, 0) };
+            var close = new Button { Text = "Close", AutoSize = true, FlatStyle = FlatStyle.System, DialogResult = DialogResult.Cancel, Margin = new Padding(0, 14, 0, 0) };
             p.Controls.Add(close);
             CancelButton = close;
             AcceptButton = rcOk;
@@ -76,20 +76,20 @@ namespace BccSync
         {
             if (ex is ApiException || ex is LockedException) return ex.Message;
             while (ex.InnerException != null) ex = ex.InnerException;
-            return "Server nicht erreichbar. Bist du im Heimnetz oder ist das VPN an? (" + ex.Message + ")";
+            return "The server cannot be reached. Are you at home in the Wi-Fi, or is the VPN on? (" + ex.Message + ")";
         }
 
         async void Start()
         {
             timer.Stop();
             again.Visible = false;
-            code.Text = "…"; wait.Text = "Code wird erstellt …";
+            code.Text = "…"; wait.Text = "Making a code …";
             try
             {
                 pairing = await Task.Run(() => BccKeys.StartPairing(acc, token));
                 started = DateTime.Now;
                 code.Text = pairing.Code.Substring(0, 4) + " " + pairing.Code.Substring(4);
-                wait.Text = "Wartet auf die Freigabe in der BCC-App … (der Code gilt 10 Minuten)";
+                wait.Text = "Waiting for the approval in the BCC app … (the code is valid for 10 minutes)";
                 timer.Start();
             }
             catch (Exception ex) { code.Text = "–"; wait.Text = Message(ex); again.Visible = true; }
@@ -100,7 +100,7 @@ namespace BccSync
             if (busy || pairing == null) return;
             if (DateTime.Now - started > TimeSpan.FromMinutes(9.5))
             {
-                timer.Stop(); code.Text = "–"; wait.Text = "Der Code ist abgelaufen."; again.Visible = true;
+                timer.Stop(); code.Text = "–"; wait.Text = "The code has expired."; again.Visible = true;
                 return;
             }
             busy = true;
@@ -112,7 +112,7 @@ namespace BccSync
         void Done()
         {
             timer.Stop();
-            MessageBox.Show(this, "Dieser PC ist freigegeben. BCC-Sync lädt ab jetzt verschlüsselt hoch.", "BCC-Sync", MessageBoxButtons.OK, MessageBoxIcon.Information);
+            MessageBox.Show(this, "This PC is approved. From now on BCC-Sync uploads encrypted.", "BCC-Sync", MessageBoxButtons.OK, MessageBoxIcon.Information);
             DialogResult = DialogResult.OK;
         }
     }

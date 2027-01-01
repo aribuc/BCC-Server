@@ -44,7 +44,7 @@ namespace BccSync
         public string Remote { get; set; }
         public bool MirrorDeletes { get; set; }
         public long LastRun { get; set; }
-        public string LastResult { get; set; } = "Noch nicht synchronisiert";
+        public string LastResult { get; set; } = "Not synchronised yet";
         public bool LastOk { get; set; } = true;
     }
 
@@ -144,7 +144,7 @@ namespace BccSync
             var h = new HttpClientHandler { ServerCertificateCustomValidationCallback = CheckCert, UseCookies = false, AutomaticDecompression = DecompressionMethods.GZip };
             var c = new HttpClient(h) { Timeout = Timeout.InfiniteTimeSpan };
             c.DefaultRequestHeaders.Add("X-BCC-Request", "1");
-            // shown in the Verwaltung under "Geräte"
+            // shown in the administration under "Devices"
             c.DefaultRequestHeaders.TryAddWithoutValidation("User-Agent", $"BCC-Sync/1.0 (Windows; {Environment.MachineName})");
             return c;
         }
@@ -161,7 +161,7 @@ namespace BccSync
                 Dictionary<string, object> data = null;
                 try { data = Json.Deserialize<Dictionary<string, object>>(text); } catch { }
                 if (!r.IsSuccessStatusCode)
-                    throw new ApiException((int)r.StatusCode, data != null && data.ContainsKey("detail") && data["detail"] is string d ? d : $"Fehler {(int)r.StatusCode}");
+                    throw new ApiException((int)r.StatusCode, data != null && data.ContainsKey("detail") && data["detail"] is string d ? d : $"Error {(int)r.StatusCode}");
                 return data ?? new Dictionary<string, object>();
             }
         }
@@ -185,7 +185,7 @@ namespace BccSync
             using (var cts = new CancellationTokenSource(TimeSpan.FromMinutes(10)))
             using (var r = Http.GetAsync(url, HttpCompletionOption.ResponseHeadersRead, cts.Token).GetAwaiter().GetResult())
             {
-                if (!r.IsSuccessStatusCode) throw new ApiException((int)r.StatusCode, $"Download fehlgeschlagen ({(int)r.StatusCode})");
+                if (!r.IsSuccessStatusCode) throw new ApiException((int)r.StatusCode, $"The download did not work ({(int)r.StatusCode})");
                 using (var input = r.Content.ReadAsStreamAsync().GetAwaiter().GetResult())
                 using (var output = File.Create(file)) input.CopyTo(output);
             }
@@ -222,7 +222,7 @@ namespace BccSync
         public static string Run(Pair p, IRemote remote, bool device, Func<bool> stop, Action<string> progress)
         {
             var root = new DirectoryInfo(p.Local);
-            if (!root.Exists) throw new Exception("Ordner am PC nicht gefunden: " + p.Local);
+            if (!root.Exists) throw new Exception("Folder not found on the PC: " + p.Local);
             var remoteRoot = p.Remote.Replace('\\', '/').Trim('/');
 
             // local files
@@ -271,7 +271,7 @@ namespace BccSync
             foreach (var kv in todo)
             {
                 if (stop()) break;
-                progress($"{up + 1} von {todo.Count}: {kv.Value.Name}");
+                progress($"{up + 1} of {todo.Count}: {kv.Value.Name}");
                 try
                 {
                     kv.Value.Refresh();
@@ -310,14 +310,14 @@ namespace BccSync
             if (p.MirrorDeletes && !device && !stop() && (gone.Count > 0 || goneDirs.Count > 0))
             {
                 if (gone.Count > 20 && gone.Count > index.Count / 2)
-                    warn = $"{gone.Count} Dateien fehlen am PC – zur Sicherheit wurde auf dem NAS nichts gelöscht.";
+                    warn = $"{gone.Count} files are missing on the PC – to be safe nothing was deleted on the server.";
                 else
                 {
                     var files = gone.Where(k => server.ContainsKey(k) && !goneDirs.Any(g => k.StartsWith(g + "/", StringComparison.Ordinal)));
                     var existing = goneDirs.Concat(files).Select(k => remoteRoot + "/" + k).ToList();
                     for (int i = 0; i < existing.Count; i += 200) remote.Remove(existing.Skip(i).Take(200).ToList());
                     removed = gone.Count(k => server.ContainsKey(k));
-                    if (goneDirs.Count > 0) warn = $"{goneDirs.Count} Ordner auf dem NAS gelöscht";
+                    if (goneDirs.Count > 0) warn = $"{goneDirs.Count} folders deleted on the server";
                     foreach (var k in gone) index.Remove(k);
                 }
             }
@@ -325,10 +325,10 @@ namespace BccSync
             SaveIndex(p, index);
 
             var sb = new StringBuilder();
-            sb.Append(up == 0 && failed == 0 ? $"Aktuell ({local.Count} Dateien)" : $"{up} hochgeladen ({Fmt(bytesUp)})");
-            if (removed > 0) sb.Append($", {removed} auf dem NAS gelöscht");
-            if (failed > 0) sb.Append($", {failed} fehlgeschlagen – {lastError}");
-            if (todo.Count > up + failed) sb.Append($", {todo.Count - up - failed} noch offen");
+            sb.Append(up == 0 && failed == 0 ? $"Up to date ({local.Count} files)" : $"{up} uploaded ({Fmt(bytesUp)})");
+            if (removed > 0) sb.Append($", {removed} deleted on the server");
+            if (failed > 0) sb.Append($", {failed} did not work – {lastError}");
+            if (todo.Count > up + failed) sb.Append($", {todo.Count - up - failed} still open");
             if (warn != null) sb.Append(" – " + warn);
             return sb.ToString();
         }

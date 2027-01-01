@@ -21,16 +21,16 @@ VIAddVersionKey "LegalCopyright" "BCC Familie"
 
 !include "MUI2.nsh"
 !define MUI_ABORTWARNING
-!define MUI_WELCOMEPAGE_TEXT "BCC-Sync lädt Ordner von diesem PC automatisch ins BCC-NAS hoch und läuft unten im Infobereich.$\r$\n$\r$\nDie Installation richtet außerdem das BCC-Zertifikat ein, damit Chrome, Edge und Firefox die BCC-Seiten (NAS, Verwaltung, Passwort-Manager) ohne Warnung öffnen."
+!define MUI_WELCOMEPAGE_TEXT "BCC-Sync uploads folders of this PC to your BCC server automatically and runs in the notification area at the bottom.$\r$\n$\r$\nThe installation also sets up the BCC certificate, so that Chrome, Edge and Firefox open the BCC websites (files, administration, passwords) without a warning."
 !define MUI_FINISHPAGE_RUN
 !define MUI_FINISHPAGE_RUN_FUNCTION StartUnelevated
-!define MUI_FINISHPAGE_RUN_TEXT "BCC-Sync jetzt starten"
+!define MUI_FINISHPAGE_RUN_TEXT "Start BCC-Sync now"
 !insertmacro MUI_PAGE_WELCOME
 !insertmacro MUI_PAGE_INSTFILES
 !insertmacro MUI_PAGE_FINISH
 !insertmacro MUI_UNPAGE_CONFIRM
 !insertmacro MUI_UNPAGE_INSTFILES
-!insertmacro MUI_LANGUAGE "German"
+!insertmacro MUI_LANGUAGE "English"
 
 ; start as the normal user (not as administrator) - explorer.exe starts it with the user's rights
 Function StartUnelevated
