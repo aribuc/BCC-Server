@@ -1,27 +1,27 @@
-//! Test-Harness (nur Debug-Builds): rendert die App unsichtbar mit dem
-//! Software-Renderer und spielt ein Skript aus Eingaben und Screenshots ab.
+//! Test harness (only debug builds): renders the app invisibly with the
+//! software renderer and plays a script of inputs and screenshots.
 //!
-//! Start: `MS_HARNESS=skript.txt cargo run -- <ordner>`
+//! Start: `MS_HARNESS=script.txt cargo run -- <folder>`
 //! Optional: `MS_HARNESS_SIZE=1440x900`, `MS_HARNESS_SCALE=1.0`
 //!
-//! Skriptbefehle (eine Zeile je Befehl, `#` = Kommentar):
-//!   wait <ms>                 – warten (Animationen/Laden laufen weiter)
-//!   move <x> <y>              – Maus bewegen (logische Pixel)
-//!   click <x> <y>             – Linksklick         rclick <x> <y> – Rechtsklick
-//!   dblclick <x> <y>          – Doppelklick
+//! Script commands (one line per command, `#` = comment):
+//!   wait <ms>                 – wait (animations/loading go on)
+//!   move <x> <y>              – move the mouse (logical pixels)
+//!   click <x> <y>             – left click         rclick <x> <y> – right click
+//!   dblclick <x> <y>          – double click
 //!   press <x> <y> / release <x> <y>
-//!   drag <x1> <y1> <x2> <y2>  – mit gedrückter linker Taste ziehen
-//!   scroll <x> <y> <dy>       – Mausrad (dy > 0 = nach oben)
-//!   key <name|zeichen>        – Taste (esc, enter, space, tab, left, right, up, down,
+//!   drag <x1> <y1> <x2> <y2>  – drag with the left button held down
+//!   scroll <x> <y> <dy>       – mouse wheel (dy > 0 = up)
+//!   key <name|character>      – key (esc, enter, space, tab, left, right, up, down,
 //!                               home, end, pageup, pagedown, delete, backspace, f1..f12)
-//!   ctrl <taste> / shift <taste> / alt <taste> – Taste mit Modifier
-//!   hold <ctrl|shift|alt> / unhold <ctrl|shift|alt> – Modifier halten (z. B. für Strg+Klick)
-//!   type <text>               – Text tippen
-//!   resize <w> <h>            – Fenstergröße ändern
-//!   shot <datei.png>          – Screenshot speichern
-//!   log <text>                – Text auf stdout ausgeben
-//!   stat <name>               – Messwerte seit dem letzten `stat` ausgeben (Bilder, längste Pause, Rechenzeit, Speicher)
-//!   quit                      – beenden (passiert sonst automatisch am Skriptende)
+//!   ctrl <key> / shift <key> / alt <key> – key with a modifier
+//!   hold <ctrl|shift|alt> / unhold <ctrl|shift|alt> – hold a modifier (e.g. for Ctrl+click)
+//!   type <text>               – type text
+//!   resize <w> <h>            – change the window size
+//!   shot <file.png>           – save a screenshot
+//!   log <text>                – print text to stdout
+//!   stat <name>               – print measurements since the last `stat` (frames, longest pause, CPU time, memory)
+//!   quit                      – end (otherwise happens by itself at the end of the script)
 
 use std::{
     cell::{Cell, RefCell},
@@ -59,17 +59,17 @@ enum Action {
     Quit,
 }
 
-/// Messwerte seit dem letzten `stat`: Zeit, die der UI-Thread je Schleifenrunde gebraucht hat.
+/// Measurements since the last `stat`: time that the UI thread needed per round of the loop.
 struct Stats {
     since: Instant,
     cpu: Duration,
     frames: u32,
     render: Duration,
     render_max: Duration,
-    /// Ergebnisse der Hintergrund-Threads, Eingaben und Timer (alles außer Zeichnen)
+    /// Results of the background threads, inputs and timers (everything except drawing)
     work: Duration,
     work_max: Duration,
-    /// Runden, in denen Arbeit ohne Zeichnen länger als ein Bild (16 ms) gedauert hat
+    /// Rounds in which work without drawing took longer than one frame (16 ms)
     late: u32,
 }
 
@@ -111,11 +111,11 @@ impl Stats {
     }
 }
 
-/// Rechenzeit des ganzen Programms (alle Threads); nur unter Linux.
+/// CPU time of the whole program (all threads); only on Linux.
 fn cpu_time() -> Duration {
     let stat = std::fs::read_to_string("/proc/self/stat").unwrap_or_default();
     let fields: Vec<i64> = stat.rsplit(')').next().unwrap_or("").split_whitespace().filter_map(|f| f.parse().ok()).collect();
-    // Nach dem Zustand (kein Zahlenfeld) sind utime/stime die Zahlen 11 und 12, in 1/100 s.
+    // After the state (not a number field) utime/stime are the numbers 11 and 12, in 1/100 s.
     Duration::from_millis((fields.get(10).unwrap_or(&0) + fields.get(11).unwrap_or(&0)).max(0) as u64 * 10)
 }
 
@@ -309,7 +309,7 @@ impl HarnessPlatform {
         });
     }
 
-    /// Führt die nächste Aktion aus; liefert die Wartezeit bis zur übernächsten.
+    /// Carries out the next action; returns the waiting time until the one after that.
     fn step(&self) -> Option<Duration> {
         let action = self.actions.borrow_mut().pop_front()?;
         let window = &self.window;
@@ -485,7 +485,7 @@ impl Platform for HarnessPlatform {
     }
 }
 
-/// Aktiviert den Harness, wenn `MS_HARNESS` gesetzt ist.
+/// Activates the harness if `MS_HARNESS` is set.
 pub fn install_from_env() {
     let Some(script_path) = std::env::var_os("MS_HARNESS").map(PathBuf::from) else {
         return;

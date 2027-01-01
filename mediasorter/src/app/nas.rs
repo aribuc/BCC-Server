@@ -1,8 +1,8 @@
-//! NAS (BCC Foto-API) in der Oberfläche: Anmeldung, Abgleich im Hintergrund,
-//! Vorschaubilder für Medien, die nur auf dem NAS liegen, und Hochladen.
+//! NAS (BCC photo API) in the interface: sign-in, sync in the background,
+//! previews for media that are only on the NAS, and uploading.
 //!
-//! Die App funktioniert ohne NAS normal weiter; ist es nicht erreichbar, zeigt die
-//! Seitenleiste „OFFLINE“ und die zuletzt abgeglichene Bibliothek bleibt sichtbar.
+//! The app keeps working normally without the NAS; if it cannot be reached, the
+//! sidebar shows "OFFLINE" and the library synced last stays visible.
 
 use std::{
     collections::{HashMap, HashSet},
@@ -30,27 +30,27 @@ use super::{
 };
 use crate::{AlbumItem, Library, Nas, Organize};
 
-/// Angemeldeter Client (für Abgleich, Vorschaubilder, Upload in anderen Threads).
+/// Signed-in client (for sync, previews, upload in other threads).
 static CLIENT: RwLock<Option<Client>> = RwLock::new(None);
-/// Letzter Versuch scheiterte am Netz: Vorschaubilder nicht erst laden (Zeitüberschreitung je Bild).
+/// The last try failed because of the network: do not even load previews (a timeout per picture).
 static OFFLINE: AtomicBool = AtomicBool::new(false);
-/// NAS-ids, deren Original gerade geladen wird.
+/// NAS ids whose original is being loaded.
 static LOADING: Mutex<Option<HashSet<i64>>> = Mutex::new(None);
-/// NAS-Favoriten beim letzten Abgleich (um Änderungen auf lokale Kopien zu übertragen).
+/// NAS favourites at the last sync (to carry changes over to local copies).
 static FAVORITES: Mutex<Option<HashMap<i64, bool>>> = Mutex::new(None);
-/// Zuletzt auf dem NAS gelöschte Pfade (für „Rückgängig“).
+/// Paths deleted last on the NAS (for "Rückgängig").
 static UNDO: Mutex<Vec<i64>> = Mutex::new(Vec::new());
 const SYNC_INTERVAL: Duration = Duration::from_secs(300);
 const URL_SETTING: &str = "nas.url";
 const USER_SETTING: &str = "nas.user";
 const THUMB_SIZE: u32 = 512;
 const PREVIEW_SIZE: u32 = 2048;
-/// Erster Buchstabe des Namens (groß) für das Profilbild.
+/// First letter of the name (upper case) for the profile picture.
 fn initial(name: &str) -> String {
     name.trim().chars().next().map(|c| c.to_uppercase().collect()).unwrap_or_default()
 }
 
-/// Text bei fehlender Verbindung zum NAS (Vorgabe docs/design.md).
+/// Text when there is no connection to the NAS (given by docs/design.md).
 pub(super) const OFFLINE_TEXT: &str = "Server nicht erreichbar – zuhause im WLAN oder mit eingeschaltetem VPN in der BCC-App versuchen.";
 
 pub(super) fn client() -> Option<Client> {
@@ -72,22 +72,22 @@ fn ui(f: impl FnOnce(&Controller) + Send + 'static) {
     let _ = slint::invoke_from_event_loop(move || with_controller(|c| f(c)));
 }
 
-/// Verbindungszustand nach einem Abgleich.
+/// State of the connection after a sync.
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
 pub(super) enum Link {
     LoggedOut,
     Connecting,
     Online,
     Offline,
-    /// Erreichbar, aber TLS/Zertifikat passt nicht.
+    /// Reachable, but TLS/certificate does not fit.
     Certificate,
     Expired,
-    /// Angemeldet, aber dieser PC hat den BCC-Schlüssel noch nicht.
+    /// Signed in, but this PC does not have the BCC key yet.
     Locked,
     Failed,
 }
 
-/// Hintergrund-Thread „nas“: gleicht beim Start, nach `trigger` und alle 5 min ab.
+/// Background thread "nas": syncs at the start, after `trigger` and every 5 min.
 pub(super) struct NasSync {
     sender: Option<mpsc::Sender<()>>,
 }
@@ -103,11 +103,11 @@ impl NasSync {
                     return;
                 }
             };
-            // Startsignal kommt aus `nas_init`, wenn Token und Zertifikat geladen sind.
+            // The start signal comes from `nas_init` when token and certificate are loaded.
             if receiver.recv().is_err() {
                 return;
             }
-            // Erst die zuletzt abgeglichene Bibliothek zeigen, dann übers Netz abgleichen.
+            // First show the library synced last, then sync over the network.
             if client().is_some() {
                 deliver(&catalog, Link::Connecting, String::new());
             }
@@ -129,7 +129,7 @@ impl NasSync {
     }
 }
 
-/// NAS-Album: (id, Name, NAS-ids der Medien).
+/// NAS album: (id, name, NAS ids of the media).
 pub(super) type NasAlbum = (i64, String, Vec<i64>);
 
 fn deliver(catalog: &Catalog, link: Link, detail: String) {
@@ -143,8 +143,8 @@ fn deliver(catalog: &Catalog, link: Link, detail: String) {
     ui(move |c| c.nas_synced(items, albums, link, &detail));
 }
 
-/// Lädt Alben samt Inhalt und speichert sie im Katalog.
-// shortcut: lädt bei jedem Abgleich alle Alben neu statt nur bei geändertem `updated`; reicht für wenige Alben.
+/// Loads albums with their content and stores them in the catalog.
+// shortcut: loads all albums again with every sync instead of only when `updated` changed; enough for a few albums.
 fn sync_albums(client: &Client, catalog: &Catalog) -> Result<()> {
     let mut albums: Vec<NasAlbum> = Vec::new();
     for album in client.albums()? {
@@ -176,7 +176,7 @@ fn round(catalog: &Catalog) {
         Err(error) if nas::is_offline(&error) => (Link::Offline, String::new()),
         Err(error) => (Link::Failed, format!("{error:#}")),
     };
-    // Auch bei TLS-Fehlern keine Vorschaubilder einzeln anfragen.
+    // Do not request previews one by one with TLS errors either.
     OFFLINE.store(matches!(link, Link::Offline | Link::Certificate), Ordering::Relaxed);
     deliver(catalog, link, detail);
     prune_cache();
@@ -196,7 +196,7 @@ fn unlock_info(text: String, code: Option<String>) {
 
 static PAIRING_RUN: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::new(0);
 
-/// Zeigt einen Kopplungscode und wartet (höchstens 10 min) auf die Freigabe in der BCC-App.
+/// Shows a pairing code and waits (at most 10 min) for the approval in the BCC app.
 fn start_pairing() {
     let Some(client) = client() else { return };
     let run = PAIRING_RUN.fetch_add(1, Ordering::SeqCst) + 1;
@@ -215,7 +215,7 @@ fn start_pairing() {
                 Ok(true) => return unlocked(&client),
                 Ok(false) => {}
                 Err(error) if media_sorter_lib::store::is_locked(&error) => return unlock_info(format!("{error}"), None),
-                Err(_) => {} // kurz kein Netz: weiter warten
+                Err(_) => {} // no network for a moment: keep waiting
             }
         }
         if PAIRING_RUN.load(Ordering::SeqCst) == run {
@@ -252,14 +252,14 @@ fn prune_cache() {
     }
 }
 
-/// Bild eines Mediums, das nur auf dem NAS liegt (ID < 0). Großansicht: liegt das Original
-/// (`original`) im Cache, dieses; sonst sofort die 2048-px-Vorschau und das Original im Hintergrund.
+/// Picture of a medium that is only on the NAS (id < 0). Large view: if the original
+/// (`original`) is in the cache, that one; otherwise the 2048 px preview at once and the original in the background.
 pub(super) fn fetch_thumb(id: MediaId, preview: bool, original: &Path) -> Result<PathBuf, String> {
     if !preview {
         return fetch_server_thumb(id, false);
     }
     if original.is_file() {
-        // Für die Cache-Grenze (älteste mtime zuerst raus) als „zuletzt benutzt“ markieren.
+        // Mark as "used last" for the cache limit (oldest mtime goes first).
         let _ = std::fs::File::options().write(true).open(original).and_then(|file| file.set_modified(SystemTime::now()));
         return Ok(original.to_path_buf());
     }
@@ -268,7 +268,7 @@ pub(super) fn fetch_thumb(id: MediaId, preview: bool, original: &Path) -> Result
     Ok(thumb)
 }
 
-/// Lädt das Original im Hintergrund; danach wird die Großansicht neu berechnet.
+/// Loads the original in the background; after that the large view is computed again.
 fn load_original(id: MediaId, path: PathBuf) {
     if OFFLINE.load(Ordering::Relaxed) {
         return;
@@ -313,7 +313,7 @@ fn fetch_server_thumb(id: MediaId, preview: bool) -> Result<PathBuf, String> {
     Ok(path)
 }
 
-/// NAS-Eintrag als Medium der Bibliothek (ID = −NAS-id, kein Ordner, nicht bearbeitbar).
+/// NAS entry as a medium of the library (id = −NAS id, no folder, cannot be edited).
 pub(super) fn media_item(media: &NasMedia) -> MediaItem {
     let path = nas::cache_dir().unwrap_or_default().join("files").join(media.id.to_string()).join(nas::safe_name(&media.name));
     let offset = media.tz.as_deref().and_then(|tz| tz.parse::<FixedOffset>().ok());
@@ -364,7 +364,7 @@ pub(super) fn media_item(media: &NasMedia) -> MediaItem {
     }
 }
 
-/// Naive Ortszeit-Sekunden (wie `MediaItem::taken_ts`) → Unix-Sekunden.
+/// Naive seconds in local time (like `MediaItem::taken_ts`) → Unix seconds.
 pub(super) fn local_to_unix(naive_secs: i64) -> i64 {
     DateTime::from_timestamp(naive_secs, 0)
         .and_then(|date| Local.from_local_datetime(&date.naive_utc()).earliest())
@@ -419,7 +419,7 @@ pub(super) fn connect(window: &crate::MainWindow) {
 }
 
 impl Controller {
-    /// Beim Start: Adresse, Zertifikat und gespeichertes Token laden (ohne Netz).
+    /// At the start: load address, certificate and stored token (without a network).
     pub(super) fn nas_init(&self) {
         let setting = |key: &str| self.catalog.as_ref().and_then(|c| c.setting(key).ok().flatten());
         let url = setting(URL_SETTING).unwrap_or_else(|| nas::DEFAULT_URL.to_owned());
@@ -489,7 +489,7 @@ impl Controller {
         );
         {
             let mut state = self.state.borrow_mut();
-            // auch ein leeres NAS ist „verbunden“: dann fehlt alles (z. B. neues Familiengerät)
+            // an empty NAS is "connected" too: then everything is missing (e.g. new family device)
             state.model.set_nas_connected(items, link == Link::Online);
             state.nas_albums = albums;
         }
@@ -505,7 +505,7 @@ impl Controller {
         self.model_changed();
     }
 
-    /// Auf dem NAS geänderte Favoriten auch an lokalen Kopien (BEIDE) setzen.
+    /// Also set favourites changed on the NAS on local copies (BEIDE).
     fn nas_favorites_to_local(&self, changes: &[(i64, bool)]) {
         for favorite in [true, false] {
             let nas_ids: Vec<i64> = changes.iter().filter(|change| change.1 == favorite).map(|change| change.0).collect();
@@ -528,10 +528,10 @@ impl Controller {
         }
     }
 
-    /// Original eines NAS-Bildes ist im Cache: Großansicht daraus neu berechnen (Vorschau bleibt bis dahin).
+    /// The original of a NAS picture is in the cache: compute the large view from it again (the preview stays until then).
     fn nas_original_loaded(&self, id: MediaId) {
         let mut state = self.state.borrow_mut();
-        // Nicht (mehr) in der Großansicht gebraucht: wird beim nächsten Öffnen direkt aus dem Original geladen.
+        // Not needed in the large view (any more): is loaded directly from the original the next time it is opened.
         if !state.pending_previews.contains(&id) && !state.previews.contains(id) {
             return;
         }
@@ -547,7 +547,7 @@ impl Controller {
         }
     }
 
-    /// Neue Adresse sofort übernehmen; das Token bleibt (ist es dort ungültig → „Anmeldung abgelaufen“).
+    /// Take over the new address at once; the token stays (if it is invalid there → "Anmeldung abgelaufen").
     fn nas_url_edited(&self, url: &str) {
         self.nas_save_url(url);
         let Some(old) = client() else { return };
@@ -558,7 +558,7 @@ impl Controller {
                 "Adresse geändert – „Abgleichen“ verbindet neu (Anmeldung bleibt, solange sie gültig ist)."
                     .to_owned()
             }
-            // Ungültige Eingabe (z. B. mitten im Tippen): alter Client bleibt aktiv.
+            // Invalid input (e.g. in the middle of typing): the old client stays active.
             Err(error) => format!("Adresse noch nicht gültig: {error:#}"),
         };
         if let Some(window) = self.window() {
@@ -567,7 +567,7 @@ impl Controller {
     }
 
     fn nas_pick_ca(&self) {
-        // Der Harness öffnet keine echten Fenster.
+        // The harness opens no real windows.
         if std::env::var_os("MS_HARNESS").is_some() {
             return;
         }
@@ -583,7 +583,7 @@ impl Controller {
                     let Some(window) = c.window() else { return };
                     let ui = window.global::<Nas>();
                     ui.set_ca_label(ca_label().into());
-                    // Angemeldeter Client übernimmt die neue CA.
+                    // A signed-in client takes over the new CA.
                     if let Some(old) = client() {
                         if let Ok(fresh) = new_client(ui.get_url().trim()) {
                             set_client(Some(fresh.with_token(old.token().map(str::to_owned)).with_device(old.device().cloned())));
@@ -605,7 +605,7 @@ impl Controller {
         }
         let name = ui.get_login_name().trim().to_owned();
         let pin = ui.get_pin().to_string();
-        // PIN sofort aus der Oberfläche entfernen; sie lebt nur noch im Login-Thread.
+        // Remove the PIN from the interface at once; it only lives on in the login thread.
         ui.set_pin("".into());
         let url = ui.get_url().trim().to_owned();
         self.nas_save_url(&url);
@@ -626,7 +626,7 @@ impl Controller {
         let client = client();
         set_client(None);
         nas::delete_token();
-        // Der Schlüssel öffnet alle Dateien der Person: Er bleibt nicht auf einem PC, von dem sie sich abgemeldet hat.
+        // The key opens all files of the person: it does not stay on a PC that they have signed out from.
         media_sorter_lib::store::forget_key();
         if let Some(catalog) = &self.catalog {
             let _ = catalog.nas_reset();
@@ -640,8 +640,8 @@ impl Controller {
         self.nas_synced(Arc::new(Vec::new()), Vec::new(), Link::LoggedOut, "");
     }
 
-    /// Favorit auf dem NAS: sofort im Speicher, dann per API; bei Erfolg in den Katalog,
-    /// sonst Fehler zeigen und per Abgleich auf den Serverstand zurück.
+    /// Favourite on the NAS: at once in memory, then through the API; into the catalog on success,
+    /// otherwise show an error and go back to the state of the server with a sync.
     pub(super) fn nas_set_favorite(&self, ids: Vec<i64>, favorite: bool) {
         let Some(client) = client() else { return };
         let changed = self.state.borrow_mut().model.set_nas_favorite(&ids, favorite);
@@ -662,7 +662,7 @@ impl Controller {
         });
     }
 
-    /// Auf dem NAS gelöscht (Katalog schon aktualisiert): sofort aus der Ansicht, „Rückgängig“ anbieten.
+    /// Deleted on the NAS (catalog already updated): out of the view at once, offer "Rückgängig".
     pub(super) fn nas_deleted(&self, nas_ids: Vec<i64>) {
         self.state.borrow_mut().model.drop_nas(&nas_ids);
         self.model_changed();
@@ -678,7 +678,7 @@ impl Controller {
         }
     }
 
-    /// „Rückgängig“: zuletzt gelöschte Einträge aus dem NAS-Papierkorb zurückholen, dann abgleichen.
+    /// "Rückgängig": bring back the entries deleted last from the NAS trash, then sync.
     fn nas_undo_delete(&self) {
         let nas_ids = UNDO.lock().map(|mut undo| std::mem::take(&mut *undo)).unwrap_or_default();
         if let Some(window) = self.window() {
@@ -696,7 +696,7 @@ impl Controller {
             ui(move |c| {
                 match result {
                     Ok(restored) => {
-                        // Wiederhergestellte Einträge sicher zurückholen: nächster Abgleich ab Anfang.
+                        // Make sure that restored entries come back: the next sync starts from the beginning.
                         if let Some(catalog) = &c.catalog {
                             let _ = catalog.set_setting(nas::CURSOR_SETTING, "0");
                         }
@@ -712,7 +712,7 @@ impl Controller {
         });
     }
 
-    /// Video, das nur auf dem NAS liegt: Original in den Cache laden, dann öffnen.
+    /// Video that is only on the NAS: load the original into the cache, then open it.
     pub(super) fn nas_open_video(&self, id: MediaId, path: PathBuf) {
         if !path.is_file() {
             let Some(client) = client() else {
@@ -738,8 +738,8 @@ impl Controller {
         }
     }
 
-    /// „Auf Gerät speichern“: NAS-only-Medien in die Bibliothek (`JJJJ/MM/TT` im ersten Ordner).
-    /// Nach Einlesen und Prüfsumme werden sie zu BEIDE.
+    /// "Auf Gerät speichern": NAS-only media into the library (`YYYY/MM/DD` in the first folder).
+    /// After being read in and with a checksum they become BEIDE.
     pub(super) fn nas_save(&self, ids: Vec<MediaId>) {
         let (items, root) = {
             let state = self.state.borrow();
@@ -752,7 +752,7 @@ impl Controller {
                     (-item.media.id, item.media.file_name(), item.media.taken_ts.unwrap_or(mtime), mtime)
                 })
                 .collect();
-            // shortcut: immer der erste überwachte Ordner; bei mehreren evtl. Zielwahl anbieten.
+            // shortcut: always the first watched folder; with several maybe offer a choice.
             (items, state.roots.first().map(|root| root.path.clone()))
         };
         if items.is_empty() {
@@ -772,7 +772,7 @@ impl Controller {
         self.files.save_from_nas(items, root);
     }
 
-    /// Lädt lokale Medien hoch (NAS-Einträge werden übersprungen, vorhandene per `/exists`).
+    /// Uploads local media (NAS entries are skipped, existing ones with `/exists`).
     pub(super) fn nas_upload(&self, ids: Vec<MediaId>) {
         let items: Vec<(PathBuf, Option<String>, i64)> = {
             let state = self.state.borrow();
@@ -780,7 +780,7 @@ impl Controller {
                 .filter(|&&id| id >= 0)
                 .filter_map(|&id| state.model.index_of(id).and_then(|index| state.model.item(index)))
                 .map(|item| {
-                    // Ohne Aufnahmedatum: Änderungszeit der Datei (als naive Ortszeit wie `taken_ts`).
+                    // Without a time taken: time of change of the file (as naive local time like `taken_ts`).
                     let mtime = item.media.record.modified_at.map_or(0, |date| date.with_timezone(&Local).naive_local().and_utc().timestamp());
                     (item.media.path.clone(), item.media.content_hash.clone(), item.media.taken_ts.unwrap_or(mtime))
                 })
@@ -805,7 +805,7 @@ fn ui_login(name: String, result: Result<(Client, String)>) {
         match result {
             Ok((client, user)) => {
                 if let Some(catalog) = &c.catalog {
-                    // Anderes Konto: Bibliothek neu abgleichen.
+                    // Another account: sync the library anew.
                     if catalog.setting(USER_SETTING).ok().flatten().as_deref() != Some(name.as_str()) {
                         let _ = catalog.nas_reset();
                     }
@@ -834,7 +834,7 @@ fn ui_login(name: String, result: Result<(Client, String)>) {
     });
 }
 
-/// NAS-Favoriten, die sich seit `previous` geändert haben; unbekannte Einträge nur, wenn Favorit.
+/// NAS favourites that have changed since `previous`; unknown entries only if they are favourites.
 fn favorite_changes(previous: &HashMap<i64, bool>, items: &[NasMedia]) -> Vec<(i64, bool)> {
     items
         .iter()
@@ -851,7 +851,7 @@ fn ca_label() -> String {
     }
 }
 
-/// Prüft und kopiert die gewählte CA in den Datenordner.
+/// Checks the chosen CA and copies it into the data folder.
 fn install_ca(file: &std::path::Path) -> Result<()> {
     let pem = std::fs::read(file).with_context(|| format!("{} konnte nicht gelesen werden", file.display()))?;
     nas::parse_ca(&pem)?;

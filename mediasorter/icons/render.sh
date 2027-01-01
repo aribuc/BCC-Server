@@ -1,6 +1,6 @@
 #!/bin/bash
-# Erzeugt aus icon.svg alle Symbole neu: icon.png (App und Setup), app.ico und app.res (Exe-Symbol für Windows).
-# Braucht rsvg-convert, Python mit Pillow (PYTHON=…) und llvm-rc.
+# Makes all symbols from icon.svg anew: icon.png (app and setup), app.ico and app.res (exe symbol for Windows).
+# Needs rsvg-convert, Python with Pillow (PYTHON=…) and llvm-rc.
 set -e
 cd "$(dirname "$0")"
 tmp=$(mktemp -d)

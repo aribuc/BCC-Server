@@ -1,17 +1,17 @@
-// Dialoge innerhalb des Fensters (keine nativen Dialoge).
+// Dialogs inside the window (no native dialogs).
 
 import { Theme } from "theme.slint";
 import { Icon, Icons } from "icons.slint";
 import { Button } from "widgets.slint";
 
-// Bestätigung (AlertDialog): Icon oben, Titel, Text; bei Löschen rote Bestätigen-Taste.
+// Confirmation (AlertDialog): icon at the top, title, text; a red confirm button for deleting.
 export component ConfirmDialog inherits Rectangle {
     in property <bool> open;
     in property <string> title;
     in property <string> message;
     in property <string> confirm-label: "OK";
     in property <string> icon: Icons.trash;
-    // false = harmlose Bestätigung (gefüllte Hauptaktion statt rot)
+    // false = harmless confirmation (filled main action instead of red)
     in property <bool> danger: true;
     callback confirmed();
     callback cancelled();
@@ -20,11 +20,11 @@ export component ConfirmDialog inherits Rectangle {
     animate p { duration: 460ms; easing: cubic-bezier(0.34, 1.45, 0.64, 1); }
     visible: root.open || p > 0.01;
 
-    // Scrim fängt alle Klicks ab; Klick daneben = abbrechen.
+    // The scrim catches all clicks; a click next to it = cancel.
     Rectangle {
         background: Theme.scrim.with-alpha(0.4 * max(0, min(1, root.p)));
         TouchArea {
-            // beim Ausblenden durchlässig
+            // lets clicks through while fading out
             enabled: root.open;
             clicked => { root.cancelled(); }
         }

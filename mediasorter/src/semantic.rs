@@ -1,21 +1,21 @@
-//! Offline-Inhaltssuche ("zeigt:Hund", "inhalt:beach") mit CLIP.
+//! Offline content search ("zeigt:Hund", "inhalt:beach") with CLIP.
 //!
-//! Modell: OpenAI CLIP ViT-B/32 als Bild-Encoder (ONNX-Export von
-//! `Xenova/clip-vit-base-patch32`, int8-quantisiert, MIT) und der
-//! mehrsprachige Text-Encoder `sentence-transformers/clip-ViT-B-32-multilingual-v1`
-//! (DistilBERT-multilingual, auf den CLIP-Bildraum destilliert, Apache-2.0,
-//! int8-quantisiert). Damit funktionieren deutsche und englische (und ~50
-//! weitere Sprachen) Suchbegriffe ohne Übersetzungstabelle. Gesamtdownload
-//! ca. 227 MB.
+//! Model: OpenAI CLIP ViT-B/32 as the picture encoder (ONNX export of
+//! `Xenova/clip-vit-base-patch32`, int8-quantised, MIT) and the
+//! multilingual text encoder `sentence-transformers/clip-ViT-B-32-multilingual-v1`
+//! (DistilBERT multilingual, distilled onto the CLIP picture space, Apache-2.0,
+//! int8-quantised). So German and English (and ~50 other languages) search
+//! terms work without a translation table. Download in total
+//! about 227 MB.
 //!
-//! Ablauf in der App:
-//! 1. [`is_downloaded`] prüfen, sonst [`download`] (Hintergrund-Thread).
-//! 2. [`ClipModel::open`] (billig; die ONNX-Sitzungen werden erst beim ersten
-//!    Gebrauch geladen).
-//! 3. Indexierung: [`ClipModel::embed_file`] / [`ClipModel::embed_image`] pro Bild → `Catalog::set_embedding(id, MODEL_ID, &v)`.
-//! 4. Suche: [`ClipModel::embed_text`] → [`rank`] über `Catalog::embeddings(MODEL_ID)`.
+//! Steps in the app:
+//! 1. Check [`is_downloaded`], otherwise [`download`] (background thread).
+//! 2. [`ClipModel::open`] (cheap; the ONNX sessions are only loaded when first
+//!    used).
+//! 3. Indexing: [`ClipModel::embed_file`] / [`ClipModel::embed_image`] per picture → `Catalog::set_embedding(id, MODEL_ID, &v)`.
+//! 4. Search: [`ClipModel::embed_text`] → [`rank`] over `Catalog::embeddings(MODEL_ID)`.
 //!
-//! Alle Funktionen blockieren und gehören auf Worker-Threads.
+//! All functions block and belong on worker threads.
 
 use std::{
     collections::HashMap,
@@ -38,47 +38,47 @@ use ort::{
     value::Tensor,
 };
 
-/// Kennung des Embedding-Raums; als `model` in `Catalog::set_embedding`/`embeddings`
-/// verwenden. Ändert sich, falls Modell oder Vorverarbeitung inkompatibel geändert werden.
+/// Id of the embedding space; use it as `model` in `Catalog::set_embedding`/`embeddings`.
+/// Changes if the model or the preparation is changed in an incompatible way.
 pub const MODEL_ID: &str = "clip-vit-b32-multilingual-v1";
 
-/// Länge der Embedding-Vektoren.
+/// Length of the embedding vectors.
 pub const EMBEDDING_DIM: usize = 512;
 
-/// Empfohlene Mindest-Kosinus-Ähnlichkeit für Treffer in [`rank`].
-/// Passende Bilder liegen bei diesem Modell typischerweise bei 0,25–0,35,
-/// unpassende bei 0,05–0,20.
+/// Recommended minimum cosine similarity for matches in [`rank`].
+/// With this model, matching pictures typically are at 0.25–0.35,
+/// others at 0.05–0.20.
 pub const DEFAULT_THRESHOLD: f32 = 0.22;
 
-/// Treffer, die mehr als diesen Abstand hinter dem besten liegen, gelten nicht mehr als
-/// relevant – siehe [`relevant`].
+/// Matches that are more than this distance behind the best one no longer count as
+/// relevant – see [`relevant`].
 pub const TOP_MARGIN: f32 = 0.05;
 
-/// Standardanzahl der ONNX-Runtime-Threads pro Sitzung (intra-op).
+/// Default number of ONNX Runtime threads per session (intra-op).
 pub const DEFAULT_THREADS: usize = 2;
 
-/// Unterordner von `paths::models_dir()`.
+/// Subfolder of `paths::models_dir()`.
 pub const MODEL_SUBDIR: &str = "clip-multilingual-v1";
 
-/// Kantenlänge des Modell-Eingabebildes.
+/// Edge length of the model's input picture.
 pub const IMAGE_SIZE: u32 = 224;
 
-/// Maximale Tokenanzahl des Text-Encoders (inkl. [CLS]/[SEP]).
+/// Maximum number of tokens of the text encoder (incl. [CLS]/[SEP]).
 const MAX_TOKENS: usize = 128;
 
 const IMAGE_MEAN: [f32; 3] = [0.481_454_66, 0.457_827_5, 0.408_210_73];
-#[allow(clippy::excessive_precision)] // Werte exakt wie im CLIP-Preprocessing.
+#[allow(clippy::excessive_precision)] // Values exactly as in the CLIP preprocessing.
 const IMAGE_STD: [f32; 3] = [0.268_629_54, 0.261_302_58, 0.275_777_1];
 
-/// Eine herunterzuladende Modelldatei.
+/// A model file to be downloaded.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct ModelFile {
-    /// Dateiname im Modellordner.
+    /// File name in the folder of the models.
     pub name: &'static str,
     pub url: &'static str,
-    /// Erwartete Größe in Bytes.
+    /// Expected size in bytes.
     pub size: u64,
-    /// Erwartete SHA-256-Prüfsumme (hex, klein).
+    /// Expected SHA-256 checksum (hex, lower case).
     pub sha256: &'static str,
 }
 
@@ -87,7 +87,7 @@ const TEXT_FILE: &str = "text_model_quint8_avx2.onnx";
 const DENSE_FILE: &str = "text_dense.safetensors";
 const VOCAB_FILE: &str = "vocab.txt";
 
-/// Alle Dateien, die [`download`] in den Modellordner legt.
+/// All files that [`download`] puts into the folder of the models.
 pub const MODEL_FILES: [ModelFile; 4] = [
     ModelFile {
         name: VISION_FILE,
@@ -115,7 +115,7 @@ pub const MODEL_FILES: [ModelFile; 4] = [
     },
 ];
 
-/// Hinweistext für die Über-/Lizenzseite der App.
+/// Note for the about/license page of the app.
 pub const ATTRIBUTION: &str = "Inhaltssuche: OpenAI CLIP ViT-B/32 (MIT-Lizenz, ONNX-Export von Xenova/clip-vit-base-patch32) \
 und sentence-transformers/clip-ViT-B-32-multilingual-v1 (Apache-2.0, N. Reimers & I. Gurevych).";
 
@@ -126,33 +126,33 @@ pub fn default_model_dir() -> Option<PathBuf> {
     crate::paths::models_dir().map(|dir| dir.join(MODEL_SUBDIR))
 }
 
-/// Gesamtgröße aller Modelldateien in Bytes.
+/// Total size of all model files in bytes.
 pub fn download_size() -> u64 {
     MODEL_FILES.iter().map(|file| file.size).sum()
 }
 
-/// Schnelle Prüfung (nur Existenz und Größe, keine Prüfsumme), ob alle
-/// Modelldateien in `dir` liegen.
+/// Quick check (only existence and size, no checksum) whether all
+/// model files are in `dir`.
 pub fn is_downloaded(dir: &Path) -> bool {
     MODEL_FILES
         .iter()
         .all(|file| fs::metadata(dir.join(file.name)).map(|meta| meta.is_file() && meta.len() == file.size).unwrap_or(false))
 }
 
-/// Lädt alle Modelldateien nach `dir` (wird angelegt). Bereits vorhandene,
-/// gültige Dateien werden übersprungen, abgebrochene Downloads (`*.part`)
-/// fortgesetzt. Jede Datei wird per SHA-256 geprüft und erst danach unter
-/// ihrem endgültigen Namen abgelegt.
+/// Downloads all model files to `dir` (is created). Valid files that are
+/// already there are skipped, interrupted downloads (`*.part`)
+/// continued. Every file is checked with SHA-256 and only then stored
+/// under its final name.
 ///
-/// `progress(bytes_fertig, bytes_gesamt)` wird zu Beginn mit `(0, gesamt)`
-/// und danach etwa alle 256 KiB aufgerufen.
+/// `progress(bytes_done, bytes_total)` is called with `(0, total)` at the
+/// start and then about every 256 KiB.
 pub fn download(dir: &Path, progress: &mut dyn FnMut(u64, u64)) -> Result<()> {
     download_with_cancel(dir, &AtomicBool::new(false), progress)
 }
 
-/// Wie [`download`], kann aber über `cancel` abgebrochen werden (Rückgabe ist
-/// dann ein Fehler "Download abgebrochen"; die Teildatei bleibt für eine
-/// spätere Fortsetzung liegen).
+/// Like [`download`], but can be cancelled through `cancel` (the result is then
+/// an error "Download abgebrochen"; the partial file stays so that it can be
+/// continued later).
 pub fn download_with_cancel(dir: &Path, cancel: &AtomicBool, progress: &mut dyn FnMut(u64, u64)) -> Result<()> {
     download_files(&MODEL_FILES, dir, cancel, progress)
 }
@@ -180,7 +180,7 @@ fn download_files(files: &[ModelFile], dir: &Path, cancel: &AtomicBool, progress
                 progress(finished, total);
                 continue;
             }
-            // Beschädigt: neu laden.
+            // Damaged: download again.
             fs::remove_file(&target).with_context(|| format!("Beschädigte Modelldatei kann nicht gelöscht werden: {}", target.display()))?;
         }
         download_one(&agent, file, &target, cancel, &mut |done| progress(finished + done, total))?;
@@ -201,7 +201,7 @@ fn download_one(
     let mut hasher = sha2::Sha256::new();
     let mut offset = 0u64;
 
-    // Fortsetzen: vorhandene Teildatei einlesen und hashen.
+    // Continue: read and hash the existing partial file.
     if let Ok(meta) = fs::metadata(&part) {
         if meta.len() > 0 && meta.len() < file.size {
             let mut reader = File::open(&part).with_context(|| format!("Teildatei nicht lesbar: {}", part.display()))?;
@@ -219,7 +219,7 @@ fn download_one(
     let mut out = if offset > 0 && response.status().as_u16() == 206 {
         OpenOptions::new().append(true).open(&part)
     } else {
-        // Server ignoriert Range: von vorn beginnen.
+        // The server ignores Range: start from the beginning.
         offset = 0;
         hasher = sha2::Sha256::new();
         File::create(&part)
@@ -303,14 +303,14 @@ fn hex(bytes: &[u8]) -> String {
 
 // --------------------------------------------------------------------- model
 
-/// CLIP-Modell (Bild- und Text-Encoder). `Send + Sync`; kann zwischen Threads
-/// geteilt werden (`Arc<ClipModel>`). Die Inferenz pro Encoder ist serialisiert
-/// (Mutex), Dekodieren/Skalieren der Bilder läuft parallel.
+/// CLIP model (picture and text encoder). `Send + Sync`; can be shared between
+/// threads (`Arc<ClipModel>`). Inference is serialised per encoder
+/// (mutex), decoding/scaling the pictures runs in parallel.
 pub struct ClipModel {
     dir: PathBuf,
     threads: usize,
     tokenizer: WordPiece,
-    /// Projektion 768 → 512, zeilenweise `[out][in]`.
+    /// Projection 768 → 512, row by row `[out][in]`.
     dense: Vec<f32>,
     dense_in: usize,
     env: Environment,
@@ -318,7 +318,7 @@ pub struct ClipModel {
     text: Mutex<Option<Session>>,
 }
 
-/// Prozessweite ONNX-Runtime-Umgebung (ort erlaubt nur eine pro Prozess, geteilt mit `faces`).
+/// Process-wide ONNX Runtime environment (ort allows only one per process, shared with `faces`).
 pub fn ort_environment() -> Result<Environment> {
     crate::faces::ort_environment().cloned()
 }
@@ -330,38 +330,38 @@ impl std::fmt::Debug for ClipModel {
 }
 
 impl ClipModel {
-    /// Wie die freie Konstante [`MODEL_ID`] (DESIGN-Schnittstelle).
+    /// Like the free constant [`MODEL_ID`] (DESIGN interface).
     pub const MODEL_ID: &'static str = MODEL_ID;
 
-    /// Liegen alle Modelldateien im Standardordner? (nur Größenprüfung)
+    /// Are all model files in the default folder? (only checks the size)
     pub fn available() -> bool {
         default_model_dir().is_some_and(|dir| is_downloaded(&dir))
     }
 
-    /// Lädt die Modelle in den Standardordner [`default_model_dir`].
+    /// Downloads the models to the default folder [`default_model_dir`].
     pub fn download(progress: &mut dyn FnMut(u64, u64)) -> Result<()> {
         download(&default_model_dir().ok_or_else(|| anyhow!("Kein Datenordner gefunden"))?, progress)
     }
 
-    /// Öffnet das Modell aus dem Standardordner.
+    /// Opens the model from the default folder.
     pub fn load() -> Result<Self> {
         Self::open(&default_model_dir().ok_or_else(|| anyhow!("Kein Datenordner gefunden"))?)
     }
 
-    /// Öffnet das Modell aus `dir` mit [`DEFAULT_THREADS`] Threads.
-    /// Lädt nur Vokabular und Projektion (schnell); die ONNX-Sitzungen werden
-    /// beim ersten [`embed_image`](Self::embed_image)/[`embed_text`](Self::embed_text) erzeugt.
+    /// Opens the model from `dir` with [`DEFAULT_THREADS`] threads.
+    /// Loads only the vocabulary and the projection (fast); the ONNX sessions are
+    /// created with the first [`embed_image`](Self::embed_image)/[`embed_text`](Self::embed_text).
     pub fn open(dir: &Path) -> Result<Self> {
         Self::open_with_threads(dir, DEFAULT_THREADS)
     }
 
-    /// Wie [`open`](Self::open) mit eigener Thread-Anzahl (mind. 1).
+    /// Like [`open`](Self::open) with your own number of threads (at least 1).
     pub fn open_with_threads(dir: &Path, threads: usize) -> Result<Self> {
         Self::open_with_env(dir, threads, &ort_environment()?)
     }
 
-    /// Wie [`open_with_threads`](Self::open_with_threads) mit einer von der App
-    /// bereitgestellten ONNX-Runtime-Umgebung.
+    /// Like [`open_with_threads`](Self::open_with_threads) with an ONNX Runtime
+    /// environment provided by the app.
     pub fn open_with_env(dir: &Path, threads: usize, env: &Environment) -> Result<Self> {
         for file in &MODEL_FILES {
             if !dir.join(file.name).is_file() {
@@ -385,30 +385,30 @@ impl ClipModel {
         })
     }
 
-    /// Lädt beide ONNX-Sitzungen sofort (z. B. vorab im Hintergrund, damit die
-    /// erste Suche nicht ~1 s wartet).
+    /// Loads both ONNX sessions at once (e.g. ahead of time in the background, so that the
+    /// first search does not wait ~1 s).
     pub fn warm_up(&self) -> Result<()> {
         drop(self.session(&self.vision, VISION_FILE)?);
         drop(self.session(&self.text, TEXT_FILE)?);
         Ok(())
     }
 
-    /// Embedding (L2-normiert, 512 Werte) einer Bilddatei (dekodiert sie selbst). EXIF-Orientierung
-    /// wird angewendet. Unterstützt die Formate des `image`-Crates; andere
-    /// Formate (RAW, HEIC) vorher dekodieren und [`embed_image`](Self::embed_image) nutzen.
+    /// Embedding (L2-normalised, 512 values) of a picture file (decodes it itself). The EXIF orientation
+    /// is applied. Supports the formats of the `image` crate; decode other
+    /// formats (RAW, HEIC) first and use [`embed_image`](Self::embed_image).
     pub fn embed_file(&self, path: &Path) -> Result<Vec<f32>> {
         let image = decode_oriented(path)?;
         self.embed_image(&image)
     }
 
-    /// Embedding eines bereits dekodierten Bildes (z. B. Vorschaubild mit
-    /// kürzerer Kante ≥ 224 px).
+    /// Embedding of a picture that is already decoded (e.g. a preview with a
+    /// shorter edge ≥ 224 px).
     pub fn embed_image(&self, image: &DynamicImage) -> Result<Vec<f32>> {
         let pixels = preprocess(image)?;
         self.embed_preprocessed(pixels)
     }
 
-    /// Embedding aus einem RGB-Puffer (`data.len() == width*height*3`).
+    /// Embedding from an RGB buffer (`data.len() == width*height*3`).
     pub fn embed_rgb(&self, width: u32, height: u32, data: Vec<u8>) -> Result<Vec<f32>> {
         let image = RgbImage::from_raw(width, height, data).ok_or_else(|| anyhow!("Ungültiger Bildpuffer ({width}×{height})"))?;
         self.embed_image(&DynamicImage::ImageRgb8(image))
@@ -437,8 +437,8 @@ impl ClipModel {
         Ok(embedding)
     }
 
-    /// Embedding (L2-normiert, 512 Werte) eines Suchtextes in beliebiger
-    /// Sprache, z. B. "Hund am Strand" oder "dog on the beach".
+    /// Embedding (L2-normalised, 512 values) of a search text in any
+    /// language, e.g. "Hund am Strand" or "dog on the beach".
     pub fn embed_text(&self, text: &str) -> Result<Vec<f32>> {
         let text = text.trim();
         if text.is_empty() {
@@ -464,7 +464,7 @@ impl ClipModel {
             bail!("Text-Encoder lieferte unerwartete Form {shape:?}");
         }
 
-        // Mean-Pooling (alle Tokens sind maskiert = 1) und Projektion 768 → 512.
+        // Mean pooling (all tokens are masked = 1) and projection 768 → 512.
         let mut pooled = vec![0f32; dim];
         for token in hidden.chunks_exact(dim) {
             for (sum, value) in pooled.iter_mut().zip(token) {
@@ -503,7 +503,7 @@ fn ort_error<E: std::fmt::Display>(error: E) -> anyhow::Error {
     anyhow!("ONNX Runtime: {error}")
 }
 
-/// Dekodiert eine Bilddatei und wendet die EXIF-Orientierung an.
+/// Decodes a picture file and applies the EXIF orientation.
 fn decode_oriented(path: &Path) -> Result<DynamicImage> {
     let mut decoder = ImageReader::open(path)
         .with_context(|| format!("Bild kann nicht geöffnet werden: {}", path.display()))?
@@ -519,18 +519,18 @@ fn decode_oriented(path: &Path) -> Result<DynamicImage> {
     Ok(image)
 }
 
-/// CLIP-Vorverarbeitung wie `CLIPImageProcessor`: kürzere Kante auf 224 px
-/// (bikubisch, Catmull-Rom wie PIL `BICUBIC`), mittiger 224×224-Ausschnitt,
-/// Skalierung auf 0..1 und Normalisierung mit CLIP-Mittelwert/-Streuung.
-/// Ergebnis im Layout `[3][224][224]` (CHW).
+/// CLIP preparation like `CLIPImageProcessor`: shorter edge to 224 px
+/// (bicubic, Catmull-Rom like PIL `BICUBIC`), central 224×224 crop,
+/// scaled to 0..1 and normalised with the CLIP mean/deviation.
+/// Result in the layout `[3][224][224]` (CHW).
 pub fn preprocess(image: &DynamicImage) -> Result<Vec<f32>> {
     let (width, height) = (image.width(), image.height());
     if width == 0 || height == 0 {
         bail!("Bild hat keine Pixel");
     }
     let target = IMAGE_SIZE;
-    // Extrem schmale Panoramen vorab mittig beschneiden, damit das skalierte
-    // Zwischenbild nicht riesig wird (der Mittelausschnitt bleibt gleich).
+    // Crop extremely narrow panoramas to their centre first, so that the scaled
+    // picture in between does not get huge (the central crop stays the same).
     const MAX_ASPECT: u32 = 4;
     let short = width.min(height);
     let rgb = if width.max(height) / short > MAX_ASPECT {
@@ -545,7 +545,7 @@ pub fn preprocess(image: &DynamicImage) -> Result<Vec<f32>> {
     };
     let (width, height) = rgb.dimensions();
     let short = u64::from(width.min(height));
-    // Wie transformers: lange Kante = int(224 * lang / kurz).
+    // Like transformers: long edge = int(224 * long / short).
     let (new_w, new_h) = if width <= height {
         (target, ((u64::from(target) * u64::from(height)) / short) as u32)
     } else {
@@ -573,7 +573,7 @@ pub fn preprocess(image: &DynamicImage) -> Result<Vec<f32>> {
     Ok(out)
 }
 
-/// Liest die Dense-Projektion (safetensors, ein F32-Tensor `[out, in]`).
+/// Reads the dense projection (safetensors, one F32 tensor `[out, in]`).
 fn load_dense(path: &Path) -> Result<(Vec<f32>, usize, usize)> {
     let bytes = fs::read(path).with_context(|| format!("Datei nicht lesbar: {}", path.display()))?;
     parse_dense(&bytes).with_context(|| format!("Ungültige Projektionsdatei: {}", path.display()))
@@ -610,9 +610,9 @@ fn parse_dense(bytes: &[u8]) -> Result<(Vec<f32>, usize, usize)> {
 
 // ----------------------------------------------------------------- tokenizer
 
-/// BERT-WordPiece-Tokenizer (cased, wie `distilbert-base-multilingual-cased`):
-/// Steuerzeichen entfernen, CJK-Zeichen trennen, an Leerraum und Satzzeichen
-/// splitten, dann gierige Längste-Präfix-Zerlegung mit `##`-Fortsetzungen.
+/// BERT WordPiece tokenizer (cased, like `distilbert-base-multilingual-cased`):
+/// remove control characters, separate CJK characters, split at white space and
+/// punctuation, then greedy longest-prefix splitting with `##` continuations.
 struct WordPiece {
     vocab: HashMap<String, i64>,
     unk: i64,
@@ -640,7 +640,7 @@ impl WordPiece {
         Ok(Self { vocab, unk, cls, sep })
     }
 
-    /// Token-IDs inkl. `[CLS]`/`[SEP]`, höchstens `max_len` (≥ 2) lang.
+    /// Token ids incl. `[CLS]`/`[SEP]`, at most `max_len` (≥ 2) long.
     fn encode(&self, text: &str, max_len: usize) -> Vec<i64> {
         let mut ids = vec![self.cls];
         let limit = max_len.max(2) - 1;
@@ -689,8 +689,8 @@ impl WordPiece {
     }
 }
 
-/// BertNormalizer (clean_text, handle_chinese_chars; kein Lowercasing, keine
-/// Akzententfernung) plus Komposition zerlegter Umlaute (NFD → NFC für ä/ö/ü).
+/// BertNormalizer (clean_text, handle_chinese_chars; no lower-casing, no
+/// removal of accents) plus composition of decomposed umlauts (NFD → NFC for ä/ö/ü).
 fn normalize_text(text: &str) -> String {
     let mut out = String::with_capacity(text.len() + 8);
     for c in text.chars() {
@@ -729,7 +729,7 @@ fn compose_umlaut(base: char) -> Option<char> {
     })
 }
 
-/// BertPreTokenizer: an Leerraum trennen, jedes Satzzeichen ist ein eigenes Wort.
+/// BertPreTokenizer: split at white space, every punctuation mark is a word of its own.
 fn pre_tokenize(text: &str) -> Vec<String> {
     let mut words = Vec::new();
     for chunk in text.split_whitespace() {
@@ -784,7 +784,7 @@ fn is_cjk(c: char) -> bool {
 
 // ------------------------------------------------------------------- ranking
 
-/// Normiert `v` in-place auf Länge 1 (Nullvektor bleibt unverändert).
+/// Normalises `v` in place to length 1 (a zero vector stays unchanged).
 pub fn normalize(v: &mut [f32]) {
     let norm = v.iter().map(|x| x * x).sum::<f32>().sqrt();
     if norm > 0.0 && norm.is_finite() {
@@ -792,8 +792,8 @@ pub fn normalize(v: &mut [f32]) {
     }
 }
 
-/// Kosinus-Ähnlichkeit in `[-1, 1]`; 0 bei unterschiedlicher Länge,
-/// Nullvektoren oder nicht-endlichen Werten.
+/// Cosine similarity in `[-1, 1]`; 0 for different lengths,
+/// zero vectors or values that are not finite.
 pub fn cosine(a: &[f32], b: &[f32]) -> f32 {
     if a.len() != b.len() || a.is_empty() {
         return 0.0;
@@ -813,10 +813,10 @@ pub fn cosine(a: &[f32], b: &[f32]) -> f32 {
     }
 }
 
-/// Sortiert `items` absteigend nach Kosinus-Ähnlichkeit zu `query` und
-/// behält nur Treffer mit Ähnlichkeit ≥ `threshold` (siehe [`DEFAULT_THRESHOLD`]).
-/// Vektoren mit anderer Länge als `query` werden ignoriert. Bei Gleichstand
-/// bleibt die Eingabereihenfolge erhalten.
+/// Sorts `items` by falling cosine similarity to `query` and
+/// keeps only matches with a similarity ≥ `threshold` (see [`DEFAULT_THRESHOLD`]).
+/// Vectors with a length different from `query` are ignored. With equal values
+/// the order of the input is kept.
 pub fn rank<K: Clone>(query: &[f32], items: &[(K, Vec<f32>)], threshold: f32) -> Vec<(K, f32)> {
     if query.is_empty() {
         return Vec::new();
@@ -832,12 +832,12 @@ pub fn rank<K: Clone>(query: &[f32], items: &[(K, Vec<f32>)], threshold: f32) ->
     hits
 }
 
-/// Schnitt für die absteigend sortierte Rangliste *aller* Bilder (aus [`rank`] mit
-/// Schwellwert `-1`). Die Ähnlichkeiten dieses Modells liegen eng beieinander (bei einer
-/// gleichförmigen Bibliothek fast alle über [`DEFAULT_THRESHOLD`]), deshalb zählt ein Bild nur,
-/// wenn es zusätzlich
-/// * mindestens eine Standardabweichung über dem Mittel dieser Anfrage liegt (hebt sich ab) und
-/// * höchstens [`TOP_MARGIN`] hinter dem besten Treffer (nicht nur „irgendwie ähnlich“).
+/// Cut for the falling ranking of *all* pictures (from [`rank`] with the
+/// threshold `-1`). The similarities of this model are close together (in a
+/// uniform library almost all above [`DEFAULT_THRESHOLD`]), so a picture only counts
+/// if it also
+/// * is at least one standard deviation above the mean of this query (stands out) and
+/// * is at most [`TOP_MARGIN`] behind the best match (not just "somehow similar").
 pub fn relevant<K>(mut ranked: Vec<(K, f32)>) -> Vec<(K, f32)> {
     let Some(&(_, best)) = ranked.first() else { return ranked };
     let n = ranked.len() as f32;
@@ -879,9 +879,9 @@ mod tests {
         let t = tokenizer(&["Hund", "Hun", "##d", "##e", "am", "Strand", "!", "un", "##aff", "##able"]);
         assert_eq!(t.encode("Hunde am Strand!", 128), vec![2, 4, 7, 8, 9, 10, 3]);
         assert_eq!(t.encode("unaffable", 128), vec![2, 11, 12, 13, 3]);
-        // Unbekanntes Teilstück → ganzes Wort [UNK].
+        // Unknown piece → whole word [UNK].
         assert_eq!(t.encode("Hundx", 128), vec![2, 1, 3]);
-        // Groß/klein bleibt erhalten (cased).
+        // Upper/lower case is kept (cased).
         assert_eq!(t.encode("hund", 128), vec![2, 1, 3]);
     }
 
@@ -903,7 +903,7 @@ mod tests {
     fn normalizer_and_pre_tokenizer() {
         assert_eq!(pre_tokenize(&normalize_text("Kinder,\tim  Schnee…")), vec!["Kinder", ",", "im", "Schnee", "…"]);
         assert_eq!(pre_tokenize(&normalize_text("„Grüße“ (Oma)")), vec!["„", "Grüße", "“", "(", "Oma", ")"]);
-        // Zerlegter Umlaut (NFD) wird zusammengesetzt, Steuerzeichen entfernt.
+        // A decomposed umlaut (NFD) is put together, control characters are removed.
         assert_eq!(normalize_text("Gru\u{308}n\u{200b}e\u{0}"), "Grüne");
         assert_eq!(pre_tokenize(&normalize_text("猫和狗")), vec!["猫", "和", "狗"]);
         assert_eq!(pre_tokenize(&normalize_text("\u{308}x")), vec!["\u{308}x"]);
@@ -925,8 +925,8 @@ mod tests {
 
     #[test]
     fn preprocess_center_crop_and_channel_order() {
-        // Links rot, Mitte grün, rechts blau (je 100 px bei 300×100) → nach
-        // Skalierung auf 672×224 und Mittelausschnitt bleibt nur Grün übrig.
+        // Left red, middle green, right blue (100 px each for 300×100) → after
+        // scaling to 672×224 and the central crop only green is left.
         let mut img = RgbImage::new(300, 100);
         for (x, _, pixel) in img.enumerate_pixels_mut() {
             *pixel = match x {
@@ -942,7 +942,7 @@ mod tests {
         let zero_r = (0.0 - IMAGE_MEAN[0]) / IMAGE_STD[0];
         assert!((at(1, 112, 112) - green).abs() < 1e-3);
         assert!((at(0, 112, 112) - zero_r).abs() < 1e-3);
-        // Hochformat wird ebenfalls korrekt beschnitten.
+        // Portrait is cropped correctly too.
         let tall = DynamicImage::ImageRgb8(RgbImage::new(100, 333));
         assert_eq!(preprocess(&tall).unwrap().len(), 3 * plane);
     }
@@ -982,10 +982,10 @@ mod tests {
             (1, vec![0.0, 1.0]),  // 0
             (2, vec![1.0, 1.0]),  // 0.707
             (3, vec![1.0, 0.0]),  // 1
-            (4, vec![1.0]),       // falsche Länge
-            (5, vec![]),          // leer
+            (4, vec![1.0]),       // wrong length
+            (5, vec![]),          // empty
             (6, vec![-1.0, 0.0]), // -1
-            (7, vec![2.0, 2.0]),  // 0.707, Gleichstand mit 2
+            (7, vec![2.0, 2.0]),  // 0.707, equal to 2
             (8, vec![f32::NAN, 1.0]),
         ];
         let hits = rank(&query, &items, 0.5);
@@ -1000,17 +1000,17 @@ mod tests {
 
     #[test]
     fn relevant_keeps_standouts_only() {
-        // Rauschen um 0,24 (alles über DEFAULT_THRESHOLD) plus drei echte Treffer.
+        // Noise around 0.24 (all above DEFAULT_THRESHOLD) plus three real matches.
         let mut ranked: Vec<(usize, f32)> = (0..100).map(|i| (i, 0.23 + (i % 10) as f32 * 0.002)).collect();
         ranked.extend([(100, 0.31), (101, 0.30), (102, 0.29)]);
         ranked.sort_by(|a, b| b.1.total_cmp(&a.1));
         let ids: Vec<usize> = relevant(ranked).into_iter().map(|h| h.0).collect();
         assert_eq!(ids, vec![100, 101, 102]);
-        // Nur Rauschen: der obere Teil bleibt, nicht alles.
+        // Only noise: the upper part stays, not everything.
         let noise: Vec<(usize, f32)> = (0..100).rev().map(|i| (i, 0.23 + i as f32 * 0.0003)).collect();
         let kept = relevant(noise).len();
         assert!((1..40).contains(&kept), "{kept}");
-        // Bester Treffer bleibt immer, auch allein.
+        // The best match always stays, even alone.
         assert_eq!(relevant(vec![(1, 0.5)]).len(), 1);
         assert!(relevant(vec![(1, 0.1)]).is_empty(), "unter DEFAULT_THRESHOLD");
     }
@@ -1045,8 +1045,8 @@ mod tests {
 
     // -------------------------------------------------------------- download
 
-    /// Minimaler HTTP-Server: liefert `body` (mit Range-Unterstützung, falls
-    /// `ranges`) für jede Anfrage; zählt Anfragen.
+    /// Minimal HTTP server: returns `body` (with support for Range, if
+    /// `ranges`) for every request; counts requests.
     fn serve(body: Vec<u8>, ranges: bool) -> (String, Arc<AtomicUsize>) {
         let listener = TcpListener::bind("127.0.0.1:0").unwrap();
         let url = format!("http://{}/file", listener.local_addr().unwrap());
@@ -1100,11 +1100,11 @@ mod tests {
         assert_eq!(calls.last(), Some(&(body.len() as u64, body.len() as u64)));
         assert!(calls.windows(2).all(|w| w[0].0 <= w[1].0));
 
-        // Zweiter Aufruf: Datei ist gültig → kein Netzzugriff.
+        // Second call: the file is valid → no network access.
         download_files(&files, &dir, &AtomicBool::new(false), &mut |_, _| {}).unwrap();
         assert_eq!(count.load(Ordering::SeqCst), 1);
 
-        // Beschädigte Datei gleicher Größe wird neu geladen.
+        // A damaged file of the same size is downloaded again.
         let mut broken = body.clone();
         broken[10] ^= 0xff;
         fs::write(dir.join("a.bin"), &broken).unwrap();
@@ -1146,7 +1146,7 @@ mod tests {
         assert!(error.to_string().contains("Prüfsumme"), "{error}");
         assert!(!dir.join("c.bin").exists() && !dir.join("c.bin.part").exists());
 
-        // Falsche Größe (Server liefert mehr als erwartet).
+        // Wrong size (the server returns more than expected).
         let mut small = spec("d.bin", url.clone(), &body);
         small.size = 1000;
         assert!(download_files(&[small], &dir, &AtomicBool::new(false), &mut |_, _| {}).is_err());
@@ -1197,7 +1197,7 @@ mod tests {
         ClipModel::open(&models).unwrap()
     }
 
-    /// Lädt die echten Modelle (~227 MB) nach `$SEMANTIC_TEST_DIR/models`.
+    /// Downloads the real models (~227 MB) to `$SEMANTIC_TEST_DIR/models`.
     #[test]
     #[ignore]
     fn real_download() {
@@ -1210,7 +1210,7 @@ mod tests {
         assert!(is_downloaded(&models));
     }
 
-    /// Erwartet Fotos `dog.jpg`, `cat.jpg`, … in `$SEMANTIC_TEST_DIR/photos`.
+    /// Expects photos `dog.jpg`, `cat.jpg`, … in `$SEMANTIC_TEST_DIR/photos`.
     #[test]
     #[ignore]
     fn real_accuracy() {
@@ -1276,7 +1276,7 @@ mod tests {
         assert!(correct * 10 >= queries.len() * 9, "Top-1 {correct}/{}", queries.len());
     }
 
-    /// Zeitmessung (mit `--release` ausführen).
+    /// Timing (run with `--release`).
     #[test]
     #[ignore]
     fn real_timing() {

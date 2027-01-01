@@ -1,4 +1,4 @@
-//! Windows-Helfer: Registry (HKCU), Verknüpfungen, Start mit Admin-Rechten, Zertifikatsspeicher.
+//! Windows helpers: registry (HKCU), shortcuts, starting with admin rights, certificate store.
 
 use std::{
     ffi::OsStr,
@@ -81,7 +81,7 @@ fn get_str(root: HKEY, key: &str, name: &str) -> Option<String> {
     Some(String::from_utf16_lossy(&buf[..n]))
 }
 
-/// Schreibt einen DWORD unter HKEY_LOCAL_MACHINE (nur im Admin-Modus).
+/// Writes a DWORD below HKEY_LOCAL_MACHINE (only in admin mode).
 pub fn hklm_set_dword(key: &str, name: &str, value: u32) -> Result<()> {
     let h = open(HKEY_LOCAL_MACHINE, key, KEY_WRITE, true).context("Registry")?;
     let rc = unsafe { RegSetValueExW(h, wide(name).as_ptr(), 0, REG_DWORD, (&value as *const u32).cast(), 4) };
@@ -96,7 +96,7 @@ pub fn reg_get_str(key: &str, name: &str) -> Option<String> {
     get_str(HKEY_CURRENT_USER, key, name)
 }
 
-/// Gibt es den Schlüssel unter HKEY_LOCAL_MACHINE (nur lesen)?
+/// Does the key exist below HKEY_LOCAL_MACHINE (only reading)?
 pub fn hklm_exists(key: &str) -> bool {
     match open(HKEY_LOCAL_MACHINE, key, KEY_READ, false) {
         Some(h) => {
@@ -107,7 +107,7 @@ pub fn hklm_exists(key: &str) -> bool {
     }
 }
 
-/// Löscht den Schlüssel samt Inhalt; fehlt er, ist das kein Fehler.
+/// Deletes the key with its content; if it is missing, that is not an error.
 pub fn reg_delete(key: &str) -> Result<()> {
     let rc = unsafe { RegDeleteTreeW(HKEY_CURRENT_USER, wide(key).as_ptr()) };
     if rc != ERROR_SUCCESS && rc != ERROR_FILE_NOT_FOUND {
@@ -117,9 +117,9 @@ pub fn reg_delete(key: &str) -> Result<()> {
     Ok(())
 }
 
-// ---- Ordner, Verknüpfungen ----
+// ---- folders, shortcuts ----
 
-/// Desktop des Nutzers (auch wenn er z. B. in OneDrive liegt).
+/// The user's desktop (even if it is e.g. in OneDrive).
 pub fn desktop_dir() -> Option<PathBuf> {
     use windows::Win32::UI::Shell::{FOLDERID_Desktop, SHGetKnownFolderPath, KF_FLAG_DEFAULT};
     unsafe {
@@ -157,8 +157,8 @@ pub fn create_shortcut(lnk: &Path, target: &Path, workdir: &Path, description: &
 
 // ---- Prozesse ----
 
-/// Startet `exe args` mit Admin-Rechten (Windows fragt per UAC) und wartet. Ergebnis: Exit-Code.
-/// Abgelehnte UAC-Abfrage → Fehler.
+/// Starts `exe args` with admin rights (Windows asks through UAC) and waits. Result: exit code.
+/// Refused UAC prompt → error.
 pub fn run_elevated(exe: &Path, args: &str) -> Result<u32> {
     let verb = wide("runas");
     let file = wide(exe);
@@ -182,7 +182,7 @@ pub fn run_elevated(exe: &Path, args: &str) -> Result<u32> {
     Ok(code)
 }
 
-/// Läuft ein Programm mit diesem Dateinamen gerade (für diesen Nutzer sichtbar)?
+/// Is a program with this file name running at the moment (visible for this user)?
 pub fn is_running(image: &str) -> bool {
     use std::os::windows::process::CommandExt;
     std::process::Command::new("tasklist")
@@ -193,15 +193,15 @@ pub fn is_running(image: &str) -> bool {
         .unwrap_or(false)
 }
 
-/// Startet ein Programm normal (ohne Admin).
+/// Starts a program normally (without admin).
 pub fn launch(exe: &Path, workdir: &Path) -> Result<()> {
     std::process::Command::new(exe).current_dir(workdir).spawn().context("Start fehlgeschlagen")?;
     Ok(())
 }
 
-// ---- Zertifikat ----
+// ---- certificate ----
 
-/// Steht das Zertifikat (DER) im Stammzertifikat-Speicher des Rechners?
+/// Is the certificate (DER) in the root certificate store of the machine?
 pub fn cert_in_machine_root(der: &[u8]) -> bool {
     unsafe {
         let store = CertOpenStore(
@@ -229,7 +229,7 @@ pub fn cert_in_machine_root(der: &[u8]) -> bool {
     }
 }
 
-/// Trägt das Zertifikat (DER) in den Stammzertifikat-Speicher des Rechners ein (braucht Admin-Rechte).
+/// Enters the certificate (DER) into the root certificate store of the machine (needs admin rights).
 pub fn add_cert_to_machine_root(der: &[u8]) -> Result<()> {
     unsafe {
         let store = CertOpenStore(CERT_STORE_PROV_SYSTEM_W, 0, 0, CERT_SYSTEM_STORE_LOCAL_MACHINE, wide("ROOT").as_ptr().cast());

@@ -1,6 +1,6 @@
-//! Einfaches Archiv für die Installationsdateien (auch von build.rs benutzt).
-//! Aufbau: "MSPK1", dann je Datei: u16 Namenslänge, Name (UTF-8, `/` getrennt), u64 Größe,
-//! u64 gepackte Größe, deflate-Daten. Zahlen little-endian.
+//! Simple archive for the installation files (also used by build.rs).
+//! Layout: "MSPK1", then per file: u16 length of the name, name (UTF-8, separated by `/`), u64 size,
+//! u64 packed size, deflate data. Numbers little-endian.
 
 use std::io::{Read, Write};
 use std::path::{Path, PathBuf};
@@ -14,7 +14,7 @@ pub struct Entry {
     data: std::ops::Range<usize>,
 }
 
-/// Packt `(Name, Inhalt)`; Namen müssen `safe_name` bestehen.
+/// Packs `(name, content)`; names must pass `safe_name`.
 #[allow(dead_code)]
 pub fn pack(files: &[(String, Vec<u8>)]) -> Result<Vec<u8>, String> {
     let mut out = MAGIC.to_vec();
@@ -34,7 +34,7 @@ pub fn pack(files: &[(String, Vec<u8>)]) -> Result<Vec<u8>, String> {
     Ok(out)
 }
 
-/// Relativer Pfad ohne `..`, Laufwerk, Wurzel oder leere Teile.
+/// Relative path without `..`, drive, root or empty parts.
 pub fn safe_name(name: &str) -> bool {
     !name.is_empty()
         && !name.contains('\\')
@@ -42,7 +42,7 @@ pub fn safe_name(name: &str) -> bool {
         && name.split('/').all(|part| !part.is_empty() && part != "." && part != "..")
 }
 
-/// Liest das Inhaltsverzeichnis; Fehler bei kaputtem Archiv oder unsicheren Namen.
+/// Reads the table of contents; an error for a broken archive or unsafe names.
 #[allow(dead_code)]
 pub fn entries(archive: &[u8]) -> Result<Vec<Entry>, String> {
     if !archive.starts_with(MAGIC) {
@@ -71,13 +71,13 @@ pub fn entries(archive: &[u8]) -> Result<Vec<Entry>, String> {
     Ok(out)
 }
 
-/// Gesamtgröße aller Dateien (für Fortschritt und „Apps“-Größe).
+/// Total size of all files (for the progress and the size under "Apps").
 #[allow(dead_code)]
 pub fn total_size(archive: &[u8]) -> Result<u64, String> {
     Ok(entries(archive)?.iter().map(|e| e.size).sum())
 }
 
-/// Entpackt alles nach `dest`; `progress(geschriebene Bytes)` nach jedem Block.
+/// Unpacks everything to `dest`; `progress(bytes written)` after every block.
 #[allow(dead_code)]
 pub fn unpack(archive: &[u8], dest: &Path, mut progress: impl FnMut(u64)) -> Result<Vec<PathBuf>, String> {
     let mut written = 0u64;
@@ -151,7 +151,7 @@ mod tests {
         assert!(entries(b"nope").is_err());
         let archive = pack(&[("a.txt".to_string(), vec![1, 2, 3])]).unwrap();
         assert!(entries(&archive[..archive.len() - 1]).is_err());
-        // Name nachträglich unsicher gemacht
+        // Name made unsafe afterwards
         let mut evil = archive.clone();
         let at = MAGIC.len() + 2;
         evil[at..at + 5].copy_from_slice(b"../aa");

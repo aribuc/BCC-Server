@@ -1,9 +1,9 @@
-//! Client für die BCC Foto-API des Heim-NAS (siehe docs/photo-api.md).
+//! Client for the BCC photo API of the home NAS (see docs/photo-api.md).
 //!
-//! Sicherheit: HTTPS vertraut ausschließlich der vom Nutzer gewählten BCC-Root-CA
-//! (keine System- oder Mozilla-Wurzeln). Unverschlüsseltes HTTP ist nur für
-//! 127.0.0.1/localhost erlaubt (Test-Attrappen). Token und PIN werden nie ausgegeben;
-//! die PIN wird nicht gespeichert, das Token nur über [`save_token`].
+//! Security: HTTPS trusts only the BCC root CA that the user chose
+//! (no system or Mozilla roots). Unencrypted HTTP is only allowed for
+//! 127.0.0.1/localhost (test stand-ins). Token and PIN are never printed;
+//! the PIN is not stored, the token only with [`save_token`].
 
 use std::{
     collections::HashSet,
@@ -24,23 +24,23 @@ use ureq::{
 
 use crate::{catalog::Catalog, paths};
 
-/// Basis-URL laut Spezifikation.
+/// Base URL according to the specification.
 pub const DEFAULT_URL: &str = "https://192.168.178.89:8443";
-/// Zielordner für Uploads: `Fotos/JJJJ/MM/TT`.
+/// Target folder for uploads: `Fotos/YYYY/MM/DD`.
 pub const UPLOAD_ROOT: &str = "Fotos";
-/// Zielordner in der Galerie (nur über die Foto-API sichtbar): `Galerie/JJJJ/MM`.
+/// Target folder in the gallery (only visible through the photo API): `Galerie/YYYY/MM`.
 pub const GALLERY_ROOT: &str = "Galerie";
-/// Einstellungs-Schlüssel des Upload-Ziels: `"files"` = NAS-Ordner, sonst Galerie (Standard).
+/// Settings key of the upload target: `"files"` = NAS folder, otherwise gallery (default).
 pub const UPLOAD_TARGET_SETTING: &str = "nas.upload_target";
-/// Einstellungs-Schlüssel des Abgleich-Cursors.
+/// Settings key of the sync cursor.
 pub const CURSOR_SETTING: &str = "nas.cursor";
-/// Zuletzt geladene Alben (JSON), damit sie auch offline in der Seitenleiste stehen.
+/// Albums loaded last (JSON), so that they are in the sidebar offline too.
 pub const ALBUMS_SETTING: &str = "nas.albums";
 const CONNECT_TIMEOUT: Duration = Duration::from_secs(4);
 const IO_TIMEOUT: Duration = Duration::from_secs(120);
 const JSON_LIMIT: u64 = 64 * 1024 * 1024;
 
-/// Fehlerantwort des Servers (`{"detail": "..."}`); `detail` ist deutsch und anzeigbar.
+/// Error answer of the server (`{"detail": "..."}`); `detail` is German and can be shown.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct ApiError {
     pub status: u16,
@@ -55,33 +55,33 @@ impl fmt::Display for ApiError {
 
 impl std::error::Error for ApiError {}
 
-/// 401: Token ungültig → neu anmelden.
+/// 401: token invalid → sign in again.
 pub fn is_auth_error(error: &anyhow::Error) -> bool {
     error.downcast_ref::<ApiError>().is_some_and(|e| e.status == 401)
 }
 
-/// Keine Antwort vom Server (Netz, Zeitüberschreitung, TLS) – also „NAS offline“.
+/// No answer from the server (network, timeout, TLS) – so "NAS offline".
 pub fn is_offline(error: &anyhow::Error) -> bool {
     error.downcast_ref::<ApiError>().is_none() && error.downcast_ref::<ureq::Error>().is_some()
 }
 
-/// Server erreichbar, aber TLS scheitert (falsche/abgelaufene CA, kein HTTPS am Port).
+/// Server reachable, but TLS fails (wrong/expired CA, no HTTPS on the port).
 pub fn is_tls_error(error: &anyhow::Error) -> bool {
     match error.downcast_ref::<ureq::Error>() {
         Some(ureq::Error::Tls(_) | ureq::Error::Pem(_) | ureq::Error::TlsRequired) => true,
-        // rustls meldet Handshake-Fehler als io::Error(InvalidData).
+        // rustls reports handshake errors as io::Error(InvalidData).
         Some(ureq::Error::Io(io)) => io.kind() == std::io::ErrorKind::InvalidData,
         Some(other) => other.to_string().starts_with("rustls"),
         None => false,
     }
 }
 
-/// `null` vom NAS wie ein fehlendes Feld behandeln (Standardwert).
+/// Treat `null` from the NAS like a missing field (default value).
 fn null_default<'de, D: serde::Deserializer<'de>, T: Deserialize<'de> + Default>(d: D) -> Result<T, D::Error> {
     Ok(Option::<T>::deserialize(d)?.unwrap_or_default())
 }
 
-/// Eintrag der NAS-Bibliothek (`/library`).
+/// Entry of the NAS library (`/library`).
 #[derive(Clone, Debug, Default, PartialEq, Deserialize, serde::Serialize)]
 #[serde(default)]
 pub struct NasMedia {
@@ -102,9 +102,9 @@ pub struct NasMedia {
     pub kind: String,
     #[serde(deserialize_with = "null_default")]
     pub mime: String,
-    /// UTC-Sekunden der Aufnahme.
+    /// UTC seconds of the time taken.
     pub taken: Option<i64>,
-    /// z. B. „+01:00“, falls bekannt.
+    /// e.g. "+01:00", if known.
     pub tz: Option<String>,
     pub width: Option<u32>,
     pub height: Option<u32>,
@@ -159,11 +159,11 @@ pub struct Album {
     pub updated: Value,
 }
 
-/// Familiengerät (z. B. der Familien-Laptop): meldet sich wie BCC-Sync an und sieht nur den Familienordner.
+/// Family device (e.g. the family laptop): signs in like BCC-Sync and sees only the family folder.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct FamilyDevice {
     pub name: String,
-    /// Ordner des Geräts, z. B. „Familie/Familien-Laptop“
+    /// Folder of the device, e.g. "Familie/Familien-Laptop"
     pub folder: String,
 }
 
@@ -184,7 +184,7 @@ fn save_family_device(device: Option<&FamilyDevice>) -> Result<()> {
     }
 }
 
-/// Das Konto ist noch nicht auf die sichere Anmeldung umgestellt (kein SRP-Verifier auf dem Server).
+/// The account has not been switched to the secure sign-in yet (no SRP verifier on the server).
 #[derive(Debug)]
 struct NotMigrated;
 
@@ -206,13 +206,13 @@ pub struct Client {
 }
 
 impl fmt::Debug for Client {
-    // Token nie ausgeben.
+    // Never print the token.
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         f.debug_struct("Client").field("base", &self.base).field("token", &self.token.as_ref().map(|_| "***")).finish()
     }
 }
 
-/// Liest die Zertifikate einer PEM-Datei (die BCC-Root-CA).
+/// Reads the certificates of a PEM file (the BCC root CA).
 pub fn parse_ca(pem: &[u8]) -> Result<Vec<Certificate<'static>>> {
     let certs: Vec<_> = ureq::tls::parse_pem(pem)
         .filter_map(|item| match item {
@@ -233,7 +233,7 @@ fn loopback_http(base: &str) -> bool {
 }
 
 impl Client {
-    /// `ca_pem`: Inhalt von `bcc-root-ca.crt`; für `https://` Pflicht und einzige vertraute CA.
+    /// `ca_pem`: content of `bcc-root-ca.crt`; required for `https://` and the only trusted CA.
     pub fn new(base: &str, ca_pem: Option<&[u8]>) -> Result<Self> {
         let base = base.trim().trim_end_matches('/').to_owned();
         let mut config = Agent::config_builder()
@@ -263,17 +263,17 @@ impl Client {
         self
     }
 
-    /// Angemeldet als Familiengerät?
+    /// Signed in as a family device?
     pub fn device(&self) -> Option<&FamilyDevice> {
         self.device.as_ref()
     }
 
-    /// Ordner, dessen Bereich der Abgleich „schon da?“ fragt: Galerie (eigene Fotos) bzw. Familie (Gerät).
+    /// Folder whose area the "already there?" check asks about: Galerie (own photos) or Familie (device).
     pub fn nas_root(&self) -> &'static str {
         if self.device.is_some() { crate::store::FAMILY } else { GALLERY_ROOT }
     }
 
-    /// Upload-Ordner einer Aufnahme; Familiengeräte laden in ihren Ordner, z. B. Familie/Familien-Laptop/Fotos/JJJJ/MM/TT.
+    /// Upload folder of a picture; family devices upload to their folder, e.g. Familie/Familien-Laptop/Fotos/YYYY/MM/DD.
     pub fn upload_dir_for(&self, taken_local: i64, gallery: bool) -> String {
         match &self.device {
             Some(d) => format!("{}/{UPLOAD_ROOT}/{}", d.folder, day_dir(taken_local)),
@@ -289,8 +289,8 @@ impl Client {
         format!("Bearer {}", self.token.as_deref().unwrap_or(""))
     }
 
-    /// Meldet sich per SRP an (PIN verlässt den PC nie) und merkt sich das Token. Liefert den Nutzernamen.
-    /// Personen wie die Gallerie, Familiengeräte (z. B. der Familien-Laptop) wie BCC-Sync.
+    /// Signs in with SRP (the PIN never leaves the PC) and remembers the token. Returns the user name.
+    /// People like the Gallerie, family devices (e.g. the family laptop) like BCC-Sync.
     pub fn login(&mut self, name: &str, pin: &str) -> Result<String> {
         let user = self.login_as(name, pin, &crate::store::device_id())?;
         save_family_device(self.device.as_ref())?;
@@ -303,7 +303,7 @@ impl Client {
         *self.lock_store() = None;
         let r = match self.login_srp(name, pin, device, "photos") {
             Ok(r) => r,
-            // Familiengeräte dürfen nur „sync“ (wie BCC-Sync); falsche PIN bleibt die erste Meldung.
+            // Family devices may only use "sync" (like BCC-Sync); a wrong PIN stays the first message.
             Err(error) if is_auth_error(&error) => self.login_srp(name, pin, device, "sync").map_err(|_| error)?,
             Err(error) if error.is::<NotMigrated>() => self.login_old(name, pin, device)?,
             Err(error) => return Err(error),
@@ -315,23 +315,23 @@ impl Client {
         Ok(r["user"].as_str().unwrap_or(name).to_owned())
     }
 
-    /// Konto ohne sichere Anmeldung: einmal mit PIN (wie BCC-Sync und die Website), dann sofort umstellen –
-    /// ab dann verlässt die PIN den PC nie mehr.
+    /// Account without the secure sign-in: once with the PIN (like BCC-Sync and the website), then switch right away –
+    /// from then on the PIN never leaves the PC again.
     fn login_old(&mut self, name: &str, pin: &str, device: &str) -> Result<Value> {
         let r = self.call("POST", "/api/sync/login", Some(&json!({"name": name, "password": pin})))?;
         self.token = Some(r["token"].as_str().context("Unerwartete Antwort vom NAS")?.to_owned());
         let user = r["user"].as_str().unwrap_or(name).to_owned();
-        // klappt es nicht, beim nächsten Mal wieder
+        // if it does not work, again the next time
         let _ = self.call("POST", "/api/auth/srp/register", Some(&crate::srp::registration(&user, pin)));
         if r["kind"].as_str() == Some("device") {
             return Ok(r);
         }
-        // Person: jetzt sicher anmelden wie die Gallerie
+        // Person: now sign in securely like the Gallerie
         self.login_srp(name, pin, device, "photos")
     }
 
     pub fn logout(&mut self) -> Result<()> {
-        // Familiengeräte: Sitzung wie bei BCC-Sync (kein Abmelden auf dem Server)
+        // Family devices: session like with BCC-Sync (no sign-out on the server)
         let result = if self.device.is_some() { Ok(()) } else { self.call("POST", "/api/photos/logout", None).map(|_| ()) };
         self.token = None;
         self.device = None;
@@ -343,7 +343,7 @@ impl Client {
         result
     }
 
-    /// Vergisst den geöffneten Speicher (z. B. nach der Freigabe dieses PCs), nächster Zugriff öffnet neu.
+    /// Forgets the opened store (e.g. after this PC was approved), the next access opens it again.
     pub fn reset_store(&self) {
         *self.lock_store() = None;
     }
@@ -352,8 +352,8 @@ impl Client {
         self.store.lock().unwrap_or_else(std::sync::PoisonError::into_inner)
     }
 
-    /// Öffnet den verschlüsselten Speicher (Schlüssel dieses PCs), gleicht ihn ab und gibt ihn zur Arbeit.
-    /// Fehler [`crate::store::Locked`]: dieser PC muss erst freigegeben werden.
+    /// Opens the encrypted store (key of this PC), syncs it and hands it over for work.
+    /// Error [`crate::store::Locked`]: this PC has to be approved first.
     fn with_store<T>(&self, fresh: bool, f: impl FnOnce(&mut crate::store::Store) -> Result<T>) -> Result<T> {
         let mut guard = self.lock_store();
         if guard.is_none() {
@@ -381,7 +381,7 @@ impl Client {
         Ok(out)
     }
 
-    /// Gleicht die Fotos des verschlüsselten NAS in den Katalog ab. Liefert die Anzahl geänderter Einträge.
+    /// Syncs the photos of the encrypted NAS into the catalog. Returns the number of changed entries.
     pub fn sync(&self, catalog: &Catalog) -> Result<usize> {
         let items = self.with_store(true, |st| Ok(st.photos().into_iter().map(|n| to_media(st, n)).collect::<Vec<_>>()))?;
         let now: HashSet<i64> = items.iter().map(|m| m.id).collect();
@@ -400,7 +400,7 @@ impl Client {
         st.nodes.keys().find(|k| num_id(k) == id).cloned().context("Nicht mehr auf dem NAS.")
     }
 
-    /// Welche dieser SHA-256 (hex) hat die Galerie schon?
+    /// Which of these SHA-256 (hex) does the gallery already have?
     pub fn exists(&self, hashes: &[String]) -> Result<HashSet<String>> {
         self.with_store(false, |st| {
             let mut by_fp = std::collections::HashMap::new();
@@ -415,7 +415,7 @@ impl Client {
         })
     }
 
-    /// Lädt verschlüsselt hoch (mit Vorschaubildern und Fotodaten); schon vorhandener Inhalt wird übersprungen.
+    /// Uploads encrypted (with previews and photo data); content that is already there is skipped.
     pub fn upload(&self, file: &Path, dir: &str, name: &str, mtime: i64, sha256: &str) -> Result<Uploaded> {
         self.with_store(false, |st| {
             let sha = crate::e2e::unhex(sha256)?;
@@ -431,7 +431,7 @@ impl Client {
         })
     }
 
-    /// Vorschaubild (entschlüsselt) nach `dest`; `size` ≤ 256 → kleines, sonst großes.
+    /// Preview (decrypted) to `dest`; `size` ≤ 256 → the small one, otherwise the large one.
     pub fn thumb(&self, id: i64, size: u32, dest: &Path) -> Result<()> {
         let jpeg = self.with_store(false, |st| {
             let nid = Self::node_id(st, id)?;
@@ -480,14 +480,14 @@ impl Client {
         })
     }
 
-    /// Knoten zu diesen Einträgen. Nie über den Pfad suchen: Er ist auf dem NAS nicht eindeutig
-    /// (zwei Kameras liefern im selben Monat je eine `IMG_0001.JPG`).
+    /// Nodes for these entries. Never search by path: it is not unique on the NAS
+    /// (two cameras each deliver an `IMG_0001.JPG` in the same month).
     fn node_ids(st: &crate::store::Store, ids: &[i64], deleted: bool) -> Vec<String> {
         let want: HashSet<i64> = ids.iter().copied().collect();
         st.nodes.values().filter(|n| n.deleted == deleted && want.contains(&num_id(&n.id))).map(|n| n.id.clone()).collect()
     }
 
-    /// In den NAS-Papierkorb (30 Tage). Liefert die Anzahl.
+    /// To the NAS trash (30 days). Returns the number.
     pub fn delete(&self, ids: &[i64]) -> Result<u64> {
         self.with_store(true, |st| {
             let ids = Self::node_ids(st, ids, false);
@@ -505,7 +505,7 @@ impl Client {
     }
 }
 
-/// Feste Zahl für eine Knoten-Id (Katalog und Oberfläche rechnen mit Zahlen).
+/// Fixed number for a node id (catalog and interface work with numbers).
 pub fn num_id(node_id: &str) -> i64 {
     let h = crate::e2e::sha256(node_id.as_bytes());
     (i64::from_be_bytes([h[0], h[1], h[2], h[3], h[4], h[5], h[6], h[7]]) & 0x000F_FFFF_FFFF_FFFF) + 1
@@ -570,7 +570,7 @@ pub fn mime_of(name: &str) -> &'static str {
     }
 }
 
-/// Fotodaten wie die Apps sie ins Feld "x" schreiben (w, h, lat, lon, cam, dur, tz, taken).
+/// Photo data the way the apps write it into the field "x" (w, h, lat, lon, cam, dur, tz, taken).
 fn photo_data(file: &Path) -> Value {
     let Ok(r) = crate::scanner::extract_media(file.to_path_buf()) else { return Value::Null };
     let mut x = serde_json::Map::new();
@@ -600,7 +600,7 @@ fn photo_data(file: &Path) -> Value {
     Value::Object(x)
 }
 
-/// "2024:05:12 10:10:15" / "2024-05-12T10:10:15" (Ortszeit) + "+02:00" → UTC-Sekunden.
+/// "2024:05:12 10:10:15" / "2024-05-12T10:10:15" (local time) + "+02:00" → UTC seconds.
 fn taken_utc(text: &str, offset: Option<&str>) -> Option<i64> {
     let t = text.trim().replacen(':', "-", 2).replace('T', " ");
     let local = chrono::NaiveDateTime::parse_from_str(t.get(..19)?, "%Y-%m-%d %H:%M:%S").ok()?;
@@ -610,7 +610,7 @@ fn taken_utc(text: &str, offset: Option<&str>) -> Option<i64> {
     Some(local.and_utc().timestamp() - i64::from(secs))
 }
 
-/// JPEG-Vorschaubilder 256 / 1024 (lange Seite), gedreht wie das Foto.
+/// JPEG previews 256 / 1024 (long edge), turned like the photo.
 fn make_thumbs(file: &Path) -> Vec<(u32, Vec<u8>)> {
     let mut out = Vec::new();
     for size in [256u32, 1024] {
@@ -630,13 +630,13 @@ fn make_thumbs(file: &Path) -> Vec<(u32, Vec<u8>)> {
     out
 }
 
-/// Allgemeine Aufrufe für `/api/store/*`, `/api/keys/*`, `/api/auth/*` (verschlüsselter Speicher).
+/// General calls for `/api/store/*`, `/api/keys/*`, `/api/auth/*` (encrypted store).
 impl Client {
     fn full(&self, path: &str) -> String {
         format!("{}{path}", self.base)
     }
 
-    /// JSON-Aufruf; `method` = GET/POST/PUT/DELETE. Leere Antwort = `null`.
+    /// JSON call; `method` = GET/POST/PUT/DELETE. Empty answer = `null`.
     pub fn call(&self, method: &str, path: &str, body: Option<&Value>) -> Result<Value> {
         let url = self.full(path);
         let auth = self.auth();
@@ -677,7 +677,7 @@ impl Client {
         Ok(response.body_mut().with_config().limit(limit).read_to_vec()?)
     }
 
-    /// Anmeldung per SRP-6a: die PIN verlässt den PC nie. Liefert die Antwort des Servers (user, token, kind …).
+    /// Sign-in with SRP-6a: the PIN never leaves the PC. Returns the server's answer (user, token, kind …).
     fn login_srp(&mut self, name: &str, pin: &str, device: &str, app: &str) -> Result<Value> {
         let st = self.call("POST", "/api/auth/srp/start", Some(&json!({"name": name, "app": app})))?;
         if st["mode"].as_str() != Some("srp") {
@@ -705,7 +705,7 @@ impl Client {
     }
 }
 
-/// Speichert ein Geheimnis (z. B. den BCC-Schlüssel) wie das Token: Windows DPAPI, sonst 0600-Datei.
+/// Stores a secret (e.g. the BCC key) like the token: Windows DPAPI, otherwise a 0600 file.
 pub fn save_secret(file: &str, data: &[u8]) -> Result<()> {
     let dir = paths::data_dir().context("Kein Datenordner")?;
     std::fs::create_dir_all(&dir)?;
@@ -716,7 +716,7 @@ pub fn load_secret(file: &str) -> Option<Vec<u8>> {
     unprotect(&std::fs::read(paths::data_dir()?.join(file)).ok()?)
 }
 
-/// Entschlüsselt Daten, die ein anderes Programm dieses Windows-Benutzers geschützt hat (z. B. BCC-Sync).
+/// Decrypts data that another program of this Windows user has protected (e.g. BCC-Sync).
 pub fn unprotect_user_data(data: &[u8]) -> Option<Vec<u8>> {
     unprotect(data)
 }
@@ -744,16 +744,16 @@ fn check(mut response: Response<Body>) -> Result<Response<Body>> {
     Err(ApiError { status, detail }.into())
 }
 
-/// NAS-Cache (Vorschaubilder/Dateien): `cache_dir/nas`.
+/// NAS cache (previews/files): `cache_dir/nas`.
 pub fn cache_dir() -> Option<PathBuf> {
     paths::cache_dir().map(|dir| dir.join("nas"))
 }
 
-/// Obergrenze des NAS-Caches (Vorschaubilder + Originale).
+/// Upper limit of the NAS cache (previews + originals).
 pub const CACHE_LIMIT: u64 = 2 << 30;
 
-/// Löscht die ältesten Dateien (nach mtime) unter `dir`, bis höchstens `limit` Bytes übrig sind.
-/// `.part`-Dateien (laufende Downloads) bleiben. Liefert die freigegebenen Bytes.
+/// Deletes the oldest files (by mtime) below `dir` until at most `limit` bytes are left.
+/// `.part` files (running downloads) stay. Returns the bytes that were freed.
 pub fn prune_cache(dir: &Path, limit: u64) -> u64 {
     let mut files = Vec::new();
     let mut stack = vec![dir.to_path_buf()];
@@ -783,29 +783,29 @@ pub fn prune_cache(dir: &Path, limit: u64) -> u64 {
     freed
 }
 
-/// Ort der kopierten BCC-Root-CA.
+/// Place of the copied BCC root CA.
 pub fn ca_path() -> Option<PathBuf> {
     paths::data_dir().map(|dir| dir.join("bcc-root-ca.crt"))
 }
 
-/// Die BCC-Root-CA aus dem Linux-Paket. Sie gilt, solange niemand selbst eine gewählt hat ([`ca_path`]).
+/// The BCC root CA from the Linux package. It counts as long as nobody has chosen one ([`ca_path`]).
 pub fn shipped_ca() -> Option<PathBuf> {
     let file = PathBuf::from("/usr/share/mediasorter/bcc-root-ca.crt");
     (cfg!(target_os = "linux") && file.is_file()).then_some(file)
 }
 
 // ----------------------------------------------------------------------
-// Token-Speicher
+// Token store
 // ----------------------------------------------------------------------
 
 fn token_path() -> Option<PathBuf> {
     paths::data_dir().map(|dir| dir.join("nas-token"))
 }
 
-/// Speichert das Token: Windows verschlüsselt per DPAPI (an das Benutzerkonto gebunden),
-/// sonst als Datei mit Rechten 0600.
-// shortcut: Linux nutzt keinen Schlüsselbund (Secret Service), nur eine 0600-Datei im Datenordner;
-// bei Bedarf auf libsecret umstellen.
+/// Stores the token: Windows encrypts it with DPAPI (bound to the user account),
+/// otherwise as a file with permissions 0600.
+// shortcut: Linux uses no keyring (Secret Service), only a 0600 file in the data folder;
+// switch to libsecret if needed.
 pub fn save_token(token: &str) -> Result<()> {
     let path = token_path().context("Kein Datenordner")?;
     if let Some(parent) = path.parent() {
@@ -830,7 +830,7 @@ fn write_private(path: &Path, data: &[u8]) -> Result<()> {
     use std::io::Write;
     use std::os::unix::fs::{OpenOptionsExt, PermissionsExt};
     let mut file = std::fs::OpenOptions::new().write(true).create(true).truncate(true).mode(0o600).open(path)?;
-    // Falls die Datei schon mit anderen Rechten existierte.
+    // In case the file already existed with other permissions.
     file.set_permissions(std::fs::Permissions::from_mode(0o600))?;
     file.write_all(data)?;
     Ok(())
@@ -907,8 +907,8 @@ mod dpapi {
     pub fn run(data: &[u8], protect: bool) -> Option<Vec<u8>> {
         let input = Blob { len: u32::try_from(data.len()).ok()?, data: data.as_ptr().cast_mut() };
         let mut output = Blob { len: 0, data: null_mut() };
-        // SAFETY: Eingabe-Blob zeigt auf `data` (nur gelesen); Ausgabe wird von Windows
-        // per LocalAlloc angelegt und unten mit LocalFree freigegeben.
+        // SAFETY: the input blob points to `data` (only read); Windows creates the output
+        // with LocalAlloc and it is freed below with LocalFree.
         let ok = unsafe {
             if protect {
                 CryptProtectData(&input, null(), null(), null_mut(), null(), CRYPTPROTECT_UI_FORBIDDEN, &mut output)
@@ -919,15 +919,15 @@ mod dpapi {
         if ok == 0 || output.data.is_null() {
             return None;
         }
-        // SAFETY: Windows liefert `len` gültige Bytes ab `data`.
+        // SAFETY: Windows returns `len` valid bytes from `data`.
         let result = unsafe { std::slice::from_raw_parts(output.data, output.len as usize).to_vec() };
         unsafe { LocalFree(output.data.cast()) };
         Some(result)
     }
 }
 
-/// Upload-Ordner für eine Aufnahme (naive Ortszeit-Sekunden): Galerie `Galerie/JJJJ/MM`
-/// (nur über die Foto-API sichtbar) oder NAS-Ordner `Fotos/JJJJ/MM/TT`.
+/// Upload folder for a picture (naive seconds in local time): gallery `Galerie/YYYY/MM`
+/// (only visible through the photo API) or NAS folder `Fotos/YYYY/MM/DD`.
 pub fn upload_dir(taken_local: i64, gallery: bool) -> String {
     if gallery {
         let day = day_dir(taken_local);
@@ -937,13 +937,13 @@ pub fn upload_dir(taken_local: i64, gallery: bool) -> String {
     }
 }
 
-/// `JJJJ/MM/TT` des Aufnahmetags (naive Ortszeit-Sekunden).
+/// `YYYY/MM/DD` of the day taken (naive local seconds).
 pub fn day_dir(taken_local: i64) -> String {
     let date = chrono::DateTime::from_timestamp(taken_local, 0).map(|d| d.date_naive()).unwrap_or_default();
     date.format("%Y/%m/%d").to_string()
 }
 
-/// Dateiname vom Server ohne Pfadanteile (kein `../` in lokale Pfade).
+/// File name from the server without parts of a path (no `../` into local paths).
 pub fn safe_name(name: &str) -> String {
     let base = name.rsplit(['/', '\\']).next().unwrap_or("");
     if base.is_empty() || base == "." || base == ".." {
@@ -991,8 +991,8 @@ mod tests {
             .contains("geheim"));
     }
 
-    /// Echter NAS: lädt ein selbst erzeugtes Testbild hoch, prüft es und löscht es endgültig.
-    /// Braucht MEDIASORTER_DATA_DIR mit Token + freigegebenem Schlüssel. `cargo test --lib -- --ignored live_nas`
+    /// Real NAS: uploads a test picture made here, checks it and deletes it for good.
+    /// Needs MEDIASORTER_DATA_DIR with a token + an approved key. `cargo test --lib -- --ignored live_nas`
     #[test]
     #[ignore]
     fn live_nas_upload_roundtrip() {
@@ -1005,13 +1005,13 @@ mod tests {
         let img = image::RgbImage::from_fn(640, 480, |x, y| image::Rgb([(x % 256) as u8, (y % 256) as u8, 128]));
         img.save(&file).unwrap();
         let sha = crate::e2e::hex(&crate::store::sha256_file(&file).unwrap());
-        assert!(client.exists(std::slice::from_ref(&sha)).unwrap().is_empty(), "Testbild darf noch nicht da sein");
+        assert!(client.exists(std::slice::from_ref(&sha)).unwrap().is_empty(), "the test picture must not be there yet");
         let up = client.upload(&file, "Galerie/2026/12", &name, 1_765_000_000, &sha).unwrap();
         assert!(!up.skipped);
         let id = up.id.unwrap();
         assert!(client.exists(std::slice::from_ref(&sha)).unwrap().contains(&sha));
-        assert!(client.upload(&file, "Galerie/2026/12", &name, 1_765_000_000, &sha).unwrap().skipped, "gleicher Inhalt wird übersprungen");
-        // neu öffnen wie ein anderer PC, dann lesen
+        assert!(client.upload(&file, "Galerie/2026/12", &name, 1_765_000_000, &sha).unwrap().skipped, "the same content is skipped");
+        // open again like another PC would, then read
         client.reset_store();
         let thumb = dir.join("t.jpg");
         client.thumb(id, 256, &thumb).unwrap();
@@ -1019,12 +1019,12 @@ mod tests {
         let back = dir.join("back.jpg");
         client.file(id, &back).unwrap();
         assert_eq!(std::fs::read(&back).unwrap(), std::fs::read(&file).unwrap());
-        // aufräumen: Papierkorb, dann endgültig
+        // clean up: trash, then for good
         assert_eq!(client.delete(&[id]).unwrap(), 1);
         let nid = client.with_store(false, |st| Client::node_id(st, id)).unwrap();
         client.call("POST", "/api/store/purge", Some(&json!({"ids": [nid]}))).unwrap();
         client.reset_store();
-        assert!(client.exists(std::slice::from_ref(&sha)).unwrap().is_empty(), "Testbild ist weg");
+        assert!(client.exists(std::slice::from_ref(&sha)).unwrap().is_empty(), "the test picture is gone");
         std::fs::remove_dir_all(dir).unwrap();
     }
 
@@ -1036,7 +1036,7 @@ mod tests {
             let node = Node { id: id.into(), space: "own:anna".into(), name: "IMG_0001.JPG".into(), deleted, ..Node::default() };
             st.nodes.insert(id.into(), node);
         }
-        // Löschen trifft nur das gewählte Foto, Rückgängig nur das eben gelöschte.
+        // Deleting hits only the chosen photo, undo only the one just deleted.
         assert_eq!(Client::node_ids(&st, &[num_id("kamera-a")], false), vec!["kamera-a"]);
         assert_eq!(Client::node_ids(&st, &[num_id("alt")], true), vec!["alt"]);
         assert!(Client::node_ids(&st, &[num_id("kamera-b")], true).is_empty());
@@ -1044,14 +1044,14 @@ mod tests {
 
     #[test]
     fn unreachable_is_offline() {
-        // Port 1 auf 127.0.0.1: Verbindung wird sofort abgelehnt.
+        // Port 1 on 127.0.0.1: the connection is refused at once.
         let client = Client::new("http://127.0.0.1:1", None).unwrap();
         let error = client.call("GET", "/api/store/changes?since=0", None).unwrap_err();
         assert!(is_offline(&error), "{error:#}");
         assert!(!is_tls_error(&error), "{error:#}");
     }
 
-    /// Selbstsignierte Test-CA (nur Schlüssel weggeworfen, vertraut nichts Echtem).
+    /// Self-signed test CA (its key was thrown away, trusts nothing real).
     const TEST_CA: &str = "-----BEGIN CERTIFICATE-----
 MIIBWzCCAQCgAwIBAgIULPMuCIo6Xg2iCe3Hj1LJL8jBEHwwCgYIKoZIzj0EAwIw
 EjEQMA4GA1UEAwwHdGVzdC1jYTAgFw0yNjExMTgwNzQ2MzNaGA8yMTI2MTAyNTA3
@@ -1066,12 +1066,12 @@ Fw6rt0kUiOUjEuwxWUdA
 
     #[test]
     fn tls_failure_is_not_offline_kind() {
-        // Port spricht kein TLS → Handshake scheitert: Zertifikat/TLS statt „offline“ melden.
+        // The port does not speak TLS → handshake fails: report certificate/TLS instead of "offline".
         let listener = TcpListener::bind("127.0.0.1:0").unwrap();
         let port = listener.local_addr().unwrap().port();
         std::thread::spawn(move || {
             if let Ok((mut stream, _)) = listener.accept() {
-                // erst den TLS-Gruß lesen, sonst bricht Windows die Verbindung ab (10053), statt TLS scheitern zu lassen
+                // read the TLS greeting first, otherwise Windows drops the connection (10053) instead of letting TLS fail
                 let mut hello = [0u8; 512];
                 let _ = std::io::Read::read(&mut stream, &mut hello);
                 let _ = std::io::Write::write_all(&mut stream, b"HTTP/1.1 400 Bad Request\r\n\r\n");
@@ -1109,11 +1109,11 @@ Fw6rt0kUiOUjEuwxWUdA
         std::fs::File::options().write(true).open(&old).unwrap().set_modified(past).unwrap();
         assert_eq!(prune_cache(&dir, 150), 100);
         assert!(!old.exists() && new.exists() && dir.join("x.part").exists());
-        assert_eq!(prune_cache(&dir, 0), 100, "Cache leeren lässt nur laufende Downloads");
+        assert_eq!(prune_cache(&dir, 0), 100, "emptying the cache only leaves running downloads");
         std::fs::remove_dir_all(&dir).unwrap();
     }
 
-    /// Mini-NAS auf 127.0.0.1: beantwortet jede Anfrage aus `answer` (Pfad, Body) und schließt die Verbindung.
+    /// Mini NAS on 127.0.0.1: answers every request from `answer` (path, body) and closes the connection.
     fn fake_nas(answer: impl Fn(&str, &Value) -> (u16, Value) + Send + 'static) -> (String, std::sync::mpsc::Receiver<(String, Value)>) {
         let listener = TcpListener::bind("127.0.0.1:0").unwrap();
         let base = format!("http://127.0.0.1:{}", listener.local_addr().unwrap().port());
@@ -1165,10 +1165,10 @@ Fw6rt0kUiOUjEuwxWUdA
         let calls: Vec<(String, Value)> = rx.try_iter().collect();
         assert_eq!(calls[1].0, "/api/sync/login");
         assert_eq!(calls[1].1["name"], json!("Familien-Laptop"));
-        // gleich danach die sichere Anmeldung einrichten: die PIN geht nur dieses eine Mal übers Netz
+        // set up the secure sign-in right after that: the PIN crosses the network only this once
         assert_eq!(calls[2].0, "/api/auth/srp/register");
         assert!(calls[2].1["v"].is_string());
-        // Fotos landen einmal im Ordner des Geräts in „Familie“ (die Gallerie zeigt sie dort auch)
+        // Photos end up once in the folder of the device in "Familie" (the Gallerie shows them there too)
         let ts = chrono::NaiveDate::from_ymd_opt(2025, 12, 5).unwrap().and_hms_opt(12, 0, 0).unwrap().and_utc().timestamp();
         assert_eq!(client.upload_dir_for(ts, true), "Familie/Familien-Laptop/Fotos/2025/12/05");
         assert_eq!(client.nas_root(), "Familie");

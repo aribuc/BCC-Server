@@ -1,4 +1,4 @@
-// Entdecken: Karten-Ansicht (Orte) und Personen-Übersicht.
+// Discover: map view (places) and overview of people.
 
 import { ScrollView } from "std-widgets.slint";
 import { Theme } from "theme.slint";
@@ -6,7 +6,7 @@ import { Icon, Icons } from "icons.slint";
 import { Button, IconButton, Reveal, Spinner } from "widgets.slint";
 import { Discover, Organize, PersonCard } from "library.slint";
 
-// Hinweis-Karte oben in einer Ansicht (Zustimmung, offline …).
+// Note card at the top of a view (consent, offline …).
 component Banner inherits Rectangle {
     in property <string> icon;
     in property <string> title;
@@ -62,7 +62,7 @@ component Banner inherits Rectangle {
     }
 }
 
-// Karte mit Clustern: Ziehen verschiebt, Mausrad/± zoomt, Klick auf Cluster zeigt die Fotos.
+// Map with clusters: dragging moves, mouse wheel/± zooms, a click on a cluster shows the photos.
 export component MapView inherits Rectangle {
     background: Theme.surface;
     clip: true;
@@ -80,7 +80,7 @@ export component MapView inherits Rectangle {
         height: root.height;
         source: Discover.map;
         image-fit: fill;
-        // Ohne Online-Karte nur helles Platzhalter-Raster: im Dunkeln abdunkeln
+        // Without the online map only a light placeholder grid: darken it in dark mode
         opacity: Theme.dark && !Discover.map-online ? 0.1 : 1;
     }
 
@@ -169,7 +169,7 @@ export component MapView inherits Rectangle {
         }
     }
 
-    // Zoom-Knöpfe
+    // Zoom buttons
     VerticalLayout {
         x: parent.width - 52px;
         y: 16px;
@@ -213,7 +213,7 @@ export component MapView inherits Rectangle {
         y: parent.height - 40px;
     }
 
-    // Attribution (Pflicht für OSM-Kacheln) und Ortsdaten
+    // Attribution (mandatory for OSM tiles) and place data
     Rectangle {
         x: parent.width - self.width;
         y: parent.height - self.height;
@@ -250,7 +250,7 @@ export component MapView inherits Rectangle {
     }
 }
 
-// Rundes Gesicht mit Name und Anzahl; Stift = benennen.
+// Round face with name and number; pencil = give a name.
 component FaceCard inherits Rectangle {
     in property <PersonCard> card;
     width: 150px;
@@ -308,7 +308,7 @@ component FaceCard inherits Rectangle {
         font-size: 11px;
         horizontal-alignment: center;
     }
-    // Knopf liegt in der TouchArea, damit der Hover beim Überfahren bleibt.
+    // The button is inside the TouchArea, so that the hover stays while moving over it.
     touch := TouchArea {
         mouse-cursor: pointer;
         clicked => { Discover.open-person(card.id); }

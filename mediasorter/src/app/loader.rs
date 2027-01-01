@@ -1,4 +1,4 @@
-//! Hintergrund-Lader für Raster-Vorschauen und die Großansicht.
+//! Background loader for grid previews and the large view.
 
 use std::{
     collections::{HashMap, VecDeque},
@@ -19,18 +19,18 @@ use slint::{Image, Rgb8Pixel, Rgba8Pixel, SharedPixelBuffer};
 
 use super::with_controller;
 
-/// Kantenlänge der Raster-Vorschauen (physische Pixel).
+/// Edge length of the grid previews (physical pixels).
 pub(super) const GRID_EDGE: u32 = 480;
-/// Kantenlänge der großen Ansicht.
+/// Edge length of the large view.
 const PREVIEW_EDGE: u32 = 2400;
-/// Größte Kantenlänge der vollen Auflösung (mehr können manche Grafikkarten nicht).
+/// Largest edge length of the full resolution (some graphics cards cannot do more).
 const FULL_EDGE: u32 = 8192;
-/// So viele Raster-Aufträge dürfen immer warten (bei vielen sichtbaren Kacheln mehr); ältere
-/// fliegen raus, weil beim schnellen Scrollen nur das aktuell Sichtbare zählt.
+/// This many grid jobs may always wait (more with many visible tiles); older ones
+/// are thrown out, because with fast scrolling only what is visible now counts.
 const MAX_QUEUED_THUMBS: usize = 96;
 
 // ----------------------------------------------------------------------
-// Kleiner LRU-Cache für Bilder
+// Small LRU cache for pictures
 // ----------------------------------------------------------------------
 
 pub struct Lru<T: Clone> {
@@ -75,14 +75,14 @@ impl<T: Clone> Lru<T> {
 }
 
 // ----------------------------------------------------------------------
-// Aufträge
+// Jobs
 // ----------------------------------------------------------------------
 
 #[derive(Clone, Copy, PartialEq, Eq)]
 pub enum JobKind {
     Thumb,
     Preview,
-    /// Volle Auflösung für die vergrößerte Fotoansicht.
+    /// Full resolution for the enlarged photo view.
     Full,
 }
 
@@ -90,17 +90,17 @@ pub struct Job {
     pub kind: JobKind,
     pub id: MediaId,
     pub path: PathBuf,
-    /// Gespeicherte Bearbeitung, die auf das Vorschaubild angewendet wird.
+    /// Saved edit that is applied to the preview.
     pub edits: Option<EditStack>,
 }
 
-/// Gespeicherte, nicht-neutrale Bearbeitung eines Mediums.
+/// Saved, non-neutral edit of a medium.
 pub(super) fn edits_of(item: &super::model::Item) -> Option<EditStack> {
     let json = item.media.edit_json.as_deref()?;
     edits::from_json(json).ok().filter(|stack| !stack.is_identity())
 }
 
-/// Rohpixel → `DynamicImage` (für die Bearbeitungs-Pipeline).
+/// Raw pixels → `DynamicImage` (for the editing pipeline).
 pub(super) fn to_image(pixels: thumbnails::Pixels) -> Option<DynamicImage> {
     let (width, height) = (pixels.width, pixels.height);
     if pixels.has_alpha {
@@ -110,7 +110,7 @@ pub(super) fn to_image(pixels: thumbnails::Pixels) -> Option<DynamicImage> {
     }
 }
 
-/// Pixelpuffer, der zwischen Threads verschickt werden kann.
+/// Pixel buffer that can be sent between threads.
 pub enum Buffer {
     Rgb(SharedPixelBuffer<Rgb8Pixel>),
     Rgba(SharedPixelBuffer<Rgba8Pixel>),
@@ -134,7 +134,7 @@ impl Buffer {
         }
     }
 
-    /// Wendet `edits` an (falls vorhanden).
+    /// Applies `edits` (if there are any).
     fn edited(pixels: thumbnails::Pixels, edits: Option<&EditStack>) -> Result<Self, String> {
         match edits {
             None => Ok(Self::from_pixels(pixels)),
@@ -152,8 +152,8 @@ impl Buffer {
     }
 }
 
-/// Kante der Raster-Vorschau: Bei stark zugeschnittenen Fotos größer, sonst wäre der Ausschnitt unscharf.
-/// Feste Stufen, damit der Cache nicht für jeden Zuschnitt eine eigene Datei bekommt.
+/// Edge of the grid preview: larger for strongly cropped photos, otherwise the crop would be blurred.
+/// Fixed steps, so that the cache does not get a file of its own for every crop.
 fn grid_edge(edits: Option<&EditStack>) -> u32 {
     let share = edits.and_then(|stack| stack.crop).map_or(1.0, |crop| crop.width.max(crop.height));
     match share {
@@ -165,13 +165,13 @@ fn grid_edge(edits: Option<&EditStack>) -> u32 {
 
 #[derive(Default)]
 struct Queue {
-    /// Großansicht: FIFO, hat Vorrang.
+    /// Large view: FIFO, has priority.
     previews: VecDeque<Job>,
-    /// Raster: LIFO – die zuletzt angeforderten Kacheln sind die sichtbaren.
+    /// Grid: LIFO – the tiles requested last are the visible ones.
     thumbs: Vec<Job>,
 }
 
-/// Wartende + laufende Aufträge: Hintergrund-Hashing lässt dem Bild-Loader den Vortritt.
+/// Waiting + running jobs: background hashing lets the picture loader go first.
 static PENDING: AtomicUsize = AtomicUsize::new(0);
 
 pub(super) fn busy() -> bool {
@@ -186,7 +186,7 @@ impl Loader {
     pub fn start() -> Self {
         let shared = Arc::new((Mutex::new(Queue::default()), Condvar::new()));
         let cache_dir = thumb_cache_dir();
-        // Normale Priorität: sichtbare Kacheln gehen den gedrosselten Hintergrund-Threads vor.
+        // Normal priority: visible tiles come before the throttled background threads.
         let workers = media_sorter_lib::background_workers().max(2);
         for number in 0..workers {
             let shared = shared.clone();
@@ -200,9 +200,9 @@ impl Loader {
         Self { shared }
     }
 
-    /// Reiht einen Auftrag ein und gibt verdrängte Raster-Aufträge zurück. `shown`: gerade sichtbare Kacheln.
-    /// Während eine Kachel zu sehen ist, können höchstens zweimal so viele andere vorbeiziehen – wartet doppelt so
-    /// viel, fliegt nie eine sichtbare hinaus (sie bliebe sonst leer).
+    /// Queues a job and returns grid jobs that were pushed out. `shown`: tiles visible at the moment.
+    /// While a tile is visible, at most twice as many others can pass by – if twice as many
+    /// wait, a visible one is never thrown out (it would stay empty otherwise).
     pub fn push(&self, job: Job, shown: usize) -> Vec<Job> {
         let (lock, condvar) = &*self.shared;
         let mut queue = lock.lock().unwrap_or_else(|poison| poison.into_inner());
@@ -225,7 +225,7 @@ impl Loader {
         dropped
     }
 
-    /// Verwirft alle wartenden Raster-Aufträge (z. B. bei Ansichtswechsel).
+    /// Drops all waiting grid jobs (e.g. when the view changes).
     pub fn clear_thumbs(&self) -> Vec<Job> {
         let mut queue = self.shared.0.lock().unwrap_or_else(|poison| poison.into_inner());
         let jobs = std::mem::take(&mut queue.thumbs);
@@ -254,9 +254,9 @@ fn worker(shared: Arc<(Mutex<Queue>, Condvar)>, cache_dir: Option<PathBuf>) {
             }
         };
 
-        // Nur auf dem NAS (ID < 0): Vorschau-JPEG des Servers aus dem Cache bzw. laden.
+        // Only on the NAS (id < 0): preview JPEG of the server from the cache, or load it.
         let source = if job.id < 0 { super::nas::fetch_thumb(job.id, job.kind != JobKind::Thumb, &job.path) } else { Ok(job.path.clone()) };
-        // Fertige Bildpunkte liefern: Das Entpacken kostet sonst beim Scrollen Zeit in der Oberfläche.
+        // Deliver finished pixels: otherwise unpacking costs time in the interface while scrolling.
         let result = source
             .and_then(|path| {
                 match job.kind {
@@ -271,13 +271,13 @@ fn worker(shared: Arc<(Mutex<Queue>, Condvar)>, cache_dir: Option<PathBuf>) {
         PENDING.fetch_sub(1, Ordering::Relaxed);
         let delivered = slint::invoke_from_event_loop(move || with_controller(|c| c.job_finished(job, result)));
         if delivered.is_err() {
-            // Event-Loop beendet → App wird geschlossen.
+            // Event loop ended → the app is being closed.
             return;
         }
     }
 }
 
-/// Ordner des Vorschaubild-Caches (auch für die Bild-Hashes genutzt).
+/// Folder of the preview cache (also used for the picture hashes).
 pub(super) fn thumb_cache_dir() -> Option<PathBuf> {
     paths::cache_dir().map(|dir| dir.join("thumbnails")).or_else(thumbnails::default_cache_dir)
 }

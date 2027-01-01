@@ -1,21 +1,21 @@
-//! Offline-Reverse-Geocoding: GPS-Koordinaten → Ort, Region, Land (deutsch).
+//! Offline reverse geocoding: GPS coordinates → place, region, country (German).
 //!
-//! Datenbasis: GeoNames `cities1000` + `admin1CodesASCII` (+ deutsche Namen), vorverarbeitet von
-//! `tools/geo_preprocess.py` zu `assets/geo/places.bin` und per `include_bytes!` eingebettet.
-//! Lizenz: CC BY 4.0, siehe `assets/geo/ATTRIBUTION.txt` – die App muss [`ATTRIBUTION`] anzeigen.
+//! Data: GeoNames `cities1000` + `admin1CodesASCII` (+ German names), prepared by
+//! `tools/geo_preprocess.py` as `assets/geo/places.bin` and embedded with `include_bytes!`.
+//! License: CC BY 4.0, see `assets/geo/ATTRIBUTION.txt` – the app must show [`ATTRIBUTION`].
 //!
-//! Die Binärdatei wird nicht geparst, sondern direkt gelesen (zero-copy): [`Geocoder::new`] prüft
-//! nur Kopf und Abschnittsgrößen (Mikrosekunden). Orte liegen nach 1°-Zellen sortiert vor, eine
-//! Abfrage durchsucht nur die Zellen im Umkreis von [`MAX_DISTANCE_KM`].
-//! Ohne Ort in der Nähe wird das Land aus einem 0,1°-Raster der Ländergrenzen (Natural Earth)
-//! bestimmt; auf offenem Meer gibt es `None`.
+//! The binary file is not parsed but read directly (zero-copy): [`Geocoder::new`] only checks
+//! the header and the sizes of the sections (microseconds). Places are sorted by 1° cells, a
+//! query only searches the cells within [`MAX_DISTANCE_KM`].
+//! Without a place nearby the country comes from a 0.1° grid of the country borders (Natural
+//! Earth); on the open sea there is `None`.
 
 use anyhow::{bail, Result};
 
-/// Quellenangabe, die im UI (z. B. „Über“-Dialog oder Ortsanzeige) erscheinen muss.
+/// Attribution that must appear in the UI (e.g. "Über" dialog or where the place is shown).
 pub const ATTRIBUTION: &str = "Ortsdaten: GeoNames (geonames.org), CC BY 4.0";
 
-/// Maximaler Abstand zum nächsten Ort, damit er als Aufnahmeort gilt.
+/// Largest distance to the nearest place for it to count as the place of the picture.
 pub const MAX_DISTANCE_KM: f64 = 50.0;
 
 static DATA: &[u8] = include_bytes!("../assets/geo/places.bin");
@@ -31,19 +31,19 @@ const RASTER_COLS: usize = 3600;
 const EARTH_RADIUS_KM: f64 = 6371.0088;
 const KM_PER_DEGREE: f64 = EARTH_RADIUS_KM * std::f64::consts::PI / 180.0;
 
-/// Ergebnis einer Ortsabfrage. `city` und `region` sind leer, wenn nur das Land bekannt ist.
+/// Result of a place query. `city` and `region` are empty if only the country is known.
 #[derive(Debug, Clone, PartialEq, Eq, Hash, Default)]
 pub struct Place {
-    /// Ort (Stadtteile werden ihrer Stadt zugeordnet), deutscher Name wo üblich.
+    /// Place (districts are assigned to their city), German name where usual.
     pub city: String,
-    /// Bundesland / Region / Provinz (GeoNames admin1), deutsch wo vorhanden.
+    /// State / region / province (GeoNames admin1), German where available.
     pub region: String,
-    /// Deutscher Ländername, z. B. „Deutschland“, „Vereinigte Staaten“.
+    /// German name of the country, e.g. "Deutschland", "Vereinigte Staaten".
     pub country: String,
 }
 
 impl Place {
-    /// Anzeigetext, z. B. „Berlin, Deutschland“ oder nur „Frankreich“.
+    /// Text to show, e.g. "Berlin, Deutschland" or only "Frankreich".
     pub fn label(&self) -> String {
         if self.city.is_empty() {
             self.country.clone()
@@ -55,8 +55,8 @@ impl Place {
     }
 }
 
-/// Reverse-Geocoder über den eingebetteten Ortsdaten. Billig zu erzeugen, `Copy + Send + Sync`,
-/// alle Abfragen sind lesend – eine Instanz kann von beliebig vielen Threads geteilt werden.
+/// Reverse geocoder on the embedded places. Cheap to create, `Copy + Send + Sync`,
+/// all queries only read – one instance can be shared by any number of threads.
 #[derive(Debug, Clone, Copy)]
 pub struct Geocoder {
     cells: &'static [u8],
@@ -69,12 +69,12 @@ pub struct Geocoder {
 }
 
 impl Geocoder {
-    /// Öffnet die eingebetteten Ortsdaten (nur Validierung des Kopfes, < 1 ms).
+    /// Opens the embedded places (only checks the header, < 1 ms).
     pub fn new() -> Result<Self> {
         Self::from_bytes(DATA)
     }
 
-    /// Öffnet Ortsdaten im Format von `tools/geo_preprocess.py`.
+    /// Opens places in the format of `tools/geo_preprocess.py`.
     pub fn from_bytes(data: &'static [u8]) -> Result<Self> {
         if data.len() < HEADER_LEN || &data[..8] != MAGIC {
             bail!("Ortsdatenbank ist beschädigt (unbekanntes Format).");
@@ -107,7 +107,7 @@ impl Geocoder {
         Ok(Self { cells, places, admin1, countries, raster_rows, raster_runs, strings })
     }
 
-    /// Anzahl der Orte in der Datenbank.
+    /// Number of places in the database.
     pub fn len(&self) -> usize {
         self.places.len() / PLACE_LEN
     }
@@ -116,14 +116,14 @@ impl Geocoder {
         self.places.is_empty()
     }
 
-    /// Nächster Ort innerhalb von [`MAX_DISTANCE_KM`]; sonst nur das Land (wenn die Koordinate an
-    /// Land liegt), sonst `None`. Ungültige Koordinaten (NaN, außerhalb ±90/±180) → `None`.
+    /// Nearest place within [`MAX_DISTANCE_KM`]; otherwise only the country (if the coordinate is on
+    /// land), otherwise `None`. Invalid coordinates (NaN, outside ±90/±180) → `None`.
     pub fn lookup(&self, lat: f64, lon: f64) -> Option<Place> {
         self.lookup_with_distance(lat, lon).map(|(place, _)| place)
     }
 
-    /// Wie [`lookup`](Self::lookup), liefert zusätzlich die Entfernung zum Ort in km
-    /// (`None` als Entfernung, wenn nur das Land bestimmt wurde).
+    /// Like [`lookup`](Self::lookup), also returns the distance to the place in km
+    /// (`None` as the distance if only the country was found).
     pub fn lookup_with_distance(&self, lat: f64, lon: f64) -> Option<(Place, Option<f64>)> {
         if !valid_coordinate(lat, lon) {
             return None;
@@ -137,8 +137,8 @@ impl Geocoder {
         Some((Place { city: String::new(), region: String::new(), country: country.to_owned() }, None))
     }
 
-    /// ISO-3166-Code des Landes laut Grenz-Raster (0,1° Auflösung, an Grenzen ungenau),
-    /// unabhängig von Orten. `None` auf dem Meer.
+    /// ISO 3166 code of the country according to the grid of borders (0.1° resolution, imprecise at borders),
+    /// independent of places. `None` on the sea.
     pub fn country_code_at(&self, lat: f64, lon: f64) -> Option<&'static str> {
         if !valid_coordinate(lat, lon) {
             return None;
@@ -150,7 +150,7 @@ impl Geocoder {
         let dlat = max_km / KM_PER_DEGREE;
         let mut best: Option<(usize, f64)> = None;
         for row in cell_row(lat - dlat)..=cell_row(lat + dlat) {
-            // Stärkste Längenverzerrung innerhalb dieser Zeile (begrenzt auf den Suchradius).
+            // Strongest distortion of the longitude within this row (limited to the search radius).
             let band_lo = row as f64 - 90.0;
             let worst_lat = band_lo.abs().max((band_lo + 1.0).abs()).min(lat.abs() + dlat).min(90.0);
             let cos = worst_lat.to_radians().cos();
@@ -221,7 +221,7 @@ impl Geocoder {
             return None;
         }
         let run_col = |run: usize| u16::from_le_bytes([self.raster_runs[run * 4], self.raster_runs[run * 4 + 1]]);
-        // Letzter Lauf der Zeile mit Startspalte <= col.
+        // Last run of the row with a start column <= col.
         let (mut lo, mut hi) = (start, end);
         while hi - lo > 1 {
             let mid = (lo + hi) / 2;
@@ -267,7 +267,7 @@ fn read_f32(data: &[u8], offset: usize) -> Option<f32> {
     read_u32(data, offset).map(f32::from_bits)
 }
 
-/// Großkreisentfernung in km.
+/// Great-circle distance in km.
 pub fn haversine_km(lat1: f64, lon1: f64, lat2: f64, lon2: f64) -> f64 {
     let (p1, p2) = (lat1.to_radians(), lat2.to_radians());
     let dp = p2 - p1;
@@ -276,7 +276,7 @@ pub fn haversine_km(lat1: f64, lon1: f64, lat2: f64, lon2: f64) -> f64 {
     2.0 * EARTH_RADIUS_KM * a.sqrt().min(1.0).asin()
 }
 
-/// Deutscher Name zu einem ISO-3166-1-alpha-2-Code (Groß-/Kleinschreibung egal), inkl. `XK` (Kosovo).
+/// German name for an ISO 3166-1 alpha-2 code (ignoring case), incl. `XK` (Kosovo).
 pub fn country_name_de(code: &str) -> Option<&'static str> {
     let code = code.trim();
     if code.len() != 2 {
@@ -289,7 +289,7 @@ pub fn country_name_de(code: &str) -> Option<&'static str> {
         .map(|index| COUNTRIES_DE[index].1)
 }
 
-/// Alle ISO-3166-1-alpha-2-Codes (249) + Kosovo (`XK`), sortiert nach Code.
+/// All ISO 3166-1 alpha-2 codes (249) + Kosovo (`XK`), sorted by code.
 pub const COUNTRIES_DE: &[(&str, &str)] = &[
     ("AD", "Andorra"),
     ("AE", "Vereinigte Arabische Emirate"),
@@ -569,7 +569,7 @@ mod tests {
         let geo = geocoder();
         let missing: Vec<_> =
             geo.all_country_codes().into_iter().filter(|code| country_name_de(code).is_none()).collect();
-        assert!(missing.is_empty(), "ohne deutschen Namen: {missing:?}");
+        assert!(missing.is_empty(), "without a German name: {missing:?}");
     }
 
     #[test]
@@ -613,13 +613,13 @@ mod tests {
         let sydney = geo.lookup(-33.8688, 151.2093).unwrap();
         assert_eq!(sydney.country, "Australien");
 
-        // Stadtteile/Arrondissements werden ihrer Stadt zugeordnet, deutsche Exonyme.
+        // Districts/arrondissements are assigned to their city, German exonyms.
         assert_eq!(geo.lookup(50.0755, 14.4378).unwrap().city, "Prag");
         assert_eq!(geo.lookup(43.2965, 5.3698).unwrap().city, "Marseille");
         assert_eq!(geo.lookup(39.9042, 116.4074).unwrap().city, "Peking");
         let zurich = geo.lookup(47.3769, 8.5417).unwrap();
         assert_eq!((zurich.city.as_str(), zurich.region.as_str()), ("Zürich", "Zürich"));
-        // Kein Ort in der Nordsee, aber auch kein Land.
+        // No place in the North Sea, but no country either.
         assert_eq!(geo.lookup(54.5, 7.0), None);
     }
 
@@ -627,19 +627,19 @@ mod tests {
     fn open_sea_is_none() {
         let geo = geocoder();
         assert_eq!(geo.lookup(40.0, -40.0), None); // Atlantik
-        assert_eq!(geo.lookup(-40.0, -120.0), None); // Südpazifik
-        assert_eq!(geo.lookup(0.0, 0.0), None); // Golf von Guinea
+        assert_eq!(geo.lookup(-40.0, -120.0), None); // South Pacific
+        assert_eq!(geo.lookup(0.0, 0.0), None); // Gulf of Guinea
     }
 
     #[test]
     fn remote_land_gives_country_only() {
         let geo = geocoder();
-        // Mitten in der Sahara (Algerien), weit weg von jedem Ort mit 1000 Einwohnern.
+        // In the middle of the Sahara (Algeria), far away from any place with 1000 inhabitants.
         let place = geo.lookup(24.0, 3.5).unwrap();
         assert_eq!(place.country, "Algerien");
         assert!(place.city.is_empty());
         assert_eq!(place.label(), "Algerien");
-        // Grönland-Eisschild.
+        // Greenland ice sheet.
         let place = geo.lookup(75.0, -40.0).unwrap();
         assert_eq!(place.country, "Grönland");
         assert!(place.city.is_empty());
@@ -654,7 +654,7 @@ mod tests {
         assert_eq!(geo.lookup(10.0, f64::INFINITY), None);
         assert_eq!(geo.lookup(91.0, 0.0), None);
         assert_eq!(geo.lookup(0.0, 181.0), None);
-        // Pole und Datumsgrenze dürfen nicht paniken.
+        // Poles and the date line must not panic.
         let _ = geo.lookup(90.0, 180.0);
         let _ = geo.lookup(-90.0, -180.0);
         let _ = geo.lookup(89.99, 0.0);
@@ -664,7 +664,7 @@ mod tests {
     #[test]
     fn search_wraps_around_date_line() {
         let geo = geocoder();
-        // Savusavu (Fidschi, -16.78 / 179.34) liegt ~76 km entfernt jenseits der Datumsgrenze.
+        // Savusavu (Fiji, -16.78 / 179.34) is ~76 km away on the other side of the date line.
         let (index, distance) = geo.nearest(-16.78, -179.95, 100.0).unwrap();
         assert_eq!(geo.place(index).unwrap().country, "Fidschi");
         assert!((60.0..90.0).contains(&distance), "{distance}");
@@ -676,7 +676,7 @@ mod tests {
         let geo = geocoder();
         match geo.lookup_with_distance(52.52, 13.405) {
             Some((_, Some(distance))) => assert!(distance < 10.0),
-            other => panic!("Berlin nicht gefunden: {other:?}"),
+            other => panic!("Berlin not found: {other:?}"),
         }
         assert!((haversine_km(52.52, 13.405, 48.8566, 2.3522) - 878.0).abs() < 5.0);
     }
@@ -705,7 +705,7 @@ mod tests {
             let lon = -180.0 + (i as f64 * 7.31).rem_euclid(360.0);
             found += geo.lookup(lat, lon).is_some() as usize;
         }
-        // Debug-Build: großzügiger Grenzwert; Release-Messung siehe Bericht.
+        // Debug build: generous limit; for the release measurement see the report.
         let per_lookup = start.elapsed().as_secs_f64() / n as f64;
         assert!(per_lookup < 0.005, "{per_lookup} s pro Abfrage");
         assert!(found > 0);

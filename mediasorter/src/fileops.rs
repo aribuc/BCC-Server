@@ -1,16 +1,16 @@
-//! Dateioperationen (Verschieben, Kopieren, Papierkorb, Umbenennen) und Auto-Sortierung.
+//! File operations (move, copy, trash, rename) and automatic sorting.
 //!
-//! Grundsätze:
-//! - Es wird **nie stillschweigend überschrieben**: Ohne [`Conflict::Overwrite`] werden Ziele
-//!   race-frei exklusiv angelegt (Hardlink bzw. `create_new`), nicht nur vorher geprüft.
-//! - Verschieben funktioniert über Dateisystem-/Laufwerksgrenzen: `rename`/`hard_link` schlägt
-//!   mit `EXDEV` bzw. `ERROR_NOT_SAME_DEVICE` fehl → Kopie, `fsync`, Größenprüfung, erst dann
-//!   wird die Quelle gelöscht. Scheitert das Löschen, wird die Kopie wieder entfernt.
-//! - XMP-Sidecars (`IMG.xmp` und `IMG.JPG.xmp`) wandern mit. Ein `IMG.xmp`, das sich `IMG.JPG`
-//!   und `IMG.CR2` teilen, wird kopiert, solange noch ein Geschwister in der Quelle liegt.
-//! - Fehler werden pro Datei gesammelt ([`FileOpReport`]); eine fehlgeschlagene Datei bricht den
-//!   Rest nicht ab. `Err` gibt es nur, wenn die ganze Operation unmöglich ist (z. B. Zielordner
-//!   nicht anlegbar).
+//! Principles:
+//! - Nothing is **ever overwritten silently**: without [`Conflict::Overwrite`] targets are
+//!   created exclusively and free of races (hard link or `create_new`), not just checked before.
+//! - Moving works across file systems/drives: `rename`/`hard_link` fails
+//!   with `EXDEV` or `ERROR_NOT_SAME_DEVICE` → copy, `fsync`, check of the size, and only then
+//!   the source is deleted. If deleting fails, the copy is removed again.
+//! - XMP sidecars (`IMG.xmp` and `IMG.JPG.xmp`) go along. An `IMG.xmp` shared by `IMG.JPG`
+//!   and `IMG.CR2` is copied as long as a sibling is still in the source.
+//! - Errors are collected per file ([`FileOpReport`]); a failed file does not stop
+//!   the rest. `Err` only comes when the whole operation is impossible (e.g. the target folder
+//!   cannot be created).
 
 use std::{
     collections::{HashMap, HashSet},
@@ -24,74 +24,74 @@ use std::{
 use anyhow::{bail, Context, Result};
 use chrono::{Datelike, NaiveDateTime};
 
-/// Verhalten, wenn am Ziel bereits eine Datei gleichen Namens liegt.
+/// What to do when a file of the same name already is at the target.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub enum Conflict {
-    /// Datei nicht übertragen (landet in [`FileOpReport::skipped`]).
+    /// Do not transfer the file (ends up in [`FileOpReport::skipped`]).
     Skip,
-    /// Freien Namen wählen: `name (2).jpg`, `name (3).jpg`, …
+    /// Choose a free name: `name (2).jpg`, `name (3).jpg`, …
     #[default]
     Rename,
-    /// Vorhandenes Ziel ersetzen. Ziele, die in **derselben** Operation erst entstanden sind,
-    /// werden nie überschrieben (dann wie `Rename`), damit z. B. zwei `IMG_0001.JPG` aus
-    /// verschiedenen Ordnern nicht einander vernichten.
+    /// Replace the existing target. Targets that only came into being in the **same** operation
+    /// are never overwritten (then like `Rename`), so that e.g. two `IMG_0001.JPG` from
+    /// different folders do not destroy each other.
     Overwrite,
 }
 
-/// Art der Übertragung für [`transfer`].
+/// Kind of transfer for [`transfer`].
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum TransferMode {
     Move,
     Copy,
 }
 
-/// Ergebnis von [`move_files`], [`copy_files`], [`execute_plan`] und [`transfer`].
+/// Result of [`move_files`], [`copy_files`], [`execute_plan`] and [`transfer`].
 #[derive(Clone, Debug, Default, PartialEq)]
 pub struct FileOpReport {
-    /// Erfolgreich übertragene Mediendateien als (alt, neu). Für den Katalog (`rename_path`).
+    /// Media files transferred successfully as (old, new). For the catalog (`rename_path`).
     pub done: Vec<(PathBuf, PathBuf)>,
-    /// Mitübertragene XMP-Sidecars als (alt, neu). Beim Verschieben eines geteilten Sidecars
-    /// (`IMG.xmp` zu `IMG.JPG` + `IMG.CR2`) kann die alte Datei noch existieren (kopiert).
+    /// XMP sidecars transferred along as (old, new). When moving a shared sidecar
+    /// (`IMG.xmp` of `IMG.JPG` + `IMG.CR2`) the old file may still exist (copied).
     pub sidecars: Vec<(PathBuf, PathBuf)>,
-    /// Bewusst nicht übertragen (Konflikt mit `Skip`, liegt schon am Ziel, abgebrochen) + Grund.
+    /// Not transferred on purpose (conflict with `Skip`, already at the target, cancelled) + reason.
     pub skipped: Vec<(PathBuf, String)>,
-    /// Fehlgeschlagen + deutsche Fehlermeldung. Die Quelldatei ist in diesem Fall unverändert.
-    /// Kann auch Sidecars enthalten, deren Mediendatei selbst erfolgreich übertragen wurde.
+    /// Failed + German error message. The source file is unchanged in this case.
+    /// May also contain sidecars whose media file itself was transferred successfully.
     pub failed: Vec<(PathBuf, String)>,
-    /// Mit [`Conflict::Overwrite`] ersetzte, vorher vorhandene Ziel-Mediendateien. Der Katalog
-    /// muss deren Einträge entfernen, bevor er `rename_path(alt, neu)` für `done` ausführt.
+    /// Media files that were at the target before and were replaced by [`Conflict::Overwrite`]. The catalog
+    /// must remove their entries before it runs `rename_path(old, new)` for `done`.
     pub overwritten: Vec<PathBuf>,
-    /// `true`, wenn über das Abbruch-Flag vorzeitig beendet wurde.
+    /// `true` if it was ended early through the cancel flag.
     pub cancelled: bool,
 }
 
 impl FileOpReport {
-    /// Alles erledigt, nichts übersprungen oder fehlgeschlagen.
+    /// Everything done, nothing skipped or failed.
     pub fn is_complete(&self) -> bool {
         self.skipped.is_empty() && self.failed.is_empty() && !self.cancelled
     }
 }
 
-/// Ergebnis von [`trash_files`].
+/// Result of [`trash_files`].
 #[derive(Clone, Debug, Default, PartialEq)]
 pub struct TrashReport {
-    /// In den Papierkorb verschobene Mediendateien.
+    /// Media files moved to the trash.
     pub trashed: Vec<PathBuf>,
-    /// So viele davon sind endgültig gelöscht, weil ihr Laufwerk keinen Papierkorb hat.
+    /// This many of them are deleted for good because their drive has no trash.
     pub forever: usize,
-    /// Mit entfernte Sidecars.
+    /// Sidecars removed along with it.
     pub sidecars: Vec<PathBuf>,
     pub failed: Vec<(PathBuf, String)>,
 }
 
-/// Plan für die Auto-Sortierung: (alt, neu) und nicht zu verschiebende Dateien mit Grund.
+/// Plan for the automatic sorting: (old, new) and files not to be moved with the reason.
 #[derive(Clone, Debug, Default, PartialEq)]
 pub struct SortPlan {
     pub moves: Vec<(PathBuf, PathBuf)>,
     pub skipped: Vec<(PathBuf, String)>,
 }
 
-/// Eingabe für [`plan_auto_sort_items`] (erweitert das Tupel von [`plan_auto_sort`] um die Kamera).
+/// Input for [`plan_auto_sort_items`] (the tuple of [`plan_auto_sort`] plus the camera).
 #[derive(Clone, Debug, Default, PartialEq)]
 pub struct SortItem {
     pub path: PathBuf,
@@ -100,15 +100,15 @@ pub struct SortItem {
     pub camera: Option<String>,
 }
 
-/// Ordner für Medien ohne Aufnahmedatum.
+/// Folder for media without a date.
 pub const NO_DATE_FOLDER: &str = "Ohne Datum";
-/// Grund für Dateien, die der Sortierplan auslässt, weil nichts zu tun ist.
+/// Reason for files that the sorting plan leaves out because there is nothing to do.
 pub const ALREADY_THERE: &str = "Liegt bereits am Ziel";
-/// Ordnername, wenn `{ort}` allein einen Ordner bildet und kein Ort bekannt ist.
+/// Folder name if `{ort}` makes up a folder alone and no place is known.
 pub const NO_PLACE_FOLDER: &str = "Ohne Ort";
-/// Ordnername, wenn `{kamera}` allein einen Ordner bildet und keine Kamera bekannt ist.
+/// Folder name if `{kamera}` makes up a folder alone and no camera is known.
 pub const NO_CAMERA_FOLDER: &str = "Unbekannte Kamera";
-/// Vorschlag für die Vorlage: `2023/2023-07 Juli`.
+/// Suggestion for the template: `2023/2023-07 Juli`.
 pub const DEFAULT_TEMPLATE: &str = "{jahr}/{jahr}-{monat} {monatsname}";
 
 pub const MONTH_NAMES: [&str; 12] = [
@@ -130,11 +130,11 @@ const MAX_NAME_BYTES: usize = 255;
 const MAX_RENAME_ATTEMPTS: u32 = 10_000;
 
 // ---------------------------------------------------------------------------------------------
-// Öffentliche Operationen
+// Public operations
 // ---------------------------------------------------------------------------------------------
 
-/// Verschiebt `files` nach `target_dir` (wird angelegt). Dateien, die schon dort liegen, werden
-/// übersprungen. Fortschritt: `progress(erledigt, gesamt)`, zuerst mit `(0, gesamt)`.
+/// Moves `files` to `target_dir` (is created). Files that already are there are
+/// skipped. Progress: `progress(done, total)`, first with `(0, total)`.
 pub fn move_files(
     files: &[PathBuf],
     target_dir: &Path,
@@ -144,8 +144,8 @@ pub fn move_files(
     files_to_dir(files, target_dir, TransferMode::Move, conflict, progress)
 }
 
-/// Kopiert `files` nach `target_dir` (wird angelegt), inklusive Sidecars. Änderungszeit und
-/// Rechte bleiben erhalten.
+/// Copies `files` to `target_dir` (is created), including sidecars. Time of change and
+/// permissions are kept.
 pub fn copy_files(
     files: &[PathBuf],
     target_dir: &Path,
@@ -155,8 +155,8 @@ pub fn copy_files(
     files_to_dir(files, target_dir, TransferMode::Copy, conflict, progress)
 }
 
-/// Führt einen Auto-Sortier-Plan aus (Verschieben, Zielordner werden angelegt).
-/// `plan.skipped` wird nicht in den Bericht übernommen.
+/// Carries out an automatic sorting plan (moving, target folders are created).
+/// `plan.skipped` is not taken over into the report.
 pub fn execute_plan(
     plan: &SortPlan,
     conflict: Conflict,
@@ -172,9 +172,9 @@ pub fn execute_plan(
     ))
 }
 
-/// Allgemeine Übertragung mit Abbruch-Flag: jeder Auftrag ist (Quelle, vollständiger Zielpfad).
-/// Fehlende Zielordner werden angelegt. Nach einem Abbruch landen die restlichen Aufträge mit
-/// Grund „Abgebrochen“ in `skipped`.
+/// General transfer with a cancel flag: every job is (source, full target path).
+/// Missing target folders are created. After cancelling, the remaining jobs end up in
+/// `skipped` with the reason "Abgebrochen".
 pub fn transfer(
     jobs: &[(PathBuf, PathBuf)],
     mode: TransferMode,
@@ -202,13 +202,13 @@ pub fn transfer(
     report
 }
 
-/// Laufwerk ohne Papierkorb: Windows hat keinen für Netzlaufwerke, USB-Sticks und Speicherkarten.
-/// (Linux legt auf jedem Laufwerk einen eigenen an.)
+/// Drive without a trash: Windows has none for network drives, USB sticks and memory cards.
+/// (Linux creates its own on every drive.)
 pub fn without_trash(path: &Path) -> bool {
     use std::path::{Component, Prefix};
     const DRIVE_REMOVABLE: u32 = 2;
     const DRIVE_REMOTE: u32 = 4;
-    // Zum Ausprobieren ohne echtes Netzlaufwerk
+    // To try it out without a real network drive
     if std::env::var_os("MS_HARNESS").is_some() {
         if let Some(dir) = std::env::var_os("MS_HARNESS_NO_TRASH") {
             return path.starts_with(dir);
@@ -231,7 +231,7 @@ fn drive_type(letter: u8) -> u32 {
         fn GetDriveTypeW(root: *const u16) -> u32;
     }
     let root = [u16::from(letter), u16::from(b':'), u16::from(b'\\'), 0];
-    // SAFETY: `root` endet mit 0 und lebt länger als der Aufruf.
+    // SAFETY: `root` ends with 0 and lives longer than the call.
     unsafe { GetDriveTypeW(root.as_ptr()) }
 }
 
@@ -240,10 +240,10 @@ fn drive_type(_letter: u8) -> u32 {
     0
 }
 
-/// Verschiebt Dateien samt Sidecars in den System-Papierkorb. Ein von Geschwistern geteiltes
-/// `IMG.xmp` bleibt liegen, solange noch eine Datei `IMG.*` existiert.
-/// `forever`: Es wurde schon gefragt, ob Dateien ohne Papierkorb ([`without_trash`]) endgültig gelöscht werden sollen.
-/// Sonst fragt Windows bei jeder einzelnen selbst nach.
+/// Moves files and their sidecars to the system trash. An `IMG.xmp` shared by siblings
+/// stays as long as a file `IMG.*` still exists.
+/// `forever`: it was already asked whether files without a trash ([`without_trash`]) should be deleted for good.
+/// Otherwise Windows asks for every single one itself.
 pub fn trash_files(files: &[PathBuf], forever: bool) -> Result<TrashReport> {
     remove_files(files, |path| forever && without_trash(path))
 }
@@ -294,13 +294,13 @@ fn remove_files(files: &[PathBuf], forever: impl Fn(&Path) -> bool) -> Result<Tr
     Ok(report)
 }
 
-/// Benennt eine Datei im selben Ordner um und gibt den neuen Pfad zurück. Sidecars werden
-/// mit umbenannt; schlägt dabei etwas fehl, wird alles zurückgerollt.
+/// Renames a file in the same folder and returns the new path. Sidecars are
+/// renamed along; if something fails, everything is rolled back.
 ///
-/// Der Name wird mit [`validate_file_name`] geprüft (führende/abschließende Leerzeichen werden
-/// entfernt). Endet `new_name` nicht auf die bisherige Endung (Groß-/Kleinschreibung egal),
-/// wird diese angehängt: `"Urlaub"` für `IMG_1.JPG` → `Urlaub.JPG`. Reine Änderungen der
-/// Groß-/Kleinschreibung funktionieren auch auf Windows.
+/// The name is checked with [`validate_file_name`] (leading/trailing spaces are
+/// removed). If `new_name` does not end in the previous extension (ignoring case),
+/// it is appended: `"Urlaub"` for `IMG_1.JPG` → `Urlaub.JPG`. Changing only the
+/// case works on Windows too.
 pub fn rename_file(file: &Path, new_name: &str) -> Result<PathBuf> {
     let new_name = new_name.trim();
     validate_file_name(new_name)?;
@@ -317,7 +317,7 @@ pub fn rename_file(file: &Path, new_name: &str) -> Result<PathBuf> {
         return Ok(dest);
     }
 
-    // Auf Laufwerken ohne Unterschied von Groß-/Kleinschreibung (Speicherkarte) ist „a.jpg“ → „A.jpg“ schon „vorhanden“.
+    // On drives that do not tell upper from lower case (memory card), "a.jpg" → "A.jpg" already "exists".
     let case_only = path_exists(&dest)
         && (same_file(file, &dest) || target_key(file) == target_key(&dest) && one_file(file, &dest));
     if path_exists(&dest) && !case_only {
@@ -337,7 +337,7 @@ pub fn rename_file(file: &Path, new_name: &str) -> Result<PathBuf> {
         }
     }
 
-    // (von, nach, war Kopie) für ein Zurückrollen.
+    // (from, to, was a copy) for rolling back.
     let mut done: Vec<(PathBuf, PathBuf, bool)> = Vec::new();
     let main = if case_only {
         rename_case(file, &dest)
@@ -382,8 +382,8 @@ pub fn rename_file(file: &Path, new_name: &str) -> Result<PathBuf> {
     Ok(dest)
 }
 
-/// Ändert nur die Groß-/Kleinschreibung. Linux tut auf Speicherkarten bei `rename` nichts, wenn beide Namen dieselbe
-/// Datei meinen, und meldet trotzdem Erfolg: deshalb über einen Zwischennamen.
+/// Changes only the case. On memory cards Linux does nothing with `rename` when both names mean the
+/// same file, and still reports success: hence a name in between.
 fn rename_case(from: &Path, to: &Path) -> io::Result<()> {
     if cfg!(windows) || from == to {
         return fs::rename(from, to);
@@ -396,11 +396,11 @@ fn rename_case(from: &Path, to: &Path) -> io::Result<()> {
 }
 
 // ---------------------------------------------------------------------------------------------
-// Namen prüfen und bereinigen
+// Checking and cleaning names
 // ---------------------------------------------------------------------------------------------
 
-/// Prüft einen Dateinamen (ohne Pfad) auf Gültigkeit unter Windows **und** Linux.
-/// Fehlermeldungen sind deutsch und für das UI gedacht.
+/// Checks whether a file name (without a path) is valid on Windows **and** Linux.
+/// Error messages are German and meant for the UI.
 pub fn validate_file_name(name: &str) -> Result<()> {
     if name.trim().is_empty() {
         bail!("Der Name darf nicht leer sein.");
@@ -423,10 +423,10 @@ pub fn validate_file_name(name: &str) -> Result<()> {
     Ok(())
 }
 
-/// Macht aus beliebigem Text einen unter Windows und Linux gültigen Datei-/Ordnernamen:
-/// `: / \` → `-`, `< > " | ? *` → `_`, Steuerzeichen entfernt, Leerraum zusammengefasst,
-/// Punkte/Leerzeichen am Ende entfernt, reservierte Namen (`CON`, `COM1`, …) mit `_` ergänzt,
-/// Länge auf 255 Bytes begrenzt. Kann einen leeren String liefern.
+/// Turns any text into a file/folder name that is valid on Windows and Linux:
+/// `: / \` → `-`, `< > " | ? *` → `_`, control characters removed, white space merged,
+/// dots/spaces at the end removed, `_` added to reserved names (`CON`, `COM1`, …),
+/// length limited to 255 bytes. May return an empty string.
 pub fn sanitize_component(name: &str) -> String {
     let mut cleaned = String::with_capacity(name.len());
     for ch in name.chars() {
@@ -461,7 +461,7 @@ fn is_forbidden_char(ch: char) -> bool {
     matches!(ch, '<' | '>' | ':' | '"' | '/' | '\\' | '|' | '?' | '*') || ch.is_control()
 }
 
-/// Windows-reservierte Gerätenamen, auch mit Endung (`con.txt`) und Superskript-Ziffern.
+/// Device names reserved by Windows, also with an extension (`con.txt`) and superscript digits.
 fn is_reserved_name(name: &str) -> bool {
     let base = name
         .split('.')
@@ -499,7 +499,7 @@ fn collapse_spaces(text: &str) -> String {
     out
 }
 
-/// Hängt die Endung von `original` an, falls `name` sie nicht schon trägt.
+/// Appends the extension of `original` if `name` does not have it yet.
 fn name_with_extension(name: &str, original: &Path) -> String {
     let Some(ext) = original.extension().and_then(|ext| ext.to_str()) else {
         return name.to_owned();
@@ -515,8 +515,8 @@ fn name_with_extension(name: &str, original: &Path) -> String {
     }
 }
 
-/// Kombiniert Hersteller und Modell zu einem Kameranamen ohne Dopplung
-/// (`"Canon"` + `"Canon EOS 5D"` → `"Canon EOS 5D"`), z. B. für `{kamera}`.
+/// Combines maker and model into a camera name without doubling
+/// (`"Canon"` + `"Canon EOS 5D"` → `"Canon EOS 5D"`), e.g. for `{kamera}`.
 pub fn camera_label(make: Option<&str>, model: Option<&str>) -> Option<String> {
     let make = make.map(str::trim).filter(|s| !s.is_empty());
     let model = model.map(str::trim).filter(|s| !s.is_empty());
@@ -539,11 +539,11 @@ pub fn camera_label(make: Option<&str>, model: Option<&str>) -> Option<String> {
 }
 
 // ---------------------------------------------------------------------------------------------
-// Auto-Sortierung
+// Automatic sorting
 // ---------------------------------------------------------------------------------------------
 
-/// Plant die Auto-Sortierung nach `target_root/<Vorlage>/<Dateiname>`. Rein (kein Dateizugriff).
-/// Tupel: (Pfad, Aufnahmezeit, Ort). Für `{kamera}` siehe [`plan_auto_sort_items`].
+/// Plans the automatic sorting into `target_root/<template>/<file name>`. Pure (no file access).
+/// Tuple: (path, time taken, place). For `{kamera}` see [`plan_auto_sort_items`].
 pub fn plan_auto_sort(
     items: &[(PathBuf, Option<NaiveDateTime>, Option<String>)],
     target_root: &Path,
@@ -561,22 +561,22 @@ pub fn plan_auto_sort(
     plan_auto_sort_items(&items, target_root, template)
 }
 
-/// Wie [`plan_auto_sort`], mit Kamera. Platzhalter (Groß-/Kleinschreibung egal, englische
-/// Aliase in Klammern): `{jahr}` (year), `{monat}` 01–12 (month), `{monatsname}` Januar…
-/// (monthname), `{tag}` 01–31 (day), `{ort}` (place), `{kamera}` (camera). `/` oder `\` trennen
-/// Ordnerebenen. Unbekannte `{…}` bleiben wörtlich stehen.
+/// Like [`plan_auto_sort`], with the camera. Placeholders (ignoring case, English
+/// aliases in brackets): `{jahr}` (year), `{monat}` 01–12 (month), `{monatsname}` Januar…
+/// (monthname), `{tag}` 01–31 (day), `{ort}` (place), `{kamera}` (camera). `/` or `\` separate
+/// levels of folders. Unknown `{…}` stay as they are.
 ///
-/// - Ohne Datum wird jede Ebene mit Datums-Platzhalter zu „Ohne Datum“ (gleiche aufeinander
-///   folgende Ebenen zusammengefasst): `{jahr}/{jahr}-{monat}` → `Ohne Datum`.
-/// - Fehlender Ort/Kamera wird leer eingesetzt (übrige Trenner entfernt); bleibt die Ebene leer,
-///   heißt sie „Ohne Ort“ bzw. „Unbekannte Kamera“.
-/// - Ebenen werden mit [`sanitize_component`] bereinigt; `..` kann nicht aus `target_root` führen.
-/// - Dateien, die schon am Ziel liegen, landen in `skipped`. Gleiche Ziele innerhalb des Plans
-///   (ohne Beachtung der Groß-/Kleinschreibung) bekommen `name (2).jpg`.
+/// - Without a date every level with a date placeholder becomes "Ohne Datum" (equal levels that
+///   follow each other are merged): `{jahr}/{jahr}-{monat}` → `Ohne Datum`.
+/// - A missing place/camera is filled in as empty (leftover separators removed); if the level stays
+///   empty, it is called "Ohne Ort" or "Unbekannte Kamera".
+/// - Levels are cleaned with [`sanitize_component`]; `..` cannot lead out of `target_root`.
+/// - Files that already are at the target end up in `skipped`. Equal targets within the plan
+///   (ignoring case) get `name (2).jpg`.
 pub fn plan_auto_sort_items(items: &[SortItem], target_root: &Path, template: &str) -> SortPlan {
     let mut plan = SortPlan::default();
     let mut used: HashSet<String> = HashSet::new();
-    // Letzter Zähler je Ursprungsziel: viele gleiche Namen bleiben linear statt quadratisch.
+    // Last counter per original target: many equal names stay linear instead of quadratic.
     let mut last_attempt: HashMap<String, u32> = HashMap::new();
     let mut pending: Vec<(PathBuf, PathBuf)> = Vec::new();
 
@@ -620,7 +620,7 @@ pub fn plan_auto_sort_items(items: &[SortItem], target_root: &Path, template: &s
     plan
 }
 
-/// Rendert die Ordnervorlage zu einem relativen Pfad (siehe [`plan_auto_sort_items`]).
+/// Renders the folder template to a relative path (see [`plan_auto_sort_items`]).
 pub fn render_template(
     template: &str,
     taken: Option<NaiveDateTime>,
@@ -740,7 +740,7 @@ fn render_segment(
     }
     let mut out = collapse_spaces(&out);
     if missing_value {
-        // Übrig gebliebene Trenner wie in "2023 - " entfernen.
+        // Remove leftover separators like in "2023 - ".
         out = out
             .trim_matches(|c: char| matches!(c, ' ' | '-' | '_' | ',' | '.'))
             .to_owned();
@@ -761,7 +761,7 @@ fn target_key(path: &Path) -> String {
     path.to_string_lossy().to_lowercase()
 }
 
-/// Lexikalischer Pfadvergleich (Komponenten); auf Windows ohne Groß-/Kleinschreibung.
+/// Lexical comparison of paths (components); ignoring case on Windows.
 fn same_path_lexical(a: &Path, b: &Path) -> bool {
     let norm = |p: &Path| -> Vec<String> {
         p.components()
@@ -780,17 +780,17 @@ fn same_path_lexical(a: &Path, b: &Path) -> bool {
 }
 
 // ---------------------------------------------------------------------------------------------
-// Kern: eine Datei übertragen
+// Core: transferring one file
 // ---------------------------------------------------------------------------------------------
 
 #[derive(Default)]
 struct Batch {
-    /// In dieser Operation erzeugte Ziele (werden nie überschrieben), als [`target_key`]: Windows, Speicherkarten und
-    /// viele Netzlaufwerke halten `IMG_1.JPG` und `img_1.jpg` für dieselbe Datei.
+    /// Targets made in this operation (never overwritten), as [`target_key`]: Windows, memory cards and
+    /// many network drives take `IMG_1.JPG` and `img_1.jpg` for the same file.
     created: HashSet<String>,
-    /// Bereits übertragene Sidecars: Quelle → Ziel (für geteilte `IMG.xmp`).
+    /// Sidecars already transferred: source → target (for a shared `IMG.xmp`).
     sidecar_targets: HashMap<PathBuf, PathBuf>,
-    /// Zwischengespeicherte Ordnerinhalte für die Geschwister-Suche.
+    /// Cached folder contents for the search for siblings.
     siblings: SiblingIndex,
 }
 
@@ -840,8 +840,8 @@ fn transfer_one(
         report.failed.push((source.to_path_buf(), message))
     };
     if batch.sidecar_targets.contains_key(source) {
-        // Ausdrücklich mit ausgewähltes Sidecar, das schon mit seiner Bilddatei übertragen
-        // wurde (steht in `report.sidecars`) – nicht doppelt kopieren, kein Fehler.
+        // Sidecar that was selected explicitly and already transferred with its picture
+        // (is in `report.sidecars`) – do not copy it twice, not an error.
         return;
     }
     match fs::metadata(source) {
@@ -881,8 +881,8 @@ fn transfer_one(
         let main_exists = path_exists(&candidate);
         let sidecar_blockers = sidecar_blockers(&sidecars, &candidate, batch);
         let blocked = main_exists || !sidecar_blockers.is_empty();
-        // Ersetzt werden nur vorhandene *Dateien*, die nicht in dieser Operation entstanden
-        // sind – das gilt für die Mediendatei und für jedes Sidecar-Ziel.
+        // Only existing *files* that did not come into being in this operation are
+        // replaced – this goes for the media file and for every sidecar target.
         let replaceable = |path: &Path| !batch.created.contains(&target_key(path)) && !is_dir(path);
         let overwrite = blocked
             && conflict == Conflict::Overwrite
@@ -905,7 +905,7 @@ fn transfer_one(
         }
         match transfer_file(source, &candidate, mode, overwrite) {
             Ok(()) => break (overwrite, overwrite && main_exists),
-            // Ziel ist zwischen Prüfung und Anlegen entstanden → nächste Runde behandelt es als Konflikt.
+            // Target came into being between the check and the creation → the next round treats it as a conflict.
             Err(error)
                 if error.kind() == io::ErrorKind::AlreadyExists
                     && !overwrite
@@ -922,8 +922,8 @@ fn transfer_one(
     }
     batch.siblings.added(&candidate);
     if is_xmp(source) {
-        // Ausdrücklich ausgewähltes Sidecar: merken, damit die Bilddatei es nicht doppelt
-        // überträgt bzw. nicht als Konflikt ansieht.
+        // Sidecar selected explicitly: remember it, so that the picture does not transfer
+        // it twice or see it as a conflict.
         batch
             .sidecar_targets
             .insert(source.to_path_buf(), candidate.clone());
@@ -937,7 +937,7 @@ fn transfer_one(
         let sidecar_dest = sidecar.dest_for(&candidate);
         let shared = sidecar.kind == SidecarKind::Stem && batch.siblings.has_other(source);
         if batch.sidecar_targets.get(&sidecar.path) == Some(&sidecar_dest) {
-            // Wurde schon mit einem Geschwister (IMG.JPG ↔ IMG.CR2) übertragen.
+            // Was already transferred with a sibling (IMG.JPG ↔ IMG.CR2).
             if mode == TransferMode::Move && !shared {
                 if let Err(error) = fs::remove_file(&sidecar.path) {
                     report.failed.push((sidecar.path, describe_io(&error)));
@@ -962,7 +962,7 @@ fn transfer_one(
     }
 }
 
-/// Sidecar-Ziele zu `candidate`, die schon belegt sind (und nicht von genau diesem Sidecar).
+/// Sidecar targets for `candidate` that are already taken (and not by exactly this sidecar).
 fn sidecar_blockers(sidecars: &[Sidecar], candidate: &Path, batch: &Batch) -> Vec<PathBuf> {
     sidecars
         .iter()
@@ -985,8 +985,8 @@ fn is_xmp(path: &Path) -> bool {
         .is_some_and(|ext| ext.eq_ignore_ascii_case("xmp"))
 }
 
-/// `name.jpg` → `name (n+1).jpg`; ein vorhandenes ` (k)` wird weitergezählt. Nicht-UTF-8-Namen
-/// (Linux) bleiben byte-genau erhalten.
+/// `name.jpg` → `name (n+1).jpg`; an existing ` (k)` is counted on. Names that are not UTF-8
+/// (Linux) are kept byte for byte.
 fn next_free_name(dest: &Path, attempt: u32) -> PathBuf {
     let stem = dest.file_stem().unwrap_or_default();
     let mut name = match stem.to_str() {
@@ -1007,7 +1007,7 @@ fn next_free_name(dest: &Path, attempt: u32) -> PathBuf {
     dest.with_file_name(name)
 }
 
-/// `"IMG (3)"` → `("IMG", 3)`, sonst `(stem, 1)`.
+/// `"IMG (3)"` → `("IMG", 3)`, otherwise `(stem, 1)`.
 fn split_counter(stem: &str) -> (&str, u32) {
     if let Some(inner) = stem.strip_suffix(')') {
         if let Some(open) = inner.rfind(" (") {
@@ -1022,8 +1022,8 @@ fn split_counter(stem: &str) -> (&str, u32) {
     (stem, 1)
 }
 
-/// Überträgt eine einzelne Datei. Ohne `overwrite` wird ein vorhandenes Ziel nie ersetzt
-/// (Fehler `AlreadyExists`).
+/// Transfers a single file. Without `overwrite` an existing target is never replaced
+/// (error `AlreadyExists`).
 fn transfer_file(
     source: &Path,
     dest: &Path,
@@ -1040,13 +1040,13 @@ fn transfer_file(
     }
 }
 
-/// Verschieben ohne Überschreiben. Race-frei per Hardlink + Löschen der Quelle; wo Hardlinks
-/// nicht gehen (FAT/exFAT, manche Netzlaufwerke), Prüfen + `rename`; über Geräte hinweg Kopie.
+/// Moving without overwriting. Free of races with a hard link + deleting the source; where hard links
+/// do not work (FAT/exFAT, some network drives) check + `rename`; a copy across devices.
 fn move_no_clobber(source: &Path, dest: &Path) -> io::Result<()> {
     match fs::hard_link(source, dest) {
         Ok(()) => match fs::remove_file(source) {
             Ok(()) => return Ok(()),
-            // z. B. schreibgeschützt unter Windows: Link entfernen, unten normal umbenennen.
+            // e.g. write-protected on Windows: remove the link, rename normally below.
             Err(_) => fs::remove_file(dest)?,
         },
         Err(error) if error.kind() == io::ErrorKind::AlreadyExists => return Err(error),
@@ -1065,11 +1065,11 @@ fn move_no_clobber(source: &Path, dest: &Path) -> io::Result<()> {
     }
 }
 
-/// Kopie + Prüfung, dann Quelle löschen. Lässt sich die Quelle nicht löschen, wird die Kopie
-/// entfernt (kein Duplikat, kein Datenverlust).
+/// Copy + check, then delete the source. If the source cannot be deleted, the copy is
+/// removed (no duplicate, no loss of data).
 ///
-/// Mit `overwrite` wird das alte Ziel erst beiseitegelegt (umbenannt) und erst gelöscht, wenn
-/// die Quelle entfernt ist; bei jedem Fehler wird es wiederhergestellt.
+/// With `overwrite` the old target is first put aside (renamed) and only deleted when
+/// the source is removed; on any error it is restored.
 fn move_by_copy(source: &Path, dest: &Path, overwrite: bool) -> io::Result<()> {
     if !overwrite {
         copy_verified(source, dest, false)?;
@@ -1096,7 +1096,7 @@ fn move_by_copy(source: &Path, dest: &Path, overwrite: bool) -> io::Result<()> {
         }
     };
     if had_old && !path_exists(source) {
-        // Das alte Ziel war die Quelle selbst, nur über ein anderes Laufwerk: Löschen träfe das einzige Exemplar.
+        // The old target was the source itself, only through another drive: deleting would hit the only copy.
         let _ = fs::remove_file(&temp);
         restore();
         return Err(io::Error::other("Quelle und Ziel sind dieselbe Datei"));
@@ -1108,7 +1108,7 @@ fn move_by_copy(source: &Path, dest: &Path, overwrite: bool) -> io::Result<()> {
     }
     if let Err(error) = fs::remove_file(source) {
         if had_old {
-            restore(); // ersetzt die neue Kopie wieder durch das alte Ziel
+            restore(); // replaces the new copy with the old target again
         } else {
             let _ = fs::remove_file(dest);
         }
@@ -1120,9 +1120,9 @@ fn move_by_copy(source: &Path, dest: &Path, overwrite: bool) -> io::Result<()> {
     Ok(())
 }
 
-/// Kopiert mit `fsync` und Größenprüfung; Änderungszeit und Rechte werden übernommen.
-/// Ohne `overwrite` exklusiv (`create_new`), mit `overwrite` über eine temporäre Datei im
-/// Zielordner, die erst nach erfolgreicher Prüfung das alte Ziel ersetzt.
+/// Copies with `fsync` and a check of the size; time of change and permissions are taken over.
+/// Without `overwrite` exclusively (`create_new`), with `overwrite` through a temporary file in the
+/// target folder that only replaces the old target after a successful check.
 fn copy_verified(source: &Path, dest: &Path, overwrite: bool) -> io::Result<()> {
     if !overwrite {
         return write_copy(source, dest);
@@ -1139,7 +1139,7 @@ fn copy_verified(source: &Path, dest: &Path, overwrite: bool) -> io::Result<()> 
 fn write_copy(source: &Path, dest: &Path) -> io::Result<()> {
     let meta = fs::metadata(source)?;
     let mut input = File::open(source)?;
-    // create_new: atomar, ein vorhandenes Ziel wird nie angefasst (AlreadyExists).
+    // create_new: atomic, an existing target is never touched (AlreadyExists).
     let mut output = OpenOptions::new().write(true).create_new(true).open(dest)?;
     let result = (|| {
         io::copy(&mut input, &mut output)?;
@@ -1193,11 +1193,11 @@ fn path_exists(path: &Path) -> bool {
     fs::symlink_metadata(path).is_ok()
 }
 
-/// Gleiche Datei (gleicher kanonischer Pfad) – erkennt auch reine Groß-/Kleinschreibungs-
-/// Unterschiede auf Windows.
+/// Same file (same canonical path) – also notices paths that only differ in upper and lower
+/// case on Windows.
 fn same_file(a: &Path, b: &Path) -> bool {
     if a == b {
-        // Auch ohne `canonicalize` (scheitert z. B. auf manchen Netz-/RAM-Laufwerken unter Windows).
+        // Also without `canonicalize` (fails e.g. on some network/RAM drives on Windows).
         return path_exists(a);
     }
     match (fs::canonicalize(a), fs::canonicalize(b)) {
@@ -1206,16 +1206,16 @@ fn same_file(a: &Path, b: &Path) -> bool {
     }
 }
 
-/// Wie [`same_file`], erkennt aber auch, was der Pfad nicht verrät: denselben Ordner über zwei Laufwerke (`\\nas` und
-/// `\\192.168…`, zweimal eingehängt) und andere Groß-/Kleinschreibung auf Speicherkarten unter Linux. Auch zwei harte
-/// Links gelten als eine Datei. Größe und Zeit zählen mit, falls ein Netzlaufwerk keine echten Dateinummern liefert.
+/// Like [`same_file`], but also notices what the path does not tell: the same folder through two drives (`\\nas` and
+/// `\\192.168…`, mounted twice) and different case on memory cards on Linux. Two hard links
+/// count as one file too. Size and time count as well, in case a network drive has no real file numbers.
 fn one_file(a: &Path, b: &Path) -> bool {
     let facts = |path: &Path| fs::metadata(path).ok().map(|meta| (meta.len(), meta.modified().ok()));
     same_file(a, b) || facts(a).is_some_and(|a| Some(a) == facts(b)) && same_file::is_same_file(a, b).unwrap_or(false)
 }
 
-/// Darf `copy` weg, weil `kept` dasselbe Bild als eigene Datei enthält? Nein, wenn `kept` fehlt oder beide Pfade zur
-/// selben Datei führen: Ein Ordner kann doppelt in der Bibliothek stehen (Verknüpfung, Netzlaufwerk).
+/// May `copy` go because `kept` contains the same picture as its own file? No, if `kept` is missing or both paths lead
+/// to the same file: a folder can be in the library twice (link, network drive).
 pub fn is_spare_copy(copy: &Path, kept: &Path) -> bool {
     let size = |path: &Path| fs::metadata(path).ok().filter(fs::Metadata::is_file).map(|meta| meta.len());
     size(copy).is_some_and(|bytes| size(kept) == Some(bytes)) && !one_file(copy, kept)
@@ -1238,7 +1238,7 @@ fn describe_io(error: &io::Error) -> String {
         io::ErrorKind::ResourceBusy | io::ErrorKind::ExecutableFileBusy => {
             "Die Datei wird gerade von einem anderen Programm verwendet".to_owned()
         }
-        // ERROR_SHARING_VIOLATION / ERROR_LOCK_VIOLATION: Datei ist in einem anderen Programm offen.
+        // ERROR_SHARING_VIOLATION / ERROR_LOCK_VIOLATION: the file is open in another program.
         _ if cfg!(windows) && matches!(error.raw_os_error(), Some(32 | 33)) => {
             "Die Datei wird gerade von einem anderen Programm verwendet".to_owned()
         }
@@ -1265,7 +1265,7 @@ struct Sidecar {
 }
 
 impl Sidecar {
-    /// Sidecar-Pfad zur neuen Mediendatei, Schreibweise der Endung bleibt erhalten.
+    /// Sidecar path for the new media file, the spelling of the extension is kept.
     fn dest_for(&self, media_dest: &Path) -> PathBuf {
         let ext = self.path.extension().unwrap_or_default();
         match self.kind {
@@ -1280,7 +1280,7 @@ impl Sidecar {
     }
 }
 
-/// Liefert die zu `media` gehörenden XMP-Sidecars, die tatsächlich existieren.
+/// Returns the XMP sidecars of `media` that really exist.
 fn find_sidecars(media: &Path) -> Vec<Sidecar> {
     if is_xmp(media) || media.file_name().is_none() {
         return Vec::new();
@@ -1307,16 +1307,16 @@ fn find_sidecars(media: &Path) -> Vec<Sidecar> {
     found
 }
 
-/// Gibt es neben `media` (das evtl. schon weg ist) noch eine andere Nicht-XMP-Datei mit
-/// gleichem Stamm (`IMG.CR2` zu `IMG.JPG`)? Dann gehört `IMG.xmp` auch ihr.
+/// Is there another file next to `media` (which may be gone already) that is not XMP and has
+/// the same stem (`IMG.CR2` for `IMG.JPG`)? Then `IMG.xmp` belongs to it too.
 fn has_other_stem_sibling(media: &Path) -> bool {
     SiblingIndex::default().has_other(media)
 }
 
-/// Zwischengespeicherte Ordnerinhalte (Nicht-XMP-Dateien mit Endung, nach kleingeschriebenem
-/// Stamm) für [`has_other_stem_sibling`]. Ohne Cache kostet jede Datei mit `IMG.xmp` einen
-/// vollständigen Ordnerscan – bei 10 000 RAWs mit Sidecars in einem Ordner quadratisch.
-/// Während einer Operation werden Ab- und Zugänge nachgetragen.
+/// Cached folder contents (files that are not XMP, with extension, by lower-case
+/// stem) for [`has_other_stem_sibling`]. Without a cache every file with an `IMG.xmp` costs a
+/// full folder scan – quadratic with 10,000 RAWs with sidecars in one folder.
+/// During an operation, files that come and go are entered.
 #[derive(Default)]
 struct SiblingIndex {
     dirs: HashMap<PathBuf, HashMap<String, Vec<OsString>>>,
@@ -1536,7 +1536,7 @@ mod tests {
         let (src, dst) = (tmp.path().join("a"), tmp.path().join("b"));
         write(&src.join("x.jpg"), "neu");
         write(&src.join("x.jpg.xmp"), "meta");
-        // Hauptdatei frei, aber verwaistes Sidecar am Ziel → nicht überschreiben.
+        // Main file free, but an orphaned sidecar at the target → do not overwrite.
         write(&dst.join("x.jpg.xmp"), "fremd");
         let report = move_files(
             &[src.join("x.jpg")],
@@ -1597,7 +1597,7 @@ mod tests {
             .flatten()
             .map(|e| e.file_name())
             .collect();
-        assert_eq!(leftovers.len(), 1, "keine Temp-Dateien: {leftovers:?}");
+        assert_eq!(leftovers.len(), 1, "no temp files: {leftovers:?}");
     }
 
     #[test]
@@ -1706,7 +1706,7 @@ mod tests {
         write(&src.join("IMG.JPG"), "jpg");
         write(&src.join("IMG.CR2"), "raw");
         write(&src.join("IMG.xmp"), "meta");
-        // Nur das JPEG: Sidecar wird kopiert, Original bleibt beim RAW.
+        // Only the JPEG: the sidecar is copied, the original stays with the RAW.
         let r = move_files(
             &[src.join("IMG.JPG")],
             &dst,
@@ -1717,7 +1717,7 @@ mod tests {
         assert!(r.is_complete(), "{r:?}");
         assert!(src.join("IMG.xmp").exists() && dst.join("IMG.xmp").exists());
 
-        // Beide in einem Rutsch: genau ein Sidecar am Ziel, Quelle leer.
+        // Both in one go: exactly one sidecar at the target, the source is empty.
         let dst2 = tmp.path().join("c");
         write(&src.join("IMG.JPG"), "jpg");
         let files = [src.join("IMG.JPG"), src.join("IMG.CR2")];
@@ -1736,13 +1736,13 @@ mod tests {
         move_by_copy(&src, &dst, false).unwrap();
         assert!(!src.exists());
         assert_eq!(fs::read(&dst).unwrap(), data);
-        // Ohne overwrite kein Ersetzen.
+        // No replacing without overwrite.
         fs::write(&src, b"x").unwrap();
         let err = move_by_copy(&src, &dst, false).unwrap_err();
         assert_eq!(err.kind(), io::ErrorKind::AlreadyExists);
         assert_eq!(fs::read(&dst).unwrap(), data);
         assert!(src.exists());
-        // Mit overwrite ersetzen.
+        // Replace with overwrite.
         move_by_copy(&src, &dst, true).unwrap();
         assert_eq!(fs::read(&dst).unwrap(), b"x");
         assert!(!src.exists());
@@ -1835,7 +1835,7 @@ mod tests {
         ] {
             assert!(
                 validate_file_name(bad).is_err(),
-                "{bad:?} sollte ungültig sein"
+                "{bad:?} should be invalid"
             );
         }
         for good in [
@@ -1848,7 +1848,7 @@ mod tests {
         ] {
             assert!(
                 validate_file_name(good).is_ok(),
-                "{good:?} sollte gültig sein"
+                "{good:?} should be valid"
             );
         }
         assert!(validate_file_name(&"a".repeat(256)).is_err());
@@ -2066,7 +2066,7 @@ mod tests {
 
     #[test]
     fn overwrite_never_clobbers_sidecar_created_in_same_batch() {
-        // a/x.jpg + a/x.xmp und b/x.png + b/x.xmp → beide wollen ziel/x.xmp.
+        // a/x.jpg + a/x.xmp and b/x.png + b/x.xmp → both want ziel/x.xmp.
         let tmp = TempDir::new();
         let dst = tmp.path().join("ziel");
         write(&tmp.path().join("a/x.jpg"), "jpg");
@@ -2077,7 +2077,7 @@ mod tests {
         let report = move_files(&files, &dst, Conflict::Overwrite, &mut no_progress()).unwrap();
         assert!(report.failed.is_empty(), "{report:?}");
         assert_eq!(read(&dst.join("x.jpg")), "jpg");
-        assert_eq!(read(&dst.join("x.xmp")), "meta-jpg", "Sidecar von x.jpg vernichtet");
+        assert_eq!(read(&dst.join("x.xmp")), "meta-jpg", "sidecar of x.jpg destroyed");
         let png = &report.done[1].1;
         assert_eq!(read(png), "png");
         assert_eq!(read(&png.with_extension("xmp")), "meta-png");
@@ -2098,12 +2098,12 @@ mod tests {
         let result = move_by_copy(&src, &dst, true);
         fs::set_permissions(&src_dir, fs::Permissions::from_mode(0o755)).unwrap();
         if probe.is_ok() {
-            return; // als root lässt sich das nicht nachstellen
+            return; // cannot be recreated as root
         }
         assert!(result.is_err());
         assert_eq!(read(&src), "neu");
-        assert_eq!(read(&dst), "alt", "altes Ziel darf bei Fehlschlag nicht verloren gehen");
-        assert_eq!(fs::read_dir(tmp.path()).unwrap().count(), 2, "keine Temp-Reste");
+        assert_eq!(read(&dst), "alt", "the old target must not get lost on a failure");
+        assert_eq!(fs::read_dir(tmp.path()).unwrap().count(), 2, "no temp leftovers");
     }
 
     #[test]
@@ -2274,7 +2274,7 @@ mod tests {
         assert!(!is_spare_copy(&path("fotos/a.jpg"), &path("fotos/a.jpg")));
         assert!(!is_spare_copy(&path("fotos/a.jpg"), &path("fotos/b.jpg")));
         assert!(!is_spare_copy(&path("fotos/a.jpg"), &path("fotos/fehlt.jpg")));
-        // Derselbe Ordner unter einem zweiten Namen
+        // The same folder under a second name
         #[cfg(unix)]
         {
             std::os::unix::fs::symlink(path("fotos"), path("nochmal")).unwrap();
@@ -2283,7 +2283,7 @@ mod tests {
         }
     }
 
-    /// Netzlaufwerk oder Speicherkarte: Nach der Rückfrage wird endgültig gelöscht, geteilte Sidecars bleiben auch hier.
+    /// Network drive or memory card: after asking, it is deleted for good, shared sidecars stay here too.
     #[test]
     fn files_on_drives_without_trash_are_removed() {
         let tmp = TempDir::new();
@@ -2309,7 +2309,7 @@ mod tests {
         }
     }
 
-    /// Berührt den echten Papierkorb. Manuell: `cargo test --lib fileops -- --ignored`.
+    /// Touches the real trash. By hand: `cargo test --lib fileops -- --ignored`.
     #[test]
     #[ignore]
     fn trash_moves_file_and_sidecars_to_system_trash() {
@@ -2331,7 +2331,7 @@ mod tests {
         assert!(!f.exists());
         assert!(
             tmp.path().join("mediasorter-trash-test.xmp").exists(),
-            "geteiltes Sidecar bleibt"
+            "a shared sidecar stays"
         );
         let report = trash_files(std::slice::from_ref(&raw), false).unwrap();
         assert_eq!(
@@ -2340,7 +2340,7 @@ mod tests {
         );
         assert!(fs::read_dir(tmp.path()).unwrap().next().is_none());
 
-        // Aufräumen: unsere Einträge endgültig aus dem Papierkorb entfernen.
+        // Clean up: remove our entries from the trash for good.
         #[cfg(any(target_os = "linux", windows))]
         {
             let ours: Vec<_> = trash::os_limited::list()
@@ -2353,18 +2353,18 @@ mod tests {
         }
     }
 
-    /// Echter Geräte-Wechsel (Linux: /tmp ist tmpfs, $HOME nicht). Manuell ausführen.
+    /// Real change of device (Linux: /tmp is tmpfs, $HOME is not). Run by hand.
     #[test]
     #[ignore]
     fn move_across_file_systems() {
         let from = TempDir::new();
         let to = home_temp();
         let src = from.path().join("quer.jpg");
-        write(&src, "über Grenzen");
+        write(&src, "across devices");
         write(&from.path().join("quer.xmp"), "meta");
         write(&to.path().join("quer.jpg"), "alt");
         let err = fs::hard_link(&src, to.path().join("probe")).unwrap_err();
-        assert!(is_cross_device(&err), "kein Gerätewechsel? {err:?}");
+        assert!(is_cross_device(&err), "no change of device? {err:?}");
 
         let report = move_files(
             std::slice::from_ref(&src),
@@ -2374,7 +2374,7 @@ mod tests {
         )
         .unwrap();
         assert!(report.is_complete(), "{report:?}");
-        assert_eq!(read(&to.path().join("quer (2).jpg")), "über Grenzen");
+        assert_eq!(read(&to.path().join("quer (2).jpg")), "across devices");
         assert_eq!(read(&to.path().join("quer (2).xmp")), "meta");
         assert_eq!(read(&to.path().join("quer.jpg")), "alt");
         assert!(!src.exists());
@@ -2392,7 +2392,7 @@ mod tests {
         assert!(!src.exists());
     }
 
-    /// Speicherkarte, USB-Stick (FAT/exFAT): `a.jpg` und `A.JPG` sind dieselbe Datei. Manuell, mit einem solchen Ordner:
+    /// Memory card, USB stick (FAT/exFAT): `a.jpg` and `A.JPG` are the same file. By hand, with such a folder:
     /// `unshare -Urm sh -c 'mount -t tmpfs -o casefold tmpfs X; mkdir X/d; chattr +F X/d; MS_TEST_CASEFOLD=X/d …'`
     #[test]
     #[ignore]
@@ -2401,11 +2401,11 @@ mod tests {
         let tmp = TempDir::new_in(&base);
         let path = |name: &str| tmp.path().join(name);
         write(&path("probe"), "");
-        assert!(path_exists(&path("PROBE")), "unterscheidet Groß-/Kleinschreibung");
+        assert!(path_exists(&path("PROBE")), "is case-sensitive");
         for dir in ["kamera", "handy", "ziel", "weg"] {
             fs::create_dir(path(dir)).unwrap();
         }
-        // Zwei verschiedene Fotos, deren Namen sich nur in der Schreibweise unterscheiden: „Ersetzen“ meint nur das alte.
+        // Two different photos whose names differ only in their case: "Ersetzen" means only the old one.
         write(&path("kamera/IMG_1.JPG"), "Kamera");
         write(&path("handy/img_1.jpg"), "Handy");
         write(&path("ziel/IMG_1.JPG"), "alt");
@@ -2414,7 +2414,7 @@ mod tests {
         let mut left: Vec<String> = fs::read_dir(path("ziel")).unwrap().map(|entry| read(&entry.unwrap().path())).collect();
         left.sort();
         assert_eq!(left, ["Handy", "Kamera"], "{report:?}");
-        // Ein Sidecar ist nur eins, auch wenn `.xmp` und `.XMP` es finden.
+        // A sidecar is only one, even if `.xmp` and `.XMP` both find it.
         write(&path("a.jpg"), "a");
         write(&path("a.xmp"), "meta");
         let report = move_files(&[path("a.jpg")], &path("weg"), Conflict::Skip, &mut no_progress()).unwrap();
@@ -2427,7 +2427,7 @@ mod tests {
         assert_eq!(names, ["B.jpg", "B.xmp"]);
     }
 
-    /// Derselbe Ordner über zwei Laufwerke (zweimal eingehängt, `\\nas` und `\\192.168…`). Manuell:
+    /// The same folder through two drives (mounted twice, `\\nas` and `\\192.168…`). By hand:
     /// `unshare -Urm sh -c 'mount --bind X Y; MS_TEST_TWICE=X:Y …'`
     #[test]
     #[ignore]
@@ -2443,11 +2443,11 @@ mod tests {
             assert!(report.done.is_empty(), "{conflict:?}: {report:?}");
             assert_eq!(read(&photo), "einziges Exemplar");
         }
-        assert!(!is_spare_copy(&photo, &again), "Aufräumen der Duplikate");
+        assert!(!is_spare_copy(&photo, &again), "cleaning up the duplicates");
         let report = copy_files(std::slice::from_ref(&photo), Path::new(two), Conflict::Overwrite, &mut no_progress()).unwrap();
-        assert!(report.done.is_empty(), "danach wird angeboten, das Original zu löschen: {report:?}");
+        assert!(report.done.is_empty(), "deleting the original is offered afterwards: {report:?}");
         fs::remove_file(&photo).unwrap();
-        // Auch wenn sich das vorher nicht erkennen lässt: nie beide Namen löschen.
+        // Even if this cannot be noticed beforehand: never delete both names.
         write(&photo, "einziges Exemplar");
         assert!(move_by_copy(&photo, &again, true).is_err());
         assert_eq!(read(&photo), "einziges Exemplar");

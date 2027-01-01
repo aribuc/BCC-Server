@@ -1,4 +1,4 @@
-// Unter Windows im Release-Build kein Konsolenfenster öffnen.
+// No console window on Windows in the release build.
 #![cfg_attr(all(windows, not(debug_assertions)), windows_subsystem = "windows")]
 
 mod app;

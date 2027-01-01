@@ -1,7 +1,7 @@
-//! Erzeugt eine realistische Testbibliothek (Entwicklungswerkzeug).
-//! `cargo run --bin make-testlib -- <zielordner> [anzahl]`
-//! Fotos mit EXIF (Datum, Kamera, GPS, Orientierung) in Jahres-/Ereignisordnern,
-//! exakte und ähnliche Duplikate sowie (falls ffmpeg vorhanden) kurze Videos.
+//! Creates a realistic test library (development tool).
+//! `cargo run --bin make-testlib -- <target folder> [count]`
+//! Photos with EXIF (date, camera, GPS, orientation) in folders by year/event,
+//! exact and similar duplicates and (if ffmpeg is there) short videos.
 
 use std::{
     fs,
@@ -128,7 +128,7 @@ fn paint(rng: &mut Rng, width: u32, height: u32, label: u32) -> RgbImage {
         }
         Rgb([px[0].min(255.0) as u8, px[1].min(255.0) as u8, px[2].min(255.0) as u8])
     });
-    // Große Nummer als Blockziffern, damit man Bilder im UI unterscheiden kann.
+    // Large number made of blocks, so that pictures can be told apart in the UI.
     let digits = label.to_string();
     let scale = (width / 60).max(4);
     for (i, ch) in digits.chars().enumerate() {
@@ -201,7 +201,7 @@ fn main() {
         let hour = 9 + (n / 3) % 10;
         let date = format!("{}:{:02}:{:02} {:02}:{:02}:{:02}", event.year, event.month, day.min(28), hour, minute, n % 60);
         let gps = event.place.map(|(lat, lon)| (lat + (rng.float() as f64 - 0.5) * 0.02, lon + (rng.float() as f64 - 0.5) * 0.02));
-        // Hochformat teilweise über EXIF-Orientierung (gespeichert quer, Orientation 6).
+        // Some portrait pictures through the EXIF orientation (stored in landscape, orientation 6).
         let rotated = portrait && rng.range(2) == 0;
         let (store_w, store_h, orientation) = if rotated { (height, width, 6) } else { (width, height, 1) };
         let image = paint(&mut rng, store_w, store_h, n + 1);
@@ -221,7 +221,7 @@ fn main() {
         written += 1;
     }
 
-    // Bilder ohne EXIF
+    // Pictures without EXIF
     let scans = root.join("Scans");
     fs::create_dir_all(&scans).expect("Ordner");
     for n in 0..8 {
@@ -230,7 +230,7 @@ fn main() {
         written += 1;
     }
 
-    // Duplikate: exakte Kopie + verkleinerte, neu komprimierte Version
+    // Duplicates: exact copy + scaled-down version, compressed again
     let dupes = root.join("Duplikate");
     fs::create_dir_all(&dupes).expect("Ordner");
     for (i, (path, image)) in first_paths.iter().enumerate().take(4) {

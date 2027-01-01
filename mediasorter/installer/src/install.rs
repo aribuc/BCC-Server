@@ -1,6 +1,6 @@
-//! Installieren, Aktualisieren und Entfernen (nur für den angemeldeten Nutzer, ohne Admin).
-//! Fotos werden nie angefasst: nur Programmordner, Verknüpfungen, Registry-Eintrag und
-//! (auf Wunsch) die App-Daten von MediaSorter.
+//! Installing, updating and removing (only for the signed-in user, without admin).
+//! Photos are never touched: only the program folder, shortcuts, registry entry and
+//! (if wanted) MediaSorter's app data.
 
 use std::path::{Path, PathBuf};
 
@@ -12,15 +12,15 @@ pub const APP_EXE: &str = "MediaSorter.exe";
 pub const UNINSTALLER: &str = "Deinstallieren.exe";
 pub const VERSION: &str = env!("CARGO_PKG_VERSION");
 
-/// Wohin installiert wird. Tests setzen alles auf einen Testordner und einen Test-Registry-Zweig.
+/// Where to install. Tests put everything into a test folder and a test branch of the registry.
 #[derive(Clone, Debug)]
 pub struct Target {
     pub dir: PathBuf,
     pub start_menu: PathBuf,
     pub desktop: PathBuf,
-    /// Unterschlüssel unter HKEY_CURRENT_USER
+    /// Subkey below HKEY_CURRENT_USER
     pub reg_key: String,
-    /// App-Daten (Katalog, Schlüssel) und Cache (Vorschaubilder) von MediaSorter
+    /// App data (catalog, keys) and cache (previews) of MediaSorter
     pub data_dirs: Vec<PathBuf>,
 }
 
@@ -42,7 +42,7 @@ impl Target {
         self.dir.join(APP_EXE)
     }
 
-    /// Installierte Version (aus der Registry), falls vorhanden.
+    /// Installed version (from the registry), if there is one.
     pub fn installed_version(&self) -> Option<String> {
         win::reg_get_str(&self.reg_key, "DisplayVersion").filter(|_| self.app().is_file())
     }
@@ -53,7 +53,7 @@ pub struct Options {
     pub desktop: bool,
 }
 
-/// Installiert oder aktualisiert. `progress` bekommt 0.0..=1.0.
+/// Installs or updates. `progress` gets 0.0..=1.0.
 pub fn install(archive: &[u8], target: &Target, setup_exe: &Path, options: Options, mut progress: impl FnMut(f32)) -> Result<()> {
     let total = pack::total_size(archive).map_err(anyhow::Error::msg)?;
     if total == 0 {
@@ -67,7 +67,7 @@ pub fn install(archive: &[u8], target: &Target, setup_exe: &Path, options: Optio
     let _ = std::fs::remove_dir_all(&fresh);
     let _ = std::fs::remove_dir_all(&old);
 
-    // Erst vollständig daneben entpacken, dann tauschen: nie halb installiert.
+    // First unpack completely next to it, then swap: never half installed.
     let result = (|| -> Result<()> {
         pack::unpack(archive, &fresh, |n| progress(0.95 * n as f32 / total as f32)).map_err(anyhow::Error::msg)?;
         std::fs::copy(setup_exe, fresh.join(UNINSTALLER)).context("Deinstallationsprogramm lässt sich nicht kopieren")?;
@@ -112,9 +112,9 @@ pub fn install(archive: &[u8], target: &Target, setup_exe: &Path, options: Optio
     Ok(())
 }
 
-/// Entfernt Programm, Verknüpfungen und Registry-Eintrag; `keep_data = false` löscht auch Bibliothek/Cache.
-/// Der Programmordner darf das laufende Deinstallationsprogramm enthalten: was nicht löschbar ist, bleibt
-/// stehen und wird von `cleanup_later` erledigt.
+/// Removes program, shortcuts and registry entry; `keep_data = false` also deletes the library/cache.
+/// The program folder may contain the running uninstaller: what cannot be deleted stays
+/// and is taken care of by `cleanup_later`.
 pub fn uninstall(target: &Target, keep_data: bool) -> Result<Vec<PathBuf>> {
     ensure_ours(&target.dir)?;
     let _ = std::fs::remove_file(&target.start_menu);
@@ -130,7 +130,7 @@ pub fn uninstall(target: &Target, keep_data: bool) -> Result<Vec<PathBuf>> {
     Ok(left)
 }
 
-/// Ein vorhandener Ordner wird nur ersetzt/gelöscht, wenn er eine MediaSorter-Installation ist (oder leer).
+/// An existing folder is only replaced/deleted if it is a MediaSorter installation (or empty).
 fn ensure_ours(dir: &Path) -> Result<()> {
     let empty = std::fs::read_dir(dir).map(|mut d| d.next().is_none()).unwrap_or(true);
     if !empty && !dir.join(APP_EXE).is_file() && !dir.join(UNINSTALLER).is_file() {
@@ -146,7 +146,7 @@ fn remove_all(path: &Path, left: &mut Vec<PathBuf>) {
     if std::fs::remove_dir_all(path).is_ok() {
         return;
     }
-    // Einzeln, damit nur die gesperrte Datei (z. B. das laufende Deinstallieren.exe) übrig bleibt.
+    // One by one, so that only the locked file (e.g. the running Deinstallieren.exe) is left.
     if let Ok(items) = std::fs::read_dir(path) {
         for item in items.flatten() {
             let p = item.path();
@@ -224,7 +224,7 @@ mod tests {
         let un = win::reg_get_str(&t.reg_key, "UninstallString").unwrap();
         assert!(un.ends_with("Deinstallieren.exe\" --uninstall"), "{un}");
 
-        // Aktualisieren ohne Desktop-Verknüpfung: alte Dateien weg, keine Reste daneben
+        // Updating without a desktop shortcut: old files gone, no leftovers next to it
         std::fs::write(t.dir.join("alt.txt"), b"x").unwrap();
         install(&archive(b"v2"), &t, &setup, Options { desktop: false }, |_| {}).unwrap();
         assert_eq!(std::fs::read(t.app()).unwrap(), b"v2");
@@ -232,7 +232,7 @@ mod tests {
         assert!(!t.desktop.exists());
         assert!(!t.dir.with_extension("neu").exists() && !t.dir.with_extension("alt").exists());
 
-        // Entfernen, Bibliothek behalten
+        // Remove, keep the library
         std::fs::create_dir_all(&t.data_dirs[0]).unwrap();
         std::fs::write(t.data_dirs[0].join("catalog.sqlite3"), b"db").unwrap();
         let left = uninstall(&t, true).unwrap();
@@ -242,7 +242,7 @@ mod tests {
         assert!(win::reg_get_str(&t.reg_key, "DisplayName").is_none());
         assert!(t.data_dirs[0].join("catalog.sqlite3").is_file());
 
-        // Nochmal installieren und alles entfernen
+        // Install again and remove everything
         install(&archive(b"v3"), &t, &setup, Options { desktop: false }, |_| {}).unwrap();
         uninstall(&t, false).unwrap();
         assert!(!t.data_dirs[0].exists());

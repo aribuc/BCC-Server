@@ -20,7 +20,7 @@ rfd = { version = "0.17.2", default-features = false, features = ["xdg-portal", 
 image = { version = "0.25", default-features = false, features = ["png"], optional = true }
 
 [features]
-# SETUP_SHOTS=<ordner>: alle Seiten unsichtbar als PNG rendern (Optik prüfen)
+# SETUP_SHOTS=<folder>: render all pages invisibly as PNG (to check the looks)
 shots = ["dep:image"]
 
 [target.'cfg(windows)'.dependencies]

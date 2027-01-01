@@ -1,6 +1,6 @@
 #![cfg_attr(not(test), windows_subsystem = "windows")]
-//! MediaSorter-Setup: installiert/aktualisiert MediaSorter für den angemeldeten Nutzer,
-//! richtet das BCC-Zertifikat ein und bietet BCC-Sync an. `--uninstall` entfernt MediaSorter.
+//! MediaSorter setup: installs/updates MediaSorter for the signed-in user,
+//! sets up the BCC certificate and offers BCC-Sync. `--uninstall` removes MediaSorter.
 
 mod bcc;
 mod install;
@@ -22,7 +22,7 @@ const SYNC_NOTE_SKIPPED: &str = "Du findest MediaSorter im Startmenü.";
 
 fn target() -> anyhow::Result<Target> {
     let mut t = Target::for_user()?;
-    // Schon installiert (evtl. an anderem Ort): dort aktualisieren bzw. entfernen.
+    // Already installed (maybe in another place): update or remove it there.
     if let Some(dir) = win::reg_get_str(&t.reg_key, "InstallLocation") {
         let dir = PathBuf::from(dir);
         if dir.join(install::APP_EXE).is_file() || dir.join(install::UNINSTALLER).is_file() {
@@ -49,7 +49,7 @@ fn fail(weak: &slint::Weak<SetupWindow>, e: anyhow::Error) {
     });
 }
 
-/// Schritt nach den Programmdateien: Zertifikat sicherstellen, dann „Fertig“.
+/// Step after the program files: make sure of the certificate, then "Fertig".
 fn finish(weak: &slint::Weak<SetupWindow>, setup: PathBuf, note: String) {
     let weak = weak.clone();
     std::thread::spawn(move || {
@@ -144,7 +144,7 @@ fn main() {
     ui.set_update(t.installed_version().is_some());
     ui.set_location(t.dir.display().to_string().into());
     ui.set_page(if uninstall { 10 } else { 0 });
-    // Letzte Aktion für „Erneut versuchen“: 0 = Installieren, 1 = BCC-Sync, 2 = Entfernen
+    // Last action for "Erneut versuchen": 0 = install, 1 = BCC-Sync, 2 = remove
     let last = std::rc::Rc::new(std::cell::Cell::new(if uninstall { 2 } else { 0 }));
 
     let weak = ui.as_weak();
@@ -238,7 +238,7 @@ fn main() {
         });
     }
     let _ = ui.run();
-    // Das laufende Deinstallieren.exe kann sich nicht selbst löschen: kurz nach dem Ende aufräumen.
+    // The running Deinstallieren.exe cannot delete itself: clean up shortly after the end.
     let left = leftover.borrow();
     if !left.is_empty() {
         let dir = t_cell.borrow().dir.clone();

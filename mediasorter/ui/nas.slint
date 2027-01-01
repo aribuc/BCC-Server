@@ -1,4 +1,4 @@
-// NAS (BCC Foto-API): Abschnitt in den Einstellungen und Anmelde-Dialog (Organize.dialog 14).
+// NAS (BCC photo API): section in the settings and sign-in dialog (Organize.dialog 14).
 
 import { Theme } from "theme.slint";
 import { Icon, Icons } from "icons.slint";
@@ -13,7 +13,7 @@ component Note inherits Text {
 }
 
 export component NasSection inherits VerticalLayout {
-    // Adresse, Zertifikat, Zwischenspeicher: braucht man nur beim Einrichten
+    // Address, certificate, cache: only needed when setting up
     property <bool> expert;
     property <bool> details: expert || (!Nas.logged-in && Nas.ca-label == "");
     spacing: 8px;
@@ -197,7 +197,7 @@ export component NasSection inherits VerticalLayout {
                     clicked => { Nas.upload-pending(); }
                 }
             }
-            // Familiengerät: ein Ziel (Ordner des Geräts in „Familie“), keine Auswahl
+            // Family device: one target (folder of the device in "Familie"), no choice
             if !Nas.device: Segmented {
                 options: ["In die Gallerie", "In meine Dateien"];
                 current: Nas.gallery ? 0 : 1;
@@ -210,7 +210,7 @@ export component NasSection inherits VerticalLayout {
     }
 }
 
-// „… auf dem NAS gelöscht“ mit „Rückgängig“ (holt die Dateien aus dem NAS-Papierkorb zurück).
+// "… auf dem NAS gelöscht" with "Rückgängig" (brings the files back from the NAS trash).
 export component NasUndoBar inherits Rectangle {
     visible: Nas.undo-text != "";
     height: 48px;

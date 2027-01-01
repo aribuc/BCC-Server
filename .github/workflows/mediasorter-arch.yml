@@ -37,10 +37,10 @@ jobs:
           key: ms-arch-tests-${{ hashFiles('mediasorter/Cargo.lock', 'mediasorter/Cargo.toml') }}
       # As an ordinary user: root may write to read-only folders too, and then some tests are wrong
       - run: |
-          mkdir -p /build ../../bcc-platform/server/tests && cp -r ../platform/server/tests/vectors ../../bcc-platform/server/tests/
+          mkdir -p /build
           useradd -m builder; chown -R builder /build .
       - name: Tests
-        run: runuser -u builder -- env HOME=/home/builder cargo test --locked --no-fail-fast --config 'profile.dev.package."*".opt-level=1' --lib --bin media-sorter --test farben
+        run: runuser -u builder -- env HOME=/home/builder cargo test --locked --no-fail-fast --config 'profile.dev.package."*".opt-level=1' --lib --bin media-sorter --test colors
       - name: Recognise faces with the real models (public domain photos) and the library of Arch
         if: always()
         run: runuser -u builder -- env HOME=/home/builder cargo test --locked --config 'profile.dev.package."*".opt-level=1' --lib real_photos_detection_and_recognition -- --ignored

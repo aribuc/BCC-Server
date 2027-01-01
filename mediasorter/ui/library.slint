@@ -1,15 +1,15 @@
-// Schnittstelle zwischen Rust-Logik und Oberfläche.
+// Interface between the Rust logic and the UI.
 
-// Kachel des Rasters mit ihrem Platz (ohne den linken Rand). Rust liefert nur die im sichtbaren Bereich.
+// Tile of the grid with its place (without the left margin). Rust only delivers those in the visible area.
 export struct Tile {
-    // Position in der sichtbaren Liste
+    // Position in the visible list
     index: int,
     x: length,
     y: length,
     width: length,
     height: length,
     name: string,
-    // „14.07.2019 · 3,2 MB“, nur mit Dateinamen
+    // "14.07.2019 · 3,2 MB", only with file names
     detail: string,
     video: bool,
     duration: string,
@@ -19,7 +19,7 @@ export struct Tile {
     selected: bool,
     favorite: bool,
     rating: int,
-    // NAS-Abgleich: 0 kein Badge, 1 nur lokal, 2 nur NAS, 3 beides
+    // Comparison with the NAS: 0 no badge, 1 only local, 2 only NAS, 3 both
     nas: int,
 }
 
@@ -29,24 +29,24 @@ export struct Preview {
     folder: string,
     image: image,
     aspect: float,
-    // Breite in logischen Pixeln bei 100 % (0 = unbekannt) und Breite des geladenen Bildes
+    // Width in logical pixels at 100 % (0 = unknown) and width of the loaded picture
     natural-width: float,
     image-width: float,
     loaded: bool,
     sharp: bool,
     failed: bool,
-    // „21. Dezember 2026, 16:00“
+    // "21. Dezember 2026, 16:00"
     date: string,
-    // „Sonntag, 21. Dezember 2026“ und „16:00 Uhr“
+    // "Sonntag, 21. Dezember 2026" and "16:00 Uhr"
     day: string,
     time: string,
-    // „Leipzig, Deutschland“ bzw. Koordinaten; leer = kein Standort
+    // "Leipzig, Deutschland" or coordinates; empty = no location
     place: string,
     coordinates: string,
     camera: string,
-    // „f/1,9 · 1/100 s · 5,4 mm · ISO 50“
+    // "f/1,9 · 1/100 s · 5,4 mm · ISO 50"
     exposure: string,
-    // „12 MP · 4032 × 3024 · 3,2 MB“
+    // "12 MP · 4032 × 3024 · 3,2 MB"
     file-info: string,
     rating: int,
     favorite: bool,
@@ -60,50 +60,50 @@ export struct AlbumItem {
     count: int,
 }
 
-// Mehrfachauswahl im Raster (Rust hält die Auswahl nach Medien-ID).
+// Multiple selection in the grid (Rust keeps the selection by media id).
 export global Selection {
     in property <int> count;
     in property <bool> all-favorite;
-    // gemeinsame Bewertung, -1 = gemischt
+    // shared rating, -1 = mixed
     in property <int> rating;
-    // Auswahlmodus (Knopf „Auswählen“): Klick wählt statt zu öffnen, Ziehen zieht ein Rechteck auf.
+    // Selection mode (button "Auswählen"): a click selects instead of opening, dragging draws a rectangle.
     in-out property <bool> mode;
 
-    // Klick auf Position der Ansicht (Strg = umschalten, Shift = Bereich)
+    // Click on a position of the view (Ctrl = toggle, Shift = range)
     callback click(index: int, ctrl: bool, shift: bool);
-    // Aufziehen: Rechteck in Inhaltskoordinaten des Rasters (ohne linken Rand); done = losgelassen
+    // Dragging a frame: rectangle in content coordinates of the grid (without the left margin); done = let go
     callback band(x1: length, y1: length, x2: length, y2: length, additive: bool, done: bool);
     callback select-all();
     callback clear();
-    // Rechtsklick: Kachel wird Auswahl, falls sie es nicht ist
+    // Right click: the tile becomes the selection if it is not yet
     callback context(index: int);
-    // Enter: Auswahl in der Großansicht öffnen
+    // Enter: open the selection in the large view
     callback open();
 }
 
-// Ordnen: Bewertung, Favorit, Tags, Beschriftung, Alben. Ziel ist das Bild der
-// Großansicht, sonst die Auswahl.
+// Organising: rating, favourite, tags, caption, albums. The target is the picture of the
+// large view, otherwise the selection.
 export global Organize {
     in-out property <bool> xmp-write: true;
     in property <[AlbumItem]> albums;
-    // Ansicht ist ein Album („Aus Album entfernen“)
+    // The view is an album ("Aus Album entfernen")
     in property <bool> in-album;
-    // 0 keiner, 1 Tags, 2 Zu Album, 3 Albumname, 4 Verschieben/Kopieren, 5 Umbenennen,
-    // 6 Automatisch sortieren, 7 Exportieren, 8 Papierkorb bestätigen, 9 Duplikate in den Papierkorb,
-    // 12 Zustimmung (Discover.consent), 13 Einstellungen
+    // 0 none, 1 tags, 2 to an album, 3 album name, 4 move/copy, 5 rename,
+    // 6 sort automatically, 7 export, 8 confirm trash, 9 duplicates to the trash,
+    // 12 consent (Discover.consent), 13 settings
     in-out property <int> dialog;
-    // „3 Elemente“ bzw. Dateiname
+    // "3 Elemente" or the file name
     in property <string> dialog-subject;
     in property <[string]> tags;
     in property <[string]> suggestions;
-    // Namens-Dialog: 0 neues Album, 1 Album umbenennen (name-album), 3 Person benennen
+    // Name dialog: 0 new album, 1 rename album (name-album), 3 name a person
     in-out property <int> name-mode;
     in-out property <int> name-album: -1;
     in-out property <string> name-text;
-    // Bestätigung „Album löschen“ (-1 = keine)
+    // Confirmation "Album löschen" (-1 = none)
     in-out property <int> confirm-album: -1;
     in-out property <string> confirm-name;
-    // Kontextmenü
+    // Context menu
     in-out property <bool> menu-open;
     in-out property <length> menu-x;
     in-out property <length> menu-y;
@@ -114,7 +114,7 @@ export global Organize {
     callback tag-query(text: string);
     callback add-tag(tag: string);
     callback remove-tag(tag: string);
-    // Beschreibung beim Tippen melden, beim Verlassen des Feldes speichern
+    // Report the caption while typing, save it when leaving the field
     callback caption-edited(text: string);
     callback save-caption();
     callback open-albums();
@@ -125,11 +125,11 @@ export global Organize {
     callback remove-from-album();
     callback show-in-folder();
     callback xmp-changed(on: bool);
-    // Nach dem Öffnen eines Dialogs: Eingabefeld sofort fokussieren (sonst gehen erste Tasten verloren)
+    // After opening a dialog: focus the input field at once (otherwise the first keys get lost)
     callback focus-dialog();
 }
 
-// Überschrift eines Tages/Monats (kurze Tage stehen nebeneinander).
+// Heading of a day/month (short days are next to each other).
 export struct Heading {
     title: string,
     subtitle: string,
@@ -139,72 +139,72 @@ export struct Heading {
     height: length,
 }
 
-// Jahr auf der Jahresleiste, at = Lage von 0 (oben) bis 1 (unten).
+// Year on the year bar, at = position from 0 (top) to 1 (bottom).
 export struct YearMark {
     year: int,
     at: float,
 }
 
-// Filterleiste (UND mit der Suchanfrage). Jede Änderung → changed().
+// Filter bar (AND with the query). Every change → changed().
 export global Filters {
     in-out property <bool> open;
     in-out property <bool> favorites;
     in-out property <int> min-rating;
     in-out property <bool> gps;
-    // "" = alle Kameras
+    // "" = all cameras
     in-out property <string> camera;
-    // Jahr 0 = offen, Monat 0 = ganzes Jahr
+    // Year 0 = open, month 0 = whole year
     in-out property <int> from-year;
     in-out property <int> from-month;
     in-out property <int> to-year;
     in-out property <int> to-month;
-    // 0 alle, 1 Fotos, 2 Videos
+    // 0 all, 1 photos, 2 videos
     in-out property <int> kind;
-    // "Alle Kameras", dann die Kameras der Bibliothek
+    // "Alle Kameras", then the cameras of the library
     in property <[string]> cameras;
-    // "offen", dann die Jahre der Bibliothek (neueste zuerst)
+    // "offen", then the years of the library (newest first)
     in property <[string]> years;
-    // Anzahl aktiver Filter der Leiste
+    // Number of active filters of the bar
     in property <int> active;
 
     callback changed();
     callback reset();
 }
 
-// Eintrag im Ordnerbaum: überwachter Ordner (level 0) → Jahr (1) → Ordner (2).
+// Entry in the folder tree: watched folder (level 0) → year (1) → folder (2).
 export struct SideFolder {
     level: int,
-    // Wurzel- bzw. Ordner-ID, -1 bei Jahren
+    // Root or folder id, -1 for years
     id: int,
-    // Wurzel und Jahr, zu denen der Eintrag gehört (für Nav.toggle-folder)
+    // Root and year that the entry belongs to (for Nav.toggle-folder)
     root: int,
     year: int,
     label: string,
-    // -1 = nicht gezählt
+    // -1 = not counted
     count: int,
     expanded: bool,
 }
 
-// Überwachter Ordner (Bibliotheks-Wurzel).
+// Watched folder (root of the library).
 export struct RootItem {
     id: int,
     name: string,
     path: string,
 }
 
-// ---- Entdecken: Orte, Karte, Personen, Inhaltssuche (Etappe 6) ----
+// ---- Discover: places, map, people, content search (stage 6) ----
 
-// Seitenleiste „Orte“: Land (header) mit Städten darunter.
+// Sidebar "Orte": country (header) with cities below it.
 export struct PlaceRow {
     header: bool,
     label: string,
     count: int,
-    // Index für Nav.select(12, key) bzw. Discover.toggle-country(key)
+    // Index for Nav.select(12, key) or Discover.toggle-country(key)
     key: int,
     expanded: bool,
 }
 
-// Cluster auf der Karte (Position in logischen Pixeln des Kartenbilds).
+// Cluster on the map (position in logical pixels of the map picture).
 export struct MapMarker {
     x: length,
     y: length,
@@ -213,12 +213,12 @@ export struct MapMarker {
     thumb: image,
 }
 
-// Person (id ≥ 0) oder unbenannte Gruppe (id < 0).
+// Person (id ≥ 0) or unnamed group (id < 0).
 export struct PersonCard {
     id: int,
     name: string,
     count: int,
-    // runder Ausschnitt (Rust), leer bis das Vorschaubild geladen ist
+    // round crop (Rust), empty until the preview is loaded
     face: image,
     loaded: bool,
 }
@@ -228,10 +228,10 @@ export global Discover {
     in property <int> place-count;
     callback toggle-country(key: int);
 
-    // Karte (Nav.source 10)
+    // Map (Nav.source 10)
     in property <image> map;
     in property <[MapMarker]> markers;
-    // Verschiebung des angezeigten Kartenbilds während/nach dem Ziehen (Rust setzt sie zurück)
+    // Offset of the map picture shown during/after dragging (Rust resets it)
     in-out property <length> shift-x;
     in-out property <length> shift-y;
     in property <bool> map-online;
@@ -243,56 +243,56 @@ export global Discover {
     callback map-fit();
     callback map-open(key: int);
 
-    // Personen (Nav.source 11; Person-Raster = 13, unbenannte Gruppe = 14)
+    // People (Nav.source 11; grid of a person = 13, unnamed group = 14)
     in property <[PersonCard]> people;
     in property <[PersonCard]> unnamed;
     in property <bool> faces-on;
     in property <string> faces-status;
-    // Raster zeigt eine Person/Gruppe („Aus Person entfernen“)
+    // The grid shows a person/group ("Aus Person entfernen")
     in property <bool> in-person;
     callback open-person(id: int);
-    // Benennen/Umbenennen; vorhandener Name = zusammenführen
+    // Name/rename; an existing name = merge
     callback name-person(id: int, name: string);
     callback remove-from-person();
 
     in property <bool> semantic-on;
     in property <bool> geo-on: true;
-    // Einstellungen: 1 Karte, 2 Gesichter, 3 Inhaltssuche, 4 Orte; an = ggf. erst Zustimmung
+    // Settings: 1 map, 2 faces, 3 content search, 4 places; on = consent first if needed
     callback set-feature(kind: int, on: bool);
 
-    // Einmalige Zustimmung (Organize.dialog 12): 1 Karte, 2 Gesichter, 3 Inhaltssuche
+    // One-time consent (Organize.dialog 12): 1 map, 2 faces, 3 content search
     in-out property <int> consent;
     in property <string> consent-title;
     in property <string> consent-text;
-    // Dialog nach der Zustimmung (13 = zurück zu den Einstellungen)
+    // Dialog after the consent (13 = back to the settings)
     in property <int> consent-return;
     callback ask-consent(kind: int);
     callback consent-given(kind: int);
 }
 
-// Seitenleiste: Quelle der Ansicht, Ordnerliste, überwachte Ordner.
+// Sidebar: source of the view, list of folders, watched folders.
 export global Nav {
-    // 0 Alle Medien, 1 Fotos, 2 Videos, 3 Favoriten, 4 Zuletzt hinzugefügt, 5 Ordner (folder-id),
-    // 6 überwachter Ordner mit Unterordnern (folder-id = Root-ID), 7 Album (folder-id = Album-ID),
-    // 8 Duplikate, 9 Ähnliche Bilder, 10 Karte, 11 Personen, 12 Ort (folder-id = Ortszeile),
-    // 13 Person (folder-id = Person-ID), 14 unbenannte Gruppe (folder-id = Gruppe), 15 Karten-Auswahl,
-    // 16 NAS, 17 NAS-Album (folder-id = NAS-Album-ID)
+    // 0 all media, 1 photos, 2 videos, 3 favourites, 4 added last, 5 folder (folder-id),
+    // 6 watched folder with subfolders (folder-id = root id), 7 album (folder-id = album id),
+    // 8 duplicates, 9 similar pictures, 10 map, 11 people, 12 place (folder-id = row of the place),
+    // 13 person (folder-id = person id), 14 unnamed group (folder-id = group), 15 map selection,
+    // 16 NAS, 17 NAS album (folder-id = NAS album id)
     in-out property <int> source;
     in-out property <int> folder-id: -1;
     in property <[SideFolder]> folders;
     in property <[RootItem]> roots;
-    // Bestätigung „Ordner entfernen“ (-1 = keine)
+    // Confirmation "Ordner entfernen" (-1 = none)
     in-out property <int> confirm-root: -1;
     in-out property <string> confirm-name;
 
     callback select(source: int, folder-id: int);
-    // Baum auf-/zuklappen: year -1 = die Wurzel selbst
+    // Open/close the tree: year -1 = the root itself
     callback toggle-folder(root: int, year: int);
     callback remove-root(id: int);
 }
 
 export global Library {
-    // Ansicht & Hintergrund-Aufgaben
+    // View & background tasks
     in property <string> view-title;
     in property <string> view-path;
     in property <bool> has-roots;
@@ -303,52 +303,52 @@ export global Library {
     in property <string> task-detail;
     in property <bool> picking;
     in property <string> error;
-    // Erfolgsmeldung (Toast), verschwindet von selbst
+    // Success message (toast), disappears by itself
     in-out property <string> notice;
-    // laufende Dateioperation kann abgebrochen werden
+    // a running file operation can be cancelled
     in property <bool> task-cancellable;
 
-    // Medien der ganzen Bibliothek und der Ansicht; count-label: „916 Fotos, 3 Videos“
+    // Media of the whole library and of the view; count-label: "916 Fotos, 3 Videos"
     in property <int> total-count;
     in property <int> visible-count;
     in property <string> count-label;
 
-    // Ansicht
-    // 0 Aufnahmedatum ↓, 1 Aufnahmedatum ↑, 2 Name, 3 Größe, 4 Bewertung, 5 Zuletzt hinzugefügt
+    // View
+    // 0 time taken ↓, 1 time taken ↑, 2 name, 3 size, 4 rating, 5 added last
     in-out property <int> sort;
     in-out property <string> query;
-    // Zeitstrahl (Überschriften nach Tag/Monat) oder flaches Raster
+    // Timeline (headings by day/month) or flat grid
     in-out property <bool> timeline: true;
-    // Mindestbreite einer Kachel in px (Regler, Strg+Plus/Minus)
+    // Minimum width of a tile in px (slider, Ctrl+plus/minus)
     in-out property <int> tile-size: 220;
-    // Dateiname, Datum und Größe unter jedem Foto
+    // File name, date and size below every photo
     in-out property <bool> names;
-    // „Filter aktiv: …“ (Suchanfrage + Filterleiste), leer = kein Filter
+    // "Filter aktiv: …" (query + filter bar), empty = no filter
     in property <string> filter-summary;
 
-    // Raster (virtualisiert): nur Kacheln und Überschriften im sichtbaren Bereich.
+    // Grid (virtualised): only tiles and headings in the visible area.
     in property <[Tile]> tiles;
     in property <[Heading]> headings;
     in property <length> content-height;
-    // neue Ansicht: Kacheln blenden nacheinander ein
+    // new view: tiles fade in one after the other
     in property <bool> stagger;
-    // Überschriften am oberen Rand (kleben beim Scrollen), leer = keine; shift: von der nächsten hochgeschoben
+    // Headings at the top edge (stick while scrolling), empty = none; shift: pushed up by the next one
     in property <[Heading]> sticky;
     in property <length> sticky-shift;
-    // Jahresleiste: Jahre der Ansicht, leer = keine Leiste; scrub-label = Monat am oberen Rand
+    // Year bar: years of the view, empty = no bar; scrub-label = month at the top edge
     in property <[YearMark]> years;
     in property <string> scrub-label;
 
-    // Großansicht
+    // Large view
     in property <Preview> preview;
     in property <bool> has-previous;
     in property <bool> has-next;
     in-out property <bool> viewer-open;
 
     callback width-changed(width: length);
-    // Scrollposition/Höhe des sichtbaren Bereichs
+    // Scroll position/height of the visible area
     callback viewport-changed(y: length, height: length);
-    // timeline, tile-size oder names geändert (wird gespeichert)
+    // timeline, tile-size or names changed (is saved)
     callback view-changed();
     callback choose-folder();
     callback rescan();
@@ -356,16 +356,16 @@ export global Library {
     callback query-changed(query: string);
     callback activate(index: int);
     callback navigate(delta: int);
-    // stark vergrößert: Foto in voller Auflösung laden
+    // strongly enlarged: load the photo in full resolution
     callback load-full();
     callback viewer-closed();
     callback dismiss-error();
     callback cancel-task();
 }
 
-// ---- Dateien (Etappe 4) ----
+// ---- files (stage 4) ----
 
-// Zielordner der Vorschau „Automatisch sortieren“ mit Anzahl
+// Target folders of the preview "Automatisch sortieren" with their number
 export struct PlanRow {
     label: string,
     count: int,
@@ -386,52 +386,52 @@ export struct DupGroup {
 }
 
 export global Files {
-    // Zielordner (Anzeige); leer = noch keiner gewählt
+    // Target folder (display); empty = none chosen yet
     in property <string> target;
-    // Ziel liegt außerhalb der Bibliothek (Hinweis im Dialog)
+    // The target is outside the library (note in the dialog)
     in property <bool> outside;
     in property <bool> picking;
-    // Verschieben/Kopieren: Kopieren statt Verschieben
+    // Move/copy: copy instead of moving
     in-out property <bool> copy;
-    // 0 Umbenennen, 1 Überspringen, 2 Überschreiben
+    // 0 rename, 1 skip, 2 overwrite
     in-out property <int> conflict;
-    // Umbenennen
+    // Rename
     in-out property <string> rename-text;
     in property <string> rename-error;
-    // Automatisch sortieren
+    // Sort automatically
     in-out property <string> template: "{jahr}/{monat}/{tag}";
-    // 0 Auswahl, 1 aktuelle Ansicht
+    // 0 selection, 1 current view
     in-out property <int> scope;
     in property <bool> planning;
     in property <int> plan-count;
     in property <string> plan-summary;
     in property <[PlanRow]> plan-folders;
-    // Dateien, die nicht sortiert werden können, mit Grund (die ersten paar)
+    // Files that cannot be sorted, with the reason (the first few)
     in property <[string]> plan-skipped;
-    // Exportieren: Größe 0 Original, 1 1024, 2 1600, 3 2048, 4 3840 px
+    // Export: size 0 original, 1 1024, 2 1600, 3 2048, 4 3840 px
     in-out property <int> size: 2;
-    // Qualität 0..4 = 70, 80, 90, 95, 100
+    // Quality 0..4 = 70, 80, 90, 95, 100
     in-out property <int> quality: 2;
     in-out property <bool> apply-edits: true;
     in-out property <string> wm-text;
-    // 0 oben links, 1 oben rechts, 2 unten links, 3 unten rechts, 4 Mitte
+    // 0 top left, 1 top right, 2 bottom left, 3 bottom right, 4 centre
     in-out property <int> wm-pos: 3;
     // 0..2 = 30, 60, 90 %
     in-out property <int> wm-opacity: 1;
     in-out property <string> name-template: "{name}";
-    // Bestätigungstext (Papierkorb)
+    // Text of the confirmation (trash)
     in property <string> confirm-text;
-    // Etwas davon liegt auf einem Laufwerk ohne Papierkorb (Netzlaufwerk, USB-Stick, Speicherkarte)
+    // Some of it is on a drive without a trash (network drive, USB stick, memory card)
     in property <bool> forever;
     out property <string> trash-label: root.forever ? "Endgültig löschen" : "In den Papierkorb";
     out property <string> trash-title: root.forever ? "Endgültig löschen?" : "In den Papierkorb verschieben?";
-    // Angebot nach Kopieren/Hochladen: Originale in den Papierkorb (Organize.dialog 15)
+    // Offer after copying/uploading: originals to the trash (Organize.dialog 15)
     in property <string> offer-title;
     in property <string> offer-text;
-    // Papierkorb mit Medien auf Gerät und NAS (BEIDE): Ort wählen, -1 = noch nicht gewählt
+    // Trash with media on device and NAS (BEIDE): choose the place, -1 = not chosen yet
     in property <bool> trash-choice;
     in-out property <int> trash-scope: -1;
-    // Duplikate
+    // Duplicates
     in property <[DupGroup]> groups;
     in property <string> dup-summary;
     in property <string> dup-status;
@@ -456,32 +456,32 @@ export global Files {
     callback trash-duplicates();
 }
 
-// NAS (BCC Foto-API): Verbindung, Anmeldung, Hochladen. Die PIN liegt nur bis zum
-// Anmelden in `pin` und wird danach von Rust geleert (nie gespeichert).
+// NAS (BCC photo API): connection, sign-in, uploading. The PIN only lies in `pin` until
+// signing in and is then emptied by Rust (never stored).
 export global Nas {
     in-out property <string> url;
-    // Name der kopierten CA-Datei, leer = keine gewählt
+    // Name of the copied CA file, empty = none chosen
     in property <string> ca-label;
     in property <bool> logged-in;
     in property <bool> online;
     in property <string> user;
-    // erster Buchstabe von user (Profilbild)
+    // first letter of user (profile picture)
     in property <string> initial;
-    // Statuszeile („Angemeldet als …“, „NAS offline“ …)
+    // Status line ("Angemeldet als …", "NAS offline" …)
     in property <string> status;
-    // Medien in der NAS-Bibliothek
+    // Media in the NAS library
     in property <int> count;
-    // Lokale Medien, die noch nicht auf dem NAS liegen
+    // Local media that are not on the NAS yet
     in property <int> pending;
     in-out property <string> login-name;
     in-out property <string> pin;
     in property <string> login-error;
     in property <bool> busy;
-    // Alben auf dem NAS (Seitenleiste, Nav.source 17)
+    // Albums on the NAS (sidebar, Nav.source 17)
     in property <[AlbumItem]> albums;
-    // Upload-Ziel: Galerie (Galerie/JJJJ/MM) statt NAS-Ordner (Fotos/JJJJ/MM/TT)
+    // Upload target: gallery (Galerie/YYYY/MM) instead of the NAS folder (Fotos/YYYY/MM/DD)
     in-out property <bool> gallery: true;
-    // „… auf dem NAS gelöscht“ mit „Rückgängig“, leer = ausgeblendet
+    // "… auf dem NAS gelöscht" with "Rückgängig", empty = hidden
     in-out property <string> undo-text;
     callback gallery-changed(bool);
     callback undo-delete();
@@ -495,11 +495,11 @@ export global Nas {
     callback upload-pending();
     callback sync-now();
     callback clear-cache();
-    // Dieser PC hat den BCC-Schlüssel noch nicht (Fotos sind Ende-zu-Ende verschlüsselt)
+    // This PC does not have the BCC key yet (photos are end-to-end encrypted)
     in property <bool> locked;
-    // Angemeldet als Familiengerät (z. B. Familien-Laptop): Freischaltung in der BCC-App statt Kopplung
+    // Signed in as a family device (e.g. family laptop): approval in the BCC app instead of pairing
     in property <bool> device;
-    // Kopplungscode für die BCC-App, leer = noch keiner
+    // Pairing code for the BCC app, empty = none yet
     in property <string> pair-code;
     in property <string> unlock-info;
     in-out property <string> recovery;

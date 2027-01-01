@@ -13,7 +13,7 @@
 Android needs the path to the SDK in `local.properties` (template: `local.properties.example`).
 
 MediaSorter on Linux:
-- Tests: `cargo test --features ort/load-dynamic --lib --test farben`. Two tests need `onnxruntime.dll` and fail here.
+- Tests: `cargo test --features ort/load-dynamic --lib --test colors`. Two tests need `onnxruntime.dll` and fail here.
 - Looking at it without a window: `MS_HARNESS=script.txt MS_HARNESS_THEME=dark target/debug/media-sorter <folder>` takes screenshots
   (commands in `src/harness.rs`).
 

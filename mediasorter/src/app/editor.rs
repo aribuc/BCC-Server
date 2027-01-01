@@ -1,5 +1,5 @@
-//! Bearbeiten in der Großansicht: Live-Vorschau im Worker-Thread, Verlauf
-//! (Rückgängig/Wiederholen) und nicht-destruktives Speichern im Katalog.
+//! Editing in the large view: live preview in the worker thread, history
+//! (undo/redo) and non-destructive saving in the catalog.
 
 use std::{
     path::PathBuf,
@@ -22,34 +22,34 @@ use super::{
 };
 use crate::{Editor, Library, Look};
 
-/// Lange Kante der Bearbeitungs-Vorschau.
+/// Long edge of the editing preview.
 const EDIT_EDGE: u32 = 1600;
-/// Lange Kante der kleinen Filter-Bilder.
+/// Long edge of the small filter pictures.
 const LOOK_EDGE: u32 = 240;
 
-/// Reiter der Seite.
+/// Tab of the page.
 const TAB_LOOKS: i32 = 0;
 
-/// Offene Bearbeitung eines Bildes.
+/// Open edit of a picture.
 pub(super) struct Session {
     id: MediaId,
     path: PathBuf,
     history: Vec<EditStack>,
     index: usize,
     generation: u64,
-    /// Für diesen Stand sind die Filter-Bilder gerechnet.
+    /// The filter pictures were computed for this state.
     looks: Option<EditStack>,
 }
 
 #[derive(Default)]
 struct Pending {
     open: Option<PathBuf>,
-    /// Nur der neueste Auftrag zählt (Regler ziehen erzeugt viele).
+    /// Only the newest job counts (dragging a slider makes many).
     render: Option<(u64, EditStack)>,
     looks: Option<EditStack>,
 }
 
-/// Worker, der die Vorschau-Basis hält und Bearbeitungen darauf anwendet.
+/// Worker that keeps the basis of the preview and applies edits to it.
 pub(super) struct Renderer {
     shared: Arc<(Mutex<Pending>, Condvar)>,
 }
@@ -74,7 +74,7 @@ impl Renderer {
 
 fn render_loop(shared: Arc<(Mutex<Pending>, Condvar)>) {
     let (lock, condvar) = &*shared;
-    // Foto in Bearbeitungsgröße und klein für die Filter-Bilder
+    // Photo in editing size and small for the filter pictures
     let mut base: Option<(DynamicImage, DynamicImage)> = None;
     loop {
         let (open, render, looks) = {
@@ -82,7 +82,7 @@ fn render_loop(shared: Arc<(Mutex<Pending>, Condvar)>) {
             while pending.open.is_none() && pending.render.is_none() && pending.looks.is_none() {
                 pending = condvar.wait(pending).unwrap_or_else(|poison| poison.into_inner());
             }
-            // Die Vorschau zuerst; für die Filter-Bilder kommt die Schleife noch einmal vorbei.
+            // The preview first; the loop comes by once more for the filter pictures.
             let first = pending.open.is_some() || pending.render.is_some();
             (pending.open.take(), pending.render.take(), if first { None } else { pending.looks.take() })
         };
@@ -110,7 +110,7 @@ fn render_loop(shared: Arc<(Mutex<Pending>, Condvar)>) {
             }
         }
         if let Some(stack) = looks {
-            // Drehung und Zuschnitt nur einmal rechnen
+            // Compute rotation and crop only once
             let framed = edits::apply(small.clone(), &stack.geometry());
             let buffers: Vec<Buffer> = Filter::ALL
                 .iter()
@@ -123,7 +123,7 @@ fn render_loop(shared: Arc<(Mutex<Pending>, Condvar)>) {
     }
 }
 
-/// Wie das Foto mit diesem Filter aussähe – für das kleine Bild, also ohne Zuschnitt, Details und Vignette.
+/// What the photo would look like with this filter – for the small picture, so without crop, details and vignette.
 fn look(stack: &EditStack, filter: Filter) -> EditStack {
     EditStack {
         rotate: 0,
@@ -140,7 +140,7 @@ fn look(stack: &EditStack, filter: Filter) -> EditStack {
     }
 }
 
-/// Der Teil, von dem die Filter-Bilder abhängen.
+/// The part that the filter pictures depend on.
 fn look_key(stack: &EditStack) -> EditStack {
     EditStack {
         rotate: stack.rotate,
@@ -151,7 +151,7 @@ fn look_key(stack: &EditStack) -> EditStack {
     }
 }
 
-/// Werte der Oberfläche → EditStack. `base` ist der letzte Stand: Fotos aus älteren Versionen behalten ihre Kurven.
+/// Values of the interface → EditStack. `base` is the last state: photos from older versions keep their curves.
 fn read_ui(ui: &Editor, base: &EditStack) -> EditStack {
     let crop = CropRect { x: ui.get_crop_x(), y: ui.get_crop_y(), width: ui.get_crop_w(), height: ui.get_crop_h() };
     let old_auto = base.auto || base.auto_contrast || base.auto_color;
@@ -218,7 +218,7 @@ fn write_ui(ui: &Editor, stack: &EditStack) {
     ui.set_vignette(stack.vignette);
 }
 
-/// Beim Zuschneiden wird das ganze Bild gezeigt, der Rahmen liegt darüber.
+/// While cropping the whole picture is shown, the frame lies on top.
 fn display_stack(mut stack: EditStack, cropping: bool) -> EditStack {
     if cropping {
         stack.crop = None;
@@ -252,7 +252,7 @@ impl Controller {
         ui.set_before(false);
         ui.set_ready(false);
         ui.set_busy(true);
-        // Bis die kleinen Bilder fertig sind, stehen dort nur die Namen.
+        // Until the small pictures are done, there are only the names.
         let looks = Filter::ALL.iter().map(|filter| Look { label: filter.label().into(), image: Default::default() });
         ui.set_looks(ModelRc::new(VecModel::from_iter(looks)));
         self.renderer.send(|pending| *pending = Pending { open: Some(path.clone()), ..Pending::default() });
@@ -264,7 +264,7 @@ impl Controller {
         self.request_looks();
     }
 
-    /// Das unbearbeitete Foto ist da (für den Vergleich).
+    /// The unedited photo is there (for the comparison).
     fn edit_opened(&self, path: &std::path::Path, buffer: Buffer) {
         if self.state.borrow().edit.as_ref().is_none_or(|session| session.path != path) {
             return;
@@ -276,14 +276,14 @@ impl Controller {
         ui.set_original(image);
     }
 
-    /// Stand der Oberfläche; Grundlage ist der letzte Schritt im Verlauf.
+    /// State of the interface; the basis is the last step in the history.
     fn edit_stack(&self, ui: &Editor) -> Option<EditStack> {
         let state = self.state.borrow();
         let session = state.edit.as_ref()?;
         Some(read_ui(ui, &session.history[session.index]))
     }
 
-    /// Kleine Bilder zu den Filtern rechnen lassen, wenn sie zu sehen sind und nicht mehr stimmen.
+    /// Have small pictures for the filters computed if they are visible and no longer right.
     pub(super) fn request_looks(&self) {
         let Some(window) = self.window() else { return };
         let ui = window.global::<Editor>();
@@ -312,13 +312,13 @@ impl Controller {
         window.global::<Editor>().set_looks(ModelRc::new(VecModel::from_iter(looks)));
     }
 
-    /// Anderer Reiter: Beim Zuschneiden ist das ganze Bild zu sehen, sonst nur der Ausschnitt.
+    /// Another tab: while cropping the whole picture is visible, otherwise only the crop.
     pub(super) fn edit_tab_changed(&self) {
         self.edit_changed();
         self.request_looks();
     }
 
-    /// Größter Ausschnitt im gewählten Format.
+    /// Largest crop in the chosen format.
     pub(super) fn edit_fit_crop(&self) {
         let Some(window) = self.window() else { return };
         let ui = window.global::<Editor>();
@@ -339,7 +339,7 @@ impl Controller {
         ui.set_crop_h(crop.height);
     }
 
-    /// Drehen oder Spiegeln, so wie es zu sehen ist.
+    /// Turn or mirror, the way it is seen.
     pub(super) fn edit_transform(&self, change: impl FnOnce(&mut EditStack)) {
         let Some(window) = self.window() else { return };
         let ui = window.global::<Editor>();
@@ -354,7 +354,7 @@ impl Controller {
         self.edit_changed();
     }
 
-    /// Wert geändert: neue Vorschau rechnen lassen.
+    /// Value changed: have a new preview computed.
     pub(super) fn edit_changed(&self) {
         let Some(window) = self.window() else { return };
         let ui = window.global::<Editor>();
@@ -384,7 +384,7 @@ impl Controller {
         ui.set_busy(false);
     }
 
-    /// Abgeschlossener Schritt (Regler losgelassen, Knopf) → Verlauf.
+    /// Finished step (slider released, button) → history.
     pub(super) fn edit_commit(&self) {
         let Some(window) = self.window() else { return };
         let ui = window.global::<Editor>();
@@ -400,7 +400,7 @@ impl Controller {
         }
         self.update_history(&ui);
         self.request_looks();
-        // Regler/Knöpfe nehmen den Fokus; Tastenkürzel (Strg+Z, Enter, Esc) gehören der Großansicht.
+        // Sliders/buttons take the focus; shortcuts (Ctrl+Z, Enter, Esc) belong to the large view.
         window.invoke_refocus_viewer();
     }
 
@@ -417,7 +417,7 @@ impl Controller {
             session.history[index].clone()
         };
         write_ui(&ui, &stack);
-        // Der Ausschnitt aus dem Verlauf kann ein anderes Format haben.
+        // The crop from the history can have a different format.
         ui.set_ratio(0.0);
         self.update_history(&ui);
         self.edit_changed();
@@ -439,7 +439,7 @@ impl Controller {
         ui.set_can_undo(session.index > 0);
         ui.set_can_redo(session.index + 1 < session.history.len());
         let stack = &session.history[session.index];
-        // Zurück auf dem gespeicherten Stand gibt es nichts zu speichern.
+        // Back at the saved state there is nothing to save.
         ui.set_dirty(*stack != session.history[0]);
         ui.set_touched(!stack.is_identity());
         ui.set_asking(false);
@@ -469,8 +469,8 @@ impl Controller {
         self.store_edits(id, &stack);
     }
 
-    /// „Als Kopie speichern“: neue Datei neben dem Original (im Hintergrund). Der Editor schließt erst, wenn sie da ist:
-    /// Geht es nicht (Ordner schreibgeschützt, Platte voll), ist die Bearbeitung nicht verloren.
+    /// "Als Kopie speichern": new file next to the original (in the background). The editor only closes when it is there:
+    /// if it does not work (folder write-protected, disk full), the edit is not lost.
     pub(super) fn edit_save_copy(&self) {
         let Some(window) = self.window() else { return };
         let ui = window.global::<Editor>();
@@ -492,7 +492,7 @@ impl Controller {
     fn copy_saved(&self, id: MediaId, result: anyhow::Result<PathBuf>) {
         let Some(window) = self.window() else { return };
         let ui = window.global::<Editor>();
-        // Inzwischen verlassen oder schon beim nächsten Foto? Dann den Editor in Ruhe lassen.
+        // Left in the meantime or already at the next photo? Then leave the editor alone.
         let waiting = ui.get_copying() && self.state.borrow().edit.as_ref().is_some_and(|session| session.id == id);
         match result {
             Ok(copy) => {
@@ -511,7 +511,7 @@ impl Controller {
         }
     }
 
-    /// Strg+R in der Großansicht: Drehung sofort speichern.
+    /// Ctrl+R in the large view: save the rotation at once.
     pub(super) fn quick_rotate(&self, degrees: i32) {
         let target = {
             let state = self.state.borrow();
@@ -527,7 +527,7 @@ impl Controller {
         self.store_edits(id, &stack);
     }
 
-    /// Speichert die Bearbeitung (Modell sofort, Katalog im Schreib-Thread) und lädt Vorschauen neu.
+    /// Saves the edit (model at once, catalog in the writing thread) and loads previews again.
     fn store_edits(&self, id: MediaId, stack: &EditStack) {
         let json = (!stack.is_identity()).then(|| edits::to_json(stack));
         self.state.borrow_mut().forget_images(id);
@@ -566,7 +566,7 @@ mod tests {
         };
         let vivid = look(&stack, Filter::Vivid);
         assert_eq!((vivid.filter, vivid.filter_amount, vivid.exposure, vivid.rotate), (Filter::Vivid, 1.0, 0.3, 0));
-        // Anderer Filter oder mehr Schärfe: Die kleinen Bilder stimmen weiter.
+        // Another filter or more sharpness: the small pictures are still right.
         let other = EditStack { filter: Filter::Warm, filter_amount: 0.9, sharpen: 0.0, ..stack.clone() };
         assert_eq!(look_key(&stack), look_key(&other));
         assert_ne!(look_key(&stack), look_key(&EditStack { exposure: 0.0, ..stack.clone() }));

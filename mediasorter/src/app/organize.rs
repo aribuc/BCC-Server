@@ -1,6 +1,6 @@
-//! Ordnen: Auswahl, Ablage, Bewertung/Favorit/Tags/Beschriftung, Alben.
-//! Das In-Memory-Modell wird sofort geändert; Katalog und XMP-Sidecars
-//! schreibt ein eigener Thread (`Writer`).
+//! Organising: selection, tray, rating/favourite/tags/caption, albums.
+//! The in-memory model is changed at once; a thread of its own (`Writer`)
+//! writes the catalog and XMP sidecars.
 
 use std::{cell::RefCell, collections::HashSet, sync::mpsc, thread::JoinHandle};
 
@@ -14,7 +14,7 @@ use slint::{ComponentHandle, Model as _, ModelRc, SharedString, VecModel};
 use super::{tasks, with_controller, Controller};
 use crate::{AlbumItem, Nav, Organize, Selection as UiSelection};
 
-/// Einstellung „XMP-Dateien schreiben“.
+/// Setting "XMP-Dateien schreiben".
 pub const XMP_SETTING: &str = "xmp.write";
 
 pub enum Write {
@@ -28,12 +28,12 @@ pub enum Write {
     DeleteAlbum(i64),
     AddToAlbum(i64, Vec<MediaId>),
     RemoveFromAlbum(i64, Vec<MediaId>),
-    /// Bearbeitung (JSON, `None` = keine); landet auch in der XMP-Datei (`mediasorter:Edits`).
+    /// Edit (JSON, `None` = none); also ends up in the XMP file (`mediasorter:Edits`).
     Edit(MediaId, Option<String>),
 }
 
-/// Schreib-Thread mit eigener Katalog-Verbindung, damit die laufende
-/// Indizierung Bewertungen nicht aufhält und die UI nie blockiert.
+/// Writing thread with its own catalog connection, so that running
+/// indexing does not hold up ratings and the UI never blocks.
 pub struct Writer {
     sender: RefCell<Option<mpsc::Sender<(Write, bool)>>>,
     thread: RefCell<Option<JoinHandle<()>>>,
@@ -68,7 +68,7 @@ impl Writer {
         }
     }
 
-    /// Beim Beenden: wartet, bis alles geschrieben ist (Bewertungen oder Tags für viele Fotos dauern etwas).
+    /// When quitting: waits until everything is written (ratings or tags for many photos take a while).
     pub fn finish(&self) {
         self.sender.take();
         if let Some(thread) = self.thread.take() {
@@ -134,7 +134,7 @@ fn apply(catalog: &Catalog, write: Write, xmp: bool) -> Result<()> {
     };
 
     if meta.is_empty() {
-        // Album-Änderung: Albenliste und Album-Zugehörigkeit der Medien nachladen.
+        // Album changed: load the list of albums and the albums of the media again.
         let albums = catalog.albums()?;
         let items = catalog.load_many(&reload)?;
         ui(move |c| {
@@ -147,11 +147,11 @@ fn apply(catalog: &Catalog, write: Write, xmp: bool) -> Result<()> {
     Ok(())
 }
 
-/// Schreibt Bewertung, Favorit, Tags, Beschriftung und Bearbeitung in `<bild>.xmp`.
+/// Writes rating, favourite, tags, caption and edit to `<bild>.xmp`.
 fn write_sidecars(catalog: &Catalog, ids: &[MediaId]) -> Result<()> {
     let mut failed = Vec::new();
     for item in catalog.load_many(ids)? {
-        // Personen pflegt die App noch nicht – vorhandene Namen bleiben erhalten.
+        // The app does not maintain people yet – existing names are kept.
         let persons = xmp::read(&item.path).ok().flatten().map(|data| data.persons).unwrap_or_default();
         let data = XmpData {
             rating: Some(item.rating),
@@ -175,7 +175,7 @@ fn write_sidecars(catalog: &Catalog, ids: &[MediaId]) -> Result<()> {
 
 impl Controller {
     // ------------------------------------------------------------------
-    // Auswahl
+    // Selection
     // ------------------------------------------------------------------
 
     pub(super) fn select_click(&self, index: i32, ctrl: bool, shift: bool) {
@@ -189,7 +189,7 @@ impl Controller {
     }
 
     #[allow(clippy::too_many_arguments)]
-    /// Aufziehen: `rect` in Inhaltskoordinaten des Rasters (ohne seinen linken Rand).
+    /// Dragging a frame: `rect` in content coordinates of the grid (without its left margin).
     pub(super) fn select_band(&self, rect: [f32; 4], additive: bool, done: bool) {
         let changed = {
             let mut state = self.state.borrow_mut();
@@ -202,7 +202,7 @@ impl Controller {
             }
             changed
         };
-        // Pro Mausbewegung nur neu zeichnen, wenn sich Treffer ändern; Ablage erst beim Loslassen.
+        // Redraw per mouse movement only if the matches change; the tray only when letting go.
         if changed {
             self.refresh_tiles();
         }
@@ -225,7 +225,7 @@ impl Controller {
         self.selection_changed();
     }
 
-    /// Rechtsklick auf eine Kachel: sie wird (falls nötig) die Auswahl.
+    /// Right click on a tile: it becomes the selection (if needed).
     pub(super) fn select_context(&self, index: i32) {
         {
             let mut state = self.state.borrow_mut();
@@ -235,7 +235,7 @@ impl Controller {
         self.selection_changed();
     }
 
-    /// Enter: Anker bzw. erstes ausgewähltes Medium der Ansicht öffnen.
+    /// Enter: open the anchor or the first selected medium of the view.
     pub(super) fn open_selection(&self) {
         let position = {
             let state = self.state.borrow();
@@ -254,7 +254,7 @@ impl Controller {
         self.update_tray();
     }
 
-    /// Ablage: Anzahl, Mini-Vorschaubilder, gemeinsamer Favorit/Bewertung.
+    /// Tray: number, mini previews, shared favourite/rating.
     pub(super) fn update_tray(&self) {
         let (count, all_favorite, rating) = {
             let state = self.state.borrow();
@@ -282,17 +282,17 @@ impl Controller {
     }
 
     // ------------------------------------------------------------------
-    // Bewertung, Favorit, Tags, Beschriftung
+    // Rating, favourite, tags, caption
     // ------------------------------------------------------------------
 
-    /// Ziel einer Aktion: das Bild der Großansicht, sonst die Auswahl.
+    /// Target of an action: the picture of the large view, otherwise the selection.
     pub(super) fn targets(&self) -> Vec<MediaId> {
-        // Negative IDs = nur auf dem NAS: lokal weder bearbeit- noch verschiebbar.
+        // Negative ids = only on the NAS: can neither be edited nor moved locally.
         self.all_targets().into_iter().filter(|&id| id >= 0).collect()
     }
 
-    /// Wie `targets`, aber inklusive NAS-only-Medien (negative IDs). Ein offener Dialog gilt für die Medien, die er
-    /// beim Öffnen genannt hat, auch wenn dahinter inzwischen ein anderes Foto steht. Verschwundene fallen weg.
+    /// Like `targets`, but including NAS-only media (negative ids). An open dialog is for the media that it
+    /// named when it was opened, even if there is another photo behind it by now. Ones that disappeared are dropped.
     pub(super) fn all_targets(&self) -> Vec<MediaId> {
         let dialog = self.window().map_or(0, |window| window.global::<Organize>().get_dialog());
         let state = self.state.borrow();
@@ -308,7 +308,7 @@ impl Controller {
         self.window().is_none_or(|window| window.global::<Organize>().get_xmp_write())
     }
 
-    /// Ändert das Modell sofort und schreibt im Hintergrund.
+    /// Changes the model at once and writes in the background.
     pub(super) fn edit(&self, ids: &[MediaId], write: Write, f: impl FnMut(&mut MediaItem)) {
         if ids.is_empty() {
             return;
@@ -325,8 +325,8 @@ impl Controller {
         self.edit(&ids, Write::Rating(ids.clone(), rating), |media| media.rating = rating);
     }
 
-    /// Picasa-Verhalten: Ist eines noch kein Favorit, werden alle Favoriten, sonst keines.
-    /// Lokal in Katalog/XMP; ist das NAS angemeldet, zusätzlich dort (`/media/flags`).
+    /// As in Picasa: if one is not a favourite yet, all become favourites, otherwise none.
+    /// Locally in the catalog/XMP; if signed in to the NAS, there too (`/media/flags`).
     pub(super) fn toggle_favorite(&self) {
         let all = self.all_targets();
         let (favorite, nas_ids) = {
@@ -369,7 +369,7 @@ impl Controller {
         self.update_tag_dialog("");
     }
 
-    /// Beim Tippen: nur merken, für welches Foto – gespeichert wird beim Verlassen (`save_caption`).
+    /// While typing: only remember for which photo – it is saved when leaving the field (`save_caption`).
     pub(super) fn caption_edited(&self, text: &str) {
         let mut state = self.state.borrow_mut();
         state.caption = state.viewer.map(|id| (id, text.trim().to_owned()));
@@ -386,7 +386,7 @@ impl Controller {
         }
     }
 
-    /// Öffnet den Tag-Dialog für die aktuellen Ziele.
+    /// Opens the tag dialog for the current targets.
     pub(super) fn open_tags(&self) {
         if self.targets().is_empty() {
             return;
@@ -395,7 +395,7 @@ impl Controller {
         self.open_dialog(1);
     }
 
-    /// Chips (Tags der Ziele) und Vorschläge zur Eingabe `query`.
+    /// Chips (tags of the targets) and suggestions for the input `query`.
     pub(super) fn update_tag_dialog(&self, query: &str) {
         let ids = self.targets();
         let (tags, suggestions) = {
@@ -438,7 +438,7 @@ impl Controller {
     }
 
     // ------------------------------------------------------------------
-    // Alben
+    // Albums
     // ------------------------------------------------------------------
 
     pub(super) fn set_albums(&self, albums: Vec<AlbumInfo>) {
@@ -457,7 +457,7 @@ impl Controller {
                 ui.set_albums(ModelRc::new(VecModel::from(items)));
             }
             if gone {
-                // Angezeigtes Album wurde gelöscht → zurück zu „Alle Medien“.
+                // The album shown was deleted → back to "Alle Medien".
                 let nav = window.global::<Nav>();
                 nav.set_source(0);
                 nav.invoke_select(0, -1);
@@ -506,7 +506,7 @@ impl Controller {
         self.writer.send(Write::DeleteAlbum(id), false);
     }
 
-    /// Ausgewählte Medien aus dem angezeigten Album entfernen.
+    /// Remove the selected media from the album shown.
     pub(super) fn remove_from_album(&self) {
         let album = match self.state.borrow().source {
             super::model::Source::Album(id) => id,
@@ -522,7 +522,7 @@ impl Controller {
     }
 
     // ------------------------------------------------------------------
-    // Im Dateimanager zeigen
+    // Show in the file manager
     // ------------------------------------------------------------------
 
     pub(super) fn show_in_folder(&self) {
@@ -546,7 +546,7 @@ impl Controller {
         if let Err(error) = spawned {
             self.set_error(&format!("Dateimanager konnte nicht geöffnet werden: {error}"));
         }
-        // Eigener Thread: Startet der Dateimanager erst, dauert die Antwort.
+        // Own thread: if the file manager has to start first, the answer takes a while.
         #[cfg(not(target_os = "windows"))]
         std::thread::spawn(move || {
             if let Err(error) = media_sorter_lib::show_in_file_manager(&path) {
@@ -557,7 +557,7 @@ impl Controller {
     }
 }
 
-/// „3 Elemente“ bzw. der Dateiname bei einem Medium.
+/// "3 Elemente", or the file name for a single medium.
 pub(super) fn subject(ids: &[MediaId], controller: &Controller) -> String {
     match ids {
         [id] => {

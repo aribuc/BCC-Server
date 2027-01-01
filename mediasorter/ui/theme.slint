@@ -1,18 +1,18 @@
-// Farben, Formen, Schrift und Bewegung nach docs/design.md (Material 3 Expressive). Farben „Schmetterling“ wie in Gallerie,
-// BCC-App und Webseiten: Violett mit kühlem Weiß, nachts Violettgrau. Kein Braun.
-// Hell/Dunkel folgt dem System; alle Farben werden beim Wechsel weich überblendet.
+// Colours, shapes, font and motion by docs/design.md (Material 3 Expressive). Colours "Schmetterling" as in the Gallerie,
+// the BCC app and the websites: violet with a cool white, violet grey at night. No brown.
+// Light/dark follows the system; all colours fade softly when changing.
 
 import { Palette } from "std-widgets.slint";
 
 export global Theme {
-    // 0 = System, 1 = hell, 2 = dunkel (nur der Test-Harness legt das fest).
+    // 0 = system, 1 = light, 2 = dark (only the test harness fixes this).
     in property <int> force: 0;
     out property <bool> dark: force == 0 ? Palette.color-scheme == ColorScheme.dark : force == 2;
-    // früher Monospace; jetzt überall die UI-Schrift
+    // formerly monospace; now the UI font everywhere
     in-out property <string> mono-font: "Google Sans Flex";
 
-    // 1 = dunkel, 0 = hell. Wird vom Hauptfenster animiert gesetzt,
-    // alle Farben folgen.
+    // 1 = dark, 0 = light. Set by the main window with an animation,
+    // all colours follow.
     in-out property <float> t: 1;
 
     pure function pick(light: color, dark: color) -> color {
@@ -42,14 +42,14 @@ export global Theme {
     out property <color> error: pick(#b3261e, #f2b8b5);
     out property <color> on-error: pick(#ffffff, #601410);
 
-    // ---- Bisherige Namen, auf die Rollen oben abgebildet ----
+    // ---- previous names, mapped to the roles above ----
     out property <color> surface: surface-color;
     out property <color> sidebar: surface-color;
     out property <color> panel: surface-container;
     out property <color> raised: surface-container-high;
     out property <color> text: on-surface;
     out property <color> muted: on-surface-variant;
-    // blasser Text, trotzdem überall lesbar (tests/farben.rs); outline ist nur für Ränder
+    // pale text, still readable everywhere (tests/colors.rs); outline is only for borders
     out property <color> faint: pick(#605d6b, #a3a1ab);
     out property <color> line: outline-variant.with-alpha(0.6);
     out property <color> line-strong: outline-variant;
@@ -60,34 +60,34 @@ export global Theme {
     out property <color> warm: error;
     out property <color> poster: surface-container-high;
     out property <color> glint: surface-container-highest;
-    // Schilder/Häkchen direkt auf Fotos (hell und dunkel gleich)
+    // Signs/check marks directly on photos (the same in light and dark)
     out property <color> photo-scrim: #000000a0;
     out property <color> on-photo: #ffffff;
     out property <color> on-photo-line: #ffffff2e;
     out property <color> shadow: pick(#00000033, #00000080);
     out property <color> scrim: #000000;
-    // Fotoansicht und Bearbeiten: immer dunkel, damit das Bild wirkt
+    // Photo view and editing: always dark, so that the picture stands out
     out property <color> night: #0e0c14;
     out property <color> on-night: #f4f2fa;
     out property <color> on-night-muted: #b7b3c4;
     out property <color> night-raised: #2b2836;
-    // Herz eines Favoriten
+    // Heart of a favourite
     out property <color> heart: pick(#c2185b, #ff8fb1);
     out property <color> night-heart: #ff8fb1;
 
-    // ---- Formen (px) ----
+    // ---- shapes (px) ----
     out property <length> r-xs: 8px;
     out property <length> r-s: 12px;
     out property <length> r-m: 16px;
     out property <length> r-l: 24px;
     out property <length> r-xl: 28px;
     out property <length> r-dialog: 32px;
-    // Ecken der Fotos im Raster
+    // Corners of the photos in the grid
     out property <length> r-photo: 5px;
-    // Mindestgröße für Klickflächen
+    // Minimum size for clickable areas
     out property <length> target: 48px;
 
-    // ---- Bewegung ----
+    // ---- motion ----
     out property <duration> fast: 140ms;
     out property <duration> normal: 260ms;
     out property <duration> slow: 480ms;

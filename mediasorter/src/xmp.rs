@@ -1,38 +1,38 @@
-//! XMP-Metadatenaustausch mit anderen Programmen (Lightroom, digiKam, darktable, Windows-Fotos).
+//! Exchange of XMP metadata with other programs (Lightroom, digiKam, darktable, Windows Photos).
 //!
-//! * **Schreiben**: Sidecar `IMG_1.xmp` (Lightroom/digiKam-Konvention). Existiert zusätzlich eine
-//!   darktable-Sidecar `IMG_1.JPG.xmp`, wird sie ebenfalls (zusammenführend) aktualisiert.
-//!   Vorhandene Inhalte bleiben erhalten: Es werden nur die verwalteten Eigenschaften in der
-//!   bestehenden `rdf:Description` ersetzt, alle anderen Namespaces/Felder/Kommentare bleiben.
-//!   Gibt es noch keine Sidecar, wird ein im Bild eingebettetes XMP-Paket als Grundlage übernommen.
-//!   Schreiben ist atomar (temporäre Datei + `rename`) und unterbleibt, wenn sich nichts ändert.
-//! * **Lesen**: `IMG_1.xmp` und `IMG_1.JPG.xmp` (die jüngere gewinnt), sonst eingebettetes XMP aus
-//!   JPEG (APP1), PNG (iTXt `XML:com.adobe.xmp`), TIFF/TIFF-basierten RAWs (Tag 700) und WebP (`XMP `).
+//! * **Writing**: sidecar `IMG_1.xmp` (Lightroom/digiKam convention). If there also is a
+//!   darktable sidecar `IMG_1.JPG.xmp`, it is updated (merged) too.
+//!   Existing content is kept: only the managed properties in the existing
+//!   `rdf:Description` are replaced, all other namespaces/fields/comments stay.
+//!   If there is no sidecar yet, an XMP packet embedded in the picture is taken as the basis.
+//!   Writing is atomic (temporary file + `rename`) and does not happen if nothing changes.
+//! * **Reading**: `IMG_1.xmp` and `IMG_1.JPG.xmp` (the newer one wins), otherwise embedded XMP from
+//!   JPEG (APP1), PNG (iTXt `XML:com.adobe.xmp`), TIFF/TIFF-based RAWs (tag 700) and WebP (`XMP `).
 //!
-//! Felder:
-//! * Bewertung: `xmp:Rating` (0..5; `-1` = „abgelehnt“ wird als `None` gelesen). Fallback beim Lesen:
-//!   `MicrosoftPhoto:Rating` (Prozent). Existiert `MicrosoftPhoto:Rating`, wird es mitgepflegt.
-//! * Stichwörter: `dc:subject` (Bag). Fallback beim Lesen: Blätter von `lr:hierarchicalSubject` bzw.
-//!   `digiKam:TagsList`. Hierarchische Listen (`lr:hierarchicalSubject`, `digiKam:TagsList`,
-//!   `MicrosoftPhoto:LastKeywordXMP`, `mediapro:CatalogSets`) werden nur gepflegt, wenn sie schon
-//!   existieren: Einträge entfernter Stichwörter fliegen raus, neue Stichwörter kommen flach hinzu,
-//!   programmeigene Einträge (z. B. `darktable|format|jpg`) bleiben unangetastet.
-//! * Personen: `Iptc4xmpExt:PersonInImage` (Bag). Fehlt die Eigenschaft, werden beim Lesen die Namen
-//!   aus Gesichtsregionen (`mwg-rs:Regions` mit Typ `Face`, `MP:RegionInfo`) verwendet. Wie Lightroom
-//!   und digiKam schreiben wir Personennamen zusätzlich in `dc:subject`; beim Lesen werden sie aus
-//!   den Stichwörtern wieder herausgefiltert (`XmpData::tags` enthält also keine Personennamen).
-//! * Beschriftung: `dc:description` (Alt, `x-default`; andere Sprachen bleiben erhalten).
-//! * Favorit: eigener Namespace [`NS_MEDIASORTER`], `mediasorter:Favorite="True"`. `xmp:Label` ist
-//!   für Farbmarkierungen (Lightroom „Red“ …) belegt und wird daher nicht verwendet; beim Lesen wird
-//!   `xmp:Label="Favorit"/"Favorite"` aber als Favorit akzeptiert (und beim Entfernen gelöscht).
+//! Fields:
+//! * Rating: `xmp:Rating` (0..5; `-1` = "rejected" is read as `None`). Fallback when reading:
+//!   `MicrosoftPhoto:Rating` (percent). If `MicrosoftPhoto:Rating` exists, it is kept up to date too.
+//! * Keywords: `dc:subject` (bag). Fallback when reading: leaves of `lr:hierarchicalSubject` or
+//!   `digiKam:TagsList`. Hierarchical lists (`lr:hierarchicalSubject`, `digiKam:TagsList`,
+//!   `MicrosoftPhoto:LastKeywordXMP`, `mediapro:CatalogSets`) are only maintained if they already
+//!   exist: entries of removed keywords are thrown out, new keywords are added flat,
+//!   entries of the programs themselves (e.g. `darktable|format|jpg`) are left alone.
+//! * People: `Iptc4xmpExt:PersonInImage` (bag). If the property is missing, the names from
+//!   face regions (`mwg-rs:Regions` with type `Face`, `MP:RegionInfo`) are used when reading. Like Lightroom
+//!   and digiKam we also write the names of people to `dc:subject`; when reading they are filtered
+//!   out of the keywords again (so `XmpData::tags` contains no names of people).
+//! * Caption: `dc:description` (Alt, `x-default`; other languages are kept).
+//! * Favourite: own namespace [`NS_MEDIASORTER`], `mediasorter:Favorite="True"`. `xmp:Label` is
+//!   taken for colour labels (Lightroom "Red" …) and therefore not used; when reading,
+//!   `xmp:Label="Favorit"/"Favorite"` is accepted as a favourite though (and deleted when removing it).
 //!
-//! Semantik von [`write`]: `rating`/`caption`/`favorite` = `None` lässt den vorhandenen Wert
-//! unverändert; `tags` und `persons` sind immer maßgeblich (leer = entfernen).
-//! `favorite: Some(false)` entfernt die Markierung (gelesen wird dann `None`).
-//! * Bearbeitung: `mediasorter:Edits` (JSON des Edit-Stacks), damit sie einen Katalog-Neuaufbau übersteht.
-//!   `Bild.png` und `Bild.jpg` teilen sich `Bild.xmp`; `mediasorter:EditsFor` nennt die Endung der Datei, für die
-//!   die Bearbeitung gilt (die Endung, nicht den Namen: so übersteht sie jedes Umbenennen). Beim Lesen für die
-//!   andere Datei fehlt `edits`, sonst wäre z. B. ein gedreht exportiertes JPEG neben dem Original doppelt gedreht.
+//! Meaning of [`write`]: `rating`/`caption`/`favorite` = `None` leaves the existing value
+//! unchanged; `tags` and `persons` always decide (empty = remove).
+//! `favorite: Some(false)` removes the mark (reading then gives `None`).
+//! * Edits: `mediasorter:Edits` (JSON of the stack of edits), so that they survive rebuilding the catalog.
+//!   `Bild.png` and `Bild.jpg` share `Bild.xmp`; `mediasorter:EditsFor` names the extension of the file that
+//!   the edits are for (the extension, not the name: so it survives every rename). When reading for the
+//!   other file `edits` is missing, otherwise e.g. a JPEG exported turned next to the original would be turned twice.
 
 use std::{
     fs,
@@ -62,17 +62,17 @@ pub const NS_MS_PHOTO: &str = "http://ns.microsoft.com/photo/1.0/";
 pub const NS_MP: &str = "http://ns.microsoft.com/photo/1.2/";
 pub const NS_MP_REG: &str = "http://ns.microsoft.com/photo/1.2/t/Region#";
 pub const NS_MEDIAPRO: &str = "http://ns.iview-multimedia.com/mediapro/1.0/";
-/// Eigener Namespace für die Favoriten-Markierung (Präfix `mediasorter`).
+/// Own namespace for the favourite mark (prefix `mediasorter`).
 pub const NS_MEDIASORTER: &str = "http://ns.mediasorter.app/xmp/1.0/";
 
-/// Signatur eines XMP-APP1-Segments in JPEG-Dateien.
+/// Signature of an XMP APP1 segment in JPEG files.
 const JPEG_XMP_SIGNATURE: &[u8] = b"http://ns.adobe.com/xap/1.0/\0";
-/// Obergrenze für eingebettete XMP-Pakete (Schutz vor kaputten Längenangaben).
+/// Upper limit for embedded XMP packets (protects against broken lengths).
 const MAX_PACKET: u64 = 16 * 1024 * 1024;
-/// Maximale Verschachtelungstiefe (echte XMP-Dateien: < 20). Schützt vor Stapelüberlauf und
-/// quadratischer Namespace-Auflösung bei kaputten/bösartigen Dateien.
+/// Largest nesting depth (real XMP files: < 20). Protects against a stack overflow and
+/// quadratic namespace lookup with broken/malicious files.
 const MAX_DEPTH: usize = 256;
-/// Obergrenze für Sidecar-Dateien (Lightroom-Sidecars mit langer Historie haben wenige MB).
+/// Upper limit for sidecar files (Lightroom sidecars with a long history have a few MB).
 const MAX_SIDECAR: u64 = 64 * 1024 * 1024;
 
 const SKELETON: &str = concat!(
@@ -84,7 +84,7 @@ const SKELETON: &str = concat!(
     "</x:xmpmeta>\n"
 );
 
-/// Hierarchische Stichwortlisten: (Namespace, Eigenschaft, bevorzugtes Präfix, Trenner).
+/// Hierarchical keyword lists: (namespace, property, preferred prefix, separator).
 const HIERARCHICAL: &[(&str, &str, &str, char)] = &[
     (NS_LR, "hierarchicalSubject", "lr", '|'),
     (NS_DIGIKAM, "TagsList", "digiKam", '/'),
@@ -99,28 +99,28 @@ pub struct XmpData {
     pub caption: Option<String>,
     pub favorite: Option<bool>,
     pub persons: Vec<String>,
-    /// Nicht-destruktive Bearbeitung als JSON (`mediasorter:Edits`); `None` = unverändert,
-    /// `Some("")` = entfernen.
+    /// Non-destructive edits as JSON (`mediasorter:Edits`); `None` = unchanged,
+    /// `Some("")` = remove.
     pub edits: Option<String>,
 }
 
 // ---------------------------------------------------------------------------------------------
-// Pfade
+// Paths
 // ---------------------------------------------------------------------------------------------
 
-/// Sidecar, die wir schreiben: `IMG_1.JPG` → `IMG_1.xmp` (Lightroom/digiKam).
+/// The sidecar that we write: `IMG_1.JPG` → `IMG_1.xmp` (Lightroom/digiKam).
 pub fn sidecar_path(media: &Path) -> PathBuf {
     media.with_extension("xmp")
 }
 
-/// darktable-Konvention: `IMG_1.JPG` → `IMG_1.JPG.xmp`.
+/// darktable's convention: `IMG_1.JPG` → `IMG_1.JPG.xmp`.
 pub fn darktable_sidecar_path(media: &Path) -> PathBuf {
     let mut name = media.as_os_str().to_owned();
     name.push(".xmp");
     PathBuf::from(name)
 }
 
-/// Schreibvarianten (Kleinschreibung zuerst); auf Linux zusätzlich `.XMP`.
+/// Spellings (lower case first); on Linux also `.XMP`.
 fn variants(lower: PathBuf) -> Vec<PathBuf> {
     let mut out = vec![lower.clone()];
     if cfg!(not(any(windows, target_os = "macos"))) {
@@ -131,7 +131,7 @@ fn variants(lower: PathBuf) -> Vec<PathBuf> {
     out
 }
 
-/// Alle vorhandenen Sidecar-Dateien eines Mediums (z. B. zum Mitverschieben/Löschen).
+/// All existing sidecar files of a medium (e.g. to move/delete them along).
 pub fn sidecar_paths(media: &Path) -> Vec<PathBuf> {
     let mut out: Vec<PathBuf> = Vec::new();
     for candidate in variants(sidecar_path(media))
@@ -150,7 +150,7 @@ pub fn sidecar_paths(media: &Path) -> Vec<PathBuf> {
     out
 }
 
-/// Gleiche Datei unter zwei Schreibweisen (case-insensitive Dateisysteme wie vfat/exFAT/NTFS unter Linux).
+/// Same file under two spellings (case-insensitive file systems like vfat/exFAT/NTFS on Linux).
 #[cfg(unix)]
 fn same_file(a: &Path, b: &Path) -> bool {
     use std::os::unix::fs::MetadataExt;
@@ -160,13 +160,13 @@ fn same_file(a: &Path, b: &Path) -> bool {
     }
 }
 
-/// Unter Windows wird nur eine Schreibweise geprüft, Duplikate entstehen nicht.
+/// On Windows only one spelling is checked, there are no duplicates.
 #[cfg(not(unix))]
 fn same_file(_a: &Path, _b: &Path) -> bool {
     false
 }
 
-/// Medien mit Endung `.xmp` sind selbst Sidecars – nie als Medium behandeln (sonst würde `write` sie überschreiben).
+/// Media with the extension `.xmp` are sidecars themselves – never treat them as a medium (otherwise `write` would overwrite them).
 fn is_xmp_file(path: &Path) -> bool {
     path.extension()
         .and_then(|e| e.to_str())
@@ -181,7 +181,7 @@ fn mtime_secs(path: &Path) -> Option<i64> {
     }
 }
 
-/// Jüngste Änderungszeit (Unix-Sekunden) aller vorhandenen Sidecars, für `media.xmp_mtime`.
+/// Newest time of change (Unix seconds) of all existing sidecars, for `media.xmp_mtime`.
 pub fn sidecar_mtime(media: &Path) -> Option<i64> {
     sidecar_paths(media)
         .iter()
@@ -190,10 +190,10 @@ pub fn sidecar_mtime(media: &Path) -> Option<i64> {
 }
 
 // ---------------------------------------------------------------------------------------------
-// Öffentliche Lese-/Schreibfunktionen
+// Public functions for reading/writing
 // ---------------------------------------------------------------------------------------------
 
-/// Liest XMP-Daten: jüngste Sidecar, sonst im Bild eingebettetes XMP. `Ok(None)`, wenn es keine gibt.
+/// Reads XMP data: newest sidecar, otherwise XMP embedded in the picture. `Ok(None)` if there is none.
 pub fn read(media: &Path) -> Result<Option<XmpData>> {
     let mut sidecars: Vec<(PathBuf, i64)> = sidecar_paths(media)
         .into_iter()
@@ -202,7 +202,7 @@ pub fn read(media: &Path) -> Result<Option<XmpData>> {
             (p, t)
         })
         .collect();
-    // Stabil sortiert: bei gleicher Zeit gewinnt `IMG_1.xmp`.
+    // Sorted stably: with the same time `IMG_1.xmp` wins.
     sidecars.sort_by_key(|entry| std::cmp::Reverse(entry.1));
     let mut first_error = None;
     for (path, _) in &sidecars {
@@ -219,13 +219,13 @@ pub fn read(media: &Path) -> Result<Option<XmpData>> {
     read_embedded(media)
 }
 
-/// Liest eine einzelne XMP-Datei.
+/// Reads a single XMP file.
 pub fn read_sidecar(path: &Path) -> Result<XmpData> {
     let text = read_text(path)?;
     parse(&text).with_context(|| format!("XMP-Datei „{}“ ist beschädigt", path.display()))
 }
 
-/// Wie [`read_sidecar`], aber ohne eine Bearbeitung, die zu einer anderen Datei gleichen Namens gehört.
+/// Like [`read_sidecar`], but without edits that belong to another file of the same name.
 fn read_sidecar_of(path: &Path, media: &Path) -> Result<XmpData> {
     let mut data = read_sidecar(path)?;
     if data.edits.is_some() {
@@ -237,17 +237,17 @@ fn read_sidecar_of(path: &Path, media: &Path) -> Result<XmpData> {
     Ok(data)
 }
 
-/// Endung einer Mediendatei, klein geschrieben (Wert von `mediasorter:EditsFor`).
+/// Extension of a media file, in lower case (value of `mediasorter:EditsFor`).
 fn extension_key(media: &Path) -> String {
     media.extension().map(|ext| ext.to_string_lossy().to_lowercase()).unwrap_or_default()
 }
 
-/// Liest nur das im Bild eingebettete XMP (JPEG/PNG/TIFF/WebP).
+/// Reads only the XMP embedded in the picture (JPEG/PNG/TIFF/WebP).
 pub fn read_embedded(media: &Path) -> Result<Option<XmpData>> {
     Ok(extract_embedded_packet(media)?.and_then(|packet| parse(&packet).ok()))
 }
 
-/// Schreibt die Sidecar `IMG_1.xmp` (und aktualisiert eine vorhandene `IMG_1.JPG.xmp`).
+/// Writes the sidecar `IMG_1.xmp` (and updates an existing `IMG_1.JPG.xmp`).
 pub fn write(media: &Path, data: &XmpData) -> Result<()> {
     if is_xmp_file(media) {
         bail!(
@@ -277,8 +277,8 @@ pub fn write(media: &Path, data: &XmpData) -> Result<()> {
         if dt == media || !dt.is_file() || updated.iter().any(|u| *u == dt || same_file(u, &dt)) {
             continue;
         }
-        // Best effort: Eine kaputte, fremde oder schreibgeschützte darktable-Datei wird nicht
-        // angefasst, verhindert aber nicht das Speichern (die eigene Sidecar ist maßgeblich und jünger).
+        // Best effort: a broken, foreign or write-protected darktable file is not
+        // touched, but does not prevent saving (our own sidecar decides and is newer).
         let Ok(text) = read_text(&dt) else { continue };
         let _ = update_file(&dt, Some(&text), true, data, &owner);
         updated.push(dt);
@@ -286,18 +286,18 @@ pub fn write(media: &Path, data: &XmpData) -> Result<()> {
     Ok(())
 }
 
-/// Parst ein XMP-Paket (Sidecar-Inhalt oder eingebettetes Paket).
+/// Parses an XMP packet (content of a sidecar or an embedded packet).
 pub fn parse(xml: &str) -> Result<XmpData> {
     let nodes = parse_document(xml)?;
     extract(&nodes)
 }
 
-/// Führt `data` in ein vorhandenes XMP-Dokument ein (oder erzeugt ein neues) und gibt das Ergebnis zurück.
+/// Merges `data` into an existing XMP document (or creates a new one) and returns the result.
 pub fn merge(existing: Option<&str>, data: &XmpData) -> Result<String> {
     merge_impl(existing, data, None, None)
 }
 
-/// Liefert das eingebettete XMP-Paket einer Bilddatei als Text.
+/// Returns the embedded XMP packet of a picture file as text.
 pub fn extract_embedded_packet(media: &Path) -> Result<Option<String>> {
     let file = match fs::File::open(media) {
         Ok(f) => f,
@@ -325,14 +325,14 @@ pub fn extract_embedded_packet(media: &Path) -> Result<Option<String>> {
 }
 
 // ---------------------------------------------------------------------------------------------
-// Dateizugriff
+// File access
 // ---------------------------------------------------------------------------------------------
 
 fn read_text(path: &Path) -> Result<String> {
     let cannot_read = || format!("XMP-Datei „{}“ konnte nicht gelesen werden", path.display());
     let file = fs::File::open(path).with_context(cannot_read)?;
     let mut bytes = Vec::new();
-    // `take` statt Größenprüfung vorab: schützt auch vor Dateien, die während des Lesens wachsen.
+    // `take` instead of checking the size first: also protects against files that grow while being read.
     file.take(MAX_SIDECAR + 1)
         .read_to_end(&mut bytes)
         .with_context(cannot_read)?;
@@ -384,7 +384,7 @@ fn decode_packet(bytes: &[u8]) -> String {
     decode_text(bytes).unwrap_or_else(|_| String::from_utf8_lossy(bytes).into_owned())
 }
 
-/// Führt `data` in `base` ein und schreibt nach `path`, falls sich etwas ändert.
+/// Merges `data` into `base` and writes to `path` if something changes.
 fn update_file(path: &Path, base: Option<&str>, existed: bool, data: &XmpData, owner: &str) -> Result<bool> {
     let not_overwritten = || {
         format!(
@@ -405,8 +405,8 @@ fn update_file(path: &Path, base: Option<&str>, existed: bool, data: &XmpData, o
         .format("%Y-%m-%dT%H:%M:%S%:z")
         .to_string();
     let stamped = merge_impl(base, data, Some(&now), Some(owner)).with_context(not_overwritten)?;
-    // Schreibgeschützte Sidecars respektieren (unter Windows würde `rename` ohnehin scheitern,
-    // unter Linux würde es den Schutz stillschweigend aushebeln).
+    // Respect write-protected sidecars (on Windows `rename` would fail anyway,
+    // on Linux it would silently bypass the protection).
     if fs::metadata(path).is_ok_and(|m| m.permissions().readonly()) {
         bail!(
             "XMP-Datei „{}“ ist schreibgeschützt und wird nicht geändert",
@@ -422,7 +422,7 @@ fn update_file(path: &Path, base: Option<&str>, existed: bool, data: &XmpData, o
     Ok(true)
 }
 
-/// Serialisierung eines unveränderten Dokuments (zum Vergleich mit dem Merge-Ergebnis).
+/// Serialisation of an unchanged document (to compare with the merged result).
 fn merge_canonical(text: &str) -> Result<String> {
     let mut out = serialize(&normalized(parse_document(text)?));
     if !out.ends_with('\n') {
@@ -431,8 +431,8 @@ fn merge_canonical(text: &str) -> Result<String> {
     Ok(out)
 }
 
-/// Atomar schreiben: temporäre Datei im selben Ordner, `fsync`, dann `rename` über das Ziel.
-/// Ist das Ziel ein Symlink, wird die verlinkte Datei ersetzt (der Link bleibt erhalten).
+/// Write atomically: temporary file in the same folder, `fsync`, then `rename` over the target.
+/// If the target is a symlink, the linked file is replaced (the link is kept).
 fn write_atomic(path: &Path, content: &[u8]) -> io::Result<()> {
     static COUNTER: AtomicU64 = AtomicU64::new(0);
     let resolved;
@@ -451,7 +451,7 @@ fn write_atomic(path: &Path, content: &[u8]) -> io::Result<()> {
         Some(d) if !d.as_os_str().is_empty() => d.to_path_buf(),
         _ => PathBuf::from("."),
     };
-    // Kurzer Präfix des Namens: Der Temp-Name darf die 255-Byte-Grenze nicht überschreiten.
+    // Short prefix of the name: the temporary name must not exceed the limit of 255 bytes.
     let name: String = path
         .file_name()
         .map(|n| n.to_string_lossy().chars().take(40).collect())
@@ -480,9 +480,9 @@ fn write_atomic(path: &Path, content: &[u8]) -> io::Result<()> {
     result
 }
 
-/// `rename` über ein vorhandenes Ziel. Unter Windows scheitert das kurzzeitig, solange ein anderes
-/// Programm (Virenscanner, Indexdienst, Lightroom) die Zieldatei ohne `FILE_SHARE_DELETE` offen hält –
-/// dann einige Male kurz warten und erneut versuchen.
+/// `rename` over an existing target. On Windows this fails briefly as long as another
+/// program (virus scanner, indexing service, Lightroom) keeps the target open without `FILE_SHARE_DELETE` –
+/// then wait shortly a few times and try again.
 fn rename_replacing(from: &Path, to: &Path) -> io::Result<()> {
     let attempts = if cfg!(windows) { 10 } else { 1 };
     let mut attempt = 1;
@@ -498,7 +498,7 @@ fn rename_replacing(from: &Path, to: &Path) -> io::Result<()> {
 }
 
 // ---------------------------------------------------------------------------------------------
-// Eingebettetes XMP
+// Embedded XMP
 // ---------------------------------------------------------------------------------------------
 
 fn read_u16_be<R: Read>(r: &mut R) -> io::Result<u16> {
@@ -561,7 +561,7 @@ fn jpeg_packet<R: Read + Seek>(r: &mut R) -> io::Result<Option<Vec<u8>>> {
         let mut byte = [0u8; 1];
         r.read_exact(&mut byte)?;
         if byte[0] != 0xFF {
-            return Ok(None); // Kein gültiger Marker – Struktur unbekannt.
+            return Ok(None); // Not a valid marker – structure unknown.
         }
         let mut marker = 0xFF;
         while marker == 0xFF {
@@ -570,7 +570,7 @@ fn jpeg_packet<R: Read + Seek>(r: &mut R) -> io::Result<Option<Vec<u8>>> {
         }
         match marker {
             0x01 | 0xD0..=0xD8 => continue,
-            0xD9 | 0xDA => return Ok(None), // EOI / Start of Scan: keine Metadaten mehr
+            0xD9 | 0xDA => return Ok(None), // EOI / start of scan: no more metadata
             _ => {}
         }
         let len = read_u16_be(r)?;
@@ -600,7 +600,7 @@ fn png_packet<R: Read + Seek>(r: &mut R) -> io::Result<Option<Vec<u8>>> {
         r.read_exact(&mut kind)?;
         match &kind {
             b"IEND" => return Ok(None),
-            b"iTXt" if len > MAX_PACKET => skip(r, len + 4)?, // fremder Riesen-Text, kein XMP
+            b"iTXt" if len > MAX_PACKET => skip(r, len + 4)?, // somebody else's huge text, not XMP
             b"iTXt" => {
                 let chunk = read_vec(r, len)?;
                 skip(r, 4)?; // CRC
@@ -613,7 +613,7 @@ fn png_packet<R: Read + Seek>(r: &mut R) -> io::Result<Option<Vec<u8>>> {
     }
 }
 
-/// iTXt: Schlüssel\0 Kompression Methode Sprache\0 Übersetzung\0 Text (nur unkomprimiert, wie von XMP vorgeschrieben).
+/// iTXt: key\0 compression method language\0 translation\0 text (only uncompressed, as XMP demands).
 fn png_itxt_xmp(chunk: &[u8]) -> Option<&[u8]> {
     let keyword_end = chunk.iter().position(|&b| b == 0)?;
     if &chunk[..keyword_end] != b"XML:com.adobe.xmp" {
@@ -664,7 +664,7 @@ fn tiff_packet<R: Read + Seek>(r: &mut R) -> io::Result<Option<Vec<u8>>> {
             u32::from_be_bytes([b[0], b[1], b[2], b[3]])
         }
     };
-    // 42 = TIFF, 0x4F52/0x5352 = Olympus ORF, 0x55 = Panasonic RW2. BigTIFF (43) wird nicht unterstützt.
+    // 42 = TIFF, 0x4F52/0x5352 = Olympus ORF, 0x55 = Panasonic RW2. BigTIFF (43) is not supported.
     if !matches!(u16_at(&header[2..4]), 42 | 0x4F52 | 0x5352 | 0x55) {
         return Ok(None);
     }
@@ -689,17 +689,17 @@ fn tiff_packet<R: Read + Seek>(r: &mut R) -> io::Result<Option<Vec<u8>>> {
 }
 
 // ---------------------------------------------------------------------------------------------
-// Minimaler, verlustarmer XML-Baum (Rohtext bleibt escaped gespeichert)
+// Minimal XML tree that loses little (raw text stays stored escaped)
 // ---------------------------------------------------------------------------------------------
 
 #[derive(Debug, Clone, PartialEq)]
 enum Node {
     Element(Element),
-    /// Escapeter Rohtext (inkl. Entity-Referenzen).
+    /// Escaped raw text (incl. entity references).
     Text(String),
     CData(String),
     Comment(String),
-    /// Verarbeitungsanweisung oder XML-Deklaration (Inhalt zwischen `<?` und `?>`).
+    /// Processing instruction or XML declaration (content between `<?` and `?>`).
     Pi(String),
     DocType(String),
 }
@@ -720,7 +720,7 @@ struct Attr {
     local: String,
     /// Escapeter Rohwert.
     raw: String,
-    /// Leerraum vor dem Attribut (Originalformatierung, z. B. ein Attribut pro Zeile).
+    /// White space before the attribute (original formatting, e.g. one attribute per line).
     sep: String,
 }
 
@@ -766,7 +766,7 @@ impl Element {
         self.elements().find(|e| e.is(ns, local))
     }
 
-    /// Unescapeter Textinhalt (Text + CDATA, ohne Kindelemente), Zeilenenden normalisiert.
+    /// Unescaped text content (text + CDATA, without child elements), line endings normalised.
     fn text(&self) -> String {
         let mut out = String::new();
         for node in &self.children {
@@ -779,7 +779,7 @@ impl Element {
         out.replace("\r\n", "\n")
     }
 
-    /// Trenner für neue Attribute: wie das letzte vorhandene, sonst ein Leerzeichen.
+    /// Separator for new attributes: like the last existing one, otherwise a space.
     fn attr_sep(&self) -> String {
         self.attrs
             .last()
@@ -821,7 +821,7 @@ fn lookup_ns(prefix: &str, own: &[(String, String)], scopes: &[Vec<(String, Stri
 
 type Scope = Vec<(String, String)>;
 
-/// Leerraum vor jedem Attribut aus dem (bereits validierten) Rohtext der Attributliste.
+/// White space before every attribute from the (already validated) raw text of the list of attributes.
 fn attribute_separators(raw: &str) -> Vec<String> {
     let mut out = Vec::new();
     let mut rest = raw;
@@ -836,7 +836,7 @@ fn attribute_separators(raw: &str) -> Vec<String> {
         } else {
             sep.to_owned()
         });
-        // Schlüssel, '=', Leerraum, Anführungszeichen, Wert, Anführungszeichen
+        // Key, '=', white space, quotation mark, value, quotation mark
         let Some(eq) = trimmed.find('=') else { break };
         let after = trimmed[eq + 1..].trim_start();
         let Some(quote) = after.chars().next().filter(|c| *c == '"' || *c == '\'') else {
@@ -943,8 +943,8 @@ fn parse_document(xml: &str) -> Result<Vec<Node>> {
                 scopes.pop();
                 push_node(&mut stack, &mut top, Node::Element(element));
             }
-            // Text-Ereignisse enthalten nie Referenzen (die kommen als `GeneralRef`); ein `&` ist hier
-            // also immer ein loses `&` (allow_dangling_amp) und wird für wohlgeformte Ausgabe escaped.
+            // Text events never contain references (those come as `GeneralRef`); so a `&` here
+            // is always a loose `&` (allow_dangling_amp) and is escaped for well-formed output.
             Event::Text(t) => push_node(&mut stack, &mut top, Node::Text(t.replace('&', "&amp;"))),
             Event::GeneralRef(r) => {
                 push_node(&mut stack, &mut top, Node::Text(format!("&{};", &*r)))
@@ -1022,7 +1022,7 @@ fn write_node(node: &Node, out: &mut String) {
     }
 }
 
-/// Länge einer gültigen Referenz (`&name;`, `&#123;`, `&#x1F;`) am Anfang von `s` (beginnt mit `&`).
+/// Length of a valid reference (`&name;`, `&#123;`, `&#x1F;`) at the start of `s` (starts with `&`).
 fn reference_len(s: &str) -> Option<usize> {
     let end = s.bytes().take(MAX_REF_LEN + 2).position(|b| b == b';')?;
     let name = &s[1..end];
@@ -1041,10 +1041,10 @@ fn reference_len(s: &str) -> Option<usize> {
     valid.then_some(end + 1)
 }
 
-/// Längster Referenzname, der beachtet wird (`&#x10FFFF;` hat 8 Zeichen zwischen `&` und `;`).
+/// Longest name of a reference that is taken into account (`&#x10FFFF;` has 8 characters between `&` and `;`).
 const MAX_REF_LEN: usize = 32;
 
-/// Roher Attributwert für die Ausgabe: lose `&` und `<` (von nachsichtigen Parsern akzeptiert) escapen.
+/// Raw attribute value for the output: escape loose `&` and `<` (accepted by lenient parsers).
 fn sanitize_attr_raw(raw: &str) -> String {
     if !raw.contains(['&', '<']) {
         return raw.to_owned();
@@ -1113,7 +1113,7 @@ fn unescape(raw: &str) -> String {
     while let Some(pos) = rest.find('&') {
         out.push_str(&rest[..pos]);
         rest = &rest[pos..];
-        // Nur ein kurzes Fenster nach `;` durchsuchen (sonst quadratisch bei vielen losen `&`).
+        // Only search a short window for `;` (otherwise quadratic with many loose `&`).
         let decoded = rest[1..]
             .bytes()
             .take(MAX_REF_LEN + 1)
@@ -1197,7 +1197,7 @@ fn element_at_mut<'a>(nodes: &'a mut [Node], path: &[usize]) -> Option<&'a mut E
     }
 }
 
-/// Pfade aller `rdf:Description`-Kinder von `rdf:RDF`.
+/// Paths of all `rdf:Description` children of `rdf:RDF`.
 fn description_paths(nodes: &[Node], rdf: &[usize]) -> Vec<Vec<usize>> {
     let Some(rdf_el) = element_at(nodes, rdf) else {
         return Vec::new();
@@ -1215,7 +1215,7 @@ fn description_paths(nodes: &[Node], rdf: &[usize]) -> Vec<Vec<usize>> {
         .collect()
 }
 
-/// Einrückung eines Elements (Leerraum nach dem letzten Zeilenumbruch des vorherigen Textknotens).
+/// Indentation of an element (white space after the last line break of the previous text node).
 fn indent_of(nodes: &[Node], path: &[usize]) -> String {
     let Some((&last, parent)) = path.split_last() else {
         return String::new();
@@ -1236,7 +1236,7 @@ fn indent_of(nodes: &[Node], path: &[usize]) -> String {
     }
 }
 
-/// (Einrückung der Kinder, Einrückungsschritt)
+/// (indentation of the children, step of indentation)
 fn child_indent(element: &Element, own_indent: &str) -> (String, String) {
     if let Some(Node::Text(t)) = element.children.first() {
         if t.contains('\n') && t.chars().all(char::is_whitespace) {
@@ -1281,7 +1281,7 @@ fn remove_child(parent: &mut Element, index: usize) {
 }
 
 // ---------------------------------------------------------------------------------------------
-// Eigenschaften lesen
+// Read properties
 // ---------------------------------------------------------------------------------------------
 
 enum Prop<'a> {
@@ -1307,7 +1307,7 @@ fn container(element: &Element) -> Option<&Element> {
         .find(|e| e.ns == NS_RDF && matches!(e.local.as_str(), "Bag" | "Seq" | "Alt"))
 }
 
-/// Wert eines Elements mit einfachem Inhalt (auch `rdf:resource`/`rdf:value`-Formen).
+/// Value of an element with simple content (also the `rdf:resource`/`rdf:value` forms).
 fn element_value(element: &Element) -> String {
     if let Some(a) = element
         .attr(NS_RDF, "resource")
@@ -1337,7 +1337,7 @@ fn prop_text(prop: &Prop) -> Option<String> {
 
 type Entry = (Option<String>, String);
 
-/// Einträge einer Bag/Seq/Alt (mit Sprachangabe).
+/// Entries of a Bag/Seq/Alt (with language).
 fn prop_entries(prop: &Prop) -> Vec<Entry> {
     match prop {
         Prop::Attr(_) => prop_text(prop).map(|v| vec![(None, v)]).unwrap_or_default(),
@@ -1370,7 +1370,7 @@ fn alt_default(entries: &[Entry]) -> Option<String> {
         .map(|(_, v)| v.clone())
 }
 
-/// Feld einer XMP-Struktur: Attribut oder Kindelement.
+/// Field of an XMP structure: attribute or child element.
 fn struct_field(element: &Element, ns: &str, local: &str) -> Option<String> {
     if let Some(a) = element.attr(ns, local) {
         return Some(a.value().trim().to_owned());
@@ -1442,7 +1442,7 @@ fn parse_number(value: &str) -> Option<f64> {
     value.trim().parse::<f64>().ok().filter(|v| v.is_finite())
 }
 
-/// `mediasorter:EditsFor`: zu welcher Datei (Endung) die Bearbeitung gehört. Ältere Fassungen schrieben das nicht.
+/// `mediasorter:EditsFor`: which file (extension) the edits belong to. Older versions did not write this.
 fn edits_owner(nodes: &[Node]) -> Option<String> {
     let rdf = find_path(nodes, NS_RDF, "RDF")?;
     let descs: Vec<&Element> = description_paths(nodes, &rdf).iter().filter_map(|p| element_at(nodes, p)).collect();
@@ -1530,16 +1530,16 @@ fn extract(nodes: &[Node]) -> Result<XmpData> {
 }
 
 // ---------------------------------------------------------------------------------------------
-// Zusammenführen / Schreiben
+// Merging / writing
 // ---------------------------------------------------------------------------------------------
 
 enum Value {
     Simple(String),
-    /// Containerart (`Bag`/`Seq`/`Alt`) und Einträge (Sprache, Klartext).
+    /// Kind of container (`Bag`/`Seq`/`Alt`) and entries (language, plain text).
     Array(&'static str, Vec<Entry>),
 }
 
-/// Kontext einer `rdf:Description`: sichtbare Namespaces der Vorfahren und Einrückung.
+/// Context of an `rdf:Description`: visible namespaces of the ancestors and indentation.
 struct DescCtx {
     path: Vec<usize>,
     outer: Scope,
@@ -1569,7 +1569,7 @@ impl DescCtx {
         })
     }
 
-    /// Präfix für `ns` – vorhandene Bindung wiederverwenden, sonst `xmlns:` an der Description ergänzen.
+    /// Prefix for `ns` – reuse an existing binding, otherwise add `xmlns:` at the Description.
     fn prefix(&self, desc: &mut Element, ns: &str, preferred: &str) -> String {
         let mut visible = self.outer.clone();
         visible.extend(
@@ -1661,13 +1661,13 @@ fn array_element(qname: String, ns: &str, kind: &str, items: &[Entry], layout: &
     element
 }
 
-/// Ein ersetztes Eigenschaftselement behält seine eigenen `xmlns`-Deklarationen – sonst wäre sein
-/// Präfix (z. B. `<dc:subject xmlns:dc="…">`) danach ungebunden.
+/// A replaced property element keeps its own `xmlns` declarations – otherwise its
+/// prefix (e.g. `<dc:subject xmlns:dc="…">`) would be unbound afterwards.
 fn keep_namespace_declarations(old: &Element, replacement: &mut Element) {
     replacement.attrs = old.attrs.iter().filter(|a| a.is_xmlns()).cloned().collect();
 }
 
-/// Setzt (oder löscht bei `None`) eine Eigenschaft in genau einer Description.
+/// Sets (or deletes with `None`) a property in exactly one Description.
 fn set_prop(
     nodes: &mut [Node],
     ctx: &DescCtx,
@@ -1685,7 +1685,7 @@ fn set_prop(
             .position(|n| matches!(n, Node::Element(e) if e.is(ns, local)))
     };
 
-    // Doppelte Vorkommen (fehlerhafte Dateien) zuerst bereinigen.
+    // Clean up double occurrences (faulty files) first.
     if let Some(first) = find_elem(desc) {
         while let Some(dup) = desc.children[first + 1..]
             .iter()
@@ -1756,7 +1756,7 @@ fn set_prop(
     }
 }
 
-/// Setzt eine Eigenschaft in der ersten Description und entfernt sie aus allen weiteren.
+/// Sets a property in the first description and removes it from all others.
 fn set_managed(
     nodes: &mut [Node],
     ctxs: &[DescCtx],
@@ -1781,7 +1781,7 @@ fn has_prop(nodes: &[Node], ctx: &DescCtx, ns: &str, local: &str) -> bool {
     element_at(nodes, &ctx.path).is_some_and(|d| find_prop(&[d], ns, local).is_some())
 }
 
-/// Top-Level-Leerraum (z. B. XMP-Padding eingebetteter Pakete) normalisieren, Kodierung auf UTF-8 setzen.
+/// Normalise top-level white space (e.g. XMP padding of embedded packets), set the encoding to UTF-8.
 fn normalized(nodes: Vec<Node>) -> Vec<Node> {
     nodes
         .into_iter()
@@ -1799,7 +1799,7 @@ fn normalized(nodes: Vec<Node>) -> Vec<Node> {
         .collect()
 }
 
-/// `owner`: Endung der Datei, für die geschrieben wird (siehe `mediasorter:EditsFor`).
+/// `owner`: extension of the file that is written for (see `mediasorter:EditsFor`).
 fn merge_impl(
     existing: Option<&str>,
     data: &XmpData,
@@ -1841,7 +1841,7 @@ fn merge_impl(
         bail!("keine rdf:Description gefunden");
     }
 
-    // Alter Zustand
+    // Old state
     let (old_subject, old_caption, regions_named, label_is_favorite) = {
         let descs: Vec<&Element> = paths.iter().filter_map(|p| element_at(&nodes, p)).collect();
         let subject: Vec<String> = find_prop(&descs, NS_DC, "subject")
@@ -1905,7 +1905,7 @@ fn merge_impl(
     }
 
     if let Some(edits) = &data.edits {
-        // Ohne eigene Bearbeitung bleibt die der anderen Datei gleichen Namens stehen.
+        // Without edits of its own, those of the other file of the same name stay.
         let foreign = edits.is_empty() && owner.is_some() && edits_owner(&nodes).is_some_and(|other| Some(other.as_str()) != owner);
         if !foreign {
             let simple = |text: &str| (!edits.is_empty() && !text.is_empty()).then(|| Value::Simple(text.to_owned()));
@@ -1964,7 +1964,7 @@ fn merge_impl(
         persons_value.as_ref(),
     );
 
-    // Hierarchische Listen nur pflegen, wenn vorhanden.
+    // Maintain hierarchical lists only if they exist.
     let old_keys: Vec<String> = old_subject.iter().map(|s| s.to_lowercase()).collect();
     let new_keys: Vec<String> = subject.iter().map(|s| s.to_lowercase()).collect();
     let removed: Vec<&String> = old_keys.iter().filter(|k| !new_keys.contains(k)).collect();
@@ -2314,7 +2314,7 @@ mod tests {
         assert_eq!(data.tags, strings(&["Berlin", "Deutschland", "Orte"]));
         assert_eq!(data.persons, strings(&["Max Mustermann"]));
         assert_eq!(data.caption.as_deref(), Some("Brandenburger Tor bei Nacht"));
-        assert_eq!(data.favorite, None, "xmp:Label=Red ist kein Favorit");
+        assert_eq!(data.favorite, None, "xmp:Label=Red is not a favourite");
     }
 
     #[test]
@@ -2344,7 +2344,7 @@ mod tests {
         assert_eq!(data.favorite, Some(true));
         assert_eq!(data.persons, strings(&["Bob"]));
 
-        // Element-Form wird beim Schreiben in Element-Form aktualisiert.
+        // The element form is updated in element form when writing.
         let merged = merge(
             Some(element_form),
             &XmpData {
@@ -2364,7 +2364,7 @@ mod tests {
         assert_eq!(data.favorite, Some(true));
         assert_eq!(data.caption.as_deref(), Some("Attribut \"Form\""));
 
-        // Abgelehnt (-1) und Windows-Prozentbewertung
+        // Rejected (-1) and the Windows rating in percent
         let rejected = r#"<rdf:RDF xmlns:rdf="http://www.w3.org/1999/02/22-rdf-syntax-ns#"><rdf:Description xmlns:xmp="http://ns.adobe.com/xap/1.0/" xmp:Rating="-1"/></rdf:RDF>"#;
         assert_eq!(parse(rejected).unwrap().rating, None);
         let windows = r#"<rdf:RDF xmlns:rdf="http://www.w3.org/1999/02/22-rdf-syntax-ns#"><rdf:Description xmlns:MicrosoftPhoto="http://ns.microsoft.com/photo/1.0/" MicrosoftPhoto:Rating="50"/></rdf:RDF>"#;
@@ -2411,7 +2411,7 @@ mod tests {
             edits: None,
         };
         let merged = merge(Some(DIGIKAM), &data).unwrap();
-        // Unbekannte Felder und Namespaces bleiben erhalten.
+        // Unknown fields and namespaces are kept.
         for kept in [
             "digiKam:ColorLabel=\"2\"",
             "digiKam:PickLabel=\"3\"",
@@ -2423,11 +2423,11 @@ mod tests {
             "<?xpacket end=\"w\"?>",
             "xml:lang=\"de-DE\">Am Strand von Rimini (de)</rdf:li>",
         ] {
-            assert!(merged.contains(kept), "fehlt: {kept}\n{merged}");
+            assert!(merged.contains(kept), "missing: {kept}\n{merged}");
         }
         assert!(merged.contains("xmp:Rating=\"1\""));
         assert!(merged.contains("MicrosoftPhoto:Rating=\"1\""));
-        // Originalformatierung (ein Attribut pro Zeile) bleibt erhalten, neue Attribute passen sich an.
+        // The original formatting (one attribute per line) is kept, new attributes adapt to it.
         assert!(merged.contains("\n   digiKam:ColorLabel=\"2\""), "{merged}");
         assert!(merged.contains("\n    xmlns:mediasorter="), "{merged}");
         assert!(
@@ -2442,7 +2442,7 @@ mod tests {
         assert!(
             merged.contains("xmlns:Iptc4xmpExt=\"http://iptc.org/std/Iptc4xmpExt/2008-02-29/\"")
         );
-        // Hierarchische Listen: Italien entfernt, People|Anna bleibt, Sommer neu.
+        // Hierarchical lists: Italien removed, People|Anna stays, Sommer is new.
         assert!(!merged.contains("Italien"), "{merged}");
         assert!(merged.contains("<rdf:li>People|Anna Müller</rdf:li>"));
         assert!(merged.contains("<rdf:li>People/Anna Müller</rdf:li>"));
@@ -2458,7 +2458,7 @@ mod tests {
         assert_eq!(reread.caption.as_deref(), Some("Neue Beschriftung"));
         assert_eq!(reread.favorite, Some(true));
         assert_eq!(reread.persons, strings(&["Anna Müller", "Ben"]));
-        // Ergebnis ist stabil (erneutes Mergen ändert nichts).
+        // The result is stable (merging again changes nothing).
         assert_eq!(merge(Some(&merged), &data).unwrap(), merged);
     }
 
@@ -2477,7 +2477,7 @@ mod tests {
         assert!(merged.contains("<rdf:li>Abend</rdf:li>"));
         assert!(
             merged.contains("Sonnenuntergang"),
-            "caption None bleibt unverändert"
+            "caption None stays unchanged"
         );
         let reread = parse(&merged).unwrap();
         assert_eq!(reread.tags, strings(&["Sonne", "Abend"]));
@@ -2491,8 +2491,8 @@ mod tests {
         let merged = merge(Some(LIGHTROOM), &data).unwrap();
         let reread = parse(&merged).unwrap();
         assert_eq!(reread.edits.as_deref(), Some(json));
-        assert_eq!(reread.rating, Some(5), "Rest bleibt erhalten");
-        // None = unverändert, "" = entfernen
+        assert_eq!(reread.rating, Some(5), "the rest is kept");
+        // None = unchanged, "" = remove
         let kept = merge(Some(&merged), &XmpData::default()).unwrap();
         assert_eq!(parse(&kept).unwrap().edits.as_deref(), Some(json));
         let removed = merge(Some(&merged), &XmpData { edits: Some(String::new()), ..Default::default() }).unwrap();
@@ -2509,20 +2509,20 @@ mod tests {
         let edits = r#"{"rotate":90}"#;
         write(&png, &XmpData { rating: Some(4), edits: Some(edits.into()), ..Default::default() }).unwrap();
         assert_eq!(read(&png).unwrap().unwrap().edits.as_deref(), Some(edits));
-        // Der Export daneben ist schon gedreht.
+        // The export next to it is already turned.
         let other = read(&jpg).unwrap().unwrap();
         assert_eq!((other.edits, other.rating), (None, Some(4)));
-        // Bewertet man ihn, bleibt die Bearbeitung des Originals stehen.
+        // If it is rated, the edit of the original stays there.
         write(&jpg, &XmpData { rating: Some(5), edits: Some(String::new()), ..Default::default() }).unwrap();
         assert_eq!(read(&png).unwrap().unwrap().edits.as_deref(), Some(edits));
-        // Umbenennen ändert die Endung nicht.
+        // Renaming does not change the extension.
         fs::rename(&png, dir.join("Strand.png")).unwrap();
         fs::rename(dir.join("Bild.xmp"), dir.join("Strand.xmp")).unwrap();
         let png = dir.join("Strand.png");
         assert_eq!(read(&png).unwrap().unwrap().edits.as_deref(), Some(edits));
         write(&png, &XmpData { edits: Some(String::new()), ..Default::default() }).unwrap();
         assert!(!fs::read_to_string(dir.join("Strand.xmp")).unwrap().contains("Edits"));
-        // Von älteren Fassungen: ohne Angabe gilt sie wie bisher.
+        // From older versions: without the entry it counts as before.
         let old = merge(None, &XmpData { edits: Some(edits.into()), ..Default::default() }).unwrap();
         fs::write(dir.join("Strand.xmp"), old).unwrap();
         assert_eq!(read(&png).unwrap().unwrap().edits.as_deref(), Some(edits));
@@ -2530,7 +2530,7 @@ mod tests {
 
     #[test]
     fn removing_values_and_region_persons() {
-        // Personen entfernen, obwohl Regionen Namen tragen → leere Bag als explizite Angabe.
+        // Remove people although regions have names → an empty bag as an explicit statement.
         let data = XmpData {
             tags: vec![],
             caption: Some(String::new()),
@@ -2578,11 +2578,11 @@ mod tests {
         assert!(xml.contains("a &lt; b &amp;&amp; c &gt; \"d\""));
         assert!(
             xml.contains("Grüße aus München"),
-            "Umlaute direkt als UTF-8"
+            "umlauts directly as UTF-8"
         );
         assert!(
             !xml.contains('\u{1}'),
-            "ungültige XML-Zeichen werden entfernt"
+            "invalid XML characters are removed"
         );
         let reread = parse(&xml).unwrap();
         assert_eq!(
@@ -2591,7 +2591,7 @@ mod tests {
         );
         assert_eq!(reread.tags, data.tags);
         assert_eq!(reread.persons, data.persons);
-        // Unbekannte Entities und Zeichenreferenzen
+        // Unknown entities and character references
         assert_eq!(unescape("&#xE4;&#246;&amp;&foo;&"), "äö&&foo;&");
         assert_eq!(escape_attr("a\"b\n"), "a&quot;b&#xA;");
     }
@@ -2619,18 +2619,18 @@ mod tests {
         let text = fs::read_to_string(&sidecar).unwrap();
         assert!(text.starts_with("<?xml"));
         assert!(text.contains("xmp:MetadataDate="));
-        // Keine temporären Dateien übrig.
+        // No temporary files left.
         let names: Vec<String> = fs::read_dir(&dir.0)
             .unwrap()
             .map(|e| e.unwrap().file_name().to_string_lossy().into_owned())
             .collect();
         assert_eq!(names.len(), 2, "{names:?}");
 
-        // Unveränderte Daten → keine Änderung (auch nicht an MetadataDate).
+        // Unchanged data → no change (not of MetadataDate either).
         write(&media, &data).unwrap();
         assert_eq!(fs::read_to_string(&sidecar).unwrap(), text);
 
-        // Änderung wird übernommen.
+        // The change is taken over.
         let changed = XmpData {
             rating: Some(1),
             tags: strings(&["Urlaub"]),
@@ -2706,7 +2706,7 @@ mod tests {
             .unwrap();
         let plain = plain.into_inner();
         let mut out = plain[..2].to_vec();
-        // Ein EXIF-artiges APP1 vor dem XMP-Segment, damit das Überspringen getestet wird.
+        // An EXIF-like APP1 before the XMP segment, so that skipping is tested.
         let exif_payload = b"Exif\0\0II*\0\x08\0\0\0\0\0";
         out.extend_from_slice(&[0xFF, 0xE1]);
         out.extend_from_slice(&((exif_payload.len() + 2) as u16).to_be_bytes());
@@ -2727,7 +2727,7 @@ mod tests {
         let bytes = jpeg_with_xmp(&packet(3, "Dom &amp; Rhein"));
         assert!(
             image::load_from_memory(&bytes).is_ok(),
-            "Test-JPEG muss gültig sein"
+            "the test JPEG must be valid"
         );
         fs::write(&media, &bytes).unwrap();
 
@@ -2735,7 +2735,7 @@ mod tests {
         assert_eq!(data.rating, Some(3));
         assert_eq!(data.caption.as_deref(), Some("Dom & Rhein"));
 
-        // Erste Sidecar übernimmt das eingebettete Paket als Grundlage.
+        // The first sidecar takes the embedded packet as its basis.
         let new = XmpData {
             rating: Some(5),
             tags: strings(&["Köln"]),
@@ -2744,15 +2744,15 @@ mod tests {
         write(&media, &new).unwrap();
         let text = fs::read_to_string(dir.join("foto.xmp")).unwrap();
         assert!(text.contains("photoshop:City=\"Köln\""));
-        assert!(!text.contains("    \n"), "Padding wird nicht übernommen");
+        assert!(!text.contains("    \n"), "padding is not taken over");
         let data = read(&media).unwrap().unwrap();
         assert_eq!(data.rating, Some(5));
         assert_eq!(data.caption.as_deref(), Some("Dom & Rhein"));
         assert_eq!(data.tags, strings(&["Köln"]));
-        // Bilddatei bleibt unverändert.
+        // The picture file stays unchanged.
         assert_eq!(fs::read(&media).unwrap(), bytes);
 
-        // JPEG ohne XMP
+        // JPEG without XMP
         let plain = dir.join("ohne.jpg");
         let mut buf = Cursor::new(Vec::new());
         image::DynamicImage::new_rgb8(4, 4)
@@ -2782,7 +2782,7 @@ mod tests {
     fn embedded_png_tiff_webp_xmp() {
         let xmp = packet(2, "Eingebettet");
 
-        // PNG mit iTXt hinter IHDR
+        // PNG with iTXt after IHDR
         let mut buf = Cursor::new(Vec::new());
         image::DynamicImage::new_rgb8(4, 4)
             .write_to(&mut buf, image::ImageFormat::Png)
@@ -2800,7 +2800,7 @@ mod tests {
         let parsed = embedded_packet(&mut Cursor::new(&png)).unwrap().unwrap();
         assert_eq!(parse(&decode_packet(&parsed)).unwrap().rating, Some(2));
 
-        // Minimales TIFF mit Tag 700 (XMLPacket)
+        // Minimal TIFF with tag 700 (XMLPacket)
         for big_endian in [false, true] {
             let mut tiff = Vec::new();
             let w16 = |v: u16| {
@@ -2834,7 +2834,7 @@ mod tests {
             );
         }
 
-        // WebP (RIFF) mit VP8X- und XMP-Chunk
+        // WebP (RIFF) with VP8X and XMP chunk
         let mut webp = b"RIFF\0\0\0\0WEBPVP8X".to_vec();
         webp.extend_from_slice(&10u32.to_le_bytes());
         webp.extend_from_slice(&[0x04, 0, 0, 0, 3, 0, 0, 3, 0, 0]);
@@ -2844,7 +2844,7 @@ mod tests {
         let parsed = embedded_packet(&mut Cursor::new(&webp)).unwrap().unwrap();
         assert_eq!(parse(&decode_packet(&parsed)).unwrap().rating, Some(2));
 
-        // Unbekanntes Format / abgeschnittene Datei
+        // Unknown format / truncated file
         assert_eq!(
             embedded_packet(&mut Cursor::new(b"GIF89a....")).unwrap(),
             None
@@ -2875,10 +2875,10 @@ mod tests {
             "</x:xmpmeta>\n"
         );
         assert_eq!(xml, expected);
-        // Nur Leerraum → neues Dokument; Dokument ohne rdf:RDF → Fehler.
+        // Only white space → new document; document without rdf:RDF → error.
         assert!(merge(Some("  \n"), &XmpData::default()).is_ok());
         assert!(merge(Some("<foo/>"), &XmpData::default()).is_err());
-        // rdf:RDF ohne Description bekommt eine.
+        // rdf:RDF without a Description gets one.
         let no_desc = "<x:xmpmeta xmlns:x=\"adobe:ns:meta/\">\n <rdf:RDF xmlns:rdf=\"http://www.w3.org/1999/02/22-rdf-syntax-ns#\"/>\n</x:xmpmeta>";
         let rating = XmpData {
             rating: Some(2),
@@ -2890,7 +2890,7 @@ mod tests {
 
     #[test]
     fn prefix_conflicts_are_resolved() {
-        // Präfix "dc" ist hier an einen fremden Namespace gebunden.
+        // The prefix "dc" is bound to a foreign namespace here.
         let odd = r#"<rdf:RDF xmlns:rdf="http://www.w3.org/1999/02/22-rdf-syntax-ns#" xmlns:dc="urn:anders"><rdf:Description rdf:about="" dc:foo="bar"/></rdf:RDF>"#;
         let data = XmpData {
             tags: strings(&["x"]),
@@ -2905,28 +2905,28 @@ mod tests {
         assert_eq!(parse(&merged).unwrap().tags, strings(&["x"]));
     }
 
-    /// Strenge Prüfung: wohlgeformt (ohne `allow_dangling_amp`), alle Präfixe gebunden, kein `<` in Attributen.
+    /// Strict check: well-formed (without `allow_dangling_amp`), all prefixes bound, no `<` in attributes.
     fn assert_well_formed(xml: &str) {
         use quick_xml::name::ResolveResult;
         let mut reader = quick_xml::NsReader::from_str(xml);
         loop {
             let (unknown, event) = match reader.read_resolved_event() {
                 Ok((res, ev)) => (matches!(res, ResolveResult::Unknown(_)), ev),
-                Err(e) => panic!("nicht wohlgeformt: {e}\n{xml}"),
+                Err(e) => panic!("not well-formed: {e}\n{xml}"),
             };
             match event {
                 Event::Eof => break,
                 Event::Start(e) | Event::Empty(e) => {
-                    assert!(!unknown, "ungebundenes Präfix in <{}>\n{xml}", &*e);
+                    assert!(!unknown, "unbound prefix in <{}>\n{xml}", &*e);
                     for attr in e.attributes() {
                         let attr = attr.unwrap();
                         let (res, _) = reader.resolver().resolve_attribute(attr.key);
                         assert!(
                             !matches!(res, ResolveResult::Unknown(_)),
-                            "ungebundenes Attribut-Präfix in <{}>\n{xml}",
+                            "unbound attribute prefix in <{}>\n{xml}",
                             &*e
                         );
-                        assert!(!attr.value.contains('<'), "'<' im Attribut\n{xml}");
+                        assert!(!attr.value.contains('<'), "'<' in an attribute\n{xml}");
                         attr.normalized_value(quick_xml::XmlVersion::Implicit1_0)
                             .unwrap();
                     }
@@ -2938,7 +2938,7 @@ mod tests {
 
     #[test]
     fn replaced_element_keeps_local_namespace_declaration() {
-        // Präfix nur am Eigenschaftselement selbst deklariert (z. B. von XMP-Toolkits so geschrieben).
+        // Prefix only declared at the property element itself (e.g. written like this by XMP toolkits).
         let local = r#"<x:xmpmeta xmlns:x="adobe:ns:meta/"><rdf:RDF xmlns:rdf="http://www.w3.org/1999/02/22-rdf-syntax-ns#">
  <rdf:Description rdf:about="">
   <dc:subject xmlns:dc="http://purl.org/dc/elements/1.1/"><rdf:Bag><rdf:li>alt</rdf:li></rdf:Bag></dc:subject>
@@ -2959,7 +2959,7 @@ mod tests {
 
     #[test]
     fn output_is_well_formed_even_for_sloppy_input() {
-        // Lose `&` (von manchen Tools geschrieben) und `<` im Attributwert.
+        // Loose `&` (written by some tools) and `<` in an attribute value.
         let sloppy = r#"<rdf:RDF xmlns:rdf="http://www.w3.org/1999/02/22-rdf-syntax-ns#"><rdf:Description rdf:about="" xmlns:dc="http://purl.org/dc/elements/1.1/" xmlns:photoshop="http://ns.adobe.com/photoshop/1.0/" photoshop:Credit="A & B <C>"><photoshop:Headline>Tom & Jerry</photoshop:Headline><dc:subject><rdf:Bag><rdf:li>R&D</rdf:li></rdf:Bag></dc:subject></rdf:Description></rdf:RDF>"#;
         let data = parse(sloppy).unwrap();
         assert_eq!(data.tags, strings(&["R&D"]));
@@ -3033,7 +3033,7 @@ mod tests {
     #[test]
     fn long_file_names_can_be_written() {
         let dir = TempDir::new("long");
-        // 250 Bytes (ä = 2 Bytes) – Sidecar-Name passt, ein naiver Temp-Name nicht.
+        // 250 bytes (ä = 2 bytes) – the sidecar name fits, a naive temporary name does not.
         let stem = format!("{}{}", "ä".repeat(100), "x".repeat(46));
         let media = dir.join(&format!("{stem}.jpg"));
         let data = XmpData {
@@ -3076,7 +3076,7 @@ mod tests {
         let dir = TempDir::new("dtbroken");
         let media = dir.join("b.JPG");
         let dt = dir.join("b.JPG.xmp");
-        // Wohlgeformt, aber kein XMP (kein rdf:RDF).
+        // Well-formed, but not XMP (no rdf:RDF).
         fs::write(&dt, "<foo/>").unwrap();
         let data = XmpData {
             rating: Some(3),
@@ -3148,7 +3148,7 @@ mod tests {
         .unwrap_err();
         assert!(format!("{err:#}").contains("schreibgeschützt"), "{err:#}");
         assert_eq!(fs::read_to_string(&sidecar).unwrap(), original);
-        // Unveränderte Daten sind kein Fehler.
+        // Unchanged data is not an error.
         write(
             &media,
             &XmpData {
@@ -3163,8 +3163,8 @@ mod tests {
     #[cfg(unix)]
     #[test]
     fn same_file_under_two_spellings_is_listed_once() {
-        // Hardlink als Stellvertreter für ein case-insensitives Dateisystem (vfat/exFAT-SD-Karte unter Linux),
-        // auf dem `IMG.xmp` und `IMG.XMP` dieselbe Datei sind.
+        // Hard link as a stand-in for a case-insensitive file system (vfat/exFAT SD card on Linux)
+        // on which `IMG.xmp` and `IMG.XMP` are the same file.
         let dir = TempDir::new("samefile");
         let media = dir.join("IMG.JPG");
         fs::write(
@@ -3198,10 +3198,10 @@ mod tests {
         let data = read(&media).unwrap().unwrap();
         assert!(data.rating.is_some());
         assert_eq!(data.tags.len(), 1);
-        assert_eq!(fs::read_dir(&dir.0).unwrap().count(), 1, "keine Temp-Reste");
+        assert_eq!(fs::read_dir(&dir.0).unwrap().count(), 1, "no temp leftovers");
     }
 
-    /// Echte Dateien (exiv2-Testdaten, GPL-2) aus `MEDIASORTER_XMP_SAMPLES` bzw. dem Scratch-Ordner.
+    /// Real files (exiv2 test data, GPL-2) from `MEDIASORTER_XMP_SAMPLES` or the scratch folder.
     #[test]
     #[ignore = "braucht heruntergeladene Beispieldateien"]
     fn real_world_samples() {
@@ -3252,7 +3252,7 @@ mod tests {
         assert!(checked > 0);
     }
 
-    /// Release-Messung: `cargo test --release --lib xmp::tests::perf -- --ignored --nocapture`
+    /// Measuring a release build: `cargo test --release --lib xmp::tests::perf -- --ignored --nocapture`
     #[test]
     #[ignore = "Performance-Messung (Release-Build)"]
     fn perf_bench() {
@@ -3305,7 +3305,7 @@ mod tests {
         let mtime_us = t.elapsed().as_secs_f64() * 1e6 / files as f64;
         let t = Instant::now();
         for i in 0..files {
-            write(&dir.join(&format!("f{i}.jpg")), &data).unwrap(); // unverändert → kein Schreiben
+            write(&dir.join(&format!("f{i}.jpg")), &data).unwrap(); // unchanged → no writing
         }
         let noop_us = t.elapsed().as_secs_f64() * 1e6 / files as f64;
         eprintln!(

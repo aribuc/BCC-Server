@@ -1,8 +1,8 @@
-//! Inkrementelle Indizierung: gleicht Ordnerbäume mit dem Katalog ab.
+//! Incremental indexing: compares folder trees with the catalog.
 //!
-//! Unveränderte Dateien (gleiche Größe und Änderungszeit) werden übersprungen,
-//! geänderte/neue parallel mit `scanner::extract_media` gelesen und in
-//! Transaktionsblöcken geschrieben; verschwundene Dateien werden entfernt.
+//! Unchanged files (same size and time of change) are skipped,
+//! changed/new ones are read in parallel with `scanner::extract_media` and written
+//! in blocks of transactions; files that disappeared are removed.
 
 use std::{
     collections::HashSet,
@@ -23,19 +23,19 @@ use crate::{
     scanner::{extract_media, media_kind, MediaRecord},
 };
 
-/// Maximale Zahl von Datensätzen pro Schreibtransaktion.
+/// Largest number of records per write transaction.
 const BATCH_SIZE: usize = 256;
-/// Spätestens nach dieser Zeit wird ein angefangener Block geschrieben.
+/// A block that was started is written after this time at the latest.
 const BATCH_INTERVAL: Duration = Duration::from_millis(500);
 const NON_UTF8: &str = "Pfad ist kein gültiges UTF-8 und wird nicht unterstützt.";
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum IndexPhase {
-    /// Ordner werden durchlaufen; `total` ist noch unbekannt (0).
+    /// Folders are being walked; `total` is still unknown (0).
     Scanning,
-    /// Geänderte Dateien werden gelesen; `done`/`total` beziehen sich darauf.
+    /// Changed files are being read; `done`/`total` refer to them.
     Extracting,
-    /// Verschwundene Dateien werden aus dem Katalog entfernt.
+    /// Files that disappeared are removed from the catalog.
     Removing,
     Done,
 }
@@ -45,25 +45,25 @@ pub struct IndexProgress {
     pub phase: IndexPhase,
     pub done: usize,
     pub total: usize,
-    /// Zuletzt bearbeitete Datei (falls bekannt).
+    /// File handled last (if known).
     pub current: Option<PathBuf>,
 }
 
 #[derive(Clone, Debug, Default)]
 pub struct IndexReport {
-    /// Gefundene Mediendateien.
+    /// Media files found.
     pub scanned: usize,
     pub added: usize,
     pub updated: usize,
     pub unchanged: usize,
     pub removed: usize,
-    /// Dateien/Ordner, die nicht gelesen werden konnten, mit Fehlermeldung.
+    /// Files/folders that could not be read, with an error message.
     pub failed: Vec<(PathBuf, String)>,
-    /// IDs neuer oder geänderter Medien (für die Aktualisierung des App-Modells).
+    /// Ids of new or changed media (to update the app's model).
     pub upserted: Vec<MediaId>,
-    /// Aus dem Katalog entfernte Pfade (Dateien oder Ordner).
+    /// Paths removed from the catalog (files or folders).
     pub removed_paths: Vec<PathBuf>,
-    /// Abgebrochen über das Abbruch-Flag; es wurde nichts entfernt.
+    /// Cancelled through the cancel flag; nothing was removed.
     pub cancelled: bool,
     pub elapsed: Duration,
 }
@@ -82,11 +82,11 @@ impl IndexReport {
     }
 }
 
-/// Indiziert den Ordnerbaum `root` inkrementell. Fehlt `root` (z. B. externes
-/// Laufwerk nicht eingesteckt), wird ein Fehler geliefert und nichts entfernt.
-/// Ist `root` komplett leer, obwohl der Katalog Medien darunter kennt (typisch
-/// für einen nicht eingehängten Mountpoint), wird ebenfalls nichts entfernt;
-/// das steht dann in `IndexReport::failed`.
+/// Indexes the folder tree `root` incrementally. If `root` is missing (e.g. external
+/// drive not plugged in), an error is returned and nothing is removed.
+/// If `root` is completely empty although the catalog knows media below it (typical
+/// for a mount point without its drive), nothing is removed either;
+/// this is then noted in `IndexReport::failed`.
 pub fn index_root(
     catalog: &Catalog,
     root: &Path,
@@ -109,9 +109,9 @@ pub fn index_root(
     Ok(report)
 }
 
-/// Verarbeitet einzelne Pfade aus Watcher-Ereignissen: existierende Mediendateien
-/// werden (falls geändert) neu gelesen, existierende Ordner inkrementell indiziert,
-/// nicht mehr vorhandene Pfade (Dateien oder ganze Ordner) aus dem Katalog entfernt.
+/// Handles single paths from watcher events: existing media files
+/// are read again (if changed), existing folders are indexed incrementally,
+/// paths that no longer exist (files or whole folders) are removed from the catalog.
 pub fn index_paths(catalog: &Catalog, paths: &[PathBuf]) -> Result<IndexReport> {
     let started = Instant::now();
     let cancel = AtomicBool::new(false);
@@ -127,7 +127,7 @@ pub fn index_paths(catalog: &Catalog, paths: &[PathBuf]) -> Result<IndexReport> 
             continue;
         }
         let is_root = roots.contains(path);
-        // Wie walkdir (follow_links(false)): Symlinks nur als Wurzel folgen.
+        // Like walkdir (follow_links(false)): follow symlinks only as a root.
         let metadata = if is_root {
             std::fs::metadata(path)
         } else {
@@ -155,18 +155,18 @@ pub fn index_paths(catalog: &Catalog, paths: &[PathBuf]) -> Result<IndexReport> 
                         mtime: mtime_secs(&metadata),
                     });
                 } else if catalog.id_for_path(path)?.is_some() {
-                    // Z. B. in eine Nicht-Mediendatei umbenannt.
+                    // E.g. renamed to a file that is not a medium.
                     missing.push(path.clone());
                 }
             }
-            // Symlink o. Ä.: wie beim Vollscan nicht im Katalog führen.
+            // Symlink or the like: do not keep it in the catalog, just like in a full scan.
             Ok(_) => {
                 if !catalog.file_states(path)?.is_empty() {
                     missing.push(path.clone());
                 }
             }
             Err(error) if error.kind() == std::io::ErrorKind::NotFound => {
-                // Wurzel weg (Laufwerk ausgehängt): nichts entfernen.
+                // Root gone (drive unmounted): remove nothing.
                 match roots.iter().find(|root| {
                     (path.starts_with(root) || root.starts_with(path)) && !root.is_dir()
                 }) {
@@ -214,7 +214,7 @@ struct FileEntry {
     mtime: i64,
 }
 
-/// `guard_empty`: bei komplett leerem `dir` nichts entfernen (Mountpoint-Schutz).
+/// `guard_empty`: with a completely empty `dir` remove nothing (protects mount points).
 fn index_tree(
     catalog: &Catalog,
     dir: &Path,
@@ -225,7 +225,7 @@ fn index_tree(
     let mut report = IndexReport::default();
     let mut known = catalog.file_states(dir)?;
     let mut changed = Vec::new();
-    // Ordner, die nicht vollständig gelesen werden konnten: darunter nichts entfernen.
+    // Folders that could not be read completely: remove nothing below them.
     let mut unreadable: Vec<PathBuf> = Vec::new();
 
     let walker = WalkDir::new(dir)
@@ -277,7 +277,7 @@ fn index_tree(
                 report
                     .failed
                     .push((entry.path().to_path_buf(), format!("Nicht lesbar: {error}")));
-                // Datei nicht entfernen, nur weil sie gerade nicht lesbar ist.
+                // Do not remove a file only because it cannot be read at the moment.
                 known.remove(entry.path());
                 continue;
             }
@@ -309,7 +309,7 @@ fn index_tree(
         return Ok(report);
     }
 
-    // Was jetzt noch in `known` steht, existiert nicht mehr.
+    // What is still in `known` now no longer exists.
     let vanished: Vec<PathBuf> = known
         .into_keys()
         .filter(|path| !unreadable.iter().any(|dir| path.starts_with(dir)))
@@ -336,10 +336,10 @@ fn index_tree(
     Ok(report)
 }
 
-/// Neue Dateien, die sich von einer verschwundenen nur in Groß-/Kleinschreibung
-/// unterscheiden und gleiche Größe/Änderungszeit haben, sind Umbenennungen
-/// (z. B. unter Windows bei geschlossener App): per `rename_path` übernehmen,
-/// damit ID und Nutzerdaten erhalten bleiben. Zählt als `updated`.
+/// New files that differ from a disappeared one only in upper/lower case
+/// and have the same size/time of change are renames
+/// (e.g. on Windows with the app closed): take them over with `rename_path`,
+/// so that the id and the user data are kept. Counts as `updated`.
 fn apply_case_renames(
     catalog: &Catalog,
     known: &mut std::collections::HashMap<PathBuf, (u64, i64)>,
@@ -375,8 +375,8 @@ fn apply_case_renames(
     Ok(())
 }
 
-/// Liest `files` parallel und schreibt die Ergebnisse blockweise in den Katalog.
-/// `bool` = Datei war bereits im Katalog.
+/// Reads `files` in parallel and writes the results to the catalog in blocks.
+/// `bool` = the file already was in the catalog.
 fn extract_and_store(
     catalog: &Catalog,
     files: Vec<(FileEntry, bool)>,
@@ -408,7 +408,7 @@ fn extract_and_store(
                     let Some((file, _)) = files.get(index) else {
                         break;
                     };
-                    // Kaputte Dateien dürfen den Indexer nicht per Panik abbrechen.
+                    // Broken files must not stop the indexer with a panic.
                     let result = std::panic::catch_unwind(|| extract_media(file.path.clone()))
                         .unwrap_or_else(|_| bail_internal());
                     if sender.send((index, result)).is_err() {
@@ -425,7 +425,7 @@ fn extract_and_store(
         let mut outcome = Ok(());
         for (index, result) in receiver.iter() {
             if outcome.is_err() {
-                // Schreibfehler: Arbeiter auslaufen lassen, Ergebnisse verwerfen.
+                // Write error: let the workers run out, discard the results.
                 continue;
             }
             done += 1;
@@ -491,7 +491,7 @@ fn bail_internal() -> Result<MediaRecord> {
     bail!("Interner Fehler beim Lesen der Metadaten.")
 }
 
-/// Liegt zwischen Wurzel und `path` ein Symlink-Ordner? (walkdir folgt diesen nicht.)
+/// Is there a symlink folder between the root and `path`? (walkdir does not follow these.)
 fn below_symlink(path: &Path, roots: &[PathBuf]) -> bool {
     let Some(root) = roots
         .iter()
@@ -516,7 +516,7 @@ fn absolute(path: &Path) -> PathBuf {
     std::path::absolute(path).unwrap_or_else(|_| path.to_path_buf())
 }
 
-/// Änderungszeit in Unix-Sekunden, identisch zu `MediaRecord::modified_at`.
+/// Time of change in Unix seconds, identical to `MediaRecord::modified_at`.
 pub fn mtime_secs(metadata: &Metadata) -> i64 {
     metadata
         .modified()
@@ -526,7 +526,7 @@ pub fn mtime_secs(metadata: &Metadata) -> i64 {
         .unwrap_or(0)
 }
 
-/// Ordner, die nie indiziert werden (versteckt, Thumbnails, NAS-/Papierkorb-Ordner).
+/// Folders that are never indexed (hidden, thumbnails, NAS/trash folders).
 pub fn is_ignored_dir(name: &std::ffi::OsStr) -> bool {
     let Some(name) = name.to_str() else {
         return false;
@@ -547,8 +547,8 @@ fn is_hidden_name(name: &std::ffi::OsStr) -> bool {
     name.to_str().is_some_and(|name| name.starts_with('.'))
 }
 
-/// Ist die Datei versteckt oder liegt sie (unterhalb ihrer Wurzel) in einem
-/// ignorierten Ordner? Ohne passende Wurzel wird der ganze Pfad geprüft.
+/// Is the file hidden or does it lie (below its root) in an
+/// ignored folder? Without a matching root the whole path is checked.
 fn is_hidden_path(path: &Path, roots: &[PathBuf]) -> bool {
     let relative = roots
         .iter()
@@ -561,7 +561,7 @@ fn is_hidden_path(path: &Path, roots: &[PathBuf]) -> bool {
         .flat_map(Path::components)
         .any(|component| matches!(component, std::path::Component::Normal(name) if is_ignored_dir(name)));
     ignored_dir || (path.is_file() && path.file_name().is_some_and(is_hidden_name)) || {
-        // Ein Ordner selbst: ignoriert, wenn sein Name ignoriert wird.
+        // A folder itself: ignored if its name is ignored.
         path.is_dir() && relative.file_name().is_some_and(is_ignored_dir)
     }
 }
@@ -651,7 +651,7 @@ mod tests {
             .find(|item| item.path == root.join("a.jpg"))
             .unwrap();
         assert_eq!((a.record.width, a.record.height), (Some(16), Some(12)));
-        assert!(a.taken_ts.is_some(), "Fallback auf Änderungszeit");
+        assert!(a.taken_ts.is_some(), "fallback to the time of change");
         let folders = catalog.folders().unwrap();
         assert_eq!(folders.len(), 3);
         assert!(folders.iter().all(|folder| folder.root_id == Some(root_id)));
@@ -659,7 +659,7 @@ mod tests {
         catalog.set_rating(&[a.id], 4).unwrap();
         catalog.add_tag(&[a.id], "Test").unwrap();
 
-        // Zweiter Lauf: alles unverändert.
+        // Second run: everything unchanged.
         let report = index(&catalog, &root);
         assert_eq!(
             (
@@ -671,7 +671,7 @@ mod tests {
             (0, 0, 3, 0)
         );
 
-        // Änderung (andere Größe), neue Datei, gelöschte Datei.
+        // Change (different size), new file, deleted file.
         write(&root.join("a.jpg"), &jpeg_bytes(250)[..]);
         let mut longer = jpeg.clone();
         longer.extend_from_slice(&[0; 100]);
@@ -699,7 +699,7 @@ mod tests {
         assert_eq!(
             catalog.folders().unwrap().len(),
             2,
-            "leerer Ordner deep entfernt"
+            "the empty folder deep is removed"
         );
 
         let _ = std::fs::remove_dir_all(root);
@@ -734,7 +734,7 @@ mod tests {
         assert_eq!(report.removed, 0);
         assert_eq!(catalog.media_count().unwrap(), 20);
 
-        // Abbruch während der Extraktion: bereits Gelesenes wird geschrieben.
+        // Cancelled during the extraction: what was already read is written.
         let fresh = Catalog::open_in_memory().unwrap();
         let cancel = AtomicBool::new(false);
         let report = index_root(&fresh, &root, &cancel, &mut |progress| {
@@ -758,7 +758,7 @@ mod tests {
         catalog.add_root(&root).unwrap();
         index(&catalog, &root);
 
-        // Neue Datei, neuer Ordner mit Inhalt, Datei in ignoriertem Ordner.
+        // New file, new folder with content, file in an ignored folder.
         write(&root.join("b.jpg"), &jpeg);
         write(&root.join("neu").join("c.jpg"), &jpeg);
         write(&root.join(".thumbnails").join("t.jpg"), &jpeg);
@@ -776,14 +776,14 @@ mod tests {
         assert_eq!((report.added, report.unchanged), (2, 1));
         assert_eq!(catalog.media_count().unwrap(), 3);
 
-        // Gelöschter Ordner und gelöschte Datei.
+        // Deleted folder and deleted file.
         std::fs::remove_dir_all(root.join("neu")).unwrap();
         std::fs::remove_file(root.join("b.jpg")).unwrap();
         let report = index_paths(&catalog, &[root.join("neu"), root.join("b.jpg")]).unwrap();
         assert_eq!(report.removed, 2);
         assert_eq!(catalog.media_count().unwrap(), 1);
 
-        // Umbenennung über rename_path behält die ID; danach ist nichts zu tun.
+        // Renaming with rename_path keeps the id; after that there is nothing to do.
         let id = catalog.id_for_path(&root.join("a.jpg")).unwrap().unwrap();
         std::fs::rename(root.join("a.jpg"), root.join("z.jpg")).unwrap();
         catalog
@@ -808,7 +808,7 @@ mod tests {
         assert_eq!(report.removed, 0);
         assert_eq!(report.failed.len(), 1);
         assert_eq!(catalog.media_count().unwrap(), 1);
-        // Liegt etwas anderes im Ordner, ist er wirklich leer an Medien → entfernen.
+        // If there is something else in the folder, it really is empty of media → remove.
         write(&root.join("liesmich.txt"), b"x");
         let report = index(&catalog, &root);
         assert_eq!(report.removed, 1);
@@ -816,8 +816,8 @@ mod tests {
         let _ = std::fs::remove_dir_all(root);
     }
 
-    /// Watcher meldet die Wurzel als gelöscht/neu zu scannen, weil das Laufwerk
-    /// ausgehängt wurde: nichts darf aus dem Katalog verschwinden.
+    /// The watcher reports the root as deleted/to be scanned again because the drive
+    /// was unmounted: nothing may disappear from the catalog.
     #[test]
     fn index_paths_keeps_data_of_unmounted_root() {
         let root = test_dir("paths-unmounted");
@@ -831,7 +831,7 @@ mod tests {
         assert_eq!(report.failed.len(), 2, "{:?}", report.failed);
         assert_eq!(catalog.media_count().unwrap(), 1);
 
-        // Leere, aber vorhandene Wurzel (Mountpoint ohne Laufwerk).
+        // Empty but existing root (mount point without a drive).
         std::fs::create_dir_all(&root).unwrap();
         let report = index_paths(&catalog, std::slice::from_ref(&root)).unwrap();
         assert_eq!(report.removed, 0);
@@ -839,7 +839,7 @@ mod tests {
         let _ = std::fs::remove_dir_all(root);
     }
 
-    /// Nur Groß-/Kleinschreibung geändert (typisch Windows): ID und Nutzerdaten bleiben.
+    /// Only upper/lower case changed (typical for Windows): id and user data stay.
     #[test]
     fn case_only_rename_keeps_user_data() {
         let root = test_dir("case");
@@ -857,8 +857,8 @@ mod tests {
         let _ = std::fs::remove_dir_all(root);
     }
 
-    /// Symlinks werden weder von `index_root` noch von `index_paths` aufgenommen
-    /// (sonst würde jeder Vollscan sie samt Nutzerdaten wieder entfernen).
+    /// Symlinks are taken in neither by `index_root` nor by `index_paths`
+    /// (otherwise every full scan would remove them again with their user data).
     #[cfg(unix)]
     #[test]
     fn symlinks_are_skipped_consistently() {
@@ -893,7 +893,7 @@ mod tests {
         assert_eq!(item.path, root.join("Ürlaub Straße").join("Bild ä 1.JPG"));
         assert!(item.path.is_absolute());
 
-        // Ordner umbenennen (Watcher-Pfad): Nutzerdaten bleiben, nichts neu zu lesen.
+        // Renaming a folder (watcher path): user data stays, nothing to read again.
         catalog.set_favorite(&[item.id], true).unwrap();
         std::fs::rename(root.join("Ürlaub Straße"), root.join("Reise ö")).unwrap();
         catalog
@@ -906,13 +906,13 @@ mod tests {
         let _ = std::fs::remove_dir_all(root);
     }
 
-    /// Echte Beispielfotos mit EXIF/GPS (Ordner aus `MEDIASORTER_SAMPLE_PHOTOS`).
+    /// Real sample photos with EXIF/GPS (folder from `MEDIASORTER_SAMPLE_PHOTOS`).
     /// `MEDIASORTER_SAMPLE_PHOTOS=<dir> cargo test --lib indexer -- --ignored real_sample_photos`
     #[test]
     #[ignore]
     fn real_sample_photos() {
         let Some(dir) = std::env::var_os("MEDIASORTER_SAMPLE_PHOTOS").map(PathBuf::from) else {
-            panic!("MEDIASORTER_SAMPLE_PHOTOS nicht gesetzt");
+            panic!("MEDIASORTER_SAMPLE_PHOTOS is not set");
         };
         let catalog = Catalog::open_in_memory().unwrap();
         catalog.add_root(&dir).unwrap();
@@ -958,7 +958,7 @@ mod tests {
         assert!(!is_ignored_dir(std::ffi::OsStr::new("Urlaub 2023")));
     }
 
-    /// 5 000 unveränderte Dateien erneut indizieren.
+    /// Index 5,000 unchanged files again.
     /// `cargo test --release --lib indexer -- --ignored --nocapture`
     #[test]
     #[ignore]
@@ -990,7 +990,7 @@ mod tests {
         let elapsed = started.elapsed();
         println!("Re-Index 5k unverändert: {elapsed:?}");
         assert_eq!(report.unchanged, 5_000);
-        assert!(elapsed < Duration::from_secs(2), "zu langsam: {elapsed:?}");
+        assert!(elapsed < Duration::from_secs(2), "too slow: {elapsed:?}");
         drop(catalog);
         let _ = std::fs::remove_dir_all(root);
         let _ = std::fs::remove_dir_all(dir);

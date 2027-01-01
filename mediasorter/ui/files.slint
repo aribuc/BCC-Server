@@ -1,4 +1,4 @@
-// Dateien: Verschieben/Kopieren, Umbenennen, Automatisch sortieren, Exportieren, Duplikate.
+// Files: moving/copying, renaming, sorting automatically, exporting, duplicates.
 
 import { ScrollView } from "std-widgets.slint";
 import { Theme } from "theme.slint";
@@ -8,7 +8,7 @@ import { Chip } from "filters.slint";
 import { Organize, Files, Selection, Library, DupItem } from "library.slint";
 import { DialogFrame, Field, SmallLabel } from "organize.slint";
 
-// Zielordner mit „Wählen …“ (Dialog im Hintergrund-Thread).
+// Target folder with "Wählen …" (dialog in the background thread).
 component TargetPicker inherits Rectangle {
     height: 48px;
     border-radius: Theme.r-s;
@@ -70,7 +70,7 @@ component Warning inherits HorizontalLayout {
 component Actions inherits HorizontalLayout {
     in property <string> label;
     in property <bool> enabled: true;
-    // Löschen: rote Bestätigen-Taste
+    // Deleting: red confirm button
     in property <bool> danger;
     callback confirm();
     spacing: 8px;
@@ -89,7 +89,7 @@ component Actions inherits HorizontalLayout {
     }
 }
 
-// Verschieben/Kopieren (Strg+Shift+M).
+// Move/copy (Ctrl+Shift+M).
 export component TransferDialog inherits DialogFrame {
     open: Organize.dialog == 4;
     title: Files.copy ? "Kopieren" : "Verschieben";
@@ -121,7 +121,7 @@ export component TransferDialog inherits DialogFrame {
     }
 }
 
-// Papierkorb (Entf), Organize.dialog 8. Bei Medien auf Gerät und NAS muss der Ort gewählt werden.
+// Trash (Delete), Organize.dialog 8. For media on device and NAS the place must be chosen.
 export component TrashDialog inherits DialogFrame {
     open: Organize.dialog == 8;
     title: Files.trash-title;
@@ -131,7 +131,7 @@ export component TrashDialog inherits DialogFrame {
     cancelled => { Organize.dialog = 0; }
 
     property <bool> possible: !Files.trash-choice || Files.trash-scope >= 0;
-    // Knopf oder Enter
+    // Button or Enter
     public function run() {
         if (possible) {
             Files.run-trash();
@@ -156,7 +156,7 @@ export component TrashDialog inherits DialogFrame {
     }
 }
 
-// Nach Kopieren oder Hochladen: Originale löschen anbieten (Organize.dialog 15).
+// After copying or uploading: offer to delete the originals (Organize.dialog 15).
 export component OfferDeleteDialog inherits DialogFrame {
     open: Organize.dialog == 15;
     title: Files.offer-title;
@@ -176,7 +176,7 @@ export component OfferDeleteDialog inherits DialogFrame {
     }
 }
 
-// Umbenennen (F2).
+// Rename (F2).
 export component RenameDialog inherits DialogFrame {
     open: Organize.dialog == 5;
     title: "Umbenennen";
@@ -209,13 +209,13 @@ export component RenameDialog inherits DialogFrame {
     }
 }
 
-// Muster für „Automatisch sortieren“, gezeigt am Beispiel.
+// Patterns for "Automatisch sortieren", shown with an example.
 struct SortPreset {
     label: string,
     template: string,
 }
 
-// Automatisch sortieren: Muster wählen, Vorschau der Ordner, Ausführen.
+// Sorting automatically: choose a pattern, preview of the folders, carry out.
 export component SortDialog inherits DialogFrame {
     open: Organize.dialog == 6;
     title: "Automatisch sortieren";
@@ -262,7 +262,7 @@ export component SortDialog inherits DialogFrame {
                 label: preset.label;
                 on: !root.custom && Files.template == preset.template;
                 toggled => {
-                    // Das Textfeld verschwindet gleich, die Tasten (Esc) braucht dann der Dialog.
+                    // The text field is about to disappear, the dialog then needs the keys (Esc).
                     Organize.focus-dialog();
                     root.own = false;
                     Files.template = preset.template;
@@ -280,7 +280,7 @@ export component SortDialog inherits DialogFrame {
             text <=> Files.template;
             placeholder: "{jahr}/{monat}/{tag}";
             edited => {
-                // auch wenn es gerade einem fertigen Muster gleicht: das Feld bleibt stehen
+                // even if it happens to equal a ready-made pattern: the field stays
                 root.own = true;
                 Library.view-changed();
                 Files.plan();
@@ -350,7 +350,7 @@ export component SortDialog inherits DialogFrame {
     }
 }
 
-// Exportieren (Strg+E): Ziel und Größe; alles Weitere unter „Mehr Optionen“.
+// Exporting (Ctrl+E): target and size; everything else under "Mehr Optionen".
 export component ExportDialog inherits DialogFrame {
     open: Organize.dialog == 7;
     title: "Exportieren";
@@ -382,7 +382,7 @@ export component ExportDialog inherits DialogFrame {
             icon: root.more ? Icons.chevron-up : Icons.chevron-down;
             label: root.more ? "Weniger Optionen" : "Mehr Optionen";
             clicked => {
-                // Beim Einklappen verschwinden Textfelder, die Tasten (Esc) braucht dann der Dialog.
+                // When folding, text fields disappear, the dialog then needs the keys (Esc).
                 Organize.focus-dialog();
                 root.more = !root.more;
             }
@@ -443,7 +443,7 @@ export component ExportDialog inherits DialogFrame {
     }
 }
 
-// Eine Datei einer Duplikat-Gruppe; Klick = diese behalten.
+// A file of a group of duplicates; click = keep this one.
 component DupCard inherits Rectangle {
     in property <DupItem> item;
     callback clicked();
@@ -465,7 +465,7 @@ component DupCard inherits Rectangle {
             opacity: root.item.loaded ? (root.item.keep ? 1 : (touch.has-hover ? 0.75 : 0.45)) : 0;
             animate opacity { duration: Theme.normal; }
         }
-        // Rahmen über dem Bild
+        // Frame on top of the picture
         Rectangle {
             border-radius: Theme.r-m;
             border-width: root.item.keep ? 3px : 0px;
@@ -509,7 +509,7 @@ component DupCard inherits Rectangle {
     }
 }
 
-// Duplikate-Ansicht (Seitenleiste „Duplikate“): nur exakte Kopien (wie BCC Gallerie).
+// Duplicates view (sidebar "Duplikate"): only exact copies (like the BCC Gallerie).
 export component DuplicatesView inherits Rectangle {
     property <length> card-w: 176px;
     property <length> card-h: 178px;

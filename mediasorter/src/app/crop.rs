@@ -1,34 +1,34 @@
-//! Zuschneiden: Größe und Lage des Ausschnitts. Alles als Anteil des angezeigten (gedrehten, begradigten) Bildes;
-//! `aspect` ist dessen Seitenverhältnis, `ratio` das gewünschte des Ausschnitts (0 = frei).
+//! Cropping: size and position of the crop. Everything as a fraction of the shown (turned, straightened) picture;
+//! `aspect` is its aspect ratio, `ratio` the one wanted for the crop (0 = free).
 
 use media_sorter_lib::edits::CropRect;
 
-/// Kleinster Ausschnitt.
+/// Smallest crop.
 const MIN: f32 = 0.05;
 
-/// Größter mittiger Ausschnitt mit dem Seitenverhältnis `ratio`.
+/// Largest central crop with the aspect ratio `ratio`.
 pub(super) fn fit(ratio: f32, aspect: f32) -> CropRect {
     let (width, height) = largest(ratio, aspect, 1.0, 1.0);
     CropRect { x: (1.0 - width) / 2.0, y: (1.0 - height) / 2.0, width, height }
 }
 
-/// Größte Fläche mit dem Seitenverhältnis `ratio` innerhalb von `width` × `height`.
+/// Largest area with the aspect ratio `ratio` within `width` × `height`.
 fn largest(ratio: f32, aspect: f32, width: f32, height: f32) -> (f32, f32) {
     if ratio <= 0.0 || aspect <= 0.0 {
         return (width, height);
     }
-    // Breite/Höhe als Anteile statt in Pixeln
+    // Width/height as fractions instead of pixels
     let r = ratio / aspect;
     if width / height > r { (height * r, height) } else { (width, width / r) }
 }
 
-/// Ein Griff wurde bewegt. `hx`/`hy`: 0 = linke/obere Kante, 1 = rechte/untere, 2 = diese Richtung bleibt.
-/// Die gegenüberliegende Kante bleibt stehen; mit festem Verhältnis wächst eine Kante mittig mit.
+/// A handle was moved. `hx`/`hy`: 0 = left/top edge, 1 = right/bottom, 2 = this direction stays.
+/// The opposite edge stays where it is; with a fixed ratio an edge grows along from its centre.
 pub(super) fn drag(crop: CropRect, (hx, hy): (i32, i32), (dx, dy): (f32, f32), ratio: f32, aspect: f32) -> CropRect {
     let (left, top) = (crop.x, crop.y);
     let (right, bottom) = (left + crop.width, top + crop.height);
-    // min/max statt clamp: An einem Rahmen in Mindestgröße am Rand liegt die Untergrenze durchs Runden manchmal über
-    // der Obergrenze, und clamp bricht dann das Programm ab.
+    // min/max instead of clamp: with a frame of the minimum size at the edge, rounding sometimes puts the lower bound above
+    // the upper one, and clamp then ends the program.
     let mut width = match hx {
         0 => right - (left + dx).min(right - MIN).max(0.0),
         1 => (right + dx).max(left + MIN).min(1.0) - left,
@@ -41,7 +41,7 @@ pub(super) fn drag(crop: CropRect, (hx, hy): (i32, i32), (dx, dy): (f32, f32), r
     };
     if ratio > 0.0 && aspect > 0.0 {
         let r = ratio / aspect;
-        // Platz bis zum Rand, vom festen Punkt aus
+        // Room up to the edge, from the fixed point
         let room_x = match hx {
             0 => right,
             1 => 1.0 - left,
@@ -52,7 +52,7 @@ pub(super) fn drag(crop: CropRect, (hx, hy): (i32, i32), (dx, dy): (f32, f32), r
             1 => 1.0 - top,
             _ => 2.0 * (top + crop.height / 2.0).min(1.0 - top - crop.height / 2.0),
         };
-        // Die gezogene Richtung bestimmt die Größe, an den Ecken die weiter aufgezogene
+        // The dragged direction decides the size, at the corners the one pulled further
         width = match (hx, hy) {
             (_, 2) => width,
             (2, _) => height * r,
@@ -89,9 +89,9 @@ mod tests {
     #[test]
     fn fit_is_largest_and_centred() {
         near(fit(0.0, 1.5), [0.0, 0.0, 1.0, 1.0]);
-        // Quadrat in einem 3:2-Bild: volle Höhe, zwei Drittel der Breite
+        // Square in a 3:2 picture: full height, two thirds of the width
         near(fit(1.0, 1.5), [1.0 / 6.0, 0.0, 2.0 / 3.0, 1.0]);
-        // Querformat in einem hohen Bild: volle Breite
+        // Landscape format in a tall picture: full width
         near(fit(1.5, 0.75), [0.0, 0.25, 1.0, 0.5]);
         near(fit(1.5, 1.5), [0.0, 0.0, 1.0, 1.0]);
     }
@@ -101,13 +101,13 @@ mod tests {
         near(drag(HALF, (0, 0), (0.1, 0.05), 0.0, 1.5), [0.35, 0.3, 0.4, 0.45]);
         near(drag(HALF, (1, 1), (0.1, -0.1), 0.0, 1.5), [0.25, 0.25, 0.6, 0.4]);
         near(drag(HALF, (2, 0), (0.3, -0.1), 0.0, 1.5), [0.25, 0.15, 0.5, 0.6]);
-        // Rand und Mindestgröße
+        // Edge and minimum size
         near(drag(HALF, (0, 2), (-3.0, 0.0), 0.0, 1.5), [0.0, 0.25, 0.75, 0.5]);
         near(drag(HALF, (0, 2), (3.0, 0.0), 0.0, 1.5), [0.7, 0.25, 0.05, 0.5]);
         near(drag(HALF, (1, 1), (9.0, 9.0), 0.0, 1.5), [0.25, 0.25, 0.75, 0.75]);
     }
 
-    /// Lange Folgen zufälliger Griffe: nie ein Abbruch, nie außerhalb des Bildes.
+    /// Long runs of random handles: never a crash, never outside the picture.
     #[test]
     fn many_drags_in_a_row_stay_inside() {
         let mut seed = 0x9E37_79B9_7F4A_7C15_u64;
@@ -161,7 +161,7 @@ mod tests {
                             assert!(out.x >= -1e-4 && out.y >= -1e-4, "{out:?}");
                             assert!(out.x + out.width <= 1.0001 && out.y + out.height <= 1.0001, "{out:?}");
                             assert!(out.width >= MIN - 1e-3 && out.height >= MIN - 1e-3, "{out:?}");
-                            // Die gegenüberliegende Ecke bleibt stehen
+                            // The opposite corner stays where it is
                             if hx == 0 {
                                 assert!((out.x + out.width - start.x - start.width).abs() < 1e-3);
                             } else if hx == 1 {
@@ -172,9 +172,9 @@ mod tests {
                 }
             }
         }
-        // Rechte untere Ecke im Quadrat: die weiter gezogene Richtung zählt
+        // Bottom right corner in a square: the direction dragged further counts
         near(drag(HALF, (1, 1), (0.1, 0.0), 1.0, 1.0), [0.25, 0.25, 0.6, 0.6]);
-        // Kante: die andere Richtung wächst mittig mit
+        // Edge: the other direction grows along from the centre
         near(drag(HALF, (1, 2), (0.2, 0.0), 1.0, 1.0), [0.25, 0.15, 0.7, 0.7]);
     }
 }

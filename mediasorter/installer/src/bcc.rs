@@ -1,10 +1,10 @@
-//! BCC-Zertifikat (immer mit einrichten) und BCC-Sync (auf Wunsch vom NAS laden und installieren).
+//! BCC certificate (always set up along) and BCC-Sync (downloaded from the NAS and installed if wanted).
 
 use std::path::{Path, PathBuf};
 
 use anyhow::{bail, Context, Result};
 
-/// Fest eingebautes BCC-Root-Zertifikat (aus bcc-platform), Inhalt per SHA-256 festgenagelt.
+/// Built-in BCC root certificate (from platform/deploy), its content pinned with SHA-256.
 pub const CA_PEM: &[u8] = include_bytes!("../assets/bcc_root.crt");
 pub const CA_SHA256: &str = "5cfaf157999f3358c68004628f673a63ed39bbd5453c8f6c08decdc457be6c64";
 const SERVER: &str = "https://192.168.178.89";
@@ -16,7 +16,7 @@ pub fn sha256_hex(data: &[u8]) -> String {
     sha2::Sha256::digest(data).iter().map(|b| format!("{b:02x}")).collect()
 }
 
-/// DER-Bytes aus der PEM-Datei.
+/// DER bytes from the PEM file.
 pub fn ca_der() -> Result<Vec<u8>> {
     use base64::Engine;
     let text = std::str::from_utf8(CA_PEM).context("Zertifikat")?;
@@ -29,7 +29,7 @@ pub fn ca_der() -> Result<Vec<u8>> {
     base64::engine::general_purpose::STANDARD.decode(body.trim()).context("Zertifikat")
 }
 
-/// Download-Pfad und SHA-256 aus `windows.json` ({"version","sha256","url"}); nur Pfade auf dem eigenen Server.
+/// Download path and SHA-256 from `windows.json` ({"version","sha256","url"}); only paths on our own server.
 pub fn parse_manifest(json: &str) -> Result<(String, String)> {
     let v: serde_json::Value = serde_json::from_str(json).context("Antwort vom NAS ist ungültig")?;
     let url = v["url"].as_str().unwrap_or("");
@@ -51,17 +51,17 @@ pub fn check_sha(data: &[u8], want: &str) -> Result<()> {
     Ok(())
 }
 
-// ---- Zertifikat ----
+// ---- certificate ----
 
-/// Muss das Zertifikat noch eingerichtet werden?
+/// Does the certificate still have to be set up?
 pub fn ca_missing() -> bool {
     ca_der().map(|der| !crate::win::cert_in_machine_root(&der)).unwrap_or(true)
 }
 
-/// Läuft mit Admin-Rechten (`--admin-cert`): Zertifikat in den Rechner-Speicher + Firefox-Richtlinie,
-/// genau wie das BCC-Sync-Setup. Exit-Code 0 = gut.
+/// Runs with admin rights (`--admin-cert`): certificate into the machine store + Firefox policy,
+/// exactly like the BCC-Sync setup. Exit code 0 = good.
 pub fn admin_install_ca() -> i32 {
-    // Keine Datei dazwischen: das eingebaute, geprüfte Zertifikat geht direkt in den Speicher.
+    // No file in between: the built-in, checked certificate goes straight into the store.
     if sha256_hex(CA_PEM) != CA_SHA256 {
         return 3;
     }
@@ -73,7 +73,7 @@ pub fn admin_install_ca() -> i32 {
     0
 }
 
-/// Richtet das Zertifikat ein (eine Windows-Abfrage), falls es fehlt.
+/// Sets up the certificate (one Windows prompt) if it is missing.
 pub fn ensure_ca(setup_exe: &Path) -> Result<()> {
     if !ca_missing() {
         return Ok(());
@@ -113,7 +113,7 @@ fn agent() -> Result<ureq::Agent> {
 
 const OFFLINE: &str = "Das NAS ist nicht erreichbar – nur zuhause im WLAN oder mit eingeschaltetem VPN in der BCC-App.";
 
-/// Lädt das BCC-Sync-Setup vom NAS, prüft die Prüfsumme und speichert es im Temp-Ordner.
+/// Downloads the BCC-Sync setup from the NAS, checks the checksum and stores it in the temp folder.
 pub fn download_sync(mut progress: impl FnMut(f32)) -> Result<PathBuf> {
     use std::io::Read;
     let agent = agent()?;
@@ -144,7 +144,7 @@ pub fn download_sync(mut progress: impl FnMut(f32)) -> Result<PathBuf> {
     Ok(file)
 }
 
-/// Installiert BCC-Sync still (eine Windows-Abfrage); richtet dabei auch das Zertifikat ein.
+/// Installs BCC-Sync silently (one Windows prompt); this also sets up the certificate.
 pub fn install_sync(setup: &Path) -> Result<()> {
     let code = crate::win::run_elevated(setup, "/S");
     let _ = std::fs::remove_file(setup);

@@ -1,5 +1,5 @@
-//! In-Memory-Bibliothek und Ansicht: Quelle (Seitenleiste), Suche, Sortierung
-//! und die Ordnerliste nach Jahren. Rein, ohne UI – deshalb testbar.
+//! In-memory library and view: source (sidebar), search, sorting
+//! and the list of folders by year. Pure, without UI – so it can be tested.
 
 use std::{
     collections::{BTreeSet, HashMap, HashSet},
@@ -16,10 +16,10 @@ use media_sorter_lib::{
     search::{self, Searchable},
 };
 
-/// „Zuletzt hinzugefügt“: in den letzten 30 Tagen in den Katalog aufgenommen.
+/// "Zuletzt hinzugefügt": taken into the catalog in the last 30 days.
 pub const RECENT_SECS: i64 = 30 * 24 * 3600;
 
-/// Was die Seitenleiste ausgewählt hat.
+/// What the sidebar has selected.
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub enum Source {
     #[default]
@@ -29,29 +29,29 @@ pub enum Source {
     Favorites,
     Recent,
     Folder(i64),
-    /// Überwachter Ordner mit allen Unterordnern (`Nav.source` 6, `folder-id` = Root-ID).
+    /// Watched folder with all subfolders (`Nav.source` 6, `folder-id` = root id).
     Root(i64, PathBuf),
     /// Album (`Nav.source` 7, `folder-id` = Album-ID).
     Album(i64),
-    /// Duplikate-Ansicht (`Nav.source` 8): eigene Darstellung, das Raster bleibt leer.
+    /// Duplicates view (`Nav.source` 8): a display of its own, the grid stays empty.
     Duplicates,
-    /// Feste Auswahl, z. B. „Ähnliche Bilder“ (`Nav.source` 9).
+    /// Fixed selection, e.g. "Ähnliche Bilder" (`Nav.source` 9).
     Ids(Arc<HashSet<MediaId>>),
-    /// Karte (`Nav.source` 10) und Personen-Übersicht (11): eigene Darstellung, Raster leer.
+    /// Map (`Nav.source` 10) and overview of people (11): a display of their own, grid empty.
     Map,
     People,
-    /// Ort aus der Seitenleiste (`Nav.source` 12): Land, optional Stadt.
+    /// Place from the sidebar (`Nav.source` 12): country, optionally a city.
     Place(String, Option<String>),
     /// Person (`Nav.source` 13).
     Person(i64),
-    /// Feste Auswahl mit eigenem Titel: unbenannte Gesichtsgruppe (14), Karten-Cluster (15).
+    /// Fixed selection with a title of its own: unnamed group of faces (14), map cluster (15).
     Pick(Arc<HashSet<MediaId>>, String),
-    /// Alles, was auf dem NAS liegt (`Nav.source` 16).
+    /// Everything that is on the NAS (`Nav.source` 16).
     Nas,
 }
 
 impl Source {
-    /// Gegenstück zu `Nav.source` / `Nav.folder-id` in der Oberfläche.
+    /// Counterpart of `Nav.source` / `Nav.folder-id` in the interface.
     pub fn from_ui(source: i32, folder: i64) -> Self {
         match source {
             1 => Self::Photos,
@@ -84,7 +84,7 @@ impl Source {
     }
 }
 
-/// Sortierung (`Library.sort`).
+/// Sorting (`Library.sort`).
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub enum Sort {
     #[default]
@@ -108,24 +108,24 @@ impl Sort {
         }
     }
 
-    /// Nur nach Aufnahmedatum sortierte Ansichten bekommen einen Zeitstrahl.
+    /// Only views sorted by the time taken get a timeline.
     pub fn by_date(self) -> bool {
         matches!(self, Self::Newest | Self::Oldest)
     }
 }
 
-/// Filterleiste (UND-verknüpft mit der Suchanfrage).
+/// Filter bar (joined with the query with AND).
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub struct Filters {
     pub favorites: bool,
     pub min_rating: u8,
     pub gps: bool,
-    /// Exakter Kameraname, leer = alle.
+    /// Exact name of the camera, empty = all.
     pub camera: String,
-    /// (Jahr, Monat 1–12 oder 0 = ganzes Jahr), Jahr 0 = offen.
+    /// (year, month 1–12 or 0 = whole year), year 0 = open.
     pub from: (i32, u32),
     pub to: (i32, u32),
-    /// 0 alle, 1 Fotos, 2 Videos.
+    /// 0 all, 1 photos, 2 videos.
     pub kind: u8,
 }
 
@@ -162,7 +162,7 @@ impl Filters {
         bounds.0.is_none_or(|from| date >= from) && bounds.1.is_none_or(|to| date <= to)
     }
 
-    /// Kurzbeschreibung der aktiven Filter (für „Filter aktiv“).
+    /// Short description of the active filters (for "Filter aktiv").
     pub fn describe(&self) -> Vec<String> {
         let mut out = Vec::new();
         if self.favorites {
@@ -195,7 +195,7 @@ impl Filters {
     }
 }
 
-/// Alles, was die sichtbare Liste bestimmt – wird in einen Hintergrund-Thread kopiert.
+/// Everything that determines the visible list – is copied into a background thread.
 #[derive(Clone, Debug, Default)]
 pub struct ViewSpec {
     pub source: Source,
@@ -204,9 +204,9 @@ pub struct ViewSpec {
     pub filters: Filters,
     pub now: i64,
     pub today: NaiveDate,
-    /// Personennamen für `person:` (ID → Name).
+    /// Names of people for `person:` (id → name).
     pub persons: Arc<HashMap<i64, String>>,
-    /// Inhaltssuche (`inhalt:`): Ähnlichkeit je Medium; nur diese Medien, nach Ähnlichkeit sortiert.
+    /// Content search (`inhalt:`): similarity per medium; only these media, sorted by similarity.
     pub ranking: Option<HashMap<MediaId, f32>>,
 }
 
@@ -217,9 +217,9 @@ pub struct Item {
     sort_name: String,
     folder: String,
     pub camera: String,
-    /// Aufnahmedatum aus EXIF/Metadaten (sonst nur Dateidatum).
+    /// Time taken from EXIF/metadata (otherwise only the date of the file).
     pub dated: bool,
-    /// NAS-Abgleich wie `Tile.nas`: 0 ohne NAS, 1 nur lokal, 2 nur NAS, 3 beides.
+    /// Comparison with the NAS like `Tile.nas`: 0 without NAS, 1 only local, 2 only NAS, 3 both.
     pub nas: u8,
 }
 
@@ -230,7 +230,7 @@ impl Item {
             sort_name: name.to_lowercase(),
             folder: media.path.parent().map(|p| p.to_string_lossy().into_owned()).unwrap_or_default(),
             camera: library::camera_name(&media.record).unwrap_or_default(),
-            // Änderungszeit zählt nicht als Aufnahmedatum.
+            // The time of change does not count as the time taken.
             dated: !matches!(media.taken_src.as_deref(), None | Some("file")),
             nas: 0,
             name,
@@ -253,27 +253,27 @@ pub struct FolderRow {
     pub name: String,
     pub path: PathBuf,
     pub count: usize,
-    /// Neueste Aufnahmezeit im Ordner (naive Sekunden), `None` ohne Datum.
+    /// Newest time taken in the folder (naive seconds), `None` without a date.
     pub newest: Option<i64>,
 }
 
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct YearGroup {
-    /// 0 = ohne Datum.
+    /// 0 = without a date.
     pub year: i32,
     pub count: usize,
     pub folders: Vec<FolderRow>,
 }
 
-/// `items` ist geteilt (`Arc`), damit Suche/Gruppierung im Hintergrund auf
-/// einem Schnappschuss laufen können; Änderungen kopieren nur, wenn nötig.
+/// `items` is shared (`Arc`), so that searching/grouping can run in the background on
+/// a snapshot; changes only copy if needed.
 #[derive(Default)]
 pub struct Model {
     items: Arc<Vec<Item>>,
     by_id: HashMap<MediaId, usize>,
-    /// NAS-Bibliothek; Einträge ohne lokale Kopie erscheinen mit negativer ID (−NAS-id).
+    /// NAS library; entries without a local copy appear with a negative id (−NAS id).
     nas: Arc<Vec<NasMedia>>,
-    /// Mit dem NAS abgeglichen (auch wenn es noch leer ist): dann zählt jedes lokale Medium ohne Kopie als fehlend.
+    /// Synced with the NAS (even if it is still empty): then every local medium without a copy counts as missing.
     nas_on: bool,
 }
 
@@ -309,14 +309,14 @@ impl Model {
         self.set_nas_connected(nas, on);
     }
 
-    /// NAS-Stand nach einem Abgleich; `connected` auch bei leerer NAS-Bibliothek (neues Konto).
+    /// State of the NAS after a sync; `connected` also with an empty NAS library (new account).
     pub fn set_nas_connected(&mut self, nas: Arc<Vec<NasMedia>>, connected: bool) {
         self.nas = nas;
         self.nas_on = connected || !self.nas.is_empty();
         self.merge_nas();
     }
 
-    /// Lokale Medien, die noch nicht auf dem NAS liegen (für „alle hochladen“).
+    /// Local media that are not on the NAS yet (for "alle hochladen").
     pub fn not_uploaded(&self) -> Vec<MediaId> {
         self.items.iter().filter(|item| item.nas == 1).map(|item| item.media.id).collect()
     }
@@ -325,7 +325,7 @@ impl Model {
         self.items.iter().filter(|item| item.nas == 1).count()
     }
 
-    /// NAS-ids dieser Medien: NAS-only (−id) und lokale Kopien per SHA-256.
+    /// NAS ids of these media: NAS only (−id) and local copies by SHA-256.
     pub fn nas_ids(&self, ids: &[MediaId]) -> Vec<i64> {
         let mut by_hash: HashMap<&str, Vec<i64>> = HashMap::new();
         for media in self.nas.iter() {
@@ -348,7 +348,7 @@ impl Model {
         out
     }
 
-    /// Bibliotheks-IDs zu NAS-ids (Gegenstück zu `nas_ids`, z. B. für NAS-Alben).
+    /// Library ids for NAS ids (counterpart of `nas_ids`, e.g. for NAS albums).
     pub fn items_of_nas(&self, nas_ids: &[i64]) -> HashSet<MediaId> {
         let wanted: HashSet<i64> = nas_ids.iter().copied().collect();
         let local: HashMap<&str, MediaId> = self
@@ -367,7 +367,7 @@ impl Model {
             .collect()
     }
 
-    /// Setzt den NAS-Favoriten sofort im Speicher; liefert die geänderten Einträge (für den Katalog).
+    /// Sets the NAS favourite in memory at once; returns the changed entries (for the catalog).
     pub fn set_nas_favorite(&mut self, nas_ids: &[i64], favorite: bool) -> Vec<NasMedia> {
         let wanted: HashSet<i64> = nas_ids.iter().copied().collect();
         let mut changed = Vec::new();
@@ -379,14 +379,14 @@ impl Model {
         changed
     }
 
-    /// Entfernt NAS-Einträge sofort aus der Ansicht (z. B. nach Löschen auf dem NAS).
+    /// Removes NAS entries from the view at once (e.g. after deleting on the NAS).
     pub fn drop_nas(&mut self, nas_ids: &[i64]) {
         let wanted: HashSet<i64> = nas_ids.iter().copied().collect();
         Arc::make_mut(&mut self.nas).retain(|media| !wanted.contains(&media.id));
         self.merge_nas();
     }
 
-    /// Nach neuen Prüfsummen erneut zusammenführen; `true`, wenn NAS-Daten vorhanden sind.
+    /// Merge again after new checksums; `true` if there is NAS data.
     pub fn refresh_nas(&mut self) -> bool {
         let active = self.nas_on;
         if active {
@@ -395,7 +395,7 @@ impl Model {
         active
     }
 
-    /// Führt lokal + NAS per SHA-256 zusammen: gleiche Prüfsumme erscheint einmal.
+    /// Merges local + NAS by SHA-256: the same checksum appears once.
     fn merge_nas(&mut self) {
         let items = Arc::make_mut(&mut self.items);
         items.retain(|item| item.media.id >= 0);
@@ -424,8 +424,8 @@ impl Model {
         self.reindex();
     }
 
-    /// Fügt Medien hinzu oder ersetzt sie (gleiche ID). Liefert die IDs, deren
-    /// Datei sich geändert hat (Vorschaubilder müssen neu geladen werden).
+    /// Adds media or replaces them (same id). Returns the ids whose
+    /// file has changed (previews have to be loaded again).
     pub fn upsert(&mut self, media: Vec<MediaItem>) -> Vec<MediaId> {
         let mut changed = Vec::new();
         let items = Arc::make_mut(&mut self.items);
@@ -456,7 +456,7 @@ impl Model {
         changed
     }
 
-    /// Entfernt Medien mit genau diesen Pfaden oder darunter (Ordner).
+    /// Removes media with exactly these paths or below them (folders).
     pub fn remove_paths(&mut self, paths: &[PathBuf]) -> Vec<MediaId> {
         if paths.is_empty() {
             return Vec::new();
@@ -475,7 +475,7 @@ impl Model {
         removed
     }
 
-    /// Entfernt Medien nach ID (z. B. am Ziel überschriebene Einträge).
+    /// Removes media by id (e.g. entries overwritten at the target).
     pub fn remove_ids(&mut self, ids: &HashSet<MediaId>) {
         if ids.is_empty() {
             return;
@@ -484,7 +484,7 @@ impl Model {
         self.reindex();
     }
 
-    /// Ändert Nutzerdaten (Bewertung, Tags …) der Medien `ids` im Speicher.
+    /// Changes user data (rating, tags …) of the media `ids` in memory.
     pub fn edit(&mut self, ids: &[MediaId], mut f: impl FnMut(&mut MediaItem)) {
         let items = Arc::make_mut(&mut self.items);
         for id in ids {
@@ -494,7 +494,7 @@ impl Model {
         }
     }
 
-    /// Alle Schlagwörter der Bibliothek, alphabetisch (ohne Groß-/Kleinschreibung).
+    /// All tags of the library, alphabetical (ignoring case).
     pub fn all_tags(&self) -> Vec<String> {
         let mut tags: Vec<String> = Vec::new();
         let mut seen = std::collections::HashSet::new();
@@ -513,7 +513,7 @@ impl Model {
         self.by_id = self.items.iter().enumerate().map(|(index, item)| (item.media.id, index)).collect();
     }
 
-    /// Kameranamen und Aufnahmejahre der Bibliothek (Auswahllisten der Filterleiste).
+    /// Names of cameras and years of the library (choices of the filter bar).
     pub fn cameras_and_years(&self) -> (Vec<String>, Vec<i32>) {
         let mut cameras = BTreeSet::new();
         let mut years = BTreeSet::new();
@@ -528,8 +528,8 @@ impl Model {
         (cameras.into_iter().map(str::to_owned).collect(), years.into_iter().rev().collect())
     }
 
-    /// Ordner mit Anzahl, nach Jahr der neuesten Aufnahme gruppiert (Picasa-Stil):
-    /// neueste Jahre zuerst, „ohne Datum“ zuletzt; im Jahr neueste Ordner zuerst.
+    /// Folders with their number, grouped by the year of the newest picture (Picasa style):
+    /// newest years first, "ohne Datum" last; within a year newest folders first.
     pub fn folder_groups(&self) -> Vec<YearGroup> {
         let mut folders: HashMap<i64, FolderRow> = HashMap::new();
         for item in self.items.iter() {
@@ -566,12 +566,12 @@ impl Model {
                 None => groups.push(YearGroup { year, count: row.count, folders: vec![row] }),
             }
         }
-        // `None` sortiert vor allem anderen und landet deshalb schon hinten; Jahr 0 explizit ans Ende.
+        // `None` sorts before everything else and so already ends up at the back; year 0 explicitly to the end.
         groups.sort_by_key(|group| if group.year == 0 { i32::MAX } else { -group.year });
         groups
     }
 
-    /// Name und Pfad eines Ordners.
+    /// Name and path of a folder.
     pub fn folder(&self, id: i64) -> Option<(String, &Path)> {
         let item = self.items.iter().find(|item| item.media.id >= 0 && item.media.folder_id == id)?;
         let path = item.media.path.parent()?;
@@ -579,10 +579,10 @@ impl Model {
     }
 }
 
-/// Indizes der Medien, die zu Quelle, Suchanfrage und Filterleiste passen, sortiert.
-/// Rein und `Send` – läuft im Hintergrund auf einem Schnappschuss.
-/// Ordnername für die Seitenleiste. Reine Zahlen-Ordner (Jahr/Monat/Tag aus
-/// „Automatisch sortieren“) zeigen ihre Zahlen-Eltern mit: `2026/03/14` statt `14`.
+/// Indices of the media that match source, query and filter bar, sorted.
+/// Pure and `Send` – runs in the background on a snapshot.
+/// Name of a folder for the sidebar. Folders that are only numbers (year/month/day from
+/// "Automatisch sortieren") show their number parents too: `2026/03/14` instead of `14`.
 fn folder_label(path: &Path) -> String {
     let numeric = |name: &str| !name.is_empty() && name.chars().all(|c| c.is_ascii_digit());
     let mut parts: Vec<String> = Vec::new();
@@ -631,7 +631,7 @@ pub fn compute_view(items: &[Item], spec: &ViewSpec) -> Vec<usize> {
         .filter(|(_, item)| {
             let Some(matcher) = &matcher else { return true };
             let media = &item.media;
-            // `ort:` findet Stadt und Land.
+            // `ort:` finds city and country.
             let place = format!("{} {}", media.place.as_deref().unwrap_or(""), media.country.as_deref().unwrap_or(""));
             let persons: Vec<String> = media.persons.iter().filter_map(|id| spec.persons.get(id).cloned()).collect();
             matcher.matches(&Searchable {
@@ -656,7 +656,7 @@ pub fn compute_view(items: &[Item], spec: &ViewSpec) -> Vec<usize> {
 
     let name = |a: usize, b: usize| library::natural_cmp(&items[a].sort_name, &items[b].sort_name);
     let newest = |a: usize, b: usize| items[b].timestamp().cmp(&items[a].timestamp()).then_with(|| name(a, b));
-    // Medien ohne Aufnahmedatum stehen im Zeitstrahl in einer eigenen Gruppe am Ende.
+    // In the timeline, media without a date taken are in a group of their own at the end.
     let undated_last = |a: usize, b: usize| items[b].dated.cmp(&items[a].dated);
     if let Some(ranking) = &spec.ranking {
         let score = |index: usize| ranking.get(&items[index].media.id).copied().unwrap_or(0.0);
@@ -772,7 +772,7 @@ mod tests {
         let v = |source, sort, query: &str| view(&model, source, sort, query, Filters::default(), 2_000);
         assert_eq!(v(Source::All, Sort::Newest, ""), vec![4, 3, 2, 1, 5]);
         assert_eq!(v(Source::Videos, Sort::Newest, ""), vec![4]);
-        // Ohne Aufnahmedatum steht immer am Ende.
+        // Without a time taken always comes at the end.
         assert_eq!(v(Source::Photos, Sort::Oldest, ""), vec![1, 2, 3, 5]);
         assert_eq!(v(Source::Favorites, Sort::Newest, ""), vec![3]);
         assert_eq!(v(Source::Folder(1), Sort::Name, ""), vec![2, 1]);
@@ -830,7 +830,7 @@ mod tests {
         b.content_hash = Some("bb".into());
         let mut model = Model::default();
         model.replace(vec![a, b]);
-        assert!(model.items.iter().all(|item| item.nas == 0), "ohne NAS keine Badges");
+        assert!(model.items.iter().all(|item| item.nas == 0), "no badges without a NAS");
         model.set_nas(Arc::new(vec![
             nas(10, Some("aa"), false),
             nas(11, Some("cc"), false),
@@ -842,11 +842,11 @@ mod tests {
         assert_eq!((state(1), state(2), state(-11), state(-13)), (3, 1, 2, 2));
         assert!(model.index_of(-10).is_none() && model.index_of(-12).is_none() && model.index_of(-14).is_none());
         assert_eq!(model.not_uploaded(), vec![2]);
-        assert_eq!(model.folder_groups().iter().map(|g| g.count).sum::<usize>(), 2, "NAS-Einträge ohne Ordner");
+        assert_eq!(model.folder_groups().iter().map(|g| g.count).sum::<usize>(), 2, "NAS entries without a folder");
         let mut nas_view = view(&model, Source::Nas, Sort::Name, "", Filters::default(), 0);
         nas_view.sort();
         assert_eq!(nas_view, vec![-13, -11, 1]);
-        // Neuer lokaler Hash verdrängt den NAS-Eintrag.
+        // A new local hash pushes out the NAS entry.
         let mut c = media(3, "/lib/c.jpg", 1, None, false);
         c.content_hash = Some("cc".into());
         model.upsert(vec![c]);
@@ -856,7 +856,7 @@ mod tests {
         assert_eq!(model.items_of_nas(&[10, 11, 12, 13, 14]), HashSet::from([1, 3, -13]));
         assert_eq!(model.set_nas_favorite(&[13], true).len(), 1);
         assert!(model.item(model.index_of(-13).unwrap()).unwrap().media.favorite);
-        // Auf dem NAS gelöscht: NAS-only verschwindet, BEIDE wird wieder LOKAL.
+        // Deleted on the NAS: NAS only disappears, BEIDE becomes LOKAL again.
         model.drop_nas(&[10, 13]);
         assert!(model.index_of(-13).is_none());
         assert_eq!(model.item(model.index_of(1).unwrap()).unwrap().nas, 1);
@@ -866,7 +866,7 @@ mod tests {
 
     #[test]
     fn empty_nas_means_everything_is_missing() {
-        // neues Konto (z. B. Familien-Laptop): NAS verbunden, aber noch leer -> alles fehlt
+        // new account (e.g. family laptop): NAS connected but still empty -> everything is missing
         let mut a = media(1, "/lib/a.jpg", 1, None, false);
         a.content_hash = Some("aa".into());
         let mut model = Model::default();
@@ -874,7 +874,7 @@ mod tests {
         model.set_nas_connected(Arc::new(Vec::new()), true);
         assert_eq!(model.not_uploaded(), vec![1]);
         assert!(model.refresh_nas());
-        // abgemeldet: keine Badges
+        // signed out: no badges
         model.set_nas_connected(Arc::new(Vec::new()), false);
         assert!(model.not_uploaded().is_empty());
     }
@@ -888,7 +888,7 @@ mod tests {
         assert_eq!(model.len(), 6);
         assert_eq!(model.item(model.index_of(2).unwrap()).unwrap().media.rating, 4);
 
-        // Ordner-Präfix entfernt alles darunter, aber nicht „/lib/2020/romx“.
+        // The folder prefix removes everything below it, but not "/lib/2020/romx".
         model.upsert(vec![media(10, "/lib/2020/romx/z.jpg", 8, None, false)]);
         let mut removed = model.remove_paths(&[PathBuf::from("/lib/2020/rom")]);
         removed.sort();
@@ -896,7 +896,7 @@ mod tests {
         assert!(model.index_of(10).is_some());
         assert_eq!(model.remove_paths(&[PathBuf::from("/lib/x/9.jpg")]), vec![9]);
         assert!(model.index_of(9).is_none());
-        // Indizes bleiben nach dem Entfernen konsistent.
+        // Indices stay consistent after removing.
         for index in 0..model.len() {
             assert_eq!(model.index_of(model.item(index).unwrap().media.id), Some(index));
         }

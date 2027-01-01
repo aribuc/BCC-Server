@@ -144,7 +144,7 @@ pub fn device_key(account: &str) -> Result<[u8; 32]> {
         d.copy_from_slice(&k);
         return Ok(d);
     }
-    // Läuft BCC-Sync mit demselben Konto auf diesem PC, ist das Gerät damit schon freigeschaltet: gleichen Schlüssel nehmen.
+    // If BCC-Sync runs on this PC with the same account, the device is approved already: take the same key.
     let from_sync = std::env::var_os("APPDATA")
         .and_then(|dir| std::fs::read_to_string(Path::new(&dir).join("BCC-Sync").join("config.json")).ok())
         .and_then(|cfg| key_from_bcc_sync(&cfg, account, crate::nas::unprotect_user_data));
@@ -153,7 +153,7 @@ pub fn device_key(account: &str) -> Result<[u8; 32]> {
     Ok(d)
 }
 
-/// Geräteschlüssel des Kontos aus der BCC-Sync-Einstellung (DevKey = DPAPI(UTF-8(Base64(Schlüssel)))).
+/// Device key of the account from the BCC-Sync settings (DevKey = DPAPI(UTF-8(Base64(key)))).
 fn key_from_bcc_sync(config: &str, account: &str, unprotect: impl Fn(&[u8]) -> Option<Vec<u8>>) -> Option<[u8; 32]> {
     let cfg: Value = serde_json::from_str(config).ok()?;
     let acc = cfg["Accounts"].as_array()?.iter().find(|a| a["Name"].as_str().is_some_and(|n| n.eq_ignore_ascii_case(account)))?;
@@ -960,7 +960,7 @@ mod tests {
 
     #[test]
     fn device_already_member_with_other_key_says_so() {
-        // BCC-Sync (anderer Schlüssel) ist schon freigeschaltet: der Server nimmt keine neue Anfrage an
+        // BCC-Sync (another key) is approved already: the server accepts no new request
         struct Member;
         impl Api for Member {
             fn call(&self, _: &str, path: &str, _: Option<&Value>) -> Result<Value> {
@@ -981,7 +981,7 @@ mod tests {
     #[test]
     fn takes_device_key_from_bcc_sync_config() {
         let d = [5u8; 32];
-        // BCC-Sync: DevKey = DPAPI(UTF-8(Base64(Schlüssel))); hier ohne DPAPI
+        // BCC-Sync: DevKey = DPAPI(UTF-8(Base64(key))); here without DPAPI
         let cfg = json!({"Accounts": [
             {"Name": "anna", "DevKey": null},
             {"Name": "familien-laptop", "DevKey": e2e::b64(e2e::b64(&d).as_bytes())}

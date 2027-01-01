@@ -130,7 +130,7 @@ pub fn extract_media(path: PathBuf) -> Result<MediaRecord> {
             let image = formats::image_metadata(&path);
             (exif_metadata(image.exif.as_ref()), image.width, image.height, None)
         }
-        // Ohne ffprobe bleiben die Videofelder leer.
+        // Without ffprobe the video fields stay empty.
         MediaKind::Video => match formats::probe_video(&path) {
             Ok(video) => (video_metadata(&video), video.width, video.height, video.duration_secs),
             Err(_) => (exif_metadata(None), None, None, None),
@@ -168,7 +168,7 @@ struct ExifMetadata {
     camera_settings: Vec<MetadataItem>,
 }
 
-/// Aufnahmezeit, Ort und Kamera eines Videos (aus ffprobe-Tags).
+/// Time taken, place and camera of a video (from ffprobe tags).
 fn video_metadata(video: &formats::VideoInfo) -> ExifMetadata {
     ExifMetadata {
         captured_at: video.creation_time.map(|time| time.format("%Y-%m-%dT%H:%M:%S").to_string()),
@@ -303,7 +303,7 @@ fn camera_settings(exif: &exif::Exif) -> Vec<MetadataItem> {
     .collect()
 }
 
-/// Medienart anhand der Endung (Groß-/Kleinschreibung egal): Raster, RAW, HEIF/AVIF, Video.
+/// Kind of medium by its extension (ignoring case): raster, RAW, HEIF/AVIF, video.
 pub fn media_kind(path: &Path) -> Option<MediaKind> {
     match formats::format_of(path)? {
         Format::Video => Some(MediaKind::Video),

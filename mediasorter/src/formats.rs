@@ -1,13 +1,13 @@
-//! Erweiterte Formatunterstützung.
+//! Extended support for formats.
 //!
-//! * Zentrale Dekodierung mit angewendeter EXIF-Orientierung ([`decode`], [`decode_for_edge`]).
-//! * RAW-Dateien: schnellster Weg über die größte eingebettete JPEG-Vorschau
-//!   (TIFF-basierte RAWs über IFD-Analyse, CR3 über ISO-BMFF, RAF über den festen Header,
-//!   X3F/MRW über ihre Container, notfalls Byte-Suche nach JPEG-Daten).
-//! * HEIC/HEIF/AVIF und Video-Vorschaubilder über `ffmpeg`/`ffprobe`, falls installiert.
-//!   Ohne ffmpeg funktioniert alles andere weiter; diese Dateien liefern dann einen klaren Fehler.
+//! * Central decoding with the EXIF orientation applied ([`decode`], [`decode_for_edge`]).
+//! * RAW files: fastest way through the largest embedded JPEG preview
+//!   (TIFF-based RAWs through IFD analysis, CR3 through ISO-BMFF, RAF through the fixed header,
+//!   X3F/MRW through their containers, if need be a byte search for JPEG data).
+//! * HEIC/HEIF/AVIF and video previews through `ffmpeg`/`ffprobe`, if installed.
+//!   Without ffmpeg everything else keeps working; these files then return a clear error.
 //!
-//! Alles hier ist synchron und blockierend und für Worker-Threads gedacht.
+//! Everything here is synchronous and blocking and meant for worker threads.
 
 use std::{
     collections::HashSet,
@@ -28,16 +28,16 @@ use image::{metadata::Orientation, DynamicImage, ImageDecoder, ImageFormat, Imag
 // Formaterkennung
 // ---------------------------------------------------------------------------------------------
 
-/// Grobe Formatklasse einer Mediendatei; entscheidet über den Dekodierweg.
+/// Rough class of format of a media file; decides how it is decoded.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Format {
-    /// Von der `image`-Crate direkt lesbar (JPEG, PNG, GIF, BMP, TIFF, WebP).
+    /// Can be read directly by the `image` crate (JPEG, PNG, GIF, BMP, TIFF, WebP).
     Raster,
-    /// Kamera-RAW; angezeigt wird die eingebettete JPEG-Vorschau.
+    /// Camera RAW; the embedded JPEG preview is shown.
     Raw,
-    /// HEIC/HEIF/AVIF; Dekodierung über ffmpeg.
+    /// HEIC/HEIF/AVIF; decoded with ffmpeg.
     Heif,
-    /// Video; Vorschaubild und Metadaten über ffmpeg/ffprobe.
+    /// Video; preview and metadata with ffmpeg/ffprobe.
     Video,
 }
 
@@ -53,7 +53,7 @@ pub const VIDEO_EXTENSIONS: &[&str] = &[
     "ogv", "flv",
 ];
 
-/// Ordnet eine Datei anhand der Endung (Groß-/Kleinschreibung egal) einer Formatklasse zu.
+/// Assigns a file to a class of format by its extension (ignoring case).
 pub fn format_of(path: &Path) -> Option<Format> {
     let extension = path.extension()?.to_str()?.to_ascii_lowercase();
     let extension = extension.as_str();
@@ -74,7 +74,7 @@ pub fn is_raw(path: &Path) -> bool {
     format_of(path) == Some(Format::Raw)
 }
 
-/// Erkennt HEIF/AVIF am Dateiinhalt (z. B. HEIC-Dateien mit falscher `.jpg`-Endung).
+/// Recognises HEIF/AVIF by the content of the file (e.g. HEIC files with the wrong extension `.jpg`).
 pub(crate) fn sniff_heif(path: &Path) -> bool {
     let mut head = [0u8; 64];
     let Ok(mut file) = File::open(path) else {
@@ -99,7 +99,7 @@ fn is_heif_ftyp(head: &[u8]) -> bool {
 }
 
 // ---------------------------------------------------------------------------------------------
-// Dekodierung
+// Decoding
 // ---------------------------------------------------------------------------------------------
 
 const NO_FFMPEG_HEIF: &str =
@@ -109,17 +109,17 @@ const NO_FFMPEG_VIDEO: &str =
 const NO_FFPROBE: &str =
     "Für Video-Metadaten wird ffprobe (Teil von ffmpeg) benötigt, das nicht gefunden wurde.";
 
-/// Dekodiert eine Mediendatei in voller verfügbarer Auflösung, richtig herum gedreht
-/// (EXIF-Orientierung bzw. HEIF-`irot`/Video-Rotation angewendet).
+/// Decodes a media file in the full resolution available, turned the right way
+/// (EXIF orientation or HEIF `irot`/video rotation applied).
 ///
-/// RAW: größte eingebettete Vorschau. Video: ein Einzelbild bei min(1 s, 10 % der Dauer).
+/// RAW: largest embedded preview. Video: a single frame at min(1 s, 10 % of the duration).
 pub fn decode(path: &Path) -> Result<DynamicImage> {
     decode_for_edge(path, u32::MAX)
 }
 
-/// Wie [`decode`], darf aber für eine Anzeige mit langer Kante `edge` billigere Wege nehmen:
-/// RAW wählt die kleinste ausreichende Vorschau, ffmpeg skaliert HEIF/Video direkt herunter.
-/// Das Ergebnis kann größer als `edge` sein; der Aufrufer verkleinert selbst.
+/// Like [`decode`], but may take cheaper ways for a display with the long edge `edge`:
+/// RAW picks the smallest sufficient preview, ffmpeg scales HEIF/video down directly.
+/// The result can be larger than `edge`; the caller scales it down.
 pub fn decode_for_edge(path: &Path, edge: u32) -> Result<DynamicImage> {
     let edge = edge.max(1);
     match format_of(path) {
@@ -136,10 +136,10 @@ pub fn decode_for_edge(path: &Path, edge: u32) -> Result<DynamicImage> {
     }
 }
 
-/// Höchstens so viele Bytes entpackter Bildpunkte (357 Megapixel in Farbe; das größte Handyfoto hat 200).
+/// At most this many bytes of unpacked pixels (357 megapixels in colour; the largest phone photo has 200).
 const MAX_PIXEL_BYTES: u64 = 1 << 30;
 
-/// Ein beschädigter Dateikopf kann Terabytes „groß“ sein; der Versuch, sie zu belegen, beendete das ganze Programm.
+/// A damaged file header can claim terabytes; trying to allocate them ended the whole program.
 pub(crate) fn check_size(decoder: &impl ImageDecoder, path: &Path) -> Result<()> {
     if decoder.total_bytes() > MAX_PIXEL_BYTES {
         let (width, height) = decoder.dimensions();
@@ -148,8 +148,8 @@ pub(crate) fn check_size(decoder: &impl ImageDecoder, path: &Path) -> Result<()>
     Ok(())
 }
 
-/// Dekodiert ein Bild über die `image`-Crate und wendet die EXIF-Orientierung an,
-/// damit Handyfotos nicht seitlich angezeigt werden.
+/// Decodes a picture with the `image` crate and applies the EXIF orientation,
+/// so that phone photos are not shown sideways.
 fn decode_raster(path: &Path, edge: u32) -> Result<DynamicImage> {
     let mut decoder = ImageReader::open(path)
         .with_context(|| format!("Bild kann nicht geöffnet werden: {}", path.display()))?
@@ -159,7 +159,7 @@ fn decode_raster(path: &Path, edge: u32) -> Result<DynamicImage> {
     check_size(&decoder, path)?;
     let orientation = decoder.orientation().ok();
     let image = DynamicImage::from_decoder(decoder).context("Bild konnte nicht dekodiert werden")?;
-    // Erst verkleinern, dann drehen: Das bewegt viel weniger Bildpunkte.
+    // Scale down first, then turn: that moves far fewer pixels.
     let mut image = crate::thumbnails::shrink(image, edge);
     if let Some(orientation) = orientation {
         image.apply_orientation(orientation);
@@ -167,7 +167,7 @@ fn decode_raster(path: &Path, edge: u32) -> Result<DynamicImage> {
     Ok(image)
 }
 
-/// Verkleinert (w, h) so, dass die lange Kante höchstens `edge` ist. `None`, wenn nichts zu tun ist.
+/// Scales (w, h) down so that the long edge is at most `edge`. `None` if there is nothing to do.
 pub(crate) fn fit_within(width: u32, height: u32, edge: u32) -> Option<(u32, u32)> {
     if width == 0 || height == 0 || width.max(height) <= edge {
         return None;
@@ -179,10 +179,10 @@ pub(crate) fn fit_within(width: u32, height: u32, edge: u32) -> Option<(u32, u32
 }
 
 // ---------------------------------------------------------------------------------------------
-// Metadaten für den Scanner
+// Metadata for the scanner
 // ---------------------------------------------------------------------------------------------
 
-/// EXIF und Anzeigegröße (bereits gedreht, d. h. Hochformat hat height > width) eines Bildes.
+/// EXIF and display size of a picture (already turned, i.e. portrait has height > width).
 #[derive(Default)]
 pub struct ImageMetadata {
     pub exif: Option<exif::Exif>,
@@ -190,7 +190,7 @@ pub struct ImageMetadata {
     pub height: Option<u32>,
 }
 
-/// Liest EXIF und Abmessungen für Raster-, RAW- und HEIF-Bilder (ohne Pixel zu dekodieren).
+/// Reads EXIF and dimensions for raster, RAW and HEIF pictures (without decoding pixels).
 pub fn image_metadata(path: &Path) -> ImageMetadata {
     match format_of(path) {
         Some(Format::Raw) => raw_metadata(path),
@@ -219,7 +219,7 @@ fn oriented_size(dims: Option<(u32, u32)>, exif: Option<&exif::Exif>) -> Option<
     Some(if rotated { (height, width) } else { (width, height) })
 }
 
-/// EXIF-Orientierung (1–8) aus IFD0.
+/// EXIF orientation (1–8) from IFD0.
 pub fn exif_orientation(exif: &exif::Exif) -> Option<u32> {
     exif.get_field(exif::Tag::Orientation, exif::In::PRIMARY)
         .and_then(|field| field.value.get_uint(0))
@@ -239,7 +239,7 @@ fn distill(result: std::result::Result<exif::Exif, exif::Error>) -> Option<exif:
     }
 }
 
-/// EXIF aus JPEG/PNG/WebP/TIFF/HEIF über den Container-Leser von kamadak-exif.
+/// EXIF from JPEG/PNG/WebP/TIFF/HEIF with the container reader of kamadak-exif.
 fn read_container_exif(path: &Path) -> Option<exif::Exif> {
     let file = File::open(path).ok()?;
     distill(exif_reader().read_from_container(&mut std::io::BufReader::new(file)))
@@ -250,7 +250,7 @@ fn exif_from_jpeg_bytes(jpeg: &[u8]) -> Option<exif::Exif> {
 }
 
 // ---------------------------------------------------------------------------------------------
-// Byte-Hilfen und Datenquelle (Datei oder Speicher) mit wahlfreiem Zugriff
+// Byte helpers and data source (file or memory) with random access
 // ---------------------------------------------------------------------------------------------
 
 fn be16(bytes: &[u8]) -> u16 {
@@ -271,7 +271,7 @@ fn le32(bytes: &[u8]) -> u32 {
     u32::from_le_bytes([bytes[0], bytes[1], bytes[2], bytes[3]])
 }
 
-/// Obergrenze für einzelne Lesezugriffe (schützt vor kaputten Längenangaben).
+/// Upper limit for single reads (protects against broken lengths).
 const MAX_READ: u64 = 256 * 1024 * 1024;
 
 #[derive(Clone, Copy)]
@@ -288,7 +288,7 @@ impl Src<'_> {
         }
     }
 
-    /// Liest genau `len` Bytes ab `offset`, sonst `None`.
+    /// Reads exactly `len` bytes from `offset`, otherwise `None`.
     fn read_at(&self, offset: u64, len: usize) -> Option<Vec<u8>> {
         let end = offset.checked_add(len as u64)?;
         if end > self.len() || len as u64 > MAX_READ {
@@ -306,7 +306,7 @@ impl Src<'_> {
         }
     }
 
-    /// Liest bis zu `len` Bytes ab `offset` (am Dateiende gekürzt).
+    /// Reads up to `len` bytes from `offset` (cut at the end of the file).
     fn read_up_to(&self, offset: u64, len: usize) -> Option<Vec<u8>> {
         let available = self.len().checked_sub(offset)?;
         self.read_at(offset, (len as u64).min(available) as usize)
@@ -314,7 +314,7 @@ impl Src<'_> {
 }
 
 // ---------------------------------------------------------------------------------------------
-// TIFF-Leser (für TIFF-basierte RAWs, CR3-CMT-Blöcke und MRW)
+// TIFF reader (for TIFF-based RAWs, CR3 CMT blocks and MRW)
 // ---------------------------------------------------------------------------------------------
 
 #[derive(Clone, Copy, Debug)]
@@ -328,7 +328,7 @@ struct Entry {
 #[derive(Clone, Copy)]
 struct Tiff<'a> {
     src: Src<'a>,
-    /// Position des TIFF-Headers in der Quelle; alle Offsets sind relativ dazu.
+    /// Position of the TIFF header in the source; all offsets are relative to it.
     base: u64,
     le: bool,
 }
@@ -348,8 +348,8 @@ fn find(entries: &[Entry], tag: u16) -> Option<&Entry> {
 }
 
 impl<'a> Tiff<'a> {
-    /// Öffnet einen TIFF-Header an `base`. Akzeptiert neben 42 auch die Varianten von
-    /// Olympus (ORF: „RO“/„RS“) und Panasonic (RW2: 0x55). Liefert den Offset von IFD0.
+    /// Opens a TIFF header at `base`. Besides 42 it also accepts the variants of
+    /// Olympus (ORF: "RO"/"RS") and Panasonic (RW2: 0x55). Returns the offset of IFD0.
     fn open(src: Src<'a>, base: u64) -> Option<(Self, u32)> {
         let header = src.read_at(base, 8)?;
         let le = match &header[0..2] {
@@ -385,7 +385,7 @@ impl<'a> Tiff<'a> {
         }
     }
 
-    /// Liest ein IFD: Einträge und Offset des nächsten IFD (0 = keins).
+    /// Reads an IFD: entries and offset of the next IFD (0 = none).
     fn ifd(&self, offset: u32) -> Option<(Vec<Entry>, u32)> {
         let start = self.base + offset as u64;
         let count = self.u16(&self.src.read_at(start, 2)?) as usize;
@@ -413,7 +413,7 @@ impl<'a> Tiff<'a> {
         type_size(entry.typ)?.checked_mul(entry.count as usize)
     }
 
-    /// Absoluter Offset eines ausgelagerten Werts (nur sinnvoll für Werte > 4 Bytes).
+    /// Absolute offset of a value stored elsewhere (only makes sense for values > 4 bytes).
     fn value_offset(&self, entry: &Entry) -> u64 {
         self.base + self.u32(&entry.raw) as u64
     }
@@ -458,21 +458,21 @@ impl<'a> Tiff<'a> {
     }
 }
 
-/// Ergebnis der Analyse eines TIFF-basierten RAWs.
+/// Result of the analysis of a TIFF-based RAW.
 #[derive(Default)]
 struct TiffScan {
     ifd0: Vec<Entry>,
     exif_ifd: Vec<Entry>,
     gps_ifd: Vec<Entry>,
-    /// Mögliche eingebettete JPEGs: (absoluter Offset, Länge).
+    /// Possible embedded JPEGs: (absolute offset, length).
     regions: Vec<(u64, u64)>,
-    /// Größte Hauptbild-Abmessung (NewSubfileType = 0).
+    /// Largest dimension of a main image (NewSubfileType = 0).
     main_dims: Option<(u32, u32)>,
-    /// DNG DefaultCropSize bzw. RW2-Sensorausschnitt.
+    /// DNG DefaultCropSize or RW2 sensor crop.
     crop_dims: Option<(u32, u32)>,
     /// EXIF PixelXDimension/PixelYDimension.
     pixel_dims: Option<(u32, u32)>,
-    /// Unkomprimierte RGB-Vorschauen.
+    /// Uncompressed RGB previews.
     rgb: Vec<Preview>,
 }
 
@@ -494,7 +494,7 @@ fn scan_tiff(tiff: &Tiff, first: u32) -> TiffScan {
         if first_ifd {
             first_ifd = false;
             scan.ifd0 = entries.clone();
-            // RW2: Sensorausschnitt in IFD0 (Tags 4–7: oben, links, unten, rechts).
+            // RW2: sensor crop in IFD0 (tags 4–7: top, left, bottom, right).
             let is_rw2 = find(&entries, 0x2E).is_some() || find(&entries, 0x02).is_some();
             if let (true, Some(top), Some(left), Some(bottom), Some(right)) = (
                 is_rw2,
@@ -543,8 +543,8 @@ fn scan_tiff(tiff: &Tiff, first: u32) -> TiffScan {
         collect_regions(tiff, &entries, &mut scan.regions);
         scan.rgb.extend(rgb_strip_preview(tiff, &entries));
 
-        // Hauptbild: NewSubfileType 0; ältere RAWs (z. B. frühe ORF) haben kein NewSubfileType,
-        // dort erkennt man die Rohdaten an mehr als 8 Bit je Abtastwert.
+        // Main image: NewSubfileType 0; older RAWs (e.g. early ORF) have no NewSubfileType,
+        // there the raw data is recognised by more than 8 bits per sample.
         let main_image = match tiff.uint(&entries, 0xFE) {
             Some(subfile) => subfile == 0,
             None => tiff.uint(&entries, 0x102).is_some_and(|bits| bits >= 10),
@@ -566,7 +566,7 @@ fn scan_tiff(tiff: &Tiff, first: u32) -> TiffScan {
     scan
 }
 
-/// Sammelt JPEG-Kandidaten eines IFD.
+/// Collects JPEG candidates of an IFD.
 fn collect_regions(tiff: &Tiff, entries: &[Entry], regions: &mut Vec<(u64, u64)>) {
     if let (Some(offset), Some(length)) = (tiff.uint(entries, 0x201), tiff.uint(entries, 0x202)) {
         if length > 0 {
@@ -579,7 +579,7 @@ fn collect_regions(tiff: &Tiff, entries: &[Entry], regions: &mut Vec<(u64, u64)>
             regions.push((tiff.value_offset(entry), entry.count as u64));
         }
     }
-    // JPEG-komprimierte Streifen (z. B. DNG-Vorschau, ARW/SR2, CR2 IFD0).
+    // JPEG-compressed strips (e.g. DNG preview, ARW/SR2, CR2 IFD0).
     if matches!(tiff.uint(entries, 0x103), Some(6 | 7 | 99)) {
         if let (Some(offsets), Some(counts)) = (find(entries, 0x111), find(entries, 0x117)) {
             let offsets = tiff.uints(offsets);
@@ -614,7 +614,7 @@ fn makernote_regions(tiff: &Tiff, makernote: &Entry, ifd0: &[Entry], regions: &m
     };
 
     if head.starts_with(b"OLYMPUS\0") || head.starts_with(b"OM SYSTEM\0") {
-        // Neue Olympus-MakerNote: Offsets relativ zum MakerNote-Anfang.
+        // New Olympus MakerNote: offsets relative to the start of the MakerNote.
         let header = if head.starts_with(b"OLYMPUS\0") { 8 } else { 12 };
         let Some(le) = byte_order(header) else { return };
         let note = tiff.with_base(start, le);
@@ -629,13 +629,13 @@ fn makernote_regions(tiff: &Tiff, makernote: &Entry, ifd0: &[Entry], regions: &m
             }
         }
     } else if head.starts_with(b"OLYMP\0") || head.starts_with(b"EPSON\0") {
-        // Alte Olympus-MakerNote (auch Epson): IFD bei +8, Offsets relativ zum TIFF-Header.
+        // Old Olympus MakerNote (also Epson): IFD at +8, offsets relative to the TIFF header.
         let ifd_offset = (start + 8).saturating_sub(tiff.base) as u32;
         if let Some((entries, _)) = tiff.ifd(ifd_offset) {
             olympus_minolta_previews(tiff, &entries, regions);
         }
     } else if head.starts_with(b"Nikon\0\x02") {
-        // Nikon: eigener TIFF-Header bei +10, PreviewIFD (0x11).
+        // Nikon: own TIFF header at +10, PreviewIFD (0x11).
         if let Some((note, first)) = Tiff::open(tiff.src, start + 10) {
             if let Some((entries, _)) = note.ifd(first) {
                 if let Some((preview, _)) = note.uint(&entries, 0x11).and_then(|o| note.ifd(o)) {
@@ -660,7 +660,7 @@ fn makernote_regions(tiff: &Tiff, makernote: &Entry, ifd0: &[Entry], regions: &m
         let make = make.to_ascii_uppercase();
         make.contains("MINOLTA") || make.contains("KONICA")
     }) {
-        // Minolta: IFD direkt am MakerNote-Anfang, Offsets relativ zum TIFF-Header.
+        // Minolta: IFD right at the start of the MakerNote, offsets relative to the TIFF header.
         let ifd_offset = start.saturating_sub(tiff.base) as u32;
         if let Some((entries, _)) = tiff.ifd(ifd_offset) {
             olympus_minolta_previews(tiff, &entries, regions);
@@ -674,7 +674,7 @@ fn olympus_minolta_previews(tiff: &Tiff, entries: &[Entry], regions: &mut Vec<(u
             regions.push((tiff.base + offset as u64, length as u64));
         }
     }
-    // 0x81: Minolta-Miniatur, 0x100: Olympus-Miniatur, 0x280: Epson-Vorschau (jeweils eingebettet).
+    // 0x81: Minolta thumbnail, 0x100: Olympus thumbnail, 0x280: Epson preview (each embedded).
     for tag in [0x81, 0x100, 0x280] {
         if let Some(entry) = find(entries, tag) {
             if matches!(entry.typ, 1 | 7) && tiff.value_size(entry).unwrap_or(0) > 4 {
@@ -693,9 +693,9 @@ fn ascii_tag(tiff: &Tiff, entries: &[Entry], tag: u16) -> Option<String> {
     Some(String::from_utf8_lossy(&value).trim_end_matches('\0').trim().to_owned())
 }
 
-// --- EXIF-Neuaufbau ---------------------------------------------------------------------------
+// --- rebuilding EXIF -------------------------------------------------------------------------
 
-/// Ein TIFF-Eintrag samt Wertbytes (in der Bytereihenfolge der Quelle).
+/// A TIFF entry with its value bytes (in the byte order of the source).
 struct OwnedEntry {
     tag: u16,
     typ: u16,
@@ -703,7 +703,7 @@ struct OwnedEntry {
     data: Vec<u8>,
 }
 
-/// Tags, die beim Neuaufbau nicht übernommen werden (Zeiger, Bilddaten, große Blöcke).
+/// Tags that are not taken over when rebuilding (pointers, picture data, large blocks).
 const SKIPPED_TAGS: &[u16] = &[
     0x2E, 0x111, 0x117, 0x144, 0x145, 0x14A, 0x201, 0x202, 0x2BC, 0x83BB, 0x8649, 0x8769, 0x8773,
     0x8825, 0x927C, 0xA005, 0xC634,
@@ -720,12 +720,12 @@ fn owned_entries(tiff: &Tiff, entries: &[Entry]) -> Vec<OwnedEntry> {
         .collect()
 }
 
-/// Baut aus IFD0-, Exif- und GPS-Einträgen einen kompakten TIFF-Block, den kamadak-exif lesen
-/// kann. So wird nur gelesen, was gebraucht wird, egal wo die IFDs in der RAW-Datei liegen.
+/// Builds a compact TIFF block from IFD0, Exif and GPS entries that kamadak-exif can
+/// read. So only what is needed is read, no matter where the IFDs are in the RAW file.
 fn build_tiff(le: bool, ifd0: Vec<OwnedEntry>, exif: Vec<OwnedEntry>, gps: Vec<OwnedEntry>) -> Vec<u8> {
     let bytes16 = |value: u16| if le { value.to_le_bytes() } else { value.to_be_bytes() };
     let bytes32 = |value: u32| if le { value.to_le_bytes() } else { value.to_be_bytes() };
-    // Schreibt ein IFD und liefert die Positionen der Wertfelder je Tag.
+    // Writes an IFD and returns the positions of the value fields per tag.
     let write_ifd = |out: &mut Vec<u8>, mut entries: Vec<OwnedEntry>| -> Vec<(u16, usize)> {
         entries.sort_by_key(|entry| entry.tag);
         entries.dedup_by_key(|entry| entry.tag);
@@ -794,11 +794,11 @@ fn exif_from_parts(
 }
 
 // ---------------------------------------------------------------------------------------------
-// JPEG-Kandidaten
+// JPEG candidates
 // ---------------------------------------------------------------------------------------------
 
-/// Liefert (Breite, Höhe), wenn `data` mit einem Baseline-/Progressive-JPEG beginnt.
-/// Verlustfreie JPEGs (SOF3, Rohdaten in CR2/DNG) werden abgelehnt.
+/// Returns (width, height) if `data` starts with a baseline/progressive JPEG.
+/// Lossless JPEGs (SOF3, raw data in CR2/DNG) are refused.
 fn jpeg_header(data: &[u8]) -> Option<(u32, u32)> {
     if data.len() < 4 || data[0] != 0xFF || data[1] != 0xD8 {
         return None;
@@ -838,11 +838,11 @@ fn jpeg_header(data: &[u8]) -> Option<(u32, u32)> {
     }
 }
 
-/// Art der eingebetteten Vorschau.
+/// Kind of embedded preview.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 enum PreviewKind {
     Jpeg,
-    /// Unkomprimiertes RGB mit 8 Bit je Kanal; `stride` = Bytes je Zeile.
+    /// Uncompressed RGB with 8 bits per channel; `stride` = bytes per row.
     Rgb { stride: u32 },
 }
 
@@ -860,7 +860,7 @@ impl Preview {
         Preview { offset, len, width, height, kind: PreviewKind::Jpeg }
     }
 
-    /// Unkomprimierte RGB-Vorschau, falls Größe und Datenlänge zusammenpassen.
+    /// Uncompressed RGB preview, if the size and the length of the data match.
     fn rgb(offset: u64, available: u64, width: u32, height: u32, stride: u32) -> Option<Self> {
         let stride = if stride == 0 { width.checked_mul(3)? } else { stride };
         let len = stride as u64 * height as u64;
@@ -882,7 +882,7 @@ impl Preview {
     }
 }
 
-/// Prüft Kandidatenbereiche und liefert die echten JPEG-Vorschauen (ohne Duplikate).
+/// Checks candidate ranges and returns the real JPEG previews (without duplicates).
 fn validate_regions(src: Src, regions: &[(u64, u64)]) -> Vec<Preview> {
     let mut previews: Vec<Preview> = Vec::new();
     for &(offset, len) in regions {
@@ -903,22 +903,22 @@ fn validate_regions(src: Src, regions: &[(u64, u64)]) -> Vec<Preview> {
     previews
 }
 
-/// Manche Minolta/Konica-Minolta-Kameras (z. B. Dynax/Maxxum 7D) speichern die Vorschau mit
-/// verfälschtem erstem Byte (`02 D8 FF` statt `FF D8 FF`). Repariert das in-place.
+/// Some Minolta/Konica Minolta cameras (e.g. Dynax/Maxxum 7D) store the preview with a
+/// garbled first byte (`02 D8 FF` instead of `FF D8 FF`). Repairs that in place.
 fn fix_soi(data: &mut [u8]) {
     if data.len() > 3 && data[0] != 0xFF && data[1] == 0xD8 && data[2] == 0xFF {
         data[0] = 0xFF;
     }
 }
 
-/// Unkomprimierte RGB-Vorschau (8 Bit, 3 Kanäle, zusammenhängende Streifen) eines IFD,
-/// wie sie Hasselblad, Phase One, Kodak und Epson als einzige Vorschau mitliefern.
+/// Uncompressed RGB preview (8 bits, 3 channels, contiguous strips) of an IFD,
+/// the only preview that Hasselblad, Phase One, Kodak and Epson include.
 fn rgb_strip_preview(tiff: &Tiff, entries: &[Entry]) -> Option<Preview> {
     let compression = tiff.uint(entries, 0x103)?;
     let photometric = tiff.uint(entries, 0x106)?;
     let planar = tiff.uint(entries, 0x11C).unwrap_or(1);
     let bits = find(entries, 0x102).map(|e| tiff.uints(e)).unwrap_or_default();
-    // Manche Kameras lassen SamplesPerPixel weg; die Anzahl der BitsPerSample-Werte verrät sie.
+    // Some cameras leave out SamplesPerPixel; the number of BitsPerSample values gives it away.
     let samples = tiff.uint(entries, 0x115).unwrap_or(bits.len().max(1) as u32);
     if compression != 1 || photometric != 2 || samples != 3 || planar != 1 || bits.iter().any(|&b| b != 8) {
         return None;
@@ -942,7 +942,7 @@ fn rgb_strip_preview(tiff: &Tiff, entries: &[Entry]) -> Option<Preview> {
     Preview::rgb(start, total, width, height, 0)
 }
 
-/// Notlösung: durchsucht die ganze Datei nach eingebetteten JPEGs.
+/// Last resort: searches the whole file for embedded JPEGs.
 fn brute_force_previews(data: &[u8]) -> Vec<Preview> {
     let mut previews = Vec::new();
     let mut i = 0;
@@ -962,9 +962,9 @@ fn brute_force_previews(data: &[u8]) -> Vec<Preview> {
     previews
 }
 
-/// Reihenfolge, in der Vorschauen für eine Anzeige mit langer Kante `edge` versucht werden:
-/// zuerst die kleinste ausreichend große (mit dem Seitenverhältnis der größten, damit keine
-/// Miniaturen mit schwarzen Balken gewählt werden), danach alle übrigen absteigend.
+/// Order in which previews are tried for a display with the long edge `edge`:
+/// first the smallest one that is large enough (with the aspect ratio of the largest, so that no
+/// thumbnails with black bars are picked), then all others from large to small.
 fn preview_order(previews: &[Preview], edge: u32) -> Vec<Preview> {
     let mut by_size = previews.to_vec();
     by_size.sort_by_key(|p| std::cmp::Reverse(p.area()));
@@ -989,14 +989,14 @@ fn preview_order(previews: &[Preview], edge: u32) -> Vec<Preview> {
 // RAW
 // ---------------------------------------------------------------------------------------------
 
-/// Analyseergebnis einer RAW-Datei.
+/// Result of the analysis of a RAW file.
 #[derive(Default)]
 struct RawInfo {
     previews: Vec<Preview>,
     exif: Option<exif::Exif>,
-    /// EXIF-Orientierung laut RAW-Metadaten (die Vorschau-Pixel sind ungedreht gespeichert).
+    /// EXIF orientation according to the RAW metadata (the preview pixels are stored unturned).
     orientation: Option<u32>,
-    /// Bildgröße (ungedreht).
+    /// Size of the picture (unturned).
     dims: Option<(u32, u32)>,
 }
 
@@ -1052,7 +1052,7 @@ fn inspect_tiff(tiff: &Tiff, first: u32) -> RawInfo {
     RawInfo { previews, exif, orientation, dims }
 }
 
-/// Gleiches Seitenverhältnis (Toleranz 5 %, Hoch-/Querformat egal ist es nicht).
+/// Same aspect ratio (tolerance 5 %; portrait and landscape are not the same).
 fn same_aspect(a: (u32, u32), b: (u32, u32)) -> bool {
     if a.0 == 0 || a.1 == 0 || b.0 == 0 || b.1 == 0 {
         return false;
@@ -1065,9 +1065,9 @@ fn area(dims: (u32, u32)) -> u64 {
     dims.0 as u64 * dims.1 as u64
 }
 
-/// Wählt die plausibelste Bildgröße eines TIFF-basierten RAWs: Zuschnitt (DNG/RW2), sonst die
-/// EXIF-Pixelmaße, sonst die Rohbildgröße (enthält oft Randpixel), sonst die größte Vorschau.
-/// Angaben, deren Seitenverhältnis nicht zur größten Vorschau passt, werden verworfen.
+/// Picks the most plausible picture size of a TIFF-based RAW: crop (DNG/RW2), otherwise the
+/// EXIF pixel dimensions, otherwise the raw size (often contains edge pixels), otherwise the largest preview.
+/// Values whose aspect ratio does not match the largest preview are dropped.
 fn raw_dimensions(scan: &TiffScan, previews: &[Preview]) -> Option<(u32, u32)> {
     if let Some(crop) = scan.crop_dims {
         return Some(crop);
@@ -1079,7 +1079,7 @@ fn raw_dimensions(scan: &TiffScan, previews: &[Preview]) -> Option<(u32, u32)> {
     let pixel = scan.pixel_dims.filter(valid);
     let main = scan.main_dims.filter(valid);
     match (pixel, main) {
-        // Manche Kameras (Sony SR2) tragen in EXIF nur die Vorschaugröße ein.
+        // Some cameras (Sony SR2) only enter the preview size in EXIF.
         (Some(pixel), Some(main)) if pixel == reference && area(main) >= 2 * area(pixel) => Some(main),
         (Some(pixel), _) => Some(pixel),
         (None, main) => main.or(Some(reference)),
@@ -1096,7 +1096,7 @@ fn inspect_raf(src: Src, head: &[u8]) -> RawInfo {
     if let Some(prefix) = src.read_up_to(jpeg_offset, (jpeg_len as usize).min(256 * 1024)) {
         info.exif = exif_from_jpeg_bytes(&prefix);
     }
-    // RAF-Verzeichnis: Tag 0x111 = beschnittene Rohbildgröße (Höhe, Breite).
+    // RAF directory: tag 0x111 = cropped raw size (height, width).
     let (dir_offset, dir_len) = (be32(&head[92..96]) as u64, be32(&head[96..100]) as usize);
     if let Some(dir) = src.read_up_to(dir_offset, dir_len.min(64 * 1024)) {
         let count = if dir.len() >= 4 { be32(&dir[0..4]) as usize } else { 0 };
@@ -1115,8 +1115,8 @@ fn inspect_raf(src: Src, head: &[u8]) -> RawInfo {
             i += 4 + size;
         }
     }
-    // SuperCCD-Modelle (z. B. FinePix S5000) melden die schräg ausgelesene Sensorgröße;
-    // dann die EXIF-Pixelmaße bzw. die Vorschaugröße nehmen.
+    // SuperCCD models (e.g. FinePix S5000) report the sensor size read out diagonally;
+    // then take the EXIF pixel dimensions or the preview size.
     if let Some(preview) = info.previews.first().map(|p| (p.width, p.height)) {
         if !info.dims.is_some_and(|dims| same_aspect(dims, preview)) {
             let exif_dims = info.exif.as_ref().and_then(|exif| {
@@ -1145,7 +1145,7 @@ fn inspect_x3f(src: Src, head: &[u8]) -> RawInfo {
             };
         }
     }
-    // Verzeichnis am Dateiende: Abschnitte vom Typ IMAG/IMA2 mit Format 18 sind JPEGs.
+    // Directory at the end of the file: sections of type IMAG/IMA2 with format 18 are JPEGs.
     let Some(pointer) = src.len().checked_sub(4).and_then(|at| src.read_at(at, 4)) else {
         return info;
     };
@@ -1226,7 +1226,7 @@ fn inspect_mrw(src: Src) -> RawInfo {
     info
 }
 
-/// ISO-BMFF-Boxen in `[start, end)` der Quelle: (Typ, Nutzdaten-Anfang, Ende).
+/// ISO BMFF boxes in `[start, end)` of the source: (type, start of the payload, end).
 fn bmff_boxes(src: Src, start: u64, end: u64) -> Vec<([u8; 4], u64, u64)> {
     let mut boxes = Vec::new();
     let mut position = start;
@@ -1301,7 +1301,7 @@ fn inspect_cr3(src: Src) -> RawInfo {
     info.previews = validate_regions(src, &regions);
     info.dims = info.previews.iter().max_by_key(|p| p.area()).map(|p| (p.width, p.height));
 
-    // CMT1 = IFD0, CMT2 = Exif-IFD, CMT4 = GPS-IFD, jeweils als eigener TIFF-Block.
+    // CMT1 = IFD0, CMT2 = Exif IFD, CMT4 = GPS IFD, each as a TIFF block of its own.
     let parse = |data: &Option<Vec<u8>>| -> Option<(bool, Vec<Entry>, Vec<u8>)> {
         let data = data.as_ref()?;
         let (tiff, first) = Tiff::open(Src::Mem(data), 0)?;
@@ -1331,7 +1331,7 @@ fn find_soi(src: Src, start: u64, end: u64) -> Option<u64> {
     window.windows(3).position(|w| w == [0xFF, 0xD8, 0xFF]).map(|i| start + i as u64)
 }
 
-/// Erste Probe eines `trak` (bei CR3: JPEG in voller Auflösung).
+/// First sample of a `trak` (for CR3: JPEG in full resolution).
 fn first_sample(src: Src, start: u64, end: u64) -> Option<(u64, u64)> {
     let (ms, me) = child_box(src, start, end, b"mdia")?;
     let (is, ie) = child_box(src, ms, me, b"minf")?;
@@ -1366,7 +1366,7 @@ fn decode_raw(path: &Path, edge: u32) -> Result<DynamicImage> {
     let src = Src::File(&file, file.metadata()?.len());
     let mut previews = info.previews.clone();
 
-    // Struktur unbekannt oder ohne Vorschau: ganze Datei nach JPEGs durchsuchen.
+    // Structure unknown or without a preview: search the whole file for JPEGs.
     let mut whole_file = None;
     if previews.is_empty() && src.len() <= MAX_READ {
         if let Some(data) = src.read_at(0, src.len() as usize) {
@@ -1415,7 +1415,7 @@ fn decode_raw(path: &Path, edge: u32) -> Result<DynamicImage> {
     ))
 }
 
-/// Baut ein RGB-Bild aus zeilenweise gespeicherten 8-Bit-Pixeln (`stride` Bytes je Zeile).
+/// Builds an RGB picture from 8-bit pixels stored row by row (`stride` bytes per row).
 fn rgb_image(bytes: &[u8], width: u32, height: u32, stride: u32) -> Result<DynamicImage> {
     let row = width as usize * 3;
     let mut pixels = Vec::with_capacity(row * height as usize);
@@ -1431,18 +1431,18 @@ fn rgb_image(bytes: &[u8], width: u32, height: u32, stride: u32) -> Result<Dynam
 // HEIF/AVIF
 // ---------------------------------------------------------------------------------------------
 
-/// Anzeigegröße eines HEIF/AVIF-Bildes (nach `clap` und `irot`).
+/// Display size of a HEIF/AVIF picture (after `clap` and `irot`).
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct HeifInfo {
     pub width: u32,
     pub height: u32,
-    /// Drehung gegen den Uhrzeigersinn in Vierteldrehungen (0–3).
+    /// Rotation anticlockwise in quarter turns (0–3).
     pub rotation: u8,
-    /// Primärbild ist ein Kachelraster (`grid`, typisch für iPhone-HEIC).
+    /// The primary picture is a grid of tiles (`grid`, typical for iPhone HEIC).
     pub grid: bool,
 }
 
-/// Liest Größe und Drehung des Primärbildes aus dem HEIF-`meta`-Block (ohne Dekodierung).
+/// Reads size and rotation of the primary picture from the HEIF `meta` block (without decoding).
 pub fn heif_info(path: &Path) -> Result<HeifInfo> {
     let file = File::open(path)
         .with_context(|| format!("Datei kann nicht geöffnet werden: {}", path.display()))?;
@@ -1461,7 +1461,7 @@ pub fn heif_info(path: &Path) -> Result<HeifInfo> {
 
 fn parse_heif_meta(meta: &[u8]) -> Option<HeifInfo> {
     let src = Src::Mem(meta);
-    // meta ist eine FullBox: 4 Bytes Version/Flags.
+    // meta is a FullBox: 4 bytes of version/flags.
     let boxes = bmff_boxes(src, 4, meta.len() as u64);
     let get = |kind: &[u8; 4]| {
         boxes.iter().find(|(k, _, _)| k == kind).map(|(_, s, e)| (*s as usize, *e as usize))
@@ -1558,8 +1558,8 @@ fn decode_heif(path: &Path, edge: u32) -> Result<DynamicImage> {
 }
 
 fn decode_heif_with(ffmpeg: &Path, path: &Path, edge: u32) -> Result<DynamicImage> {
-    // Kachelraster setzt die ffmpeg-CLI über einen automatischen Filtergraphen zusammen;
-    // dort ist `-vf` nicht erlaubt, `-s` (Zielgröße) aber schon.
+    // The ffmpeg CLI puts a grid of tiles together with an automatic filter graph;
+    // `-vf` is not allowed there, but `-s` (target size) is.
     let target = heif_info(path).ok().and_then(|info| fit_within(info.width, info.height, edge));
     let mut args = ffmpeg_base_args();
     args.extend(["-i".into(), path.as_os_str().to_owned()]);
@@ -1573,13 +1573,13 @@ fn decode_heif_with(ffmpeg: &Path, path: &Path, edge: u32) -> Result<DynamicImag
         .with_context(|| format!("HEIF/AVIF konnte nicht dekodiert werden: {}", path.display()))
 }
 
-/// Liest die PPM-Ausgabe (P6, 8 Bit) von ffmpeg. PPM statt BMP, weil der BMP-Dekoder der
-/// `image`-Crate große Bilder sehr langsam liest.
+/// Reads the PPM output (P6, 8 bits) of ffmpeg. PPM instead of BMP, because the BMP decoder of the
+/// `image` crate is very slow with large pictures.
 fn decode_ppm(mut data: Vec<u8>) -> Result<DynamicImage> {
     if data.is_empty() {
         bail!("ffmpeg hat kein Bild geliefert");
     }
-    // Kopf: "P6" Leerraum Breite Leerraum Höhe Leerraum Maximalwert genau ein Leerzeichen.
+    // Header: "P6" white space width white space height white space maximum value exactly one space.
     let mut fields = Vec::with_capacity(4);
     let mut position = 0;
     while fields.len() < 4 {
@@ -1627,16 +1627,16 @@ fn ffmpeg_base_args() -> Vec<OsString> {
     ["-hide_banner", "-nostdin", "-loglevel", "error"].map(OsString::from).to_vec()
 }
 
-/// Pfad zu `ffmpeg`, falls installiert (Ergebnis wird für die Laufzeit zwischengespeichert).
+/// Path to `ffmpeg`, if installed (the result is cached while the program runs).
 ///
-/// Gesucht wird in `MEDIASORTER_FFMPEG_DIR`, im `PATH` und an typischen Orten
+/// Searched in `MEDIASORTER_FFMPEG_DIR`, in the `PATH` and in typical places
 /// (Windows: `%ProgramFiles%\ffmpeg\bin`, `C:\ffmpeg\bin`, winget, Chocolatey, Scoop).
 pub fn ffmpeg_path() -> Option<PathBuf> {
     static PATH: OnceLock<Option<PathBuf>> = OnceLock::new();
     PATH.get_or_init(|| find_tool("ffmpeg")).clone()
 }
 
-/// Pfad zu `ffprobe`, falls installiert (gleiche Suchorte wie [`ffmpeg_path`]).
+/// Path to `ffprobe`, if installed (same places as [`ffmpeg_path`]).
 pub fn ffprobe_path() -> Option<PathBuf> {
     static PATH: OnceLock<Option<PathBuf>> = OnceLock::new();
     PATH.get_or_init(|| find_tool("ffprobe")).clone()
@@ -1660,8 +1660,8 @@ fn find_tool(tool: &str) -> Option<PathBuf> {
     directories.into_iter().map(|dir| dir.join(&name)).find(|candidate| candidate.is_file())
 }
 
-/// Typische Installationsorte von ffmpeg unter Windows. `env` liefert Umgebungsvariablen
-/// (als Parameter, damit die Logik auch unter Linux testbar ist).
+/// Typical places where ffmpeg is installed on Windows. `env` returns environment variables
+/// (as a parameter, so that the logic can be tested on Linux too).
 #[cfg_attr(not(windows), allow(dead_code))]
 fn windows_tool_dirs(env: &dyn Fn(&str) -> Option<OsString>) -> Vec<PathBuf> {
     let mut dirs = Vec::new();
@@ -1701,8 +1701,8 @@ fn windows_tool_dirs(env: &dyn Fn(&str) -> Option<OsString>) -> Vec<PathBuf> {
     dirs
 }
 
-/// Startet ein Hilfsprogramm, sammelt stdout und bricht nach `timeout` ab.
-/// Unter Windows ohne aufblitzendes Konsolenfenster.
+/// Starts a helper program, collects stdout and stops after `timeout`.
+/// On Windows without a console window flashing up.
 fn run_tool(program: &Path, args: &[OsString], timeout: Duration) -> Result<Vec<u8>> {
     let name = program.file_stem().unwrap_or(OsStr::new("ffmpeg")).to_string_lossy().into_owned();
     let mut command = Command::new(program);
@@ -1752,19 +1752,19 @@ fn run_tool(program: &Path, args: &[OsString], timeout: Duration) -> Result<Vec<
 // Video
 // ---------------------------------------------------------------------------------------------
 
-/// Metadaten eines Videos laut ffprobe.
+/// Metadata of a video according to ffprobe.
 #[derive(Clone, Debug, Default, PartialEq)]
 pub struct VideoInfo {
-    /// Anzeigegröße (Rotation und Pixel-Seitenverhältnis berücksichtigt).
+    /// Display size (rotation and pixel aspect ratio taken into account).
     pub width: Option<u32>,
     pub height: Option<u32>,
     pub duration_secs: Option<f64>,
-    /// Drehung laut Display-Matrix in Grad (z. B. -90, 90, 180).
+    /// Rotation according to the display matrix in degrees (e.g. -90, 90, 180).
     pub rotation: i32,
-    /// Aufnahmezeit. Apple-Videos liefern die lokale Zeit samt Zeitzone; sonst wird die
-    /// UTC-Angabe `creation_time` in die Zeitzone des Rechners umgerechnet.
+    /// Time taken. Apple videos give the local time with its time zone; otherwise the
+    /// UTC value `creation_time` is converted to the computer's time zone.
     pub creation_time: Option<DateTime<FixedOffset>>,
-    /// (Breitengrad, Längengrad) aus ISO-6709-Tags (iPhone, Android).
+    /// (latitude, longitude) from ISO 6709 tags (iPhone, Android).
     pub location: Option<(f64, f64)>,
     pub make: Option<String>,
     pub model: Option<String>,
@@ -1772,7 +1772,7 @@ pub struct VideoInfo {
     pub frame_rate: Option<f64>,
 }
 
-/// Liest Videometadaten über `ffprobe`.
+/// Reads video metadata with `ffprobe`.
 pub fn probe_video(path: &Path) -> Result<VideoInfo> {
     let ffprobe = ffprobe_path().ok_or_else(|| anyhow!(NO_FFPROBE))?;
     probe_video_with(&ffprobe, path)
@@ -1846,7 +1846,7 @@ fn parse_probe(json: &serde_json::Value) -> VideoInfo {
     }
     info.duration_secs = info.duration_secs.filter(|d| d.is_finite() && *d > 0.0);
 
-    // Platzhalterdaten (1904/1970) ignorieren.
+    // Ignore placeholder dates (1904/1970).
     let plausible = |date: &DateTime<FixedOffset>| date.timestamp() > 86_400 * 366;
     let local_creation = tag("com.apple.quicktime.creationdate")
         .and_then(|text| parse_video_date(&text))
@@ -1878,7 +1878,7 @@ fn parse_video_date(text: &str) -> Option<DateTime<FixedOffset>> {
         })
 }
 
-/// Parst ISO-6709-Koordinaten wie `+48.8577+002.2950+035.000/`.
+/// Parses ISO 6709 coordinates like `+48.8577+002.2950+035.000/`.
 fn parse_iso6709(text: &str) -> Option<(f64, f64)> {
     let mut numbers = Vec::new();
     let mut current = String::new();
@@ -1902,7 +1902,7 @@ fn parse_iso6709(text: &str) -> Option<(f64, f64)> {
     valid.then_some((latitude, longitude))
 }
 
-/// Zeitpunkt für das Vorschaubild: min(1 s, 10 % der Dauer).
+/// Time for the preview: min(1 s, 10 % of the duration).
 fn thumbnail_time(duration: Option<f64>) -> f64 {
     match duration {
         Some(duration) if duration > 0.0 => (duration * 0.1).min(1.0),
@@ -1910,8 +1910,8 @@ fn thumbnail_time(duration: Option<f64>) -> f64 {
     }
 }
 
-/// Einzelbild eines Videos bei min(1 s, 10 % der Dauer), so skaliert, dass die lange Kante
-/// höchstens `max_edge` ist (nie vergrößert). Die Rotation wendet ffmpeg an.
+/// Single frame of a video at min(1 s, 10 % of the duration), scaled so that the long edge
+/// is at most `max_edge` (never enlarged). ffmpeg applies the rotation.
 pub fn video_frame(path: &Path, max_edge: u32) -> Result<DynamicImage> {
     let ffmpeg = ffmpeg_path().ok_or_else(|| anyhow!(NO_FFMPEG_VIDEO))?;
     video_frame_with(&ffmpeg, ffprobe_path().as_deref(), path, max_edge)
@@ -1922,7 +1922,7 @@ fn video_frame_with(ffmpeg: &Path, ffprobe: Option<&Path>, path: &Path, max_edge
         .and_then(|ffprobe| probe_video_with(ffprobe, path).ok())
         .and_then(|info| info.duration_secs);
     extract_frame(ffmpeg, path, Some(thumbnail_time(duration)), max_edge)
-        // Kürzer als gedacht oder Suche fehlgeschlagen: erstes Bild nehmen.
+        // Shorter than thought or seeking failed: take the first frame.
         .or_else(|_| extract_frame(ffmpeg, path, None, max_edge))
         .with_context(|| format!("Video-Vorschaubild konnte nicht erzeugt werden: {}", path.display()))
 }
@@ -1930,11 +1930,11 @@ fn video_frame_with(ffmpeg: &Path, ffprobe: Option<&Path>, path: &Path, max_edge
 fn extract_frame(ffmpeg: &Path, path: &Path, time: Option<f64>, max_edge: u32) -> Result<DynamicImage> {
     let mut args = ffmpeg_base_args();
     if let Some(time) = time.filter(|t| *t > 0.0) {
-        // Vor `-i`: schnelles Springen über den Index statt Dekodieren ab Dateianfang.
+        // Before `-i`: fast jump through the index instead of decoding from the start of the file.
         args.extend(["-ss".into(), format!("{time:.3}").into()]);
     }
     args.extend(["-i".into(), path.as_os_str().to_owned()]);
-    // Nicht-quadratische Pixel ausgleichen, dann auf max_edge begrenzen (nie vergrößern).
+    // Even out non-square pixels, then limit to max_edge (never enlarge).
     let mut filter = String::from("scale=trunc(iw*sar/2)*2:ih,setsar=1");
     if max_edge < 16_384 {
         filter.push_str(&format!(
@@ -1965,8 +1965,8 @@ mod tests {
         out.into_inner()
     }
 
-    /// Kleines TIFF-RAW (II): IFD0 mit Make, Orientation 6, Exif-IFD (DateTimeOriginal),
-    /// JPEG-Vorschau über JPEGInterchangeFormat sowie ein SubIFD mit 12-Bit-Rohdaten.
+    /// Small TIFF RAW (II): IFD0 with Make, Orientation 6, Exif IFD (DateTimeOriginal),
+    /// JPEG preview through JPEGInterchangeFormat and a SubIFD with 12-bit raw data.
     fn synthetic_tiff_raw(jpeg: &[u8], raw_dims: (u32, u32)) -> Vec<u8> {
         let mut out = b"II*\0".to_vec();
         out.extend_from_slice(&8u32.to_le_bytes());
@@ -1976,8 +1976,8 @@ mod tests {
             out.extend_from_slice(&count.to_le_bytes());
             out.extend_from_slice(&value.to_le_bytes());
         };
-        // Layout: IFD0 @8 (7 Einträge = 90 B) -> Exif-IFD @98 (1 Eintrag = 18 B) ->
-        // SubIFD @116 (4 Einträge = 54 B) -> Strings @170 -> JPEG.
+        // Layout: IFD0 @8 (7 entries = 90 B) -> Exif IFD @98 (1 entry = 18 B) ->
+        // SubIFD @116 (4 entries = 54 B) -> strings @170 -> JPEG.
         let (exif_at, sub_at, make_at, date_at) = (98u32, 116u32, 170u32, 176u32);
         let jpeg_at = 196u32;
         out.extend_from_slice(&7u16.to_le_bytes());
@@ -2013,7 +2013,7 @@ mod tests {
         let path = std::env::temp_dir().join(format!("ms-riesig-{}.bmp", std::process::id()));
         image::RgbImage::new(8, 8).save(&path).unwrap();
         let mut data = std::fs::read(&path).unwrap();
-        // Breite und Höhe im BMP-Kopf
+        // Width and height in the BMP header
         data[18..22].copy_from_slice(&60_000i32.to_le_bytes());
         data[22..26].copy_from_slice(&60_000i32.to_le_bytes());
         std::fs::write(&path, data).unwrap();
@@ -2042,7 +2042,7 @@ mod tests {
         std::fs::write(&path, synthetic_tiff_raw(&jpeg_bytes(300, 200), (6000, 4000))).unwrap();
 
         let meta = image_metadata(&path);
-        // Orientation 6: Hochformat, Rohbildgröße statt Vorschaugröße.
+        // Orientation 6: portrait, raw size instead of preview size.
         assert_eq!((meta.width, meta.height), (Some(4000), Some(6000)));
         let exif = meta.exif.expect("EXIF");
         let make = exif.get_field(exif::Tag::Make, exif::In::PRIMARY).unwrap().display_value().to_string();
@@ -2051,7 +2051,7 @@ mod tests {
 
         let image = decode(&path).unwrap();
         assert_eq!((image.width(), image.height()), (200, 300));
-        // Export und „Als Kopie speichern“ nehmen dasselbe Bild.
+        // Export and "Als Kopie speichern" take the same picture.
         let image = crate::edits::decode_oriented(&path).unwrap();
         assert_eq!((image.width(), image.height()), (200, 300));
         std::fs::remove_dir_all(dir).unwrap();
@@ -2208,7 +2208,7 @@ mod tests {
         assert!(dirs.contains(&PathBuf::from(r"C:\ProgramData\chocolatey").join("bin")));
     }
 
-    /// Erzeugt Testmedien mit ffmpeg; `None` (Test wird übersprungen), wenn ffmpeg fehlt.
+    /// Creates test media with ffmpeg; `None` (test is skipped) if ffmpeg is missing.
     fn ffmpeg_make(dir: &Path, name: &str, args: &[&str]) -> Option<PathBuf> {
         let Some(ffmpeg) = ffmpeg_path() else {
             eprintln!("ffmpeg fehlt – Test übersprungen");
@@ -2266,14 +2266,14 @@ mod tests {
         assert_eq!((meta.width, meta.height), (Some(320), Some(240)));
         let thumb = decode_for_edge(&path, 160).unwrap();
         assert_eq!((thumb.width(), thumb.height()), (160, 120));
-        // Auch mit falscher Endung wird HEIF/AVIF am Inhalt erkannt.
+        // HEIF/AVIF is recognised by its content even with a wrong extension.
         let renamed = dir.join("still.jpg");
         std::fs::copy(&path, &renamed).unwrap();
         assert_eq!(decode(&renamed).unwrap().width(), 320);
         std::fs::remove_dir_all(dir).unwrap();
     }
 
-    /// Manuell: `MEDIASORTER_SAMPLES=/pfad cargo test --lib formats -- --ignored real_samples --nocapture`
+    /// By hand: `MEDIASORTER_SAMPLES=/path cargo test --lib formats -- --ignored real_samples --nocapture`
     #[test]
     #[ignore]
     fn real_samples() {

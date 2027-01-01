@@ -1,11 +1,11 @@
-//! SQLite-Katalog: Persistenz aller Medien, Ordner und Nutzerdaten.
+//! SQLite catalog: stores all media, folders and user data.
 //!
-//! Eine `Catalog`-Instanz pro Thread (die Verbindung ist nicht `Sync`). Mehrere
-//! Instanzen auf dieselbe Datei sind dank WAL-Modus und `busy_timeout` möglich.
+//! One `Catalog` instance per thread (the connection is not `Sync`). Several
+//! instances on the same file are possible thanks to WAL mode and `busy_timeout`.
 //!
-//! Pfade werden als UTF-8-Text gespeichert; Ordner-Präfixe werden über
-//! Bereichsabfragen (`path > 'a/' AND path < 'a0'`) gefunden, damit der
-//! Unique-Index auf `path` genutzt wird.
+//! Paths are stored as UTF-8 text; folder prefixes are found with
+//! range queries (`path > 'a/' AND path < 'a0'`), so that the
+//! unique index on `path` is used.
 
 use std::{
     collections::{HashMap, HashSet},
@@ -21,10 +21,10 @@ use crate::scanner::{GpsLocation, MediaKind, MediaRecord, MetadataItem};
 
 pub type MediaId = i64;
 
-/// Aktuelle Schemaversion (`PRAGMA user_version`).
+/// Current version of the schema (`PRAGMA user_version`).
 pub const SCHEMA_VERSION: i64 = MIGRATIONS.len() as i64;
 
-/// Migrationen; Eintrag `i` hebt das Schema von Version `i` auf `i + 1`.
+/// Migrations; entry `i` lifts the schema from version `i` to `i + 1`.
 const MIGRATIONS: &[&str] = &[r#"
 CREATE TABLE roots (
     id        INTEGER PRIMARY KEY,
@@ -111,7 +111,7 @@ CREATE TABLE faces (
     confirmed  INTEGER NOT NULL DEFAULT 0,
     ignored    INTEGER NOT NULL DEFAULT 0
 );
--- Deckender Index für die Gesichter-Aggregation in load_all.
+-- Covering index for summing up the faces in load_all.
 CREATE INDEX faces_media ON faces(media_id, ignored, person_id);
 CREATE INDEX faces_person ON faces(person_id);
 CREATE TABLE embeddings (
@@ -133,12 +133,12 @@ CREATE TABLE nas_media (
 );
 CREATE INDEX nas_media_sha ON nas_media(sha256);
 "#, r#"
--- Herkunft von taken_ts wie in der NAS-API: exif | filename | file (Änderungszeit).
+-- Where taken_ts comes from, as in the NAS API: exif | filename | file (time of change).
 ALTER TABLE media ADD COLUMN taken_src TEXT NULL;
 UPDATE media SET taken_src = 'exif' WHERE captured_at IS NOT NULL;
 "#];
 
-/// Spaltenliste für `MediaItem`, passend zu [`media_from_row`].
+/// List of columns for `MediaItem`, matching [`media_from_row`].
 const MEDIA_COLUMNS: &str = "id, path, folder_id, kind, size, mtime, captured_at, capture_offset, taken_ts, \
      width, height, duration, camera_make, camera_model, lat, lon, settings_json, rating, favorite, caption, \
      place, country, content_hash, phash, edit_json, xmp_mtime, faces_done, semantic_done, geo_done, added_at, taken_src";
@@ -149,30 +149,30 @@ pub struct Root {
     pub path: PathBuf,
 }
 
-/// Ein Medium mit allen Nutzerdaten, wie es die App im Speicher hält.
+/// A medium with all its user data, the way the app keeps it in memory.
 #[derive(Clone, Debug)]
 pub struct MediaItem {
     pub id: MediaId,
     pub path: PathBuf,
     pub folder_id: i64,
-    /// Datei-/EXIF-Daten im Format des Scanners (für `library.rs`-Formatierer).
+    /// File/EXIF data in the format of the scanner (for the formatters in `library.rs`).
     pub record: MediaRecord,
-    /// Lokale Aufnahmezeit als naive Sekunden (EXIF, sonst Dateiname, sonst Änderungszeit in Ortszeit).
+    /// Local time taken as naive seconds (EXIF, otherwise file name, otherwise time of change in local time).
     pub taken_ts: Option<i64>,
-    /// Herkunft von `taken_ts`: `exif`, `filename` oder `file` (Änderungszeit).
+    /// Where `taken_ts` comes from: `exif`, `filename` or `file` (time of change).
     pub taken_src: Option<String>,
     pub rating: u8,
     pub favorite: bool,
     pub caption: String,
     pub place: Option<String>,
     pub country: Option<String>,
-    /// Schlagwörter, alphabetisch (ohne Groß-/Kleinschreibung).
+    /// Tags, alphabetical (ignoring case).
     pub tags: Vec<String>,
-    /// IDs der Alben, die das Medium enthalten.
+    /// Ids of the albums that contain the medium.
     pub albums: Vec<i64>,
-    /// IDs der Personen auf nicht ignorierten Gesichtern.
+    /// Ids of the people on faces that are not ignored.
     pub persons: Vec<i64>,
-    /// Anzahl nicht ignorierter Gesichter.
+    /// Number of faces that are not ignored.
     pub face_count: usize,
     pub content_hash: Option<String>,
     pub phash: Option<u64>,
@@ -181,7 +181,7 @@ pub struct MediaItem {
     pub faces_done: bool,
     pub semantic_done: bool,
     pub geo_done: bool,
-    /// Unix-Sekunden der Aufnahme in den Katalog.
+    /// Unix seconds of the time taken into the catalog.
     pub added_at: i64,
 }
 
@@ -197,7 +197,7 @@ impl MediaItem {
             .unwrap_or_else(|| self.path.to_string_lossy().into_owned())
     }
 
-    /// Aufnahmezeit als naive lokale Zeit.
+    /// Time taken as naive local time.
     pub fn taken(&self) -> Option<NaiveDateTime> {
         self.taken_ts
             .and_then(|ts| DateTime::from_timestamp(ts, 0))
@@ -213,13 +213,13 @@ impl MediaItem {
 pub struct FolderInfo {
     pub id: i64,
     pub path: PathBuf,
-    /// Letzte Pfadkomponente (bzw. der ganze Pfad bei Laufwerkswurzeln).
+    /// Last component of the path (or the whole path for drive roots).
     pub name: String,
     pub root_id: Option<i64>,
     pub count: usize,
-    /// Neueste Aufnahmezeit (`taken_ts`, sonst `mtime`).
+    /// Newest time taken (`taken_ts`, otherwise `mtime`).
     pub newest_ts: Option<i64>,
-    /// Neuestes Medium im Ordner.
+    /// Newest medium in the folder.
     pub cover: Option<MediaId>,
 }
 
@@ -229,11 +229,11 @@ pub struct AlbumInfo {
     pub name: String,
     pub created_at: i64,
     pub count: usize,
-    /// Explizit gesetztes Titelbild, sonst das erste Element.
+    /// Cover that was set explicitly, otherwise the first element.
     pub cover: Option<MediaId>,
 }
 
-/// Ein neu erkanntes Gesicht (Box normalisiert 0..1 bezogen auf das orientierte Bild).
+/// A newly found face (box normalised to 0..1, relative to the oriented picture).
 #[derive(Clone, Debug, PartialEq)]
 pub struct NewFace {
     pub x: f32,
@@ -265,22 +265,22 @@ pub struct PersonInfo {
     pub name: String,
     pub cover_face: Option<i64>,
     pub hidden: bool,
-    /// Anzahl zugeordneter, nicht ignorierter Gesichter.
+    /// Number of assigned faces that are not ignored.
     pub face_count: usize,
-    /// Medium des Titelgesichts (oder des besten Gesichts der Person).
+    /// Medium of the cover face (or of the person's best face).
     pub cover_media: Option<MediaId>,
 }
 
-/// Hintergrund-Analysen, deren offene Arbeit [`Catalog::pending`] liefert.
+/// Background analyses whose open work [`Catalog::pending`] returns.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
 pub enum Task {
-    /// Inhalts- und Wahrnehmungs-Hash (`content_hash IS NULL`), alle Medien.
+    /// Content and perceptual hash (`content_hash IS NULL`), all media.
     Hash,
-    /// Gesichtserkennung (`faces_done = 0`), nur Bilder.
+    /// Face detection (`faces_done = 0`), only pictures.
     Faces,
-    /// Inhaltssuche/CLIP (`semantic_done = 0`), nur Bilder.
+    /// Content search/CLIP (`semantic_done = 0`), only pictures.
     Semantic,
-    /// Reverse-Geocoding (`geo_done = 0`), nur Medien mit GPS.
+    /// Reverse geocoding (`geo_done = 0`), only media with GPS.
     Geo,
 }
 
@@ -299,8 +299,8 @@ pub struct Catalog {
     conn: Connection,
 }
 
-/// Legt einen Katalog beiseite, den SQLite nicht mehr lesen kann (Stromausfall, defekte Festplatte). Sonst käme das
-/// Programm nie wieder über „Bibliothek wird eingelesen“ hinaus. Die Datei bleibt erhalten; liefert ihren neuen Namen.
+/// Puts a catalog aside that SQLite can no longer read (power cut, broken disk). Otherwise the program
+/// would never get past "Bibliothek wird eingelesen" again. The file is kept; returns its new name.
 pub fn set_aside_if_damaged(path: &Path) -> Option<PathBuf> {
     use rusqlite::ErrorCode::{DatabaseCorrupt, NotADatabase};
     if !path.is_file() {
@@ -324,7 +324,7 @@ pub fn set_aside_if_damaged(path: &Path) -> Option<PathBuf> {
 }
 
 impl Catalog {
-    /// Öffnet (oder legt an) die Katalogdatei und migriert das Schema.
+    /// Opens (or creates) the catalog file and migrates the schema.
     pub fn open(path: &Path) -> Result<Self> {
         if let Some(parent) = path
             .parent()
@@ -342,7 +342,7 @@ impl Catalog {
         conn.busy_timeout(BUSY_TIMEOUT)?;
         enable_wal(&conn)?;
         conn.pragma_update(None, "synchronous", "NORMAL")?;
-        // Schnelleres Lesen großer Kataloge (load_all).
+        // Reads large catalogs faster (load_all).
         conn.pragma_update(None, "mmap_size", 256i64 * 1024 * 1024)?;
         conn.pragma_update(None, "cache_size", -32_000i64)?;
         Self::init(conn)
@@ -369,8 +369,8 @@ impl Catalog {
         if self.schema_version()? == SCHEMA_VERSION {
             return Ok(());
         }
-        // Version erst unter der Schreibsperre lesen: öffnen mehrere Threads
-        // gleichzeitig einen neuen Katalog, migriert nur der erste.
+        // Only read the version under the write lock: if several threads open
+        // a new catalog at the same time, only the first one migrates.
         self.with_tx(|conn| {
             let version: i64 = conn.pragma_query_value(None, "user_version", |row| row.get(0))?;
             if version > SCHEMA_VERSION {
@@ -393,7 +393,7 @@ impl Catalog {
         })
     }
 
-    /// Direkter Zugriff auf die Verbindung (für Sonderabfragen).
+    /// Direct access to the connection (for special queries).
     pub fn connection(&self) -> &Connection {
         &self.conn
     }
@@ -404,11 +404,11 @@ impl Catalog {
             .pragma_query_value(None, "user_version", |row| row.get(0))?)
     }
 
-    /// Führt `f` in einer Transaktion aus. Verschachtelte Aufrufe nutzen Savepoints,
-    /// sodass Katalog-Methoden innerhalb von [`Catalog::transaction`] funktionieren.
+    /// Runs `f` in a transaction. Nested calls use savepoints,
+    /// so that catalog methods work inside [`Catalog::transaction`].
     fn with_tx<T>(&self, f: impl FnOnce(&Connection) -> Result<T>) -> Result<T> {
-        /// Rollt bei Fehler *und* bei Panik zurück, damit die Schreibsperre
-        /// anderer Verbindungen nie dauerhaft blockiert bleibt.
+        /// Rolls back on errors *and* on panic, so that the write lock
+        /// never blocks other connections for good.
         struct RollbackGuard<'a> {
             catalog: &'a Catalog,
             outer: bool,
@@ -452,16 +452,16 @@ impl Catalog {
         }
     }
 
-    /// Bündelt mehrere Katalog-Operationen in einer Transaktion (deutlich schneller
-    /// bei vielen Schreibvorgängen). Bei `Err` wird alles zurückgerollt.
+    /// Bundles several catalog operations in one transaction (much faster
+    /// with many writes). On `Err` everything is rolled back.
     pub fn transaction<T>(&self, f: impl FnOnce(&Catalog) -> Result<T>) -> Result<T> {
         self.with_tx(|_| f(self))
     }
 
-    // ------------------------------------------------------------------ Wurzeln
+    // ------------------------------------------------------------------ roots
 
-    /// Fügt einen überwachten Ordner hinzu (idempotent) und ordnet vorhandene
-    /// Ordner darunter zu.
+    /// Adds a watched folder (idempotent) and assigns existing
+    /// folders below it.
     pub fn add_root(&self, path: &Path) -> Result<i64> {
         let path = absolute(path);
         let text = normalized_text(&path)?;
@@ -479,8 +479,8 @@ impl Catalog {
         })
     }
 
-    /// Entfernt einen überwachten Ordner samt aller Katalogeinträge darunter
-    /// (sofern sie nicht unter einer anderen Wurzel liegen). Dateien bleiben unangetastet.
+    /// Removes a watched folder with all catalog entries below it
+    /// (unless they are below another root). Files are left alone.
     pub fn remove_root(&self, id: i64) -> Result<()> {
         self.with_tx(|conn| {
             let path: Option<String> = conn
@@ -545,15 +545,15 @@ impl Catalog {
         Ok(rows.collect::<rusqlite::Result<_>>()?)
     }
 
-    // ------------------------------------------------------------- Indizierung
+    // ------------------------------------------------------------- indexing
 
-    /// Legt ein Medium an oder aktualisiert dessen Datei-/EXIF-Daten.
-    /// Nutzerdaten (Bewertung, Schlagwörter, Alben, Gesichter, Embeddings, …)
-    /// bleiben erhalten. Ändern sich Größe oder Änderungszeit, wird der
-    /// Inhalts-Hash verworfen und Gesichts-/Inhaltsanalyse werden erneut fällig
-    /// (vorhandene Gesichter samt Personenzuordnung bleiben bis dahin bestehen und
-    /// werden von [`Catalog::replace_faces`] übertragen); ändert sich die
-    /// GPS-Position, wird der Ort neu bestimmt.
+    /// Creates a medium or updates its file/EXIF data.
+    /// User data (rating, tags, albums, faces, embeddings, …)
+    /// is kept. If the size or the time of change differs, the
+    /// content hash is dropped and the face/content analysis is due again
+    /// (existing faces and their people stay until then and are
+    /// carried over by [`Catalog::replace_faces`]); if the GPS
+    /// position changes, the place is looked up again.
     pub fn upsert_media(&self, record: &MediaRecord) -> Result<MediaId> {
         let path = path_text(&record.path)?;
         let folder = match record.path.parent() {
@@ -617,7 +617,7 @@ impl Catalog {
         })
     }
 
-    /// `(Größe, Änderungszeit)` aller Medien unter `root` (inklusive Unterordnern).
+    /// `(size, time of change)` of all media below `root` (including subfolders).
     pub fn file_states(&self, root: &Path) -> Result<HashMap<PathBuf, (u64, i64)>> {
         let root = normalized_text(root)?;
         let (lower, upper) = prefix_range(root);
@@ -633,9 +633,9 @@ impl Catalog {
         Ok(rows.collect::<rusqlite::Result<_>>()?)
     }
 
-    /// Entfernt Medien mit genau diesen Pfaden sowie alle Medien unter diesen
-    /// Pfaden (falls es Ordner sind). Abhängige Zeilen werden mitgelöscht.
-    /// Liefert die Zahl gelöschter Medien.
+    /// Removes media with exactly these paths and all media below these
+    /// paths (if they are folders). Dependent rows are deleted too.
+    /// Returns the number of deleted media.
     pub fn remove_paths(&self, paths: &[PathBuf]) -> Result<usize> {
         if paths.is_empty() {
             return Ok(0);
@@ -663,11 +663,11 @@ impl Catalog {
         })
     }
 
-    /// Überträgt eine Umbenennung/Verschiebung in den Katalog. Ist `from` ein
-    /// bekanntes Medium, wird nur dieses umbenannt; sonst wird `from` als Ordner
-    /// behandelt und alle Pfade darunter (Medien, Ordner, Wurzeln) werden angepasst.
-    /// Nutzerdaten bleiben erhalten, weil die Medien-IDs gleich bleiben. Liegt am
-    /// Ziel bereits ein Medium, wird dieser (überschriebene) Eintrag entfernt.
+    /// Carries a rename/move over into the catalog. If `from` is a
+    /// known medium, only that one is renamed; otherwise `from` is treated as a folder
+    /// and all paths below it (media, folders, roots) are adjusted.
+    /// User data is kept because the media ids stay the same. If there already is
+    /// a medium at the target, that (overwritten) entry is removed.
     pub fn rename_path(&self, from: &Path, to: &Path) -> Result<()> {
         let from_text = normalized_text(from)?;
         let to_text = normalized_text(to)?;
@@ -700,16 +700,16 @@ impl Catalog {
             }
 
             let (lower, upper) = prefix_range(from_text);
-            // substr() zählt Zeichen, nicht Bytes.
+            // substr() counts characters, not bytes.
             let from_chars = from_text.chars().count() as i64;
-            // Medien, die am Ziel bereits existieren, werden überschrieben.
+            // Media that already exist at the target are overwritten.
             conn.execute(
                 "DELETE FROM media WHERE path IN (
                     SELECT ?3 || substr(path, ?4 + 1) FROM media WHERE path > ?1 AND path < ?2)",
                 params![lower, upper, to_text, from_chars],
             )?;
 
-            // Ordnerzeilen umbenennen bzw. mit vorhandenen Zielordnern zusammenführen.
+            // Rename folder rows or merge them with existing target folders.
             for (folder_id, folder_path) in rows_under(conn, "folders", from_text)? {
                 let new_path = format!("{to_text}{}", &folder_path[from_text.len()..]);
                 let existing: Option<i64> = conn
@@ -741,7 +741,7 @@ impl Catalog {
                 params![lower, upper, to_text, from_chars],
             )?;
 
-            // Wurzeln, die im verschobenen Baum liegen, mitziehen.
+            // Take roots along that lie in the moved tree.
             for (root_id, root_path) in rows_under(conn, "roots", from_text)? {
                 let new_path = format!("{to_text}{}", &root_path[from_text.len()..]);
                 conn.execute(
@@ -760,7 +760,7 @@ impl Catalog {
         })
     }
 
-    /// ID des Mediums mit genau diesem Pfad.
+    /// Id of the medium with exactly this path.
     pub fn id_for_path(&self, path: &Path) -> Result<Option<MediaId>> {
         let Some(text) = path.to_str() else {
             return Ok(None);
@@ -779,10 +779,10 @@ impl Catalog {
         Ok(count as usize)
     }
 
-    // ------------------------------------------------------------------ Laden
+    // ------------------------------------------------------------------ loading
 
-    /// Alle Medien inklusive Schlagwörtern, Alben, Personen und Gesichterzahl,
-    /// sortiert nach ID.
+    /// All media including tags, albums, people and number of faces,
+    /// sorted by id.
     pub fn load_all(&self) -> Result<Vec<MediaItem>> {
         self.load(None)
     }
@@ -791,7 +791,7 @@ impl Catalog {
         Ok(self.load(Some(id))?.pop())
     }
 
-    /// Mehrere Medien in der Reihenfolge von `ids`; fehlende werden übersprungen.
+    /// Several media in the order of `ids`; missing ones are skipped.
     pub fn load_many(&self, ids: &[MediaId]) -> Result<Vec<MediaItem>> {
         if ids.len() > 256 {
             let mut by_id: HashMap<MediaId, MediaItem> = self
@@ -826,7 +826,7 @@ impl Catalog {
         if items.is_empty() {
             return Ok(items);
         }
-        // IDs sind aufsteigend sortiert → binäre Suche statt HashMap.
+        // Ids are sorted in ascending order → binary search instead of a HashMap.
         let position =
             |items: &[MediaItem], id: MediaId| items.binary_search_by_key(&id, |item| item.id).ok();
 
@@ -872,9 +872,9 @@ impl Catalog {
         Ok(items)
     }
 
-    /// Alle Ordner mit Medien, nach Pfad sortiert.
+    /// All folders with media, sorted by path.
     pub fn folders(&self) -> Result<Vec<FolderInfo>> {
-        // SQLite liefert bei einem einzelnen MAX() die übrigen Spalten aus der Maximumzeile.
+        // With a single MAX() SQLite returns the other columns from the row of the maximum.
         let mut statement = self.conn.prepare_cached(
             "SELECT f.id, f.path, f.root_id, COUNT(m.id), m.id, MAX(COALESCE(m.taken_ts, m.mtime))
              FROM folders f JOIN media m ON m.folder_id = f.id
@@ -899,9 +899,9 @@ impl Catalog {
         Ok(rows.collect::<rusqlite::Result<_>>()?)
     }
 
-    // ------------------------------------------------------------ Nutzerdaten
+    // ------------------------------------------------------------ user data
 
-    /// Bewertung 0..5 (größere Werte werden auf 5 begrenzt).
+    /// Rating 0..5 (larger values are limited to 5).
     pub fn set_rating(&self, ids: &[MediaId], rating: u8) -> Result<()> {
         self.update_each(
             ids,
@@ -972,7 +972,7 @@ impl Catalog {
         })
     }
 
-    /// Ersetzt alle Schlagwörter eines Mediums (z. B. beim XMP-Import).
+    /// Replaces all tags of a medium (e.g. when importing XMP).
     pub fn set_tags(&self, id: MediaId, tags: &[String]) -> Result<()> {
         self.with_tx(|conn| {
             conn.execute("DELETE FROM media_tags WHERE media_id = ?1", [id])?;
@@ -994,8 +994,8 @@ impl Catalog {
         })
     }
 
-    /// Benennt ein Schlagwort überall um; existiert der neue Name bereits,
-    /// werden beide zusammengeführt.
+    /// Renames a tag everywhere; if the new name already exists,
+    /// the two are merged.
     pub fn rename_tag(&self, old: &str, new: &str) -> Result<()> {
         let new = new.trim();
         if new.is_empty() {
@@ -1020,7 +1020,7 @@ impl Catalog {
         })
     }
 
-    /// Alle verwendeten Schlagwörter mit Anzahl, alphabetisch.
+    /// All tags in use with their number, alphabetical.
     pub fn all_tags(&self) -> Result<Vec<(String, usize)>> {
         let mut statement = self.conn.prepare_cached(
             "SELECT name, COUNT(*) FROM tags JOIN media_tags ON media_tags.tag_id = tags.id
@@ -1049,14 +1049,14 @@ impl Catalog {
         Ok(())
     }
 
-    /// Löscht das Album (nicht die Medien).
+    /// Deletes the album (not the media).
     pub fn delete_album(&self, id: i64) -> Result<()> {
         self.conn
             .execute("DELETE FROM albums WHERE id = ?1", [id])?;
         Ok(())
     }
 
-    /// Hängt Medien ans Album an (bereits enthaltene behalten ihre Position).
+    /// Appends media to the album (those already in it keep their position).
     pub fn add_to_album(&self, album: i64, ids: &[MediaId]) -> Result<()> {
         self.with_tx(|conn| {
             let exists: bool =
@@ -1092,7 +1092,7 @@ impl Catalog {
         })
     }
 
-    /// Medien eines Albums in Album-Reihenfolge.
+    /// Media of an album in the album's order.
     pub fn album_media(&self, album: i64) -> Result<Vec<MediaId>> {
         let mut statement = self.conn.prepare_cached(
             "SELECT media_id FROM album_items WHERE album_id = ?1 ORDER BY position, media_id",
@@ -1101,7 +1101,7 @@ impl Catalog {
         Ok(rows.collect::<rusqlite::Result<_>>()?)
     }
 
-    /// Legt die Reihenfolge eines Albums fest; nicht genannte Medien folgen dahinter.
+    /// Sets the order of an album; media that are not named follow behind.
     pub fn reorder_album(&self, album: i64, ordered: &[MediaId]) -> Result<()> {
         self.with_tx(|conn| {
             let seen: HashSet<MediaId> = ordered.iter().copied().collect();
@@ -1129,7 +1129,7 @@ impl Catalog {
         Ok(())
     }
 
-    /// Alle Alben, nach Name sortiert.
+    /// All albums, sorted by name.
     pub fn albums(&self) -> Result<Vec<AlbumInfo>> {
         let mut statement = self.conn.prepare_cached(
             "SELECT a.id, a.name, a.created_at,
@@ -1150,7 +1150,7 @@ impl Catalog {
         Ok(rows.collect::<rusqlite::Result<_>>()?)
     }
 
-    /// Speichert den nicht-destruktiven Bearbeitungsstapel (`None` = Original).
+    /// Stores the non-destructive stack of edits (`None` = original).
     pub fn set_edit(&self, id: MediaId, edit_json: Option<&str>) -> Result<()> {
         self.conn.execute(
             "UPDATE media SET edit_json = ?2 WHERE id = ?1",
@@ -1159,7 +1159,7 @@ impl Catalog {
         Ok(())
     }
 
-    /// Änderungszeit des zuletzt gelesenen/geschriebenen XMP-Sidecars.
+    /// Time of change of the XMP sidecar that was last read/written.
     pub fn set_xmp_mtime(&self, id: MediaId, mtime: Option<i64>) -> Result<()> {
         self.conn.execute(
             "UPDATE media SET xmp_mtime = ?2 WHERE id = ?1",
@@ -1168,7 +1168,7 @@ impl Catalog {
         Ok(())
     }
 
-    // --------------------------------------------------- Hintergrund-Analysen
+    // --------------------------------------------------- background analyses
 
     pub fn set_hashes(&self, id: MediaId, content_hash: &str, phash: Option<u64>) -> Result<()> {
         self.conn.execute(
@@ -1178,7 +1178,7 @@ impl Catalog {
         Ok(())
     }
 
-    /// Setzt den Ort und markiert das Geocoding als erledigt.
+    /// Sets the place and marks the geocoding as done.
     pub fn set_place(&self, id: MediaId, place: Option<&str>, country: Option<&str>) -> Result<()> {
         self.conn.execute(
             "UPDATE media SET place = ?2, country = ?3, geo_done = 1 WHERE id = ?1",
@@ -1187,9 +1187,9 @@ impl Catalog {
         Ok(())
     }
 
-    /// Markiert eine Analyse ohne Ergebnis als erledigt (z. B. weil die Datei nicht
-    /// dekodiert werden konnte). Bei `Task::Hash` wird ein leerer Hash gespeichert,
-    /// der beim Laden als `None` erscheint.
+    /// Marks an analysis without a result as done (e.g. because the file could
+    /// not be decoded). For `Task::Hash` an empty hash is stored,
+    /// which shows up as `None` when loading.
     pub fn mark_done(&self, id: MediaId, task: Task) -> Result<()> {
         let sql = match task {
             Task::Hash => "UPDATE media SET content_hash = '', phash = NULL WHERE id = ?1",
@@ -1201,8 +1201,8 @@ impl Catalog {
         Ok(())
     }
 
-    /// Setzt eine Analyse für alle Medien zurück (z. B. nach Modellwechsel).
-    /// Vorhandene Gesichter/Embeddings bleiben bis zur Neuberechnung erhalten.
+    /// Resets an analysis for all media (e.g. after changing the model).
+    /// Existing faces/embeddings are kept until they are computed again.
     pub fn reset_task(&self, task: Task) -> Result<()> {
         let sql = match task {
             Task::Hash => "UPDATE media SET content_hash = NULL, phash = NULL",
@@ -1214,14 +1214,14 @@ impl Catalog {
         Ok(())
     }
 
-    /// Ersetzt die erkannten Gesichter eines Bildes und setzt `faces_done`.
-    /// Personenzuordnung, Bestätigung, Ignorieren und Titelgesicht alter Gesichter
-    /// werden auf neue Gesichter mit ähnlicher Box (IoU ≥ 0,5) übertragen.
+    /// Replaces the detected faces of a picture and sets `faces_done`.
+    /// Assigned person, confirmation, ignoring and cover face of old faces
+    /// are carried over to new faces with a similar box (IoU ≥ 0.5).
     pub fn replace_faces(&self, id: MediaId, faces: &[NewFace]) -> Result<()> {
         self.with_tx(|conn| {
             let old = self.faces_for(id)?;
-            // Personen, deren Titelgesicht gleich gelöscht wird.
-            let mut covers: Vec<(i64, i64)> = Vec::new(); // (person, alte Gesichts-ID)
+            // People whose cover face is about to be deleted.
+            let mut covers: Vec<(i64, i64)> = Vec::new(); // (person, old face id)
             {
                 let mut statement = conn.prepare_cached(
                     "SELECT p.id, p.cover_face FROM persons p JOIN faces f ON f.id = p.cover_face
@@ -1234,7 +1234,7 @@ impl Catalog {
             }
             conn.execute("DELETE FROM faces WHERE media_id = ?1", [id])?;
             let mut used = vec![false; old.len()];
-            let mut mapping: HashMap<i64, i64> = HashMap::new(); // alt → neu
+            let mut mapping: HashMap<i64, i64> = HashMap::new(); // old → new
             {
                 let mut insert = conn.prepare_cached(
                     "INSERT INTO faces(media_id, x, y, w, h, score, embedding, person_id, confirmed, ignored)
@@ -1297,7 +1297,7 @@ impl Catalog {
         Ok(rows.collect::<rusqlite::Result<_>>()?)
     }
 
-    /// Alle Personen, nach Name sortiert.
+    /// All people, sorted by name.
     pub fn persons(&self) -> Result<Vec<PersonInfo>> {
         let mut statement = self.conn.prepare_cached(
             "SELECT p.id, p.name, p.cover_face, p.hidden,
@@ -1336,7 +1336,7 @@ impl Catalog {
         Ok(())
     }
 
-    /// Löscht eine Person; ihre Gesichter werden wieder „unbekannt“.
+    /// Deletes a person; their faces become "unknown" again.
     pub fn delete_person(&self, id: i64) -> Result<()> {
         self.with_tx(|conn| {
             conn.execute("UPDATE faces SET confirmed = 0 WHERE person_id = ?1", [id])?;
@@ -1345,7 +1345,7 @@ impl Catalog {
         })
     }
 
-    /// Führt `sources` in `target` zusammen (Gesichter wandern, Quellen werden gelöscht).
+    /// Merges `sources` into `target` (faces move, sources are deleted).
     pub fn merge_persons(&self, target: i64, sources: &[i64]) -> Result<()> {
         self.with_tx(|conn| {
             let exists: bool = conn.query_row(
@@ -1383,8 +1383,8 @@ impl Catalog {
         Ok(())
     }
 
-    /// Ordnet Gesichter einer Person zu (`None` = Zuordnung entfernen) und hebt
-    /// ein evtl. gesetztes „ignoriert“ auf.
+    /// Assigns faces to a person (`None` = remove the assignment) and
+    /// clears "ignored" if it was set.
     pub fn assign_faces(&self, faces: &[i64], person: Option<i64>, confirmed: bool) -> Result<()> {
         self.with_tx(|conn| {
             let mut statement = conn.prepare_cached(
@@ -1397,7 +1397,7 @@ impl Catalog {
         })
     }
 
-    /// Markiert Gesichter als ignoriert („kein Gesicht“ / „nicht anzeigen“).
+    /// Marks faces as ignored ("not a face" / "don't show").
     pub fn set_faces_ignored(&self, faces: &[i64], ignored: bool) -> Result<()> {
         self.with_tx(|conn| {
             let mut statement =
@@ -1409,7 +1409,7 @@ impl Catalog {
         })
     }
 
-    /// Speichert ein Inhalts-Embedding und setzt `semantic_done`.
+    /// Stores a content embedding and sets `semantic_done`.
     pub fn set_embedding(&self, id: MediaId, model: &str, vector: &[f32]) -> Result<()> {
         self.with_tx(|conn| {
             conn.prepare_cached(
@@ -1434,7 +1434,7 @@ impl Catalog {
         Ok(rows.collect::<rusqlite::Result<_>>()?)
     }
 
-    /// Offene Arbeit für eine Hintergrund-Analyse, neueste Aufnahmen zuerst.
+    /// Open work for a background analysis, newest pictures first.
     pub fn pending(&self, task: Task, limit: usize) -> Result<Vec<(MediaId, PathBuf)>> {
         let mut statement = self.conn.prepare_cached(&format!(
             "SELECT id, path FROM media WHERE {} ORDER BY taken_ts DESC, id DESC LIMIT ?1",
@@ -1447,7 +1447,7 @@ impl Catalog {
         Ok(rows.collect::<rusqlite::Result<_>>()?)
     }
 
-    /// Anzahl offener Elemente einer Analyse (für Fortschrittsanzeigen).
+    /// Number of open elements of an analysis (for progress displays).
     pub fn pending_count(&self, task: Task) -> Result<usize> {
         let count: i64 = self.conn.query_row(
             &format!(
@@ -1480,9 +1480,9 @@ impl Catalog {
         Ok(())
     }
 
-    // ------------------------------------------------------------ NAS-Bibliothek
+    // ------------------------------------------------------------ NAS library
 
-    /// Abgleich-Seite übernehmen: erst `removed`, dann `items` (nach id ersetzen).
+    /// Take over a page of the sync: first `removed`, then `items` (replace by id).
     pub fn nas_apply(&self, removed: &[i64], items: &[crate::nas::NasMedia]) -> Result<()> {
         self.with_tx(|conn| {
             let mut delete = conn.prepare_cached("DELETE FROM nas_media WHERE id = ?1")?;
@@ -1509,7 +1509,7 @@ impl Catalog {
         Ok(items)
     }
 
-    /// Vergisst die NAS-Bibliothek samt Cursor (Abmelden, anderes Konto).
+    /// Forgets the NAS library and its cursor (signing out, another account).
     pub fn nas_reset(&self) -> Result<()> {
         self.with_tx(|conn| {
             conn.execute("DELETE FROM nas_media", [])?;
@@ -1528,13 +1528,13 @@ impl Catalog {
     }
 }
 
-// ------------------------------------------------------------------ Hilfen
+// ------------------------------------------------------------------ helpers
 
-/// Wartezeit auf die Schreibsperre einer anderen Verbindung.
+/// How long to wait for the write lock of another connection.
 const BUSY_TIMEOUT: Duration = Duration::from_secs(10);
 
-/// Schaltet auf WAL um. Die Umschaltung ruft den Busy-Handler nicht immer auf
-/// (gleichzeitiges Öffnen einer neuen Datei), daher eigener Wiederholversuch.
+/// Switches to WAL. The switch does not always call the busy handler
+/// (opening a new file at the same time), hence our own retry.
 fn enable_wal(conn: &Connection) -> Result<()> {
     let deadline = Instant::now() + BUSY_TIMEOUT;
     loop {
@@ -1634,7 +1634,7 @@ fn face_from_row(row: &Row) -> rusqlite::Result<FaceRow> {
     })
 }
 
-/// ID des Ordners `path`; legt ihn bei Bedarf an.
+/// Id of the folder `path`; creates it if needed.
 fn ensure_folder(conn: &Connection, path: &str) -> Result<i64> {
     if let Some(id) = conn
         .prepare_cached("SELECT id FROM folders WHERE path = ?1")?
@@ -1655,7 +1655,7 @@ fn root_texts(conn: &Connection) -> Result<Vec<(i64, String)>> {
     Ok(rows.collect::<rusqlite::Result<_>>()?)
 }
 
-/// Setzt `folders.root_id` auf die längste passende Wurzel.
+/// Sets `folders.root_id` to the longest matching root.
 fn reassign_folder_roots(conn: &Connection) -> Result<()> {
     let roots = root_texts(conn)?;
     let folders: Vec<(i64, String, Option<i64>)> = {
@@ -1673,7 +1673,7 @@ fn reassign_folder_roots(conn: &Connection) -> Result<()> {
     Ok(())
 }
 
-/// `(id, path)` aller Zeilen von `table`, deren Pfad `dir` ist oder darunter liegt.
+/// `(id, path)` of all rows of `table` whose path is `dir` or lies below it.
 fn rows_under(conn: &Connection, table: &str, dir: &str) -> Result<Vec<(i64, String)>> {
     let (lower, upper) = prefix_range(dir);
     let mut statement = conn.prepare(&format!(
@@ -1736,7 +1736,7 @@ fn kind_text(kind: MediaKind) -> &'static str {
     }
 }
 
-/// Pfad als UTF-8; nicht darstellbare Pfade werden abgelehnt.
+/// Path as UTF-8; paths that cannot be represented are refused.
 pub(crate) fn path_text(path: &Path) -> Result<&str> {
     path.to_str().with_context(|| {
         format!(
@@ -1746,7 +1746,7 @@ pub(crate) fn path_text(path: &Path) -> Result<&str> {
     })
 }
 
-/// Wie [`path_text`], aber ohne abschließende Trennzeichen (außer bei Wurzeln wie `/` oder `C:\`).
+/// Like [`path_text`], but without trailing separators (except for roots like `/` or `C:\`).
 fn normalized_text(path: &Path) -> Result<&str> {
     let text = path_text(path)?;
     let trimmed = text.trim_end_matches(std::path::is_separator);
@@ -1761,8 +1761,8 @@ fn absolute(path: &Path) -> PathBuf {
     std::path::absolute(path).unwrap_or_else(|_| path.to_path_buf())
 }
 
-/// `(untere, obere)` Grenze für `path > untere AND path < obere`: genau die
-/// Pfade unterhalb des Ordners `dir` (Binärvergleich von UTF-8).
+/// `(lower, upper)` bound for `path > lower AND path < upper`: exactly the
+/// paths below the folder `dir` (binary comparison of UTF-8).
 pub(crate) fn prefix_range(dir: &str) -> (String, String) {
     let mut lower = dir.to_owned();
     if !lower.ends_with(std::path::is_separator) {
@@ -1770,7 +1770,7 @@ pub(crate) fn prefix_range(dir: &str) -> (String, String) {
     }
     let mut upper = lower.clone();
     let last = upper.pop().unwrap_or(std::path::MAIN_SEPARATOR);
-    // Trennzeichen sind ASCII ('/' bzw. '\\'), +1 bleibt ein gültiges Zeichen.
+    // Separators are ASCII ('/' or '\\'), +1 is still a valid character.
     upper.push(char::from_u32(last as u32 + 1).unwrap_or(char::MAX));
     (lower, upper)
 }
@@ -1791,18 +1791,18 @@ fn best_root(roots: &[(i64, String)], path: &str) -> Option<i64> {
         .map(|(id, _)| *id)
 }
 
-/// Lokale Aufnahmezeit als naive Sekunden: EXIF-Zeit wie aufgenommen, sonst Datum
-/// aus dem Dateinamen, sonst Änderungszeit umgerechnet in die lokale Zeitzone.
+/// Local time taken as naive seconds: EXIF time as recorded, otherwise the date
+/// from the file name, otherwise the time of change converted to the local time zone.
 pub fn taken_ts(record: &MediaRecord) -> Option<i64> {
     taken(record).map(|(ts, _)| ts)
 }
 
-/// [`taken_ts`] mit Herkunft (`exif` | `filename` | `file`, Spalte `taken_src`).
+/// [`taken_ts`] with its origin (`exif` | `filename` | `file`, column `taken_src`).
 pub fn taken(record: &MediaRecord) -> Option<(i64, &'static str)> {
     record
         .captured_at
         .as_deref()
-        // Sekundenbruchteile (beliebig viele Stellen) werden ignoriert.
+        // Fractions of a second (any number of digits) are ignored.
         .and_then(|captured| captured.get(..19))
         .and_then(|captured| NaiveDateTime::parse_from_str(captured, "%Y-%m-%dT%H:%M:%S").ok())
         .map(|naive| (naive.and_utc().timestamp(), "exif"))
@@ -1814,8 +1814,8 @@ pub fn taken(record: &MediaRecord) -> Option<(i64, &'static str)> {
         })
 }
 
-/// Einmalig beim Wechsel auf Schema 3: Medien ohne EXIF-Zeit bekommen das Datum aus dem
-/// Dateinamen, sonst bleibt die Änderungszeit (`file`).
+/// Once when changing to schema 3: media without an EXIF time get the date from the
+/// file name, otherwise the time of change stays (`file`).
 fn backfill_taken_src(conn: &Connection) -> Result<()> {
     let rows: Vec<(i64, String)> = conn
         .prepare("SELECT id, path FROM media WHERE taken_src IS NULL")?
@@ -1854,7 +1854,7 @@ fn settings_from_json(json: &str) -> Vec<MetadataItem> {
         .unwrap_or_default()
 }
 
-/// f32-Vektor als Little-Endian-BLOB.
+/// f32 vector as a little-endian BLOB.
 pub fn f32_blob(vector: &[f32]) -> Vec<u8> {
     vector
         .iter()
@@ -1862,7 +1862,7 @@ pub fn f32_blob(vector: &[f32]) -> Vec<u8> {
         .collect()
 }
 
-/// Little-Endian-BLOB als f32-Vektor (überzählige Bytes werden ignoriert).
+/// Little-endian BLOB as an f32 vector (surplus bytes are ignored).
 pub fn blob_f32(blob: &[u8]) -> Vec<f32> {
     blob.as_chunks::<4>()
         .0
@@ -1871,7 +1871,7 @@ pub fn blob_f32(blob: &[u8]) -> Vec<f32> {
         .collect()
 }
 
-/// Intersection over Union zweier Boxen `(x, y, w, h)`.
+/// Intersection over union of two boxes `(x, y, w, h)`.
 fn iou(a: (f32, f32, f32, f32), b: (f32, f32, f32, f32)) -> f32 {
     let x1 = a.0.max(b.0);
     let y1 = a.1.max(b.1);
@@ -1905,7 +1905,7 @@ mod tests {
         std::path::MAIN_SEPARATOR.to_string()
     }
 
-    /// Plattformunabhängiger absoluter Testpfad aus `/`-getrennten Teilen.
+    /// Platform-independent absolute test path from parts separated by `/`.
     fn p(relative: &str) -> PathBuf {
         let base = if cfg!(windows) {
             PathBuf::from("C:\\fotos")
@@ -1948,7 +1948,7 @@ mod tests {
         let dir = std::env::temp_dir().join(format!("ms-katalog-kaputt-{}", std::process::id()));
         std::fs::create_dir_all(&dir).unwrap();
         let path = dir.join("catalog.sqlite3");
-        assert_eq!(set_aside_if_damaged(&path), None, "noch keiner da");
+        assert_eq!(set_aside_if_damaged(&path), None, "none there yet");
         drop(Catalog::open(&path).unwrap());
         assert_eq!(set_aside_if_damaged(&path), None, "in Ordnung");
         std::fs::write(&path, vec![7u8; 40_000]).unwrap();
@@ -2027,7 +2027,7 @@ mod tests {
         assert_eq!(item.taken(), Some(expected));
         assert_eq!(item.taken_ts, Some(expected.and_utc().timestamp()));
 
-        // Ohne EXIF-Zeit: Änderungszeit in Ortszeit.
+        // Without an EXIF time: time of change in local time.
         let mut rec = record(&p("urlaub/clip.mp4"));
         rec.captured_at = None;
         let id = catalog.upsert_media(&rec).unwrap();
@@ -2071,14 +2071,14 @@ mod tests {
             .set_place(id, Some("München"), Some("Deutschland"))
             .unwrap();
 
-        // Unverändert erneut indiziert.
+        // Indexed again, unchanged.
         assert_eq!(add(&catalog, "a/1.jpg"), id);
         let item = catalog.load_one(id).unwrap().unwrap();
         assert_eq!(item.content_hash.as_deref(), Some("abc"));
         assert_eq!(item.phash, Some(u64::MAX - 1));
         assert!(item.faces_done && item.semantic_done && item.geo_done);
 
-        // Datei geändert: Hash weg, Nutzerdaten bleiben.
+        // File changed: hash gone, user data stays.
         let mut changed = record(&p("a/1.jpg"));
         changed.size_bytes = 2000;
         assert_eq!(catalog.upsert_media(&changed).unwrap(), id);
@@ -2092,10 +2092,10 @@ mod tests {
         assert_eq!(item.face_count, 1);
         assert_eq!(item.edit_json.as_deref(), Some("{\"rotate\":90}"));
         assert_eq!(item.place.as_deref(), Some("München"));
-        assert!(item.geo_done, "Ort bleibt, da GPS unverändert");
+        assert!(item.geo_done, "the place stays, as the GPS is unchanged");
         assert!(
             !item.faces_done && !item.semantic_done,
-            "Inhalt geändert → Analysen erneut fällig"
+            "content changed → analyses due again"
         );
         assert_eq!(catalog.faces_for(id).unwrap()[0].person_id, Some(person));
         assert_eq!(item.content_hash, None);
@@ -2106,7 +2106,7 @@ mod tests {
             vec![(id, vec![0.5, -0.5])]
         );
 
-        // GPS geändert → Geocoding erneut nötig.
+        // GPS changed → geocoding needed again.
         changed.location = Some(GpsLocation {
             latitude: 1.0,
             longitude: 2.0,
@@ -2133,10 +2133,10 @@ mod tests {
             catalog.load_one(other).unwrap().unwrap().folder_id
         );
         let folders = catalog.folders().unwrap();
-        assert_eq!(folders.len(), 1, "leerer Ordner a wird entfernt");
+        assert_eq!(folders.len(), 1, "the empty folder a is removed");
         assert_eq!(folders[0].count, 2);
 
-        // Überschreiben eines vorhandenen Ziels.
+        // Overwriting an existing target.
         catalog.rename_path(&p("b/neu.jpg"), &p("b/2.jpg")).unwrap();
         assert!(catalog.load_one(other).unwrap().is_none());
         assert_eq!(catalog.load_one(id).unwrap().unwrap().path, p("b/2.jpg"));
@@ -2150,7 +2150,7 @@ mod tests {
         let inner_root = catalog.add_root(&p("urlaub/2023")).unwrap();
         let a = add(&catalog, "urlaub/1.jpg");
         let b = add(&catalog, "urlaub/2023/2.jpg");
-        let c = add(&catalog, "urlaub2/3.jpg"); // gleiches Präfix ohne Trenner – darf nicht mit
+        let c = add(&catalog, "urlaub2/3.jpg"); // same prefix without a separator – must not go along
         catalog.add_tag(&[a, b], "Meer").unwrap();
 
         catalog
@@ -2186,7 +2186,7 @@ mod tests {
         assert_eq!(states.len(), 2);
         assert!(states.contains_key(&p("reisen/urlaub/2023/2.jpg")));
 
-        // Zusammenführen mit vorhandenem Zielordner.
+        // Merging with an existing target folder.
         let d = add(&catalog, "ziel/4.jpg");
         catalog.rename_path(&p("urlaub2"), &p("ziel")).unwrap();
         let moved_c = catalog.load_one(c).unwrap().unwrap();
@@ -2196,7 +2196,7 @@ mod tests {
             catalog.load_one(d).unwrap().unwrap().folder_id
         );
         assert_eq!(catalog.folders().unwrap().len(), 3);
-        // Unbekannter Pfad: nichts zu tun.
+        // Unknown path: nothing to do.
         catalog.rename_path(&p("gibtsnicht"), &p("x")).unwrap();
     }
 
@@ -2235,7 +2235,7 @@ mod tests {
                 p("Ürlaub Münchenß")
             ]
         );
-        // Kürzerer Zielname (Bytes ≠ Zeichen).
+        // Shorter target name (bytes ≠ characters).
         catalog
             .rename_path(&p("Reisen/Bayern ÄÖÜ"), &p("ü"))
             .unwrap();
@@ -2279,7 +2279,7 @@ mod tests {
             assert_eq!(src(by_name).as_deref(), Some("filename"));
             assert_eq!(src(by_file).as_deref(), Some("file"));
             assert_eq!(catalog.load_many(&[by_name]).unwrap()[0].taken_ts, Some(named.and_utc().timestamp()));
-            // Zustand eines Schema-2-Katalogs nachstellen.
+            // Recreate the state of a schema 2 catalog.
             catalog.connection().execute_batch("ALTER TABLE media DROP COLUMN taken_src; UPDATE media SET taken_ts = 1; PRAGMA user_version = 2;").unwrap();
             (exif, by_name, by_file)
         };
@@ -2365,7 +2365,7 @@ mod tests {
         assert_eq!(items.len(), 1);
         assert_eq!(items[0].path, p("b/2.jpg"));
 
-        // Verschachtelte Wurzel: Entfernen der inneren behält die Medien.
+        // Nested root: removing the inner one keeps the media.
         let inner = catalog.add_root(&p("b/inner")).unwrap();
         add(&catalog, "b/inner/3.jpg");
         catalog.remove_root(inner).unwrap();
@@ -2385,7 +2385,7 @@ mod tests {
         newer.captured_at = Some("2024-01-01T10:00:00".to_owned());
         let b = catalog.upsert_media(&newer).unwrap();
         catalog.add_tag(&[a, b], "Strand").unwrap();
-        catalog.add_tag(&[b], "strand").unwrap(); // gleicher Tag (NOCASE)
+        catalog.add_tag(&[b], "strand").unwrap(); // same tag (NOCASE)
         catalog.add_tag(&[a], "Familie").unwrap();
         assert!(catalog.add_tag(&[a], "  ").is_err());
         assert_eq!(
@@ -2473,7 +2473,7 @@ mod tests {
         let item = catalog.load_one(a).unwrap().unwrap();
         assert_eq!((item.face_count, item.persons.clone()), (1, vec![anna]));
 
-        // Neuerkennung mit leicht verschobener Box behält Zuordnung und Titelbild.
+        // Detecting again with a slightly moved box keeps the assignment and the cover.
         catalog
             .replace_faces(a, &[face(0.11), face(0.6), face(0.85)])
             .unwrap();
@@ -2570,8 +2570,8 @@ mod tests {
         assert_eq!(catalog.media_count().unwrap(), 1);
     }
 
-    /// Mehrere Threads mit je eigener Verbindung öffnen gleichzeitig eine neue
-    /// Katalogdatei (Migrations-Wettlauf) und schreiben parallel.
+    /// Several threads, each with its own connection, open a new
+    /// catalog file at the same time (migration race) and write in parallel.
     #[test]
     fn concurrent_open_and_writes_from_several_threads() {
         let dir = test_dir("concurrent");
@@ -2590,7 +2590,7 @@ mod tests {
                         catalog.add_tag(&[id], "gemeinsam").unwrap();
                         if i % 10 == 0 {
                             catalog.load_all().unwrap();
-                            // Kurze Schreibtransaktion, die andere warten lässt.
+                            // Short write transaction that makes others wait.
                             catalog
                                 .transaction(|catalog| {
                                     catalog.set_setting(&format!("k{t}"), &i.to_string())?;
@@ -2614,7 +2614,7 @@ mod tests {
         let _ = std::fs::remove_dir_all(dir);
     }
 
-    /// Eine Panik in einer Transaktion darf die Schreibsperre nicht offen lassen.
+    /// A panic in a transaction must not leave the write lock open.
     #[test]
     fn panic_inside_transaction_releases_write_lock() {
         let dir = test_dir("panic");
@@ -2667,7 +2667,7 @@ mod tests {
         assert_eq!(blob_f32(&f32_blob(&[1.5, -2.0])), vec![1.5, -2.0]);
     }
 
-    /// 50 000 synthetische Medien laden. `cargo test --release --lib catalog -- --ignored --nocapture`
+    /// Load 50,000 synthetic media. `cargo test --release --lib catalog -- --ignored --nocapture`
     #[test]
     #[ignore]
     fn bench_load_all_50k() {
@@ -2679,7 +2679,7 @@ mod tests {
         catalog
             .transaction(|catalog| {
                 let mut ids = Vec::new();
-                // Realistisch: 10 Kameraeinstellungen und GPS pro Bild.
+                // Realistic: 10 camera settings and GPS per picture.
                 let mut template = record(&p("x.jpg"));
                 template.camera_settings = (0..10)
                     .map(|n| MetadataItem {
@@ -2736,7 +2736,7 @@ mod tests {
             println!("load_all 50k: {:?}", started.elapsed());
             elapsed = elapsed.min(started.elapsed());
         }
-        // Frisch geöffnete Verbindung (kalter Seiten-Cache, OS-Cache warm).
+        // Freshly opened connection (cold page cache, OS cache warm).
         let fresh = Catalog::open(&dir.join("catalog.sqlite3")).unwrap();
         let started = std::time::Instant::now();
         assert_eq!(fresh.load_all().unwrap().len(), 50_000);
@@ -2757,7 +2757,7 @@ mod tests {
         assert_eq!(states.len(), 50_000);
         assert!(
             elapsed < std::time::Duration::from_secs(1),
-            "load_all zu langsam: {elapsed:?}"
+            "load_all too slow: {elapsed:?}"
         );
         drop(catalog);
         let _ = std::fs::remove_dir_all(dir);

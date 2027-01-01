@@ -213,14 +213,14 @@ fn write_cache_file(image: &DynamicImage, jpg: &Path, png: &Path) -> Result<()> 
         JpegEncoder::new_with_quality(&mut output, JPEG_QUALITY).encode_image(&rgb)?;
         jpg
     };
-    // Erst in eine eigene Temp-Datei, dann umbenennen: Ein anderer Thread liest sonst eine halb geschriebene Datei.
+    // First into a temp file of its own, then rename: otherwise another thread reads a half-written file.
     static NEXT: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::new(0);
     let n = NEXT.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
     let tmp = target.with_extension(format!("tmp{}-{n}", std::process::id()));
     fs::write(&tmp, output.into_inner())?;
     if let Err(error) = fs::rename(&tmp, target) {
         let _ = fs::remove_file(&tmp);
-        // Ein anderer Thread war schneller: seine Datei ist genauso gut.
+        // Another thread was faster: its file is just as good.
         if !target.is_file() {
             return Err(error.into());
         }

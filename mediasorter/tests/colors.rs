@@ -1,9 +1,9 @@
-//! Die Farben in ui/theme.slint: Text bleibt auf jedem Untergrund lesbar, hell und dunkel (4,5:1 wie in der Gallerie), und
-//! es gibt kein Braun mehr.
+//! The colours in ui/theme.slint: text stays readable on every background, light and dark (4.5:1 as in the Gallerie), and
+//! there is no brown any more.
 
 use std::collections::HashMap;
 
-fn farben() -> HashMap<String, [[u8; 3]; 2]> {
+fn colors() -> HashMap<String, [[u8; 3]; 2]> {
     let text = std::fs::read_to_string(concat!(env!("CARGO_MANIFEST_DIR"), "/ui/theme.slint")).unwrap();
     let hex = |s: &str| {
         let s = s.trim().trim_start_matches('#');
@@ -12,19 +12,19 @@ fn farben() -> HashMap<String, [[u8; 3]; 2]> {
     text.lines()
         .filter_map(|l| {
             let (name, rest) = l.trim().strip_prefix("out property <color> ")?.split_once(": ")?;
-            // `pick(hell, dunkel)` oder eine Farbe für beides
-            if let Some(paar) = rest.strip_prefix("pick(") {
-                let (hell, dunkel) = paar.split_once(')')?.0.split_once(", ")?;
-                Some((name.to_owned(), [hex(hell), hex(dunkel)]))
+            // `pick(light, dark)` or one colour for both
+            if let Some(pair) = rest.strip_prefix("pick(") {
+                let (light, dark) = pair.split_once(')')?.0.split_once(", ")?;
+                Some((name.to_owned(), [hex(light), hex(dark)]))
             } else {
-                let eine = rest.strip_prefix('#')?.split_once(';')?.0;
-                (eine.len() == 6).then(|| (name.to_owned(), [hex(eine), hex(eine)]))
+                let one = rest.strip_prefix('#')?.split_once(';')?.0;
+                (one.len() == 6).then(|| (name.to_owned(), [hex(one), hex(one)]))
             }
         })
         .collect()
 }
 
-fn helligkeit(c: [u8; 3]) -> f64 {
+fn luminance(c: [u8; 3]) -> f64 {
     let v = c.map(|x| {
         let x = f64::from(x) / 255.0;
         if x <= 0.04045 { x / 12.92 } else { ((x + 0.055) / 1.055).powf(2.4) }
@@ -32,18 +32,18 @@ fn helligkeit(c: [u8; 3]) -> f64 {
     0.2126 * v[0] + 0.7152 * v[1] + 0.0722 * v[2]
 }
 
-fn kontrast(a: [u8; 3], b: [u8; 3]) -> f64 {
-    let (a, b) = (helligkeit(a), helligkeit(b));
+fn contrast(a: [u8; 3], b: [u8; 3]) -> f64 {
+    let (a, b) = (luminance(a), luminance(b));
     (a.max(b) + 0.05) / (a.min(b) + 0.05)
 }
 
-const FLAECHEN: [&str; 5] =
+const SURFACES: [&str; 5] =
     ["surface-color", "surface-container-low", "surface-container", "surface-container-high", "surface-container-highest"];
 
 #[test]
-fn text_ist_ueberall_lesbar() {
-    let f = farben();
-    let mut paare: Vec<(&str, &str)> = vec![
+fn text_is_readable_everywhere() {
+    let f = colors();
+    let mut pairs: Vec<(&str, &str)> = vec![
         ("on-primary", "primary"),
         ("on-primary-container", "primary-container"),
         ("on-secondary-container", "secondary-container"),
@@ -56,34 +56,34 @@ fn text_ist_ueberall_lesbar() {
         ("on-night-muted", "night-raised"),
     ];
     for text in ["on-surface", "on-surface-variant", "faint", "primary", "error", "tertiary"] {
-        paare.extend(FLAECHEN.map(|grund| (text, grund)));
+        pairs.extend(SURFACES.map(|ground| (text, ground)));
     }
-    let zu_blass: Vec<String> = paare
+    let too_pale: Vec<String> = pairs
         .iter()
-        .flat_map(|&(text, grund)| [0, 1].map(|i| (text, grund, i, kontrast(f[text][i], f[grund][i]))))
+        .flat_map(|&(text, ground)| [0, 1].map(|i| (text, ground, i, contrast(f[text][i], f[ground][i]))))
         .filter(|&(.., k)| k < 4.5)
-        .map(|(text, grund, i, k)| format!("{text} auf {grund} ({}): {k:.2}", ["hell", "dunkel"][i]))
+        .map(|(text, ground, i, k)| format!("{text} on {ground} ({}): {k:.2}", ["light", "dark"][i]))
         .collect();
-    assert!(zu_blass.is_empty(), "{zu_blass:#?}");
+    assert!(too_pale.is_empty(), "{too_pale:#?}");
 }
 
-/// Ränder und Schalter: 3:1 reicht.
+/// Borders and switches: 3:1 is enough.
 #[test]
-fn raender_sind_zu_sehen() {
-    let f = farben();
-    for grund in FLAECHEN {
+fn borders_are_visible() {
+    let f = colors();
+    for ground in SURFACES {
         for i in [0, 1] {
-            let k = kontrast(f["outline"][i], f[grund][i]);
-            assert!(k >= 3.0, "outline auf {grund}: {k}");
+            let k = contrast(f["outline"][i], f[ground][i]);
+            assert!(k >= 3.0, "outline on {ground}: {k}");
         }
     }
 }
 
-/// Braun ist dunkles Orange: Rot am stärksten, Blau am schwächsten. Das Fehler-Rot hat genauso viel Blau wie Grün.
+/// Brown is dark orange: red strongest, blue weakest. The error red has just as much blue as green.
 #[test]
-fn kein_braun() {
-    for (name, paar) in farben() {
-        for [r, g, b] in paar {
+fn no_brown() {
+    for (name, pair) in colors() {
+        for [r, g, b] in pair {
             assert!(!(r > g.saturating_add(8) && g > b.saturating_add(12)), "{name}: #{r:02x}{g:02x}{b:02x}");
         }
     }

@@ -1,4 +1,4 @@
-// `as_chunks` ist zu neu (Rust 1.88); `!(a >= b)` behandelt NaN absichtlich als „nein“.
+// `as_chunks` is too new (Rust 1.88); `!(a >= b)` treats NaN as "no" on purpose.
 #![allow(clippy::chunks_exact_to_as_chunks, clippy::neg_cmp_op_on_partial_ord)]
 
 pub mod catalog;
@@ -95,8 +95,8 @@ fn open_with_default_app(path: &Path) -> std::io::Result<()> {
     command.stdin(Stdio::null()).stdout(Stdio::null()).stderr(Stdio::null()).spawn().map(|_| ())
 }
 
-/// Zeigt die Datei markiert im Dateimanager (Dolphin, Nautilus und andere verstehen das über D-Bus),
-/// sonst wenigstens ihren Ordner.
+/// Shows the file selected in the file manager (Dolphin, Nautilus and others understand this over D-Bus),
+/// otherwise at least its folder.
 #[cfg(not(target_os = "windows"))]
 pub fn show_in_file_manager(path: &Path) -> std::io::Result<()> {
     let service = "org.freedesktop.FileManager1";
@@ -113,7 +113,7 @@ pub fn show_in_file_manager(path: &Path) -> std::io::Result<()> {
     open_with_default_app(path.parent().unwrap_or(path))
 }
 
-/// `file://`-Adresse, alles außer einfachen Zeichen als `%XX`.
+/// `file://` address, everything except simple characters as `%XX`.
 #[cfg(not(target_os = "windows"))]
 fn file_uri(path: &Path) -> String {
     use std::os::unix::ffi::OsStrExt;
@@ -128,22 +128,22 @@ fn file_uri(path: &Path) -> String {
     uri
 }
 
-/// Rechen-Threads für Hintergrundarbeit: alle Kerne bis auf einen (für die Oberfläche).
-/// shortcut: Obergrenze 16 begrenzt den Speicher (je Thread ein dekodiertes Bild); bei Bedarf anheben.
+/// Compute threads for background work: all cores but one (for the interface).
+/// shortcut: the upper limit of 16 limits memory (one decoded picture per thread); raise it if needed.
 pub fn background_workers() -> usize {
     std::thread::available_parallelism().map_or(2, |n| n.get().saturating_sub(1)).clamp(1, 16)
 }
 
-/// Senkt die Priorität des aufrufenden Threads, damit die Oberfläche flüssig bleibt
-/// (Linux: nice 10, vererbt sich auf danach gestartete Threads; Windows: THREAD_PRIORITY_LOWEST).
+/// Lowers the priority of the calling thread so that the interface stays smooth
+/// (Linux: nice 10, inherited by threads started afterwards; Windows: THREAD_PRIORITY_LOWEST).
 pub fn lower_thread_priority() {
     #[cfg(target_os = "linux")]
     {
         extern "C" {
             fn setpriority(which: i32, who: u32, prio: i32) -> i32;
         }
-        // PRIO_PROCESS (0) mit who = 0 betrifft unter Linux nur den aufrufenden Thread.
-        // SAFETY: reiner Systemaufruf ohne Zeiger.
+        // On Linux PRIO_PROCESS (0) with who = 0 only affects the calling thread.
+        // SAFETY: plain system call without pointers.
         unsafe { setpriority(0, 0, 10) };
     }
     #[cfg(windows)]
@@ -153,12 +153,12 @@ pub fn lower_thread_priority() {
             fn GetCurrentThread() -> isize;
             fn SetThreadPriority(thread: isize, priority: i32) -> i32;
         }
-        // SAFETY: Pseudo-Handle des eigenen Threads, kein Speicherzugriff.
+        // SAFETY: pseudo handle of our own thread, no memory access.
         unsafe { SetThreadPriority(GetCurrentThread(), -2) };
     }
 }
 
-/// Freie Fläche des Hauptbildschirms ohne Taskleiste, in logischen Pixeln (Breite, Höhe).
+/// Free area of the main screen without the taskbar, in logical pixels (width, height).
 #[cfg(windows)]
 pub fn work_area() -> Option<(f32, f32)> {
     #[repr(C)]
@@ -193,9 +193,9 @@ pub fn work_area() -> Option<(f32, f32)> {
     }
     let mut info = MonitorInfo { size: std::mem::size_of::<MonitorInfo>() as u32, ..Default::default() };
     let (mut dpi, mut dpi_y) = (0u32, 0u32);
-    // SAFETY: Alle Zeiger zeigen auf eigene Variablen; `size` nennt Windows die Größe von `info`.
+    // SAFETY: all pointers point to our own variables; `size` tells Windows the size of `info`.
     let known = unsafe {
-        let monitor = MonitorFromPoint(Point { x: 0, y: 0 }, 1); // 1: Hauptbildschirm
+        let monitor = MonitorFromPoint(Point { x: 0, y: 0 }, 1); // 1: main screen
         GetMonitorInfoW(monitor, &mut info) != 0 && GetDpiForMonitor(monitor, 0, &mut dpi, &mut dpi_y) == 0
     };
     let scale = dpi as f32 / 96.0;
@@ -203,8 +203,8 @@ pub fn work_area() -> Option<(f32, f32)> {
         .then(|| ((info.work.right - info.work.left) as f32 / scale, (info.work.bottom - info.work.top) as f32 / scale))
 }
 
-/// Größe, auf die ein Fenster von `wanted` schrumpfen muss, damit es samt Rahmen auf die freie Fläche
-/// `area` passt; `None`, wenn es schon passt.
+/// Size to which a window of `wanted` must shrink so that it fits on the free area `area`
+/// including its frame; `None` if it already fits.
 pub fn shrunk_window(wanted: (f32, f32), area: (f32, f32)) -> Option<(f32, f32)> {
     const FRAME: (f32, f32) = (16.0, 40.0);
     let room = (area.0 - FRAME.0, area.1 - FRAME.1);
@@ -218,8 +218,8 @@ mod tests {
     #[test]
     fn window_shrinks_only_on_small_screens() {
         let wanted = (1440.0, 920.0);
-        assert_eq!(shrunk_window(wanted, (1920.0, 1032.0)), None, "Full HD bei 100 %");
-        assert_eq!(shrunk_window(wanted, (1536.0, 816.0)), Some((1440.0, 776.0)), "Full HD bei 125 %");
+        assert_eq!(shrunk_window(wanted, (1920.0, 1032.0)), None, "Full HD at 100 %");
+        assert_eq!(shrunk_window(wanted, (1536.0, 816.0)), Some((1440.0, 776.0)), "Full HD at 125 %");
         assert_eq!(shrunk_window(wanted, (1366.0, 720.0)), Some((1350.0, 680.0)), "kleiner Laptop");
     }
 

@@ -1,5 +1,5 @@
-//! Mehrfachauswahl im Raster. Rein und testbar; gespeichert wird nach
-//! `MediaId`, damit die Auswahl Ansichts-/Filterwechsel übersteht.
+//! Multiple selection in the grid. Pure and testable; stored by
+//! `MediaId`, so that the selection survives changes of view/filter.
 
 use std::collections::HashSet;
 
@@ -8,9 +8,9 @@ use media_sorter_lib::catalog::MediaId;
 #[derive(Default)]
 pub struct Selection {
     ids: HashSet<MediaId>,
-    /// Ausgangspunkt für Shift+Klick.
+    /// Starting point for Shift+click.
     anchor: Option<MediaId>,
-    /// Auswahl zu Beginn des Aufziehens (mit Strg bleibt sie erhalten).
+    /// Selection at the start of dragging a frame (kept with Ctrl).
     band_base: Option<HashSet<MediaId>>,
 }
 
@@ -32,7 +32,7 @@ impl Selection {
         self.anchor
     }
 
-    /// Ausgewählte IDs in Ansichtsreihenfolge, danach die übrigen (z. B. weggefiltert).
+    /// Selected ids in the order of the view, then the others (e.g. filtered out).
     pub fn ordered(&self, view: &[MediaId]) -> Vec<MediaId> {
         let mut out: Vec<MediaId> = view.iter().copied().filter(|id| self.ids.contains(id)).collect();
         if out.len() < self.ids.len() {
@@ -44,8 +44,8 @@ impl Selection {
         out
     }
 
-    /// Klick auf Position `position` der Ansicht `view` (Strg = umschalten,
-    /// Shift = Bereich ab dem Anker, Strg+Shift = Bereich hinzufügen).
+    /// Click on position `position` of the view `view` (Ctrl = toggle,
+    /// Shift = range from the anchor, Ctrl+Shift = add a range).
     pub fn click(&mut self, view: &[MediaId], position: usize, ctrl: bool, shift: bool) {
         let Some(&id) = view.get(position) else { return };
         if shift {
@@ -69,7 +69,7 @@ impl Selection {
         self.anchor = Some(id);
     }
 
-    /// Rechtsklick/Großansicht: Ist `id` nicht ausgewählt, wird es die alleinige Auswahl.
+    /// Right click/large view: if `id` is not selected, it becomes the only selection.
     pub fn focus(&mut self, id: MediaId) {
         if !self.ids.contains(&id) {
             self.ids.clear();
@@ -78,8 +78,8 @@ impl Selection {
         self.anchor = Some(id);
     }
 
-    /// Aufziehen: Auswahl = Ausgangsauswahl (nur mit Strg) + getroffene Kacheln.
-    /// Liefert, ob sich die Auswahl geändert hat.
+    /// Dragging a frame: selection = initial selection (only with Ctrl) + tiles hit.
+    /// Returns whether the selection has changed.
     pub fn band(&mut self, hits: impl IntoIterator<Item = MediaId>, additive: bool) -> bool {
         let ids = &self.ids;
         let base = self.band_base.get_or_insert_with(|| if additive { ids.clone() } else { HashSet::new() });
@@ -104,7 +104,7 @@ impl Selection {
         self.band_base = None;
     }
 
-    /// Nicht mehr vorhandene Medien entfernen. Liefert, ob sich etwas geändert hat.
+    /// Remove media that no longer exist. Returns whether something has changed.
     pub fn retain(&mut self, exists: impl Fn(MediaId) -> bool) -> bool {
         let before = self.ids.len();
         self.ids.retain(|&id| exists(id));
@@ -134,14 +134,14 @@ mod tests {
         assert_eq!(sorted(&s), [11]);
         s.click(&VIEW, 3, false, true);
         assert_eq!(sorted(&s), [11, 12, 13]);
-        // Shift vom selben Anker in die andere Richtung ersetzt den Bereich.
+        // Shift from the same anchor in the other direction replaces the range.
         s.click(&VIEW, 0, false, true);
         assert_eq!(sorted(&s), [10, 11]);
         s.click(&VIEW, 5, true, false);
         assert_eq!(sorted(&s), [10, 11, 15]);
         s.click(&VIEW, 5, true, false);
         assert_eq!(sorted(&s), [10, 11]);
-        // Strg+Shift fügt den Bereich ab dem neuen Anker (15) hinzu.
+        // Ctrl+Shift adds the range from the new anchor (15).
         s.click(&VIEW, 3, true, true);
         assert_eq!(sorted(&s), [10, 11, 13, 14, 15]);
         s.click(&VIEW, 2, false, false);
@@ -153,7 +153,7 @@ mod tests {
         let mut s = Selection::default();
         s.click(&VIEW, 4, false, true);
         assert_eq!(sorted(&s), [14]);
-        // Neue Ansicht ohne den Anker: Bereich startet beim Klick.
+        // New view without the anchor: the range starts at the click.
         let other = [20, 21, 22];
         s.click(&other, 1, true, true);
         assert_eq!(sorted(&s), [14, 21]);
@@ -166,7 +166,7 @@ mod tests {
         s.click(&VIEW, 0, false, false);
         s.band([12, 13], false);
         assert!(s.band([12], false));
-        assert!(!s.band([12], false), "gleiche Treffer: keine Änderung");
+        assert!(!s.band([12], false), "same matches: no change");
         assert_eq!(sorted(&s), [12]);
         s.band_end();
         s.band([14], true);

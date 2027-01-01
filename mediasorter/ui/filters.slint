@@ -1,4 +1,4 @@
-// Filterleiste, Ansicht-Menü, Suchhilfe und kleine Bedienelemente dafür.
+// Filter bar, view menu, search help and small controls for them.
 
 import { ScrollView } from "std-widgets.slint";
 import { Theme } from "theme.slint";
@@ -6,7 +6,7 @@ import { Icon, Icons } from "icons.slint";
 import { Library, Filters } from "library.slint";
 import { IconButton, Popover, Segmented, Switch } from "widgets.slint";
 
-// Auswahlliste mit Popup.
+// Choice list with a popup.
 export component Dropdown inherits Rectangle {
     in property <[string]> options;
     in property <int> current: -1;
@@ -103,7 +103,7 @@ export component Dropdown inherits Rectangle {
     }
 }
 
-// Umschalt-Chip (an/aus).
+// Toggle chip (on/off).
 export component Chip inherits Rectangle {
     in property <string> label;
     in property <string> icon;
@@ -149,7 +149,7 @@ export component Chip inherits Rectangle {
     }
 }
 
-// Mindest-Sterne 0–5: Klick auf den aktuellen Stern setzt zurück.
+// Minimum stars 0–5: a click on the current star resets it.
 component StarPicker inherits Rectangle {
     in-out property <int> value;
     callback changed();
@@ -193,7 +193,7 @@ component StarPicker inherits Rectangle {
     }
 }
 
-// Schieberegler für die Kachelgröße.
+// Slider for the tile size.
 export component ZoomSlider inherits Rectangle {
     in-out property <int> value;
     in property <int> minimum: 100;
@@ -254,7 +254,7 @@ export component ZoomSlider inherits Rectangle {
     }
 }
 
-// Suchhilfe: Beispiele, ein Klick übernimmt eines.
+// Search help: examples, a click takes one over.
 export component SearchHelp inherits Popover {
     callback insert(text: string);
     card-width: 440px;
@@ -324,7 +324,7 @@ export component SearchHelp inherits Popover {
     }
 }
 
-// „Ansicht“: Zeitstrahl oder Raster, Größe, Dateinamen, Reihenfolge.
+// "Ansicht": timeline or grid, size, file names, order.
 export component ViewMenu inherits Popover {
     callback zoom(delta: int);
     card-width: 300px;
@@ -429,7 +429,7 @@ export component ViewMenu inherits Popover {
     }
 }
 
-// Von- oder Bis-Datum: Jahr, dann erst der Monat.
+// Start or end date: the year, and only then the month.
 component DatePick inherits HorizontalLayout {
     in property <string> label;
     in property <int> year;
@@ -456,12 +456,12 @@ component DatePick inherits HorizontalLayout {
     }
 }
 
-// Ein-/ausblendbare Filterleiste unter der Kopfzeile.
+// Filter bar below the header that can be shown/hidden.
 export component FilterBar inherits Rectangle {
     in property <length> side-padding: 28px;
     property <float> open: Filters.open ? 1 : 0;
     animate open { duration: 260ms; easing: cubic-bezier(0.2, 0, 0, 1); }
-    // passt nicht alles nebeneinander: Zeitraum in die zweite Zeile
+    // if not everything fits next to each other: the period goes to the second line
     property <bool> wrap: 2 * side-padding + first.preferred-width + second.preferred-width + 8px > self.width;
     height: open * (wrap ? 92px : 48px);
     visible: open > 0.01;

@@ -89,7 +89,7 @@ component EmptyState inherits Rectangle {
 
 component Toast inherits Rectangle {
     in property <string> text;
-    // Erfolgsmeldung statt Fehler
+    // Success message instead of an error
     in property <bool> info;
     callback dismiss();
     property <bool> show: root.text != "";
@@ -104,7 +104,7 @@ component Toast inherits Rectangle {
 
     visible: p > 0.01;
     opacity: max(0, min(1, p));
-    // Lange Fehlermeldungen brauchen mehr als eine Zeile, höchstens vier.
+    // Long error messages need more than one line, at most four.
     height: max(48px, min(96px, words.preferred-height + 24px));
     border-radius: Theme.r-xs;
     background: Theme.inverse-surface;
@@ -112,7 +112,7 @@ component Toast inherits Rectangle {
     drop-shadow-blur: 16px;
     drop-shadow-offset-y: 4px;
 
-    // Verschwindet nach ein paar Sekunden von selbst.
+    // Disappears by itself after a few seconds.
     Timer {
         interval: 7s;
         running: root.show;
@@ -167,10 +167,10 @@ export component MainWindow inherits Window {
 
     callback scroll-to-top();
     callback scroll-to(y: length);
-    // Maße des Rasters; Rust liest sie vor jedem Anordnen
+    // Dimensions of the grid; Rust reads them before every layout
     out property <length> grid-width: grid.usable;
     out property <length> grid-height: grid.visible-height;
-    // 0 Raster, 1 lädt, 2 leere Bibliothek, 3 leere Ansicht
+    // 0 grid, 1 loading, 2 empty library, 3 empty view
     pure function loading-state(loading: bool, has-roots: bool, visible: int) -> int {
         if (visible > 0) { return 0; }
         if (loading) { return 1; }
@@ -180,11 +180,11 @@ export component MainWindow inherits Window {
     scroll-to-top => { grid.scroll-to(0); }
     scroll-to(y) => { grid.scroll-to(y); }
 
-    // Tastaturfokus nach Dialogen/Klicks zurück an Raster bzw. Großansicht.
+    // Keyboard focus back to the grid or the large view after dialogs/clicks.
     public function refocus-viewer() {
         root.refocus();
     }
-    // Das gezeigte Foto wurde gelöscht oder verschoben, gleich kommt das nächste.
+    // The photo shown was deleted or moved, the next one is about to come.
     public function slide-viewer(way: int) {
         viewer.slide(way);
     }
@@ -204,14 +204,14 @@ export component MainWindow inherits Window {
             root.refocus();
         }
     }
-    // Nach dem Schließen der Großansicht gehören die Tasten wieder dem Raster.
+    // After closing the large view the keys belong to the grid again.
     property <bool> viewer-open: Library.viewer-open;
     changed viewer-open => {
         if (!viewer-open) {
             root.refocus();
         }
     }
-    // Fragen ohne Eingabefeld: Die Tasten (Esc) gehören ihnen, nicht der Suche dahinter.
+    // Questions without an input field: the keys (Esc) belong to them, not to the search behind.
     property <bool> asking: Organize.confirm-album >= 0 || Nav.confirm-root >= 0;
     changed asking => {
         if (asking) {
@@ -226,7 +226,7 @@ export component MainWindow inherits Window {
             root.refocus();
         }
     }
-    // Fokus synchron ins Eingabefeld des gerade geöffneten Dialogs (siehe Organize.focus-dialog).
+    // Focus synchronously into the input field of the dialog just opened (see Organize.focus-dialog).
     public function focus-dialog() {
         if (Organize.dialog == 1) {
             tag-dialog.focus-field();
@@ -242,7 +242,7 @@ export component MainWindow inherits Window {
         } else if (Organize.dialog == 14) {
             nas-login.focus-field();
         } else if (Organize.dialog != 0) {
-            // Dialoge ohne Textfeld: Tasten (Esc) gehen an die Kürzel-Ebene
+            // Dialogs without a text field: keys (Esc) go to the shortcut layer
             shortcuts.focus();
         }
     }
@@ -262,7 +262,7 @@ export component MainWindow inherits Window {
         Library.view-changed();
     }
 
-    // Aufgeklappte Karte: 0 keine, 1 Ansicht, 2 Suchhilfe; rechte obere Ecke
+    // Opened card: 0 none, 1 view, 2 search help; top right corner
     property <int> popover;
     property <length> popover-right;
     property <length> popover-top;
@@ -273,15 +273,15 @@ export component MainWindow inherits Window {
         root.popover = kind;
     }
 
-    // Globals können nicht animieren – das Fenster animiert und schreibt
-    // den Zwischenwert in Theme.t.
+    // Globals cannot animate – the window animates and writes
+    // the value in between to Theme.t.
     property <float> theme-t: Theme.dark ? 1 : 0;
     animate theme-t { duration: 420ms; easing: cubic-bezier(0.2, 0, 0, 1); }
     changed theme-t => {
         Theme.t = theme-t;
     }
 
-    // Harness legt Hell/Dunkel fest: Standard-Widgets mitziehen.
+    // The harness fixes light/dark: take the standard widgets along.
     property <int> force: Theme.force;
     changed force => {
         Palette.color-scheme = force == 2 ? ColorScheme.dark : ColorScheme.light;
@@ -293,12 +293,12 @@ export component MainWindow inherits Window {
 
     shortcuts := FocusScope {
         key-pressed(event) => {
-            // Bestätigung über einem Dialog (Ordner entfernen aus den Einstellungen) zuerst schließen.
+            // First close a confirmation on top of a dialog (removing a folder from the settings).
             if (event.text == Key.Escape && Nav.confirm-root >= 0) {
                 Nav.confirm-root = -1;
                 return accept;
             }
-            // Offener Dialog: keine Kürzel, Esc schließt. Entf, Enter löscht wie im Explorer.
+            // Open dialog: no shortcuts, Esc closes. Delete, Enter deletes like in the Explorer.
             if (Organize.dialog != 0) {
                 if (event.text == Key.Escape) {
                     Organize.dialog = Organize.dialog == 12 ? Discover.consent-return : 0;
@@ -419,7 +419,7 @@ export component MainWindow inherits Window {
             }
 
             VerticalLayout {
-                // ---- Kopfzeile: was zu sehen ist, Suche, Filter, Ansicht ----
+                // ---- header: what is shown, search, filter, view ----
                 HorizontalLayout {
                     height: 76px;
                     padding-left: 28px;
@@ -439,7 +439,7 @@ export component MainWindow inherits Window {
                             overflow: elide;
                         }
                         Text {
-                            // Karte, Personen und Duplikate zählen etwas anderes als Fotos.
+                            // Map, people and duplicates count something other than photos.
                             property <string> count: Nav.source == 10 ? Discover.place-count + (Discover.place-count == 1 ? " Foto mit Ort" : " Fotos mit Ort")
                                 : Nav.source == 11 ? Discover.people.length + (Discover.people.length == 1 ? " Person" : " Personen")
                                 : Nav.source == 8 ? (Files.groups.length == 1 ? "1 Gruppe" : Files.groups.length + " Gruppen")
@@ -458,10 +458,10 @@ export component MainWindow inherits Window {
                         preferred-width: 200px;
                         max-width: 480px;
                         horizontal-stretch: 1.4;
-                        // Duplikate: Suche/Filter wirken dort nicht
+                        // Duplicates: search/filter have no effect there
                         visible: Nav.source != 8;
                         placeholder: Nav.source == 5 || Nav.source == 6 ? "In diesem Ordner suchen" : (Nav.source == 7 ? "In diesem Album suchen" : "Fotos suchen");
-                        // in beide Richtungen: Beispiele aus der Suchhilfe setzen den Text von außen
+                        // in both directions: examples from the search help set the text from outside
                         text <=> Library.query;
                         covered: Organize.dialog != 0 || root.asking;
                         edited(text) => { Library.query-changed(text); }
@@ -515,12 +515,12 @@ export component MainWindow inherits Window {
 
                 FilterBar { }
 
-                // ---- Inhalt ----
+                // ---- content ----
                 grid-holder := Rectangle {
                     vertical-stretch: 1;
                     property <bool> has-grid: Library.visible-count > 0;
                     property <bool> loading: Library.scanning && Library.total-count == 0;
-                    // Ansichten ohne Raster: Duplikate, Karte, Personen
+                    // Views without a grid: duplicates, map, people
                     out property <bool> special: Nav.source == 8 || Nav.source == 10 || Nav.source == 11;
 
                     if !self.special && !self.nas-off && root.loading-state(self.loading, Library.has-roots, Library.visible-count) == 1: EmptyState {
@@ -537,7 +537,7 @@ export component MainWindow inherits Window {
                         show-action: true;
                         action => { Library.choose-folder(); }
                     }
-                    // NAS ohne Anmeldung: gleich sagen, wie es weitergeht
+                    // NAS without a sign-in: say right away how to go on
                     property <bool> nas-off: Nav.source == 16 && !Nas.logged-in;
                     if self.nas-off && Library.visible-count == 0: EmptyState {
                         icon: Icons.cloud;
@@ -547,7 +547,7 @@ export component MainWindow inherits Window {
                         action-label: "Anmelden";
                         action-icon: Icons.cloud;
                         action => {
-                            // Fehlt noch das Zertifikat, geht es in den Einstellungen weiter
+                            // If the certificate is still missing, it goes on in the settings
                             if (Nas.ca-label != "") {
                                 Nas.open-login();
                             } else {
@@ -571,7 +571,7 @@ export component MainWindow inherits Window {
                     if Nav.source == 8 && Files.groups.length > 0: DuplicatesView { }
                     if Nav.source == 10: MapView { }
                     if Nav.source == 11: PeopleView { }
-                    // Zeitstrahl: rechts steht statt der Bildlaufleiste die Jahresleiste.
+                    // Timeline: at the right there is the year bar instead of the scroll bar.
                     property <bool> dated: Library.timeline && Library.sort <= 1;
                     grid := MediaGrid {
                         visible: grid-holder.has-grid;
@@ -760,7 +760,7 @@ export component MainWindow inherits Window {
         info: true;
         width: min(560px, root.width - 40px);
         x: (root.width - self.width) / 2;
-        // über der Ablage, wenn sie sichtbar ist
+        // above the tray when it is visible
         y: root.height - 24px - self.height * min(1, self.p) - (Selection.count > 0 ? 70px : 0px);
         dismiss => { Library.notice = ""; }
     }

@@ -1,4 +1,4 @@
-// Fotoansicht: dunkle Bühne, das Bild so groß wie möglich. Infos und Bearbeiten klappen rechts auf.
+// Photo view: dark stage, the picture as large as possible. Info and editing open at the right.
 
 import { ScrollView } from "std-widgets.slint";
 import { Theme } from "theme.slint";
@@ -9,7 +9,7 @@ import { Stars, TagChip } from "organize.slint";
 import { Editor, EditorBar, EditorPanel, CropOverlay } from "editor.slint";
 import { Show } from "slideshow.slint";
 
-// Zeile der Infos: Symbol, Hauptzeile, Nebenzeile; mit `hint` anklickbar.
+// Row of the info: symbol, main line, second line; can be clicked with `hint`.
 component Fact inherits Rectangle {
     in property <string> icon;
     in property <string> title;
@@ -59,10 +59,10 @@ component Fact inherits Rectangle {
     accessible-description: root.hint;
 }
 
-// Infos zum Foto: Beschreibung, Sterne, Tags, wann, wo, womit.
+// Info about the photo: caption, stars, tags, when, where, with what.
 component InfoPanel inherits Rectangle {
     callback close();
-    // Tasten gehören nach einer Eingabe wieder der Fotoansicht
+    // After an input the keys belong to the photo view again
     callback done();
     background: Theme.surface;
     TouchArea { }
@@ -98,7 +98,7 @@ component InfoPanel inherits Rectangle {
                 padding-bottom: 24px;
                 alignment: start;
 
-                // Beschreibung: eine Zeile, gespeichert mit Enter oder beim Verlassen
+                // Caption: one line, saved with Enter or when leaving the field
                 HorizontalLayout {
                     padding-left: 10px;
                     padding-right: 10px;
@@ -207,11 +207,11 @@ component InfoPanel inherits Rectangle {
     }
 }
 
-// Runder Pfeil zum Blättern; der ganze Rand der Bühne reagiert.
+// Round arrow for paging; the whole edge of the stage reacts.
 component NavArrow inherits Rectangle {
     in property <string> icon;
     in property <bool> available;
-    // Maus wurde gerade bewegt
+    // The mouse was just moved
     in property <bool> awake;
     callback clicked();
     callback moved();
@@ -245,16 +245,16 @@ component NavArrow inherits Rectangle {
 }
 
 export component Viewer inherits Rectangle {
-    // Mehr-Menü bzw. Rechtsklick auf das Foto (Fensterkoordinaten)
+    // More menu or right click on the photo (window coordinates)
     callback menu(x: length, y: length);
 
     property <bool> open: Library.viewer-open;
     property <float> o: open ? 1 : 0;
     animate o { duration: 280ms; easing: cubic-bezier(0.2, 0, 0, 1); }
-    // sofort sichtbar: Was unsichtbar ist, bekommt keine Tasten
+    // visible at once: what is invisible gets no keys
     visible: root.open || o > 0.001;
 
-    // Kurz nach dem Öffnen zählen Klicks nicht: Der zweite Klick eines Doppelklicks landet sonst schon hier.
+    // Shortly after opening clicks do not count: otherwise the second click of a double click already lands here.
     property <bool> settled;
     settle := Timer {
         interval: 400ms;
@@ -265,7 +265,7 @@ export component Viewer inherits Rectangle {
         }
     }
 
-    // ---- Vom Kärtchen ins Vollbild und zurück ----
+    // ---- from the tile to full screen and back ----
     property <bool> snap;
     property <bool> hero-valid;
     property <length> from-x;
@@ -273,17 +273,17 @@ export component Viewer inherits Rectangle {
     property <length> from-w: 10px;
     property <length> from-h: 10px;
 
-    // ---- rechte Seite: Infos oder Bearbeiten ----
+    // ---- right side: info or editing ----
     in-out property <bool> info-open;
     property <float> side: info-open || Editor.open ? 1 : 0;
     animate side { duration: 340ms; easing: cubic-bezier(0.2, 0, 0, 1); }
     property <length> side-width: 360px;
 
-    // ---- Bühne, in die das Bild eingepasst wird ----
+    // ---- stage that the picture is fitted into ----
     property <length> bar: 64px;
     property <length> stage-w: max(50px, root.width - side * side-width);
     property <length> stage-h: max(50px, root.height - bar);
-    // Beim Bearbeiten etwas Luft, damit die Griffe zum Zuschneiden Platz haben
+    // Some space while editing, so that the cropping handles have room
     property <float> air: Editor.open ? 1 : 0;
     animate air { duration: 340ms; easing: cubic-bezier(0.2, 0, 0, 1); }
     property <length> room-w: max(50px, stage-w - 56px * air);
@@ -297,7 +297,7 @@ export component Viewer inherits Rectangle {
     property <length> target-x: (stage-w - fit-w) / 2;
     property <length> target-y: bar + (room-h - fit-h) / 2 + 8px * air;
 
-    // ---- Zoom (1 = eingepasst) und Verschieben (Versatz der Bildmitte) ----
+    // ---- zoom (1 = fitted) and moving (offset of the picture's centre) ----
     property <float> zoom: 1;
     property <length> pan-x;
     property <length> pan-y;
@@ -306,12 +306,12 @@ export component Viewer inherits Rectangle {
     property <length> pan-start-y;
     animate zoom { duration: root.panning ? 0ms : 200ms; easing: cubic-bezier(0.2, 0, 0, 1); }
     animate pan-x, pan-y { duration: root.panning ? 0ms : 200ms; easing: cubic-bezier(0.2, 0, 0, 1); }
-    // 100 %: ein Bildpixel = ein Bildschirmpixel
+    // 100 %: one picture pixel = one screen pixel
     property <float> one-to-one: Library.preview.natural-width > 0 ? Library.preview.natural-width * 1px / root.fit-w : 1;
     property <float> min-zoom: min(1, one-to-one);
     property <float> max-zoom: max(4, one-to-one * 2);
     property <bool> zoomed: zoom > 1.001;
-    // Ab hier reicht die Vorschau nicht mehr: Rust lädt das Foto in voller Auflösung
+    // From here on the preview is no longer enough: Rust loads the photo in full resolution
     property <bool> wants-full: open && !Editor.open && Library.preview.sharp && zoom * fit-w > 1.02px * Library.preview.image-width
         && Library.preview.image-width < 0.98 * Library.preview.natural-width;
     changed wants-full => {
@@ -320,11 +320,11 @@ export component Viewer inherits Rectangle {
         }
     }
 
-    // Größter Versatz, bei dem das Bild den Bildschirm noch füllt.
+    // Largest offset at which the picture still fills the screen.
     pure function lim(size: length, view: length) -> length {
         return max(0px, (size - view) / 2);
     }
-    // Zoomt auf `z`; der Punkt (mx, my) relativ zur Bildmitte bleibt stehen.
+    // Zooms to `z`; the point (mx, my) relative to the centre of the picture stays where it is.
     function zoom-to(z: float, mx: length, my: length) {
         if (Editor.open) {
             return;
@@ -351,29 +351,29 @@ export component Viewer inherits Rectangle {
         zoom = 1;
         pan-x = 0;
         pan-y = 0;
-        // Lesen übernimmt die Werte, solange die Bewegung aus ist.
+        // Reading takes over the values as long as the motion is off.
         if (zoom < 0 || pan-x < -100000px || pan-y < -100000px) {
             debug("unreachable");
         }
         panning = false;
     }
 
-    // ---- Blättern: altes und neues Foto gleiten nebeneinander her ----
+    // ---- paging: the old and the new photo glide next to each other ----
     property <image> old-image;
     property <float> old-aspect: 1;
     property <int> direction;
     property <bool> glide-snap;
     property <float> glide: 1;
     animate glide { duration: root.glide-snap ? 0ms : 320ms; easing: cubic-bezier(0.2, 0, 0, 1); }
-    // Gedrückte Pfeiltaste: ohne Bewegung weiterblättern
+    // Arrow key held down: page on without motion
     hurry := Timer {
         interval: 300ms;
         running: false;
         triggered => { self.running = false; }
     }
 
-    // Wird aufgerufen, bevor Rust die Ansicht öffnet: setzt den Startpunkt
-    // ohne Animation auf das angeklickte Kärtchen.
+    // Is called before Rust opens the view: sets the starting point
+    // to the clicked tile without an animation.
     public function prepare(x: length, y: length, w: length, h: length) {
         snap = true;
         settled = false;
@@ -382,7 +382,7 @@ export component Viewer inherits Rectangle {
         from-w = w;
         from-h = h;
         hero-valid = true;
-        // Lesen erzwingt die Auswertung im Snap-Zustand.
+        // Reading forces the evaluation in the snap state.
         if (hero.x + hero.y + hero.width + hero.height < -100000px) {
             debug("unreachable");
         }
@@ -393,13 +393,13 @@ export component Viewer inherits Rectangle {
         if (Editor.open || (delta < 0 && !Library.has-previous) || (delta > 0 && !Library.has-next)) {
             return;
         }
-        // stand der Cursor in der Beschreibung: Die gehört zum bisherigen Foto
+        // if the cursor was in the caption: that belongs to the previous photo
         keys.focus();
         slide(delta);
         Library.navigate(delta);
     }
 
-    // Ein anderes Foto kommt: das bisherige gleitet hinaus. Danach setzt Rust das neue Bild.
+    // Another photo is coming: the previous one glides out. After that Rust sets the new picture.
     public function slide(delta: int) {
         reset-zoom();
         settled = true;
@@ -419,11 +419,11 @@ export component Viewer inherits Rectangle {
         glide = 1;
         hurry.running = true;
         hurry.restart();
-        // Das Kärtchen passt nicht mehr: beim Schließen einfach in der Mitte zusammenziehen.
+        // The tile no longer fits: when closing simply shrink into the centre.
         hero-valid = false;
     }
 
-    // Mausrad: eine Raste ein Foto; Touchpads melden viele kleine Schritte.
+    // Mouse wheel: one notch one photo; touchpads report many small steps.
     property <length> wheel;
     wheel-pause := Timer {
         interval: 110ms;
@@ -461,7 +461,7 @@ export component Viewer inherits Rectangle {
             return;
         }
         reset-zoom();
-        // ab hier bewegt sich das Bild wieder (zurück zum Kärtchen)
+        // from here on the picture moves again (back to the tile)
         settled = false;
         if (!hero-valid) {
             snap = true;
@@ -475,7 +475,7 @@ export component Viewer inherits Rectangle {
         Library.viewer-closed();
     }
     function edit() {
-        // Der Infobereich verschwindet: Beschreibung speichern, die Tasten gehören dem Editor.
+        // The info area disappears: save the caption, the keys belong to the editor.
         Organize.save-caption();
         keys.focus();
         reset-zoom();
@@ -496,7 +496,7 @@ export component Viewer inherits Rectangle {
         keys.focus();
     }
 
-    // Pfeile nur zeigen, solange die Maus benutzt wird
+    // Show arrows only as long as the mouse is used
     property <bool> awake;
     rest := Timer {
         interval: 2200ms;
@@ -620,7 +620,7 @@ export component Viewer inherits Rectangle {
         }
     }
 
-    // ---- Bild ----
+    // ---- picture ----
     Rectangle {
         x: 0;
         y: 0;
@@ -628,7 +628,7 @@ export component Viewer inherits Rectangle {
         height: root.height;
         clip: root.side > 0.001 || root.glide < 0.999;
 
-        // das vorige Foto gleitet hinaus
+        // the previous photo glides out
         if root.glide < 0.999: Image {
             property <length> w: min(root.stage-w, root.stage-h * root.old-aspect);
             width: self.w;
@@ -681,7 +681,7 @@ export component Viewer inherits Rectangle {
                 }
             }
 
-            // Doppelklick = 100 %; vergrößert: ziehen verschiebt, Mausrad zoomt
+            // Double click = 100 %; enlarged: dragging moves, the mouse wheel zooms
             TouchArea {
                 width: root.zoomed ? root.stage-w : parent.width;
                 height: root.zoomed ? root.height : parent.height;
@@ -702,7 +702,7 @@ export component Viewer inherits Rectangle {
                             root.pan-start-x = root.pan-x;
                             root.pan-start-y = root.pan-y;
                         } else if (Editor.open && !Editor.cropping) {
-                            // Bild gedrückt halten zeigt das Original
+                            // Holding the picture down shows the original
                             Editor.before = true;
                         }
                     } else if (event.kind == PointerEventKind.up || event.kind == PointerEventKind.cancel) {
@@ -732,7 +732,7 @@ export component Viewer inherits Rectangle {
         }
     }
 
-    // ---- Blättern ----
+    // ---- paging ----
     if !Editor.open && !root.zoomed: NavArrow {
         x: 0;
         y: root.bar;
@@ -756,7 +756,7 @@ export component Viewer inherits Rectangle {
         clicked => { root.go(1); }
     }
 
-    // ---- Kopfzeile ----
+    // ---- header ----
     Rectangle {
         x: 0;
         y: 0;
@@ -854,7 +854,7 @@ export component Viewer inherits Rectangle {
         if Editor.open: EditorBar { }
     }
 
-    // ---- rechte Seite ----
+    // ---- right side ----
     if root.side > 0.001 && !Editor.open: InfoPanel {
         x: root.width - root.side * root.side-width;
         width: root.side-width;

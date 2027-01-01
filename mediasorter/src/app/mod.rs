@@ -1,9 +1,9 @@
-//! Verbindet die Slint-Oberfläche mit Katalog, Hintergrund-Aufgaben und den
-//! Thumbnail-Workern.
+//! Connects the Slint interface with the catalog, background tasks and the
+//! thumbnail workers.
 //!
-//! Threading: Der gesamte Zustand lebt auf dem UI-Thread (`Controller` in
-//! einem thread_local). Hintergrund-Threads schicken ihre Ergebnisse per
-//! `slint::invoke_from_event_loop` zurück.
+//! Threading: the whole state lives on the UI thread (`Controller` in
+//! a thread_local). Background threads send their results back with
+//! `slint::invoke_from_event_loop`.
 
 mod crop;
 mod discover;
@@ -45,16 +45,16 @@ use selection::Selection;
 use tasks::{Command, Status, Tasks};
 use timeline::{Grouping, Layout, Row, Section, Shape};
 
-/// So viele Raster-Vorschauen bleiben mindestens im Speicher (~150 MB bei 480 px).
+/// At least this many grid previews stay in memory (~150 MB at 480 px).
 const THUMB_CACHE_SIZE: usize = 300;
 const PREVIEW_CACHE_SIZE: usize = 5;
-/// So viel wird über/unter dem sichtbaren Bereich schon erzeugt (px).
+/// This much above/below the visible area is already created (px).
 const OVERSCAN: f32 = 500.0;
-/// Unter dieser Kachelgröße gruppiert der Zeitstrahl nach Monat statt nach Tag.
+/// Below this tile size the timeline groups by month instead of by day.
 const MONTH_TILE_SIZE: i32 = 150;
-/// Höhe einer Fotoreihe im Verhältnis zur Kachelgröße (Breite eines Fotos im Querformat).
+/// Height of a row of photos in relation to the tile size (width of a landscape photo).
 const ROW_PER_TILE: f32 = 0.75;
-/// Oben und unten freier Rand der Jahresleiste und Mindestabstand ihrer Jahre (px).
+/// Free margin at the top and bottom of the year bar and minimum distance of its years (px).
 const YEAR_BAR_PADDING: f32 = 18.0;
 const YEAR_SPACING: f32 = 24.0;
 
@@ -71,7 +71,7 @@ fn with_controller(f: impl FnOnce(&Rc<Controller>)) {
 
 pub fn run() -> Result<(), slint::PlatformError> {
     let window = MainWindow::new()?;
-    // Linux: Darüber findet die Taskleiste Namen und Symbol (linux/mediasorter.desktop).
+    // Linux: this is how the taskbar finds name and symbol (linux/mediasorter.desktop).
     let _ = slint::set_xdg_app_id("mediasorter");
 
     let tiles = Rc::new(VecModel::<Tile>::default());
@@ -84,8 +84,8 @@ pub fn run() -> Result<(), slint::PlatformError> {
     library.set_headings(ModelRc::from(headings.clone()));
     library.set_sticky(ModelRc::from(sticky.clone()));
 
-    // Eigene Katalog-Verbindung für Einstellungen; vor dem Worker öffnen, damit
-    // das Anlegen/Migrieren der Datenbank nicht parallel läuft.
+    // Own catalog connection for settings; open it before the worker, so that
+    // creating/migrating the database does not run in parallel.
     let damaged = media_sorter_lib::paths::catalog_path().and_then(|path| media_sorter_lib::catalog::set_aside_if_damaged(&path));
     let catalog = match tasks::open_catalog() {
         Ok(catalog) => Some(catalog),
@@ -101,7 +101,7 @@ pub fn run() -> Result<(), slint::PlatformError> {
     library.set_names(setting("ui.names").is_some_and(|v| v == "1"));
     library.set_tile_size(setting("ui.tile_size").and_then(|v| v.parse().ok()).unwrap_or(220).clamp(100, 400));
     window.global::<Organize>().set_xmp_write(setting(organize::XMP_SETTING).is_none_or(|v| v != "0"));
-    // Hell/Dunkel folgt dem System; nur der Harness kann es festlegen.
+    // Light/dark follows the system; only the harness can fix it.
     if std::env::var_os("MS_HARNESS").is_some() {
         if let Ok(theme) = std::env::var("MS_HARNESS_THEME") {
             window.global::<Theme>().set_force(if theme == "dark" { 2 } else { 1 });
@@ -160,11 +160,11 @@ pub fn run() -> Result<(), slint::PlatformError> {
         total: 0,
     }));
 
-    // Ordner aus der Kommandozeile wird (falls neu) zur Bibliothek hinzugefügt: `media-sorter ~/Bilder`
+    // A folder from the command line is added to the library (if new): `media-sorter ~/Bilder`
     let cli_root = std::env::args_os().nth(1).map(PathBuf::from).filter(|path| path.is_dir());
     controller.tasks.send(Command::Start { cli_root });
 
-    // Auf kleinen Bildschirmen maximiert starten: In der Größe aus ui/main.slint ragte das Fenster über den Rand.
+    // Start maximised on small screens: in the size from ui/main.slint the window went over the edge.
     #[cfg(windows)]
     if let Some((width, height)) =
         media_sorter_lib::work_area().and_then(|area| media_sorter_lib::shrunk_window((1440.0, 920.0), area))
@@ -173,7 +173,7 @@ pub fn run() -> Result<(), slint::PlatformError> {
         window.window().set_maximized(true);
     }
     window.run()?;
-    // Eine gerade getippte Beschreibung und alles, was noch in der Warteschlange steht
+    // A caption being typed at the moment and everything that is still in the queue
     controller.save_caption();
     controller.files.finish();
     controller.writer.finish();
@@ -209,7 +209,7 @@ fn connect_callbacks(window: &MainWindow) {
     library.on_dismiss_error(|| with_controller(|c| c.set_error("")));
     library.on_cancel_task(|| {
         with_controller(|c| {
-            // Dateioperation hat Vorrang, sonst Indizieren/Analyse im Hintergrund anhalten.
+            // A file operation has priority, otherwise stop indexing/analysing in the background.
             if c.op_status.borrow().is_some() {
                 c.files.cancel();
             } else {
@@ -275,7 +275,7 @@ fn connect_callbacks(window: &MainWindow) {
                     11 => Source::People,
                     12 => state.discover.place_source(folder).unwrap_or_default(),
                     13 => Source::Person(folder as i64),
-                    // NAS-Album: fester Schnappschuss der zugehörigen Medien (lokal + NAS-only).
+                    // NAS album: fixed snapshot of its media (local + NAS only).
                     17 => match state.nas_albums.iter().find(|album| album.0 == folder as i64) {
                         Some((_, name, ids)) => Source::Pick(std::sync::Arc::new(state.model.items_of_nas(ids)), name.clone()),
                         None => Source::All,
@@ -288,7 +288,7 @@ fn connect_callbacks(window: &MainWindow) {
             }
             c.discover_selected();
             if source == 8 || source == 10 || source == 11 {
-                // Die Ablage gehört zum Raster; in der Duplikate-Ansicht würde sie nur verdecken.
+                // The tray belongs to the grid; in the duplicates view it would only be in the way.
                 c.clear_selection();
             }
             c.update_title();
@@ -377,13 +377,13 @@ fn connect_callbacks(window: &MainWindow) {
 
 #[derive(Default)]
 struct State {
-    /// Angebot „Originale löschen?“ (nach Kopieren bzw. Hochladen): diese Dateien.
+    /// Offer "Originale löschen?" (after copying or uploading): these files.
     offer_delete: Vec<PathBuf>,
     model: Model,
-    /// NAS-Alben (id, Name, NAS-ids der Medien).
+    /// NAS albums (id, name, NAS ids of the media).
     nas_albums: Vec<nas::NasAlbum>,
-    /// Die gezeigten Medien, gefiltert und sortiert. Gerade gelöschte stehen bis zur nächsten Berechnung noch darin,
-    /// im Modell fehlen sie dann schon.
+    /// The media shown, filtered and sorted. Ones just deleted are in there until the next computation,
+    /// they are missing in the model already.
     view_ids: Vec<MediaId>,
     selection: Selection,
     albums: Vec<AlbumInfo>,
@@ -391,33 +391,33 @@ struct State {
     sort: Sort,
     query: String,
     filters: Filters,
-    /// Zählt Ansichts-Berechnungen; veraltete Ergebnisse werden verworfen.
+    /// Counts computations of the view; outdated results are dropped.
     generation: u64,
-    /// Die nächste fertige Berechnung setzt die Ansicht zurück (nach oben, neu einblenden).
+    /// The next finished computation resets the view (to the top, faded in again).
     pending_reset: bool,
-    /// Modell geändert, Ansicht noch nicht nachgezogen (`flush_changes`).
+    /// Model changed, view not updated yet (`flush_changes`).
     changes_pending: bool,
-    /// Ordner aus der Kommandozeile – wird gewählt, sobald die Wurzeln bekannt sind.
+    /// Folder from the command line – is chosen as soon as the roots are known.
     pending_root: Option<i64>,
 
-    // Zeitstrahl / virtualisiertes Raster
+    // Timeline / virtualised grid
     sections: Vec<Section>,
     grouping: Option<Grouping>,
-    /// Breite/Höhe der sichtbaren Medien (Reihenfolge wie `view_ids`).
+    /// Width/height of the visible media (order like `view_ids`).
     ratios: Vec<f32>,
     layout: Layout,
     years: Vec<(i32, f32)>,
-    /// Breite des Rasters ohne seine Ränder.
+    /// Width of the grid without its margins.
     grid_width: f32,
-    /// Scrollposition und Höhe des sichtbaren Bereichs.
+    /// Scroll position and height of the visible area.
     viewport: (f32, f32),
-    /// Medien, Überschriften und klebende Überschriften, die gerade in den Slint-Modellen stehen.
+    /// Media, headings and sticky headings that are in the Slint models at the moment.
     shown_tiles: Range<usize>,
     shown_headings: Range<usize>,
     shown_sticky: Range<usize>,
     picking: bool,
     roots: Vec<Root>,
-    /// Aufgeklappte Teile des Ordnerbaums: überwachte Ordner und deren Jahre.
+    /// Opened parts of the folder tree: watched folders and their years.
     open_roots: HashSet<i64>,
     open_years: HashSet<(i64, i32)>,
 
@@ -426,36 +426,36 @@ struct State {
     failed: HashSet<MediaId>,
     previews: Lru<Image>,
     pending_previews: HashSet<MediaId>,
-    /// Das angezeigte Foto in voller Auflösung (nur solange es stark vergrößert ist).
+    /// The photo shown in full resolution (only as long as it is strongly enlarged).
     full: Option<(MediaId, Image)>,
     pending_full: Option<MediaId>,
 
-    /// Medium in der Großansicht.
+    /// Medium in the large view.
     viewer: Option<MediaId>,
-    /// Beschreibung, die gerade getippt wird, und ihr Foto.
+    /// Caption being typed at the moment, and its photo.
     caption: Option<(MediaId, String)>,
-    /// Zuletzt geöffneter Dialog und die Medien, für die er gilt (siehe `Controller::all_targets`).
+    /// Dialog opened last and the media it is for (see `Controller::all_targets`).
     dialog_targets: Option<(i32, Vec<MediaId>)>,
 
-    // Dateien
-    /// Zielordner für Verschieben/Kopieren/Exportieren (bleibt für die Sitzung).
+    // Files
+    /// Target folder for moving/copying/exporting (stays for the session).
     target: Option<PathBuf>,
-    /// Wurzel für „Automatisch sortieren“.
+    /// Root for "Automatisch sortieren".
     sort_root: Option<PathBuf>,
     plan: Option<(media_sorter_lib::fileops::SortPlan, PathBuf)>,
     plan_generation: u64,
     dups: Vec<files::Dup>,
-    /// Wonach „Duplikate aufräumen“ gerade fragt: (Kopie, was davon bleibt).
+    /// What "Duplikate aufräumen" is asking about at the moment: (copy, which one of it stays).
     dup_trash: Vec<(PathBuf, PathBuf)>,
-    /// Bildvergleich (Hashes) läuft gerade.
+    /// Comparison of pictures (hashes) is running.
     hashing: bool,
-    /// Offene Bearbeitung in der Großansicht.
+    /// Open edit in the large view.
     edit: Option<editor::Session>,
 
-    // Entdecken (Etappe 6)
-    /// Personennamen für die Suche `person:`.
+    // Discover (stage 6)
+    /// Names of people for the search `person:`.
     person_names: std::sync::Arc<std::collections::HashMap<i64, String>>,
-    /// Inhaltssuche erlaubt (Einstellung).
+    /// Content search allowed (setting).
     semantic_on: bool,
     discover: discover::DiscoverState,
 }
@@ -467,20 +467,20 @@ fn format_duration(seconds: f64) -> String {
     if h > 0 { format!("{h}:{m:02}:{s:02}") } else { format!("{m}:{s:02}") }
 }
 
-/// Wie `update_window` die Slint-Modelle nachzieht.
+/// The way `update_window` brings the Slint models up to date.
 #[derive(Clone, Copy, PartialEq)]
 enum Change {
-    /// Gescrollt: nur an den Rändern ergänzen/entfernen, damit die übrigen Kacheln stehen bleiben.
+    /// Scrolled: only add/remove at the edges, so that the other tiles stay.
     Scroll,
-    /// Inhalt oder Lage geändert: auch vorhandene Einträge vergleichen und nur geänderte ersetzen.
+    /// Content or position changed: also compare existing entries and replace only changed ones.
     Update,
-    /// Neue Ansicht: alles neu (mit Einblenden).
+    /// New view: everything new (with fading in).
     Reset,
 }
 
 struct Controller {
     window: slint::Weak<MainWindow>,
-    /// Nur die Medien und Überschriften im sichtbaren Bereich (plus Rand).
+    /// Only the media and headings in the visible area (plus margin).
     tiles: Rc<VecModel<Tile>>,
     headings: Rc<VecModel<Heading>>,
     sticky: Rc<VecModel<Heading>>,
@@ -492,15 +492,15 @@ struct Controller {
     nas_sync: nas::NasSync,
     writer: Writer,
     renderer: editor::Renderer,
-    /// Fortschritt der Hintergrund-Aufgaben bzw. einer Dateioperation (hat Vorrang).
+    /// Progress of the background tasks or of a file operation (has priority).
     bg_status: RefCell<Option<Status>>,
     op_status: RefCell<Option<Status>>,
-    /// Zeilen-Modelle der Duplikat-Gruppen (bleiben erhalten, wenn nur Bilder nachladen).
+    /// Row models of the groups of duplicates (kept if only pictures load later).
     dup_rows: RefCell<Vec<Rc<VecModel<DupItem>>>>,
-    /// Nur für Einstellungen (UI-Thread).
+    /// Only for settings (UI thread).
     catalog: Option<Catalog>,
     save_timer: slint::Timer,
-    /// Modelländerungen aus Hintergrund-Aufgaben gesammelt übernehmen (siehe `apply_changes`).
+    /// Take over model changes from background tasks together (see `apply_changes`).
     changes_timer: slint::Timer,
     state: RefCell<State>,
 }
@@ -517,7 +517,7 @@ impl Controller {
     }
 
     // ------------------------------------------------------------------
-    // Ordner hinzufügen
+    // Adding folders
     // ------------------------------------------------------------------
 
     fn choose_folder(&self) {
@@ -533,7 +533,7 @@ impl Controller {
             window.global::<Library>().set_picking(true);
         }
 
-        // Der Dialog blockiert – deshalb in einem eigenen Thread.
+        // The dialog blocks – therefore in a thread of its own.
         std::thread::spawn(move || {
             let picked = files::pick_folder("Ordner zur Bibliothek hinzufügen", start);
             let _ = slint::invoke_from_event_loop(move || {
@@ -551,7 +551,7 @@ impl Controller {
     }
 
     // ------------------------------------------------------------------
-    // Ergebnisse der Hintergrund-Aufgaben
+    // Results of the background tasks
     // ------------------------------------------------------------------
 
     fn apply_replace(&self, items: Vec<MediaItem>) {
@@ -572,8 +572,8 @@ impl Controller {
             }
             state.changes_pending = true;
         }
-        // Abgleich/Analyse melden laufend kleine Schübe: höchstens alle 400 ms neu aufbauen
-        // (der erste sofort). Entfernen verschiebt Indizes der Ansicht → immer sofort.
+        // Sync/analysis keep reporting small batches: rebuild at most every 400 ms
+        // (the first one at once). Removing shifts indices of the view → always at once.
         if !removed.is_empty() {
             self.model_changed();
         } else if !self.changes_timer.running() {
@@ -645,8 +645,8 @@ impl Controller {
         }
     }
 
-    /// Modell hat sich geändert: Zähler, Ordnerliste und Raster nachziehen,
-    /// ohne Scrollposition oder Großansicht zu verlieren.
+    /// The model has changed: update counters, list of folders and grid
+    /// without losing the scroll position or the large view.
     fn model_changed(&self) {
         let pruned = {
             let mut state = self.state.borrow_mut();
@@ -671,11 +671,11 @@ impl Controller {
         self.update_duplicates();
     }
 
-    /// Ordnerbaum der Seitenleiste: überwachte Ordner → Jahre → Ordner, nur aufgeklappte Teile.
+    /// Folder tree of the sidebar: watched folders → years → folders, only opened parts.
     fn update_folders(&self) {
         let rows = {
             let state = self.state.borrow();
-            // Zählen kostet einen Gang durch die ganze Bibliothek: nur, wenn etwas aufgeklappt ist.
+            // Counting costs one pass through the whole library: only if something is opened.
             let groups = if state.open_roots.is_empty() { Vec::new() } else { state.model.folder_groups() };
             let mut rows = Vec::new();
             for root in &state.roots {
@@ -754,10 +754,10 @@ impl Controller {
     // Raster
     // ------------------------------------------------------------------
 
-    /// Quelle/Suche/Filter/Sortierung neu anwenden – im Hintergrund auf einem
-    /// Schnappschuss des Modells. `live` = Hintergrund-Aktualisierung:
-    /// Scrollposition und Großansicht bleiben. Veraltete Ergebnisse (neuere
-    /// Anfrage oder Modelländerung dazwischen) werden über `generation` verworfen.
+    /// Apply source/search/filter/sorting again – in the background on a
+    /// snapshot of the model. `live` = update from the background:
+    /// scroll position and large view stay. Outdated results (a newer
+    /// request or a change of the model in between) are dropped through `generation`.
     fn refresh_view(&self, live: bool) {
         let (generation, items, spec, grouping, semantic) = {
             let mut state = self.state.borrow_mut();
@@ -776,7 +776,7 @@ impl Controller {
                 ranking: None,
             };
             let semantic = search::parse(&state.query, spec.today).semantic.map(|text| (text, state.semantic_on));
-            // Nach Ähnlichkeit sortierte Treffer haben keinen Zeitstrahl.
+            // Matches sorted by similarity have no timeline.
             let grouping = if semantic.is_some() { Grouping::Flat } else { self.grouping(&state) };
             state.grouping = Some(grouping);
             (state.generation, state.model.snapshot(), spec, grouping, semantic)
@@ -826,7 +826,7 @@ impl Controller {
             let reset = std::mem::take(&mut state.pending_reset);
             let top = (!reset && !state.layout.rows.is_empty()).then(|| state.top_index());
             let before = std::mem::replace(&mut state.view_ids, view.ids);
-            // Live: am obersten sichtbaren Medium verankern, damit nichts springt. Ist es selbst weg, am nächsten danach.
+            // Live: anchor at the topmost visible medium, so that nothing jumps. If it is gone itself, at the next one after it.
             let anchor = top.and_then(|top| {
                 let old = before.get(top..)?;
                 state.position_of(*old.first()?).or_else(|| {
@@ -879,7 +879,7 @@ impl Controller {
         }
     }
 
-    /// „Filter aktiv: …“ aus Suchanfrage und Filterleiste.
+    /// "Filter aktiv: …" from the query and the filter bar.
     fn update_summary(&self) {
         let (summary, active) = {
             let state = self.state.borrow();
@@ -917,7 +917,7 @@ impl Controller {
         self.refresh_view(false);
     }
 
-    /// Auswahllisten der Filterleiste (Kameras, Jahre) nachziehen.
+    /// Update the choices of the filter bar (cameras, years).
     fn update_filter_choices(&self) {
         let (cameras, years) = self.state.borrow().model.cameras_and_years();
         let Some(window) = self.window() else { return };
@@ -934,7 +934,7 @@ impl Controller {
         }
     }
 
-    /// Zeitstrahl/Kachelgröße/Dateinamen geändert: speichern, neu anordnen, ggf. neu gruppieren.
+    /// Timeline/tile size/file names changed: save, lay out again, group again if needed.
     fn view_changed(&self) {
         self.save_settings();
         let (regroup, moved) = {
@@ -952,7 +952,7 @@ impl Controller {
         }
     }
 
-    /// Einstellungen gesammelt und verzögert speichern (Regler feuert oft).
+    /// Save settings together and delayed (a slider fires often).
     fn save_settings(&self) {
         self.save_timer.start(slint::TimerMode::SingleShot, Duration::from_millis(400), || {
             with_controller(|c| {
@@ -976,7 +976,7 @@ impl Controller {
         });
     }
 
-    /// Slint meldet eine neue Breite des Rasters.
+    /// Slint reports a new width of the grid.
     fn set_grid_width(&self, width: f32) {
         let anchor = {
             let mut state = self.state.borrow_mut();
@@ -1004,7 +1004,7 @@ impl Controller {
         self.update_window(Change::Scroll);
     }
 
-    /// Maße des Rasters aus Breite, Kachelgröße und Beschriftung.
+    /// Dimensions of the grid from width, tile size and labels.
     fn shape(&self, state: &State) -> Shape {
         let (tile, names) = self.window().map_or((220, false), |window| {
             let library = window.global::<Library>();
@@ -1023,7 +1023,7 @@ impl Controller {
         }
     }
 
-    /// Layout neu berechnen; optional so scrollen, dass Position `anchor` der sichtbaren Liste oben steht.
+    /// Compute the layout again; optionally scroll so that position `anchor` of the visible list is at the top.
     fn relayout(&self, anchor: Option<usize>, change: Change) {
         let (height, target) = {
             let mut state = self.state.borrow_mut();
@@ -1032,13 +1032,13 @@ impl Controller {
                 state.viewport.1 = window.get_grid_height();
             }
             let shape = self.shape(&state);
-            // Versatz innerhalb der obersten Reihe behalten, damit Live-Aktualisierungen nicht springen.
+            // Keep the offset within the topmost row, so that live updates do not jump.
             let offset = state.layout.offset_in_row(state.viewport.0);
             state.layout = timeline::layout(&state.sections, &state.ratios, shape);
             state.years = timeline::years(&state.sections, &state.layout);
             let row = anchor.and_then(|anchor| state.layout.row_of(anchor));
             let target = row.map(|row| {
-                // Ganz oben bleiben, wenn die Ansicht ganz oben steht.
+                // Stay at the very top if the view is at the very top.
                 let y = if state.viewport.0 <= 0.0 { 0.0 } else { state.layout.scroll_target(row, offset) };
                 y.min((state.layout.height - state.viewport.1).max(0.0))
             });
@@ -1057,12 +1057,12 @@ impl Controller {
         self.update_window(change);
     }
 
-    /// Jahre der Jahresleiste, soweit ihre Beschriftung Platz hat.
+    /// Years of the year bar, as far as there is room for their labels.
     fn update_years(&self) {
         let years: Vec<YearMark> = {
             let state = self.state.borrow();
             let (reach, height) = (state.layout.height - state.viewport.1, state.viewport.1 - 2.0 * YEAR_BAR_PADDING);
-            // Die Leiste lohnt sich erst, wenn es etwas zu überspringen gibt.
+            // The bar only pays off when there is something to skip.
             if reach < state.viewport.1 * 0.5 {
                 Vec::new()
             } else {
@@ -1092,7 +1092,7 @@ impl Controller {
         }
     }
 
-    /// Bringt die Slint-Modelle auf den sichtbaren Bereich (plus Rand).
+    /// Brings the Slint models to the visible area (plus margin).
     fn update_window(&self, change: Change) {
         let mut guard = self.state.borrow_mut();
         let state = &mut *guard;
@@ -1105,7 +1105,7 @@ impl Controller {
         let old = std::mem::replace(&mut state.shown_headings, headings.clone());
         slide(&self.headings, old, headings, change, |section| Self::heading(state, section));
 
-        // Klebende Überschrift: sobald die erste wegscrollt; die nächste schiebt sie nach oben hinaus.
+        // Sticky heading: as soon as the first one scrolls away; the next one pushes it out at the top.
         let sticky = if y > timeline::TOP { state.layout.sticky(y + 1.0) } else { 0..0 };
         let next = state.layout.places.get(sticky.end).filter(|_| !sticky.is_empty());
         let shift = next.map_or(0.0, |next| (next.y - y - state.layout.shape.head).min(0.0));
@@ -1125,7 +1125,7 @@ impl Controller {
         }
     }
 
-    /// Auswahl, Bewertung, Bilder … geändert: die sichtbaren Kacheln neu füllen (nur geänderte zeichnen neu).
+    /// Selection, rating, pictures … changed: fill the visible tiles again (only changed ones are redrawn).
     fn refresh_tiles(&self) {
         let mut guard = self.state.borrow_mut();
         let state = &mut *guard;
@@ -1133,7 +1133,7 @@ impl Controller {
         slide(&self.tiles, shown.clone(), shown, Change::Update, |index| self.tile(state, index));
     }
 
-    /// Eine einzelne Kachel neu füllen (ihr Vorschaubild ist fertig).
+    /// Fill a single tile again (its preview is done).
     fn refresh_tile(&self, id: MediaId) {
         let mut guard = self.state.borrow_mut();
         let state = &mut *guard;
@@ -1147,7 +1147,7 @@ impl Controller {
         }
     }
 
-    /// So scrollen, dass Position `index` der sichtbaren Liste zu sehen ist (falls sie es nicht ist).
+    /// Scroll so that position `index` of the visible list can be seen (if it cannot).
     fn reveal(&self, index: usize) {
         let target = {
             let state = self.state.borrow();
@@ -1165,7 +1165,7 @@ impl Controller {
         }
     }
 
-    /// Füllt die Kachel an Position `index` der sichtbaren Liste und fordert ihre Vorschau an.
+    /// Fills the tile at position `index` of the visible list and requests its preview.
     fn tile(&self, state: &mut State, index: usize) -> Tile {
         let Some(item) = state.view_ids.get(index).and_then(|&id| state.model.get(id)) else {
             return Tile::default();
@@ -1174,7 +1174,7 @@ impl Controller {
         let Some(row) = layout.row_of(index).map(|row| layout.rows[row]) else { return Tile::default() };
         let id = item.media.id;
         let video = item.is_video();
-        // Beschriftung nur füllen, wenn sie zu sehen ist.
+        // Fill the label only if it can be seen.
         let names = layout.shape.caption > 0.0;
         let mut tile = Tile {
             index: index as i32,
@@ -1217,8 +1217,8 @@ impl Controller {
             let mut state = self.state.borrow_mut();
             let state = &mut *state;
             let Some(item) = state.model.get(job.id) else { return };
-            // Inzwischen bearbeitet oder verschoben: Das Bild passt nicht mehr. Fehlt es noch, fordert die Anzeige unten
-            // ein neues an.
+            // Edited or moved in the meantime: the picture no longer fits. If it is still missing, the display below
+            // requests a new one.
             let outdated = item.media.path != job.path || loader::edits_of(item) != job.edits;
             match job.kind {
                 _ if outdated => {
@@ -1232,7 +1232,7 @@ impl Controller {
                     state.pending_thumbs.remove(&job.id);
                     match result {
                         Ok(buffer) => {
-                            // Bei sehr kleinen Kacheln sind mehr Bilder gleichzeitig zu sehen.
+                            // With very small tiles more pictures can be seen at the same time.
                             let capacity = THUMB_CACHE_SIZE.max(state.shown_tiles.len() * 3 / 2);
                             state.thumbs.insert(job.id, buffer.into_image(), capacity);
                         }
@@ -1255,7 +1255,7 @@ impl Controller {
                 JobKind::Full => {
                     state.pending_full.take_if(|pending| *pending == job.id);
                     match result {
-                        // Inzwischen weitergeblättert oder geschlossen: gleich wieder freigeben.
+                        // Paged on or closed in the meantime: free it again right away.
                         Ok(buffer) if state.viewer == Some(job.id) => state.full = Some((job.id, buffer.into_image())),
                         Ok(_) => {}
                         Err(error) => eprintln!("Volle Auflösung fehlgeschlagen: {error}"),
@@ -1276,16 +1276,16 @@ impl Controller {
     }
 }
 
-/// Fertig berechnete Ansicht (im Hintergrund, siehe `refresh_view`).
+/// View that was computed completely (in the background, see `refresh_view`).
 struct View {
     ids: Vec<MediaId>,
     sections: Vec<Section>,
     ratios: Vec<f32>,
-    /// „916 Fotos, 3 Videos“
+    /// "916 Fotos, 3 Videos"
     count: String,
 }
 
-/// „1.204 Fotos, 3 Videos“
+/// "1.204 Fotos, 3 Videos"
 fn count_label(photos: usize, videos: usize) -> String {
     let number = |n: usize| {
         let digits = n.to_string();
@@ -1307,7 +1307,7 @@ fn count_label(photos: usize, videos: usize) -> String {
     }
 }
 
-/// Breite/Höhe eines Mediums, wie es im Raster erscheint (gespeicherte Drehung und Zuschnitt eingerechnet).
+/// Width/height of a medium the way it appears in the grid (saved rotation and crop included).
 fn ratio(item: &model::Item) -> f32 {
     let record = &item.media.record;
     let (Some(width), Some(height)) = (record.width, record.height) else {
@@ -1320,8 +1320,8 @@ fn ratio(item: &model::Item) -> f32 {
     width.max(1) as f32 / height.max(1) as f32
 }
 
-/// Bringt ein Modell vom Ausschnitt `old` auf den Ausschnitt `new`. Einträge, die in beiden liegen, bleiben
-/// stehen (mit ihren Animationen); bei `Change::Update` werden sie verglichen und nur bei Bedarf ersetzt.
+/// Moves a model from the range `old` to the range `new`. Entries that are in both stay
+/// (with their animations); with `Change::Update` they are compared and replaced only if needed.
 fn slide<T: Clone + PartialEq + 'static>(
     model: &VecModel<T>,
     old: Range<usize>,
@@ -1336,7 +1336,7 @@ fn slide<T: Clone + PartialEq + 'static>(
         }
         return;
     }
-    // Hinten entfernen, vorne entfernen, dann vorne und hinten ergänzen.
+    // Remove at the back, remove at the front, then add at the front and at the back.
     for _ in new.end..old.end {
         model.remove(model.row_count() - 1);
     }
@@ -1361,8 +1361,8 @@ fn slide<T: Clone + PartialEq + 'static>(
 }
 
 impl State {
-    /// Bilder dieses Mediums sind überholt (Datei oder Bearbeitung geändert, gelöscht): alle Fassungen neu laden.
-    /// Was gerade noch lädt, verwirft `job_finished`.
+    /// Pictures of this medium are outdated (file or edit changed, deleted): load all versions again.
+    /// `job_finished` drops whatever is still loading.
     fn forget_images(&mut self, id: MediaId) {
         self.thumbs.remove(id);
         self.previews.remove(id);
@@ -1373,13 +1373,13 @@ impl State {
         self.pending_full.take_if(|pending| *pending == id);
     }
 
-    /// Position (in `view_ids`) des obersten sichtbaren Mediums.
+    /// Position (in `view_ids`) of the topmost visible medium.
     fn top_index(&self) -> usize {
         self.layout.rows.get(self.layout.row_at(self.viewport.0)).map_or(0, |row| row.start)
     }
 
-    /// Was die Großansicht nach einer Änderung zeigt: dasselbe Foto. Ist es weg (gelöscht, verschoben), geht es mit dem
-    /// nächsten weiter, am Ende mit dem davor. `before` ist die Reihenfolge vor der Änderung, die Zahl dabei die Richtung.
+    /// What the large view shows after a change: the same photo. If it is gone (deleted, moved), it goes on with the
+    /// next one, at the end with the one before. `before` is the order before the change, the number with it the direction.
     fn still_shown(&self, before: &[MediaId], id: MediaId) -> Option<(MediaId, i32)> {
         if self.position_of(id).is_some() {
             return Some((id, 0));
@@ -1389,22 +1389,22 @@ impl State {
         next_to(before, id, |id| photos.contains(&id))
     }
 
-    /// Position eines Mediums in der aktuellen Ansicht.
+    /// Position of a medium in the current view.
     fn position_of(&self, id: MediaId) -> Option<usize> {
         self.model.index_of(id)?;
         self.view_ids.iter().position(|&shown| shown == id)
     }
 }
 
-/// Der nächste noch vorhandene Nachbar von `gone`, erst dahinter (1), dann davor (-1).
+/// The nearest neighbour of `gone` that still exists, first after it (1), then before it (-1).
 fn next_to(before: &[MediaId], gone: MediaId, left: impl Fn(MediaId) -> bool) -> Option<(MediaId, i32)> {
     let at = before.iter().position(|&id| id == gone)?;
     let after = before[at + 1..].iter().find(|&&id| left(id)).map(|&id| (id, 1));
     after.or_else(|| before[..at].iter().rev().find(|&&id| left(id)).map(|&id| (id, -1)))
 }
 
-/// Ersetzt den Inhalt eines VecModel; bei gleicher Länge nur geänderte Zeilen,
-/// damit Slint vorhandene Elemente (und ihre Animationen) behält.
+/// Replaces the content of a VecModel; with the same length only changed rows,
+/// so that Slint keeps existing elements (and their animations).
 fn sync_model<T: Clone + PartialEq + 'static>(model: &VecModel<T>, rows: Vec<T>) {
     if model.row_count() != rows.len() {
         model.set_vec(rows);
@@ -1427,7 +1427,7 @@ fn folder_name(path: &Path) -> String {
         .unwrap_or_else(|| display_path(path))
 }
 
-/// Pfad für die Anzeige, ohne das `\\?\`-Präfix von Windows.
+/// Path for display, without the `\\?\` prefix of Windows.
 fn display_path(path: &Path) -> String {
     let text = path.to_string_lossy();
     text.strip_prefix(r"\\?\").unwrap_or(&text).to_owned()
@@ -1442,7 +1442,7 @@ mod tests {
     fn slide_moves_the_window_and_keeps_common_rows() {
         let model = VecModel::<usize>::default();
         let mut old = 0..0;
-        // Alle Übergänge zwischen Ausschnitten: Inhalt stimmt, gemeinsame Einträge werden beim Scrollen nicht neu gebaut.
+        // All transitions between ranges: the content is right, shared entries are not built again when scrolling.
         for new in [0..5, 2..8, 0..6, 6..9, 1..9, 3..5, 0..12, 12..12, 4..7] {
             let mut made = Vec::new();
             slide(&model, old.clone(), new.clone(), Change::Scroll, |index| {
@@ -1465,9 +1465,9 @@ mod tests {
     fn after_a_deleted_photo_comes_the_next_one() {
         let next = |gone: i64, left: &[i64]| super::next_to(&[1, 2, 3, 4], gone, |id| left.contains(&id));
         assert_eq!(next(2, &[1, 3, 4]), Some((3, 1)));
-        // Videos und ebenfalls gelöschte Fotos überspringen
+        // Skip videos and photos that were deleted too
         assert_eq!(next(2, &[1, 4]), Some((4, 1)));
-        // Am Ende zurück zum vorigen
+        // At the end back to the previous one
         assert_eq!(next(4, &[1, 2, 3]), Some((3, -1)));
         assert_eq!(next(3, &[1]), Some((1, -1)));
         assert_eq!(next(3, &[]), None);

@@ -1,7 +1,7 @@
 //! End-to-end encryption of the BCC store, same format as the apps (E2e.kt), the NAS website (crypto.ts) and
 //! BCC-Sync (E2e.cs): P-256 ECDH, AES-256-GCM, HKDF-SHA256, base64url without padding,
 //! AES-GCM = nonce(12) || ct+tag, ECIES = ephemeral public key (65) || nonce || ct+tag.
-//! Reference vectors: bcc-platform/server/tests/vectors/store.json.
+//! Reference vectors: platform/server/tests/vectors/store.json.
 
 use aes_gcm::aead::{Aead, KeyInit, Payload};
 use aes_gcm::{Aes256Gcm, Nonce};
@@ -303,10 +303,10 @@ impl SpaceKey {
     }
 }
 
-/// bcc-platform/server/tests/vectors (shared crypto test vectors), next to this project.
+/// platform/server/tests/vectors (shared crypto test vectors), next to this project.
 #[cfg(test)]
 pub fn vectors_dir() -> std::path::PathBuf {
-    std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../../bcc-platform/server/tests/vectors")
+    std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../platform/server/tests/vectors")
 }
 
 #[cfg(test)]

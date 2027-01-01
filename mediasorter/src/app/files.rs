@@ -1,9 +1,9 @@
-//! Dateien: Verschieben/Kopieren, Papierkorb, Umbenennen, Automatisch sortieren,
-//! Exportieren, Duplikate und „Ähnliche Bilder finden“.
+//! Files: moving/copying, trash, renaming, sorting automatically,
+//! exporting, duplicates and "Ähnliche Bilder finden".
 //!
-//! Dateioperationen laufen im Thread „dateien“ mit eigener Katalog-Verbindung. Vorher werden
-//! alle betroffenen Pfade für den Watcher gesperrt (`tasks::Muted`), damit er die eigenen
-//! Änderungen nicht als „gelöscht + neu“ einliest (Datenverlust, Flackern, doppelte Einträge).
+//! File operations run in the thread "dateien" with their own catalog connection. Before that
+//! all affected paths are blocked for the watcher (`tasks::Muted`), so that it does not read our own
+//! changes as "deleted + new" (loss of data, flickering, double entries).
 
 use std::{
     collections::{BTreeMap, HashMap, HashSet},
@@ -37,42 +37,42 @@ use super::{
 };
 use crate::{DupGroup, DupItem, Files, Library, Nav, Organize, PlanRow};
 
-/// Hamming-Abstand für „Ähnliche Bilder finden“ (dHash, 64 Bit).
+/// Hamming distance for "Ähnliche Bilder finden" (dHash, 64 bits).
 const SIMILAR_DISTANCE: u32 = 8;
-/// So viele Gruppen zeigt die Duplikate-Ansicht.
+/// This many groups are shown in the duplicates view.
 const MAX_GROUPS: usize = 100;
-/// So viele Zeilen zeigt die Vorschau „Automatisch sortieren“ je Liste.
+/// This many lines are shown per list in the preview "Automatisch sortieren".
 const PREVIEW_LINES: usize = 3;
-/// Sperre nach einer Operation: länger als die Watcher-Entprellung (1 s).
+/// Block after an operation: longer than the debounce of the watcher (1 s).
 const MUTE_GRACE: Duration = Duration::from_secs(5);
-/// Sperre während einer Operation (wird danach auf `MUTE_GRACE` verkürzt).
+/// Block during an operation (shortened to `MUTE_GRACE` afterwards).
 const MUTE_HOLD: Duration = Duration::from_secs(3600);
 
 enum Job {
     Transfer { files: Vec<PathBuf>, target: PathBuf, copy: bool, conflict: Conflict, inside: bool },
-    /// Lokale Dateien in den System-Papierkorb, NAS-Einträge (ids, Pfade) in den NAS-Papierkorb.
-    /// `forever`: siehe `fileops::trash_files`.
+    /// Local files to the system trash, NAS entries (ids, paths) to the NAS trash.
+    /// `forever`: see `fileops::trash_files`.
     Trash { files: Vec<PathBuf>, nas_ids: Vec<i64>, forever: bool },
-    /// Duplikate: (Kopie, was davon bleibt), `forever`.
+    /// Duplicates: (copy, what stays of it), `forever`.
     TrashCopies(Vec<(PathBuf, PathBuf)>, bool),
     Rename { path: PathBuf, name: String },
     Plan { items: Vec<SortItem>, root: PathBuf, template: String, generation: u64 },
     Sort { plan: SortPlan, root: PathBuf },
     Export { items: Vec<(PathBuf, Option<EditStack>)>, target: PathBuf, options: ExportOptions },
-    /// Auf das NAS: (Datei, SHA-256 falls bekannt, Aufnahmezeit als naive Ortszeit-Sekunden).
+    /// To the NAS: (file, SHA-256 if known, time taken as naive seconds in local time).
     Upload(Vec<(PathBuf, Option<String>, i64)>),
-    /// Vom NAS in die Bibliothek: (NAS-id, Name, Aufnahmezeit naiv, mtime Unix), Zielordner.
+    /// From the NAS into the library: (NAS id, name, time taken naive, mtime Unix), target folder.
     SaveFromNas(Vec<(i64, String, i64, i64)>, PathBuf),
 }
 
-/// Änderungen fürs In-Memory-Modell.
+/// Changes for the in-memory model.
 #[derive(Default)]
 pub struct Changes {
     items: Vec<MediaItem>,
     gone: Vec<MediaId>,
 }
 
-/// Eine Duplikat-Gruppe der Ansicht.
+/// A group of duplicates of the view.
 #[derive(Clone, Debug, PartialEq)]
 pub struct Dup {
     exact: bool,
@@ -81,8 +81,8 @@ pub struct Dup {
 }
 
 impl Job {
-    /// Hier hängt der Katalog dran: Reißt das Beenden mittendrin ab, verlieren schon verschobene Fotos
-    /// Alben und Personen, und am Ziel bleibt eine halbe Datei liegen.
+    /// The catalog depends on this: if quitting cuts it off in the middle, photos already moved lose
+    /// their albums and people, and half a file is left at the target.
     fn must_finish(&self) -> bool {
         matches!(self, Job::Transfer { .. } | Job::Sort { .. } | Job::Trash { .. } | Job::TrashCopies(..) | Job::Rename { .. })
     }
@@ -92,7 +92,7 @@ pub struct FileOps {
     sender: Option<mpsc::Sender<Job>>,
     cancel: Arc<AtomicBool>,
     closing: Arc<AtomicBool>,
-    /// Gesperrt, solange eine Aufgabe läuft, die nicht abreißen darf.
+    /// Locked as long as a task runs that must not be cut off.
     busy: Arc<Mutex<()>>,
 }
 
@@ -116,7 +116,7 @@ impl FileOps {
             let worker = Worker { catalog, cancel: worker_cancel, muted };
             while let Ok(job) = receiver.recv() {
                 let _busy = job.must_finish().then(|| worker_busy.lock().unwrap_or_else(PoisonError::into_inner));
-                // Reihenfolge wichtig: `finish` setzt erst `closing`, dann `cancel`.
+                // The order matters: `finish` first sets `closing`, then `cancel`.
                 worker.cancel.store(false, Ordering::SeqCst);
                 if worker_closing.load(Ordering::SeqCst) {
                     break;
@@ -131,7 +131,7 @@ impl FileOps {
         Self { sender: spawned.ok().map(|_| sender), cancel, closing, busy }
     }
 
-    /// Beim Beenden: fängt nichts Neues mehr an und wartet, bis die laufende Datei und der Katalog fertig sind.
+    /// When quitting: starts nothing new and waits until the running file and the catalog are done.
     pub fn finish(&self) {
         self.closing.store(true, Ordering::SeqCst);
         self.cancel.store(true, Ordering::SeqCst);
@@ -157,7 +157,7 @@ impl FileOps {
     }
 }
 
-/// „noch ca. 3 Min.“ aus bisheriger Dauer und Bytes; leer, solange zu wenig bekannt ist.
+/// "noch ca. 3 Min." from the time and bytes so far; empty as long as too little is known.
 fn eta_text(elapsed: std::time::Duration, done: u64, total: u64) -> String {
     if done == 0 || total <= done || elapsed.as_secs_f64() < 2.0 {
         return String::new();
@@ -187,8 +187,8 @@ struct Worker {
 }
 
 impl Worker {
-    /// Hochladen nach `Fotos/JJJJ/MM/TT`: fehlende Prüfsummen berechnen, per `/exists`
-    /// Vorhandenes überspringen, Rest einzeln (`conflict=skip`, abbrechbar).
+    /// Uploading to `Fotos/YYYY/MM/DD`: compute missing checksums, skip what is already there with
+    /// `/exists`, the rest one by one (`conflict=skip`, can be cancelled).
     fn upload(&self, items: Vec<(PathBuf, Option<String>, i64)>) -> Result<()> {
         use media_sorter_lib::nas;
         let client = super::nas::client().context("Nicht am NAS angemeldet.")?;
@@ -210,13 +210,13 @@ impl Worker {
         progress("NAS prüft", &count(total), 0, 0);
         let hashes: Vec<String> = hashed.iter().map(|(_, hash, _)| hash.clone()).collect();
         let known = client.exists(&hashes)?;
-        // Sicher auf dem NAS (schon da oder gleich erfolgreich hochgeladen): darf danach vom PC weg.
+        // Safe on the NAS (already there or just uploaded successfully): may go from the PC afterwards.
         let mut safe: Vec<PathBuf> =
             hashed.iter().filter(|(_, hash, _)| known.contains(hash)).map(|(path, ..)| path.clone()).collect();
         let todo: Vec<_> = hashed.into_iter().filter(|(_, hash, _)| !known.contains(hash)).collect();
         let (mut sent, mut failed) = (0, Vec::new());
         let gallery = self.catalog.setting(nas::UPLOAD_TARGET_SETTING).ok().flatten().as_deref() != Some("files");
-        // Restzeit nach Bytes (große Videos zählen mehr als kleine Fotos).
+        // Time left by bytes (large videos count more than small photos).
         let sizes: Vec<u64> = todo.iter().map(|(path, _, _)| std::fs::metadata(path).map_or(0, |m| m.len())).collect();
         let total_bytes: u64 = sizes.iter().sum();
         let (started, mut done_bytes) = (std::time::Instant::now(), 0u64);
@@ -235,7 +235,7 @@ impl Worker {
                     sent += 1;
                     safe.push(path.clone());
                 }
-                // Netz weg oder abgemeldet: nicht für jede Datei erneut scheitern.
+                // Network gone or signed out: do not fail again for every file.
                 Err(error) if nas::is_offline(&error) || nas::is_auth_error(&error) => return Err(error),
                 Err(error) => failed.push(format!("{name}: {error:#}")),
             }
@@ -255,7 +255,7 @@ impl Worker {
         if error {
             text = format!("{text}, {} fehlgeschlagen ({})", failed.len(), failed[0]);
         }
-        // Auf dem NAS liegt das Original. Was nur MediaSorter weiß, wäre mit der Datei weg.
+        // The original is on the NAS. What only MediaSorter knows would be gone with the file.
         let extras = safe.iter().filter(|path| self.has_own_work(path)).count();
         ui(move |c| {
             c.nas_sync.trigger();
@@ -278,14 +278,14 @@ impl Worker {
         Ok(())
     }
 
-    /// Bearbeitet, beschrieben oder verschlagwortet: steht nur im Katalog und in der `.xmp` daneben.
+    /// Edited, captioned or tagged: is only in the catalog and in the `.xmp` next to it.
     fn has_own_work(&self, path: &Path) -> bool {
         let item = self.catalog.id_for_path(path).ok().flatten().and_then(|id| self.catalog.load_one(id).ok().flatten());
         item.is_some_and(|item| item.edit_json.is_some() || !item.caption.is_empty() || !item.tags.is_empty())
     }
 
-    /// Lädt Originale nach `root/JJJJ/MM/TT/Name`; vorhandene Namen werden übersprungen.
-    /// Der Watcher liest sie danach ein (nicht stummgeschaltet).
+    /// Downloads originals to `root/YYYY/MM/DD/name`; existing names are skipped.
+    /// The watcher reads them in afterwards (not muted).
     fn save_from_nas(&self, items: Vec<(i64, String, i64, i64)>, root: &Path) -> Result<()> {
         use media_sorter_lib::nas;
         let client = super::nas::client().context("Nicht am NAS angemeldet.")?;
@@ -304,7 +304,7 @@ impl Worker {
             match client.file(*id, &dest) {
                 Ok(()) => {
                     saved += 1;
-                    // Änderungszeit wie auf dem NAS (Fallback-Datum für Medien ohne EXIF).
+                    // Time of change as on the NAS (fallback date for media without EXIF).
                     if let (Ok(file), Some(time)) = (
                         std::fs::File::options().write(true).open(&dest),
                         std::time::UNIX_EPOCH.checked_add(Duration::from_secs((*mtime).max(0) as u64)),
@@ -334,7 +334,7 @@ impl Worker {
         Ok(())
     }
 
-    /// System-Papierkorb. `text`: was vorher schon geschah, `kept`: Kopien, die bleiben, weil das andere Exemplar fehlt.
+    /// System trash. `text`: what happened before, `kept`: copies that stay because the other one is missing.
     fn trash_local(&self, paths: &[PathBuf], forever: bool, mut text: String, kept: usize) -> Result<()> {
         progress("Papierkorb", &count(paths.len()), 0, 0);
         self.mute(paths.iter(), MUTE_HOLD);
@@ -361,13 +361,13 @@ impl Worker {
         Ok(())
     }
 
-    /// NAS-Papierkorb: erst die API, dann Katalog und Ansicht (Rückgängig über die NAS-ids).
+    /// NAS trash: first the API, then the catalog and the view (undo through the NAS ids).
     fn trash_on_nas(&self, nas_ids: Vec<i64>) -> Result<()> {
         use media_sorter_lib::nas;
         let client = super::nas::client().context("Nicht am NAS angemeldet.")?;
         progress("NAS-Papierkorb", &count(nas_ids.len()), 0, 0);
         if let Err(error) = client.delete(&nas_ids) {
-            // Teilweise gelöscht (mehrere Pakete)? Abgleich holt den Serverstand.
+            // Partly deleted (several packages)? The sync fetches the state of the server.
             ui(|c| c.nas_sync.trigger());
             let detail = if nas::is_offline(&error) { super::nas::OFFLINE_TEXT.to_owned() } else { format!("{error:#}") };
             anyhow::bail!("Auf dem NAS nicht gelöscht: {detail}. Lokal wurde nichts gelöscht.");
@@ -401,7 +401,7 @@ impl Worker {
                 self.release(&jobs);
                 let failed = !report.failed.is_empty();
                 let text = summary(verb, &report);
-                // Nach dem Kopieren: nur erfolgreich kopierte Originale zum Löschen anbieten.
+                // After copying: only offer originals that were copied successfully for deletion.
                 let sources: Vec<PathBuf> = if copy { report.done.iter().map(|(from, _)| from.clone()).collect() } else { Vec::new() };
                 ui(move |c| {
                     c.files_changed(changes, text, failed);
@@ -417,11 +417,11 @@ impl Worker {
             Job::Trash { files: paths, nas_ids, forever } => {
                 let mut text = String::new();
                 if !nas_ids.is_empty() {
-                    // Erst das NAS: scheitert es, wird auch lokal nichts gelöscht.
+                    // First the NAS: if that fails, nothing is deleted locally either.
                     text = format!("{} auf dem NAS gelöscht (30 Tage im NAS-Papierkorb)", count(nas_ids.len()));
                     self.trash_on_nas(nas_ids)?;
                     if paths.is_empty() {
-                        // Das sagt schon die Leiste mit „Rückgängig“.
+                        // The bar with "Rückgängig" already says that.
                         return Ok(());
                     }
                     text += " · ";
@@ -429,7 +429,7 @@ impl Worker {
                 self.trash_local(&paths, forever, text, 0)?;
             }
             Job::TrashCopies(pairs, forever) => {
-                // Direkt vor dem Löschen: Das andere Exemplar muss noch da und wirklich eine eigene Datei sein.
+                // Right before deleting: the other one must still be there and really be a file of its own.
                 let copies: Vec<PathBuf> =
                     pairs.iter().filter(|(copy, kept)| fileops::is_spare_copy(copy, kept)).map(|(copy, _)| copy.clone()).collect();
                 self.trash_local(&copies, forever, String::new(), pairs.len() - copies.len())?;
@@ -465,7 +465,7 @@ impl Worker {
                 ui(move |c| {
                     c.files_changed(changes, text, failed);
                     if let Some(id) = added {
-                        // Neue Wurzel gleich anzeigen, sonst bleibt die alte Ansicht leer zurück.
+                        // Show the new root at once, otherwise the old view stays behind empty.
                         c.select_root(id);
                         c.tasks.send(Command::AddRoot(root));
                     }
@@ -532,12 +532,12 @@ impl Worker {
         report
     }
 
-    /// Verschobene Medien behalten ihre ID (und damit Alben, Bewertung …).
+    /// Moved media keep their id (and so their albums, rating …).
     fn moved(&self, report: &FileOpReport) -> Changes {
         let mut gone = Vec::new();
         let mut ids = Vec::new();
         for (from, to) in &report.done {
-            // Am Ziel überschriebener Eintrag verschwindet.
+            // An entry overwritten at the target disappears.
             if let Ok(Some(old)) = self.catalog.id_for_path(to) {
                 gone.push(old);
             }
@@ -553,7 +553,7 @@ impl Worker {
         Changes { items, gone }
     }
 
-    /// Aus der Bibliothek hinaus verschoben: Einträge entfernen (XMP-Sidecars wandern mit).
+    /// Moved out of the library: remove the entries (XMP sidecars go along).
     fn left(&self, report: &FileOpReport) -> Result<Changes> {
         let sources: Vec<PathBuf> = report.done.iter().map(|(from, _)| from.clone()).collect();
         let gone = sources.iter().filter_map(|path| self.catalog.id_for_path(path).ok().flatten()).collect();
@@ -561,7 +561,7 @@ impl Worker {
         Ok(Changes { items: Vec::new(), gone })
     }
 
-    /// Kopien innerhalb der Bibliothek sofort aufnehmen (statt auf den Watcher zu warten).
+    /// Take in copies within the library at once (instead of waiting for the watcher).
     fn index_copies(&self, report: &FileOpReport) -> Result<Changes> {
         let copies: Vec<PathBuf> = report.done.iter().map(|(_, to)| to.clone()).collect();
         let indexed = indexer::index_paths(&self.catalog, &copies)?;
@@ -569,7 +569,7 @@ impl Worker {
         Ok(Changes { items: self.catalog.load_many(&indexed.upserted)?, gone: Vec::new() })
     }
 
-    /// Legt `root` als überwachten Ordner an, falls er nicht schon in der Bibliothek liegt.
+    /// Adds `root` as a watched folder unless it already is in the library.
     fn ensure_root(&self, root: &Path) -> Result<Option<i64>> {
         if inside_library(&self.catalog.roots()?, root) {
             return Ok(None);
@@ -589,7 +589,7 @@ fn file_name(path: &Path) -> String {
     path.file_name().map(|name| name.to_string_lossy().into_owned()).unwrap_or_else(|| display_path(path))
 }
 
-/// Was mit lokalen Dateien passiert, als Satzende: `gone` von `all` liegen auf Laufwerken ohne Papierkorb.
+/// What happens to local files, as the end of a sentence: `gone` of `all` are on drives without a trash.
 fn trash_fate(all: usize, gone: usize) -> String {
     let verb = if all == 1 { "wird" } else { "werden" };
     match gone {
@@ -603,7 +603,7 @@ fn count_without_trash<'a>(paths: impl IntoIterator<Item = &'a PathBuf>) -> usiz
     paths.into_iter().filter(|path| fileops::without_trash(path)).count()
 }
 
-/// Bestätigungstext, wenn NAS-Medien beteiligt sind. `gone` lokale Dateien haben keinen Papierkorb.
+/// Text of the confirmation if NAS media are involved. `gone` local files have no trash.
 fn trash_text(local: usize, nas: usize, both: usize, gone: usize) -> String {
     let parts: Vec<String> = [(local, "nur auf diesem Gerät"), (nas, "nur auf dem NAS"), (both, "auf diesem Gerät und dem NAS")]
         .into_iter()
@@ -633,7 +633,7 @@ fn count(n: usize) -> String {
     }
 }
 
-/// „12 Dateien verschoben · 2 übersprungen · 1 fehlgeschlagen – IMG_1.jpg: …“
+/// "12 Dateien verschoben · 2 übersprungen · 1 fehlgeschlagen – IMG_1.jpg: …"
 fn summary(verb: &str, report: &FileOpReport) -> String {
     let mut parts = vec![format!("{} {verb}", count(report.done.len()))];
     let skipped = report.skipped.iter().filter(|(_, reason)| reason != "Abgebrochen").count();
@@ -653,7 +653,7 @@ fn summary(verb: &str, report: &FileOpReport) -> String {
     text
 }
 
-/// Vorschau eines Sortierplans: Zusammenfassung, Zielordner mit Anzahl, die ersten Dateien, die nicht gehen, mit Grund.
+/// Preview of a sorting plan: summary, target folders with their number, the first files, those that do not work with the reason.
 type PlanPreview = (String, Vec<(String, usize)>, Vec<String>);
 
 fn plan_preview(plan: &SortPlan, root: &Path) -> PlanPreview {
@@ -689,8 +689,8 @@ fn plan_preview(plan: &SortPlan, root: &Path) -> PlanPreview {
     (summary, folders.into_iter().collect(), skipped)
 }
 
-/// Duplikat-Gruppen wie in der BCC Gallerie: nur exakte Kopien (gleicher SHA-256).
-/// Ähnliche Bilder zeigt „Ähnliche finden“ (Kontextmenü), nicht die Duplikate-Ansicht.
+/// Groups of duplicates as in the BCC Gallerie: only exact copies (same SHA-256).
+/// "Ähnliche finden" (context menu) shows similar pictures, not the duplicates view.
 fn group_duplicates(items: &[(MediaId, Option<&str>, Option<u64>)]) -> Vec<(bool, Vec<MediaId>)> {
     duplicates::find_groups(items, 0)
         .into_iter()
@@ -699,11 +699,11 @@ fn group_duplicates(items: &[(MediaId, Option<&str>, Option<u64>)]) -> Vec<(bool
         .collect()
 }
 
-/// Eine von mehreren gleichen Dateien.
+/// One of several equal files.
 struct Twin {
     id: MediaId,
     favorite: bool,
-    /// Hat eigene Angaben: Sterne, Beschreibung, Schlagwörter, Album oder Bearbeitung.
+    /// Has details of its own: stars, caption, tags, album or edits.
     cared: bool,
     path: String,
 }
@@ -723,9 +723,9 @@ impl Twin {
     }
 }
 
-/// Standard „Behalten“ wie in der BCC Gallerie: Favorit vor zuerst Hinzugefügtem (kleinste ID)
-/// vor kürzestem Pfad. Davor zählt, wer eigene Angaben hat (die gingen sonst mit verloren), und was
-/// schon am Namen als Kopie zu erkennen ist, bleibt nur, wenn alle so heißen.
+/// Default for "Behalten" as in the BCC Gallerie: favourite before first added (smallest id)
+/// before shortest path. What counts before that is having details of its own (they would be lost otherwise), and what
+/// can be recognised as a copy by its name only stays if all are called like that.
 fn default_keep(twins: &[Twin]) -> Option<MediaId> {
     let stems: HashSet<String> = twins.iter().map(|twin| file_stem(&twin.path)).collect();
     twins
@@ -736,17 +736,17 @@ fn default_keep(twins: &[Twin]) -> Option<MediaId> {
         .map(|twin| twin.id)
 }
 
-/// Dateiname ohne Endung, klein geschrieben.
+/// File name without extension, in lower case.
 fn file_stem(path: &str) -> String {
     let name = path.rsplit(['/', '\\']).next().unwrap_or(path).to_lowercase();
     name.rsplit_once('.').map_or(name.as_str(), |(stem, _)| stem).trim_end().to_owned()
 }
 
-/// „Kopie von a.jpg“, „a - Kopie (2).jpg“, „a copy.jpg“ … und „a (1).jpg“, wenn es auch ein „a“ gibt (`stems`):
-/// Windows nennt gemeinsam umbenannte Fotos selbst „Urlaub (1)“, „Urlaub (2)“.
+/// "Kopie von a.jpg", "a - Kopie (2).jpg", "a copy.jpg" … and "a (1).jpg" if there also is an "a" (`stems`):
+/// Windows itself calls photos renamed together "Urlaub (1)", "Urlaub (2)".
 fn named_as_copy(path: &str, stems: &HashSet<String>) -> bool {
     let stem = file_stem(path);
-    // Zähler in Klammern am Ende
+    // Counter in brackets at the end
     let base = stem
         .strip_suffix(')')
         .and_then(|rest| rest.rsplit_once(" ("))
@@ -759,9 +759,9 @@ fn named_as_copy(path: &str, stems: &HashSet<String>) -> bool {
         || [" kopie", "-kopie", "_kopie", " copy", "-copy", "_copy"].iter().any(|end| name.ends_with(end))
 }
 
-/// Systemdialog „Ordner wählen“ (blockiert – nur aus einem Hintergrund-Thread aufrufen).
-/// Im Harness gibt es keinen Dialog: `MS_HARNESS_PICK_DIR` enthält die Antworten, mit „;“
-/// getrennt, der Reihe nach (die letzte gilt für alle weiteren).
+/// System dialog "choose a folder" (blocks – only call it from a background thread).
+/// There is no dialog in the harness: `MS_HARNESS_PICK_DIR` contains the answers, separated by ";",
+/// one after the other (the last one goes for all further ones).
 pub(super) fn pick_folder(title: &str, start: Option<PathBuf>) -> Option<PathBuf> {
     if std::env::var_os("MS_HARNESS").is_some() {
         static NEXT: AtomicUsize = AtomicUsize::new(0);
@@ -778,7 +778,7 @@ pub(super) fn pick_folder(title: &str, start: Option<PathBuf>) -> Option<PathBuf
 }
 
 impl Controller {
-    /// Dialog öffnen und sein Eingabefeld sofort fokussieren. Merkt sich, für welche Medien er gilt.
+    /// Open a dialog and focus its input field at once. Remembers which media it is for.
     pub(super) fn open_dialog(&self, dialog: i32) {
         if let Some(window) = self.window() {
             let ids = self.all_targets();
@@ -811,7 +811,7 @@ impl Controller {
     }
 
     // ------------------------------------------------------------------
-    // Zielordner
+    // Target folder
     // ------------------------------------------------------------------
 
     fn sorting(&self) -> bool {
@@ -866,7 +866,7 @@ impl Controller {
     }
 
     // ------------------------------------------------------------------
-    // Verschieben / Kopieren / Papierkorb / Umbenennen
+    // Move / copy / trash / rename
     // ------------------------------------------------------------------
 
     pub(super) fn open_transfer(&self, copy: bool) {
@@ -906,7 +906,7 @@ impl Controller {
         }
     }
 
-    /// Ziele des Papierkorbs zählen: (nur auf diesem Gerät, nur auf dem NAS, auf beiden).
+    /// Count the targets of the trash: (only on this device, only on the NAS, on both).
     fn trash_counts(&self, ids: &[MediaId]) -> (usize, usize, usize) {
         let state = self.state.borrow();
         ids.iter().fold((0, 0, 0), |(local, nas, both), &id| {
@@ -952,7 +952,7 @@ impl Controller {
     pub(super) fn run_trash(&self) {
         let Some(window) = self.window() else { return };
         let ui = window.global::<Files>();
-        // 0 = nur auf diesem Gerät, 1 = nur auf dem NAS, 2 = überall (ohne BEIDE: jedes dort, wo es liegt).
+        // 0 = only on this device, 1 = only on the NAS, 2 = everywhere (without BEIDE: each where it is).
         let scope = if ui.get_trash_choice() { ui.get_trash_scope() } else { 2 };
         if scope < 0 {
             return;
@@ -973,7 +973,7 @@ impl Controller {
         }
     }
 
-    /// Nach Kopieren/Hochladen fragen, ob die Originale in den Papierkorb sollen (wiederherstellbar).
+    /// After copying/uploading ask whether the originals should go to the trash (can be restored).
     pub(super) fn offer_delete(&self, files: Vec<PathBuf>, title: &str, text: String) {
         let files: Vec<PathBuf> = files.into_iter().filter(|path| path.is_file()).collect();
         if files.is_empty() {
@@ -1038,7 +1038,7 @@ impl Controller {
         }
     }
 
-    /// Ergebnis einer Dateioperation ins Modell übernehmen und melden.
+    /// Take over the result of a file operation into the model and report it.
     fn files_changed(&self, changes: Changes, text: String, failed: bool) {
         {
             let mut state = self.state.borrow_mut();
@@ -1058,7 +1058,7 @@ impl Controller {
     }
 
     // ------------------------------------------------------------------
-    // Automatisch sortieren
+    // Sort automatically
     // ------------------------------------------------------------------
 
     pub(super) fn open_sort(&self) {
@@ -1096,7 +1096,7 @@ impl Controller {
                 .filter_map(|&id| state.model.index_of(id).and_then(|index| state.model.item(index)))
                 .map(|item| SortItem {
                     path: item.media.path.clone(),
-                    // Ohne Aufnahmedatum → „Ohne Datum“ (das Dateidatum ist oft nur das Kopierdatum).
+                    // Without a time taken → "Ohne Datum" (the date of the file often is only the date of copying).
                     taken: item.dated.then(|| item.media.taken()).flatten(),
                     place: item.media.place.clone(),
                     camera: (!item.camera.is_empty()).then(|| item.camera.clone()),
@@ -1150,7 +1150,7 @@ impl Controller {
     }
 
     // ------------------------------------------------------------------
-    // Exportieren
+    // Export
     // ------------------------------------------------------------------
 
     pub(super) fn open_export(&self) {
@@ -1205,7 +1205,7 @@ impl Controller {
     }
 
     // ------------------------------------------------------------------
-    // Ähnliche Bilder / Duplikate
+    // Similar pictures / duplicates
     // ------------------------------------------------------------------
 
     pub(super) fn find_similar(&self) {
@@ -1234,7 +1234,7 @@ impl Controller {
         self.refresh_view(false);
     }
 
-    /// Duplikat-Gruppen neu berechnen (im Hintergrund), nur wenn die Ansicht offen ist.
+    /// Compute the groups of duplicates again (in the background), only if the view is open.
     pub(super) fn update_duplicates(&self) {
         let items = {
             let state = self.state.borrow();
@@ -1250,7 +1250,7 @@ impl Controller {
             let input: Vec<(i64, Option<&str>, Option<u64>)> =
                 items.iter().map(|item| (item.media.id, item.media.content_hash.as_deref(), item.media.phash)).collect();
             let mut groups = group_duplicates(&input);
-            // Ein Ordner kann doppelt eingebunden sein (Verknüpfung, Netzlaufwerk): Dieselbe Datei ist keine Kopie.
+            // A folder can be mounted twice (link, network drive): the same file is not a copy.
             let paths: HashMap<MediaId, &PathBuf> = items.iter().map(|item| (item.media.id, &item.media.path)).collect();
             for (_, ids) in &mut groups {
                 let mut seen = HashSet::new();
@@ -1303,9 +1303,9 @@ impl Controller {
         self.render_duplicates(false);
     }
 
-    /// Medien, die beim Aufräumen in den Papierkorb gehen: angezeigte Gruppen ohne „Behalten“.
-    /// Jeweils mit dem Bild, das bleibt. Was in irgendeiner Gruppe behalten wird, bleibt immer (ein Bild kann in einer
-    /// exakten und einer ähnlichen Gruppe stehen).
+    /// Media that go to the trash when tidying up: groups shown, without "Behalten".
+    /// Each with the picture that stays. What is kept in any group always stays (a picture can be in an
+    /// exact and in a similar group).
     fn duplicate_losers(state: &State) -> Vec<(MediaId, MediaId)> {
         let shown = &state.dups[..state.dups.len().min(MAX_GROUPS)];
         let kept: HashSet<MediaId> = shown.iter().map(|dup| dup.keep).collect();
@@ -1320,7 +1320,7 @@ impl Controller {
     pub(super) fn trash_duplicates(&self) {
         let Some(window) = self.window() else { return };
         if window.global::<Organize>().get_dialog() == 9 {
-            // Genau die, nach denen gefragt wurde, auch wenn inzwischen neue Kopien aufgetaucht sind.
+            // Exactly those that were asked about, even if new copies have turned up in the meantime.
             let copies = std::mem::take(&mut self.state.borrow_mut().dup_trash);
             self.files.send(Job::TrashCopies(copies, window.global::<Files>().get_forever()));
             return;
@@ -1360,7 +1360,7 @@ impl Controller {
         self.open_dialog(9);
     }
 
-    /// Duplikate-Ansicht füllen. `rebuild` = Gruppen haben sich geändert.
+    /// Fill the duplicates view. `rebuild` = groups have changed.
     fn render_duplicates(&self, rebuild: bool) {
         let Some(window) = self.window() else { return };
         let (rows, summary, status) = {
@@ -1368,8 +1368,8 @@ impl Controller {
             let state = &mut *state;
             let mut rows: Vec<(String, Vec<DupItem>)> = Vec::new();
             for dup in state.dups.iter().take(MAX_GROUPS) {
-                // Gleiche Dateien sehen gleich aus: Je Gruppe (und Bearbeitung) wird nur ein Bild geladen. Einzeln passten
-                // sie bei vielen Kopien nicht in den Speicher, verdrängten sich gegenseitig und blieben alle grau.
+                // Equal files look the same: only one picture is loaded per group (and edit). One by one, with many
+                // copies they did not fit into memory, pushed each other out and all stayed grey.
                 let mut pictures: Vec<(Option<EditStack>, Option<Image>)> = Vec::new();
                 let mut items = Vec::new();
                 let mut freed = 0;
@@ -1386,7 +1386,7 @@ impl Controller {
                         None => {
                             let job = (id, edits.clone());
                             let picture = request_thumb(&self.loader, &mut state.thumbs, &mut state.pending_thumbs, &state.failed, job, &path, item.is_video());
-                            // Nicht lesbar? Dann soll die nächste gleiche Datei das Bild liefern.
+                            // Not readable? Then the next equal file should deliver the picture.
                             if !state.failed.contains(&id) {
                                 pictures.push((edits, picture.clone()));
                             }
@@ -1440,7 +1440,7 @@ impl Controller {
         }
     }
 
-    /// Ein Vorschaubild ist fertig: Duplikate-Ansicht nachziehen, falls betroffen.
+    /// A preview is done: update the duplicates view if it is affected.
     pub(super) fn duplicate_thumb_loaded(&self, id: MediaId) {
         let shown = {
             let state = self.state.borrow();
@@ -1451,7 +1451,7 @@ impl Controller {
         }
     }
 
-    /// Neue Hashes aus dem Hintergrund still ins Modell übernehmen (kein Neuaufbau der Ansicht).
+    /// Quietly take over new hashes from the background into the model (the view is not rebuilt).
     pub(super) fn set_hashes(&self, results: Vec<(MediaId, String, Option<u64>)>) {
         let mut state = self.state.borrow_mut();
         state.hashing = true;
@@ -1470,7 +1470,7 @@ impl Controller {
         let nas = {
             let mut state = self.state.borrow_mut();
             state.hashing = false;
-            // Neue Prüfsummen: LOKAL ↔ BEIDE neu zuordnen (z. B. nach „Auf Gerät speichern“).
+            // New checksums: assign LOKAL ↔ BEIDE again (e.g. after "Auf Gerät speichern").
             state.model.refresh_nas()
         };
         if nas {
@@ -1484,7 +1484,7 @@ fn ui_picked(picked: Option<PathBuf>) {
     ui(move |c| c.target_picked(picked));
 }
 
-/// Vorschaubild aus dem Cache oder Laden anstoßen (wie `Controller::tile`).
+/// Preview from the cache or start loading it (like `Controller::tile`).
 pub(super) fn request_thumb(
     loader: &super::loader::Loader,
     thumbs: &mut super::loader::Lru<Image>,
@@ -1513,8 +1513,8 @@ fn strings(values: Vec<String>) -> ModelRc<SharedString> {
 mod tests {
     use super::*;
 
-    /// Fenster zu, während eine große Datei auf ein anderes Laufwerk wandert. Manuell mit eigenem, leerem Datenordner auf
-    /// der Festplatte: `MEDIASORTER_DATA_DIR=… cargo test closing_waits -- --ignored`
+    /// Window closed while a large file is moving to another drive. By hand with an own, empty data folder on
+    /// the hard disk: `MEDIASORTER_DATA_DIR=… cargo test closing_waits -- --ignored`
     #[test]
     #[ignore]
     fn closing_waits_for_the_running_file() {
@@ -1543,7 +1543,7 @@ mod tests {
             assert!(file.exists() != target.exists(), "halb verschoben: {}", file.display());
             let now = if target.exists() { &target } else { file };
             assert_eq!(now.metadata().unwrap().len(), 150 << 20);
-            assert!(catalog.id_for_path(now).unwrap().is_some(), "Katalog kennt {} nicht", now.display());
+            assert!(catalog.id_for_path(now).unwrap().is_some(), "the catalog does not know {}", now.display());
             moved += usize::from(target.exists());
         }
         assert!((1..4).contains(&moved), "{moved}");
@@ -1566,7 +1566,7 @@ mod tests {
         assert!(!text.contains("Wo soll"));
         assert!(trash_text(0, 0, 3, 0).starts_with("3 Dateien auf diesem Gerät und dem NAS."));
         assert!(trash_text(0, 0, 3, 0).ends_with("Wo soll gelöscht werden?"));
-        // Netzlaufwerk oder Speicherkarte: kein Papierkorb
+        // Network drive or memory card: no trash
         assert!(trash_text(2, 1, 0, 2).contains("werden endgültig gelöscht"));
         assert!(trash_text(2, 1, 0, 1).contains("(1 davon endgültig gelöscht"));
         assert_eq!(trash_fate(1, 1), "wird endgültig gelöscht: Auf diesem Laufwerk gibt es keinen Papierkorb.");
@@ -1615,7 +1615,7 @@ mod tests {
         let items = [
             (1, Some("h1"), Some(B)),
             (2, Some("h1"), Some(B)),
-            // verkleinerte Fassung von 1/2: in der Gallerie kein Duplikat
+            // scaled-down version of 1/2: not a duplicate in the Gallerie
             (3, Some("h3"), Some(B ^ 0b0001)),
             (4, Some("h4"), Some(B ^ 0b0011)),
         ];
@@ -1628,13 +1628,13 @@ mod tests {
         assert_eq!(default_keep(&[k(1, false, "/a/x.jpg"), k(2, true, "/b/x.jpg")]), Some(2));
         assert_eq!(default_keep(&[k(5, false, "/a.jpg"), k(3, false, "/very/long/x.jpg")]), Some(3));
         assert_eq!(default_keep(&[]), None);
-        // Die Kopie wurde zuerst gefunden, trotzdem bleibt das Original.
+        // The copy was found first, the original stays anyway.
         assert_eq!(default_keep(&[k(1, false, "/Alt/Kopie von a.jpg"), k(9, false, "/Urlaub/a.jpg")]), Some(9));
         assert_eq!(default_keep(&[k(1, false, "/a (1).jpg"), k(2, false, "/a (2).jpg")]), Some(1));
         assert_eq!(default_keep(&[k(1, false, "/a (1).jpg"), k(2, false, "/a.jpg")]), Some(2));
-        // „Urlaub (1)“ ist ein eigener Name, solange es kein „Urlaub“ gibt.
+        // "Urlaub (1)" is a name of its own as long as there is no "Urlaub".
         assert_eq!(default_keep(&[k(1, false, "/Urlaub (1).jpg"), k(2, false, "/DSC_0001.jpg")]), Some(1));
-        // Eigene Angaben (Beschreibung, Album …) bleiben erhalten.
+        // Own details (caption, album …) are kept.
         let cared = Twin { cared: true, ..k(7, false, "/b/a - Kopie.jpg") };
         assert_eq!(default_keep(&[k(1, false, "/a.jpg"), cared]), Some(7));
         let stems = HashSet::from(["img_1".to_owned()]);

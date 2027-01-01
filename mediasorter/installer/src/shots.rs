@@ -1,4 +1,4 @@
-//! Rendert alle Seiten unsichtbar (Software-Renderer) als PNG – hell und dunkel. Nur mit Feature `shots`.
+//! Renders all pages invisibly (software renderer) as PNG – light and dark. Only with the feature `shots`.
 
 use std::{path::PathBuf, rc::Rc, time::Duration};
 
@@ -32,7 +32,7 @@ pub fn run(dir: PathBuf) {
         ui.global::<crate::Theme>().set_force(force);
         for page in [0, 1, 2, 3, 4, 5, 10, 11] {
             ui.set_page(page);
-            // Neue Seiten entstehen erst beim Zeichnen: jedes Mal zeichnen, damit Animationen laufen.
+            // New pages only come into being when drawing: draw every time, so that animations run.
             let mut buf = vec![PremultipliedRgbaColor::default(); (w * h) as usize];
             for _ in 0..14 {
                 slint::platform::update_timers_and_animations();

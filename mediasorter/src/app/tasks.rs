@@ -1,6 +1,6 @@
-//! Hintergrund-Aufgaben: ein Worker-Thread mit eigener Katalog-Verbindung
-//! lädt den Katalog, indiziert die überwachten Ordner, verarbeitet
-//! Watcher-Ereignisse und schickt die Änderungen an den UI-Thread.
+//! Background tasks: a worker thread with its own catalog connection
+//! loads the catalog, indexes the watched folders, handles
+//! watcher events and sends the changes to the UI thread.
 
 use std::{
     collections::{HashMap, HashSet},
@@ -25,19 +25,19 @@ use media_sorter_lib::{
 use super::{display_path, folder_name, with_controller, Controller};
 
 pub enum Command {
-    /// Katalog laden, optional einen Ordner hinzufügen, dann alles abgleichen.
+    /// Load the catalog, optionally add a folder, then compare everything.
     Start { cli_root: Option<PathBuf> },
     AddRoot(PathBuf),
     RemoveRoot(i64),
     ReindexAll,
     Fs(Vec<FsChange>),
-    /// Analysen (wieder) aufnehmen, z. B. nach einer Zustimmung.
+    /// Start analyses (again), e.g. after consent.
     Analyze,
-    /// Personen bearbeiten bzw. neu laden.
+    /// Edit people or load them again.
     People(super::discover::PeopleOp),
 }
 
-/// Fortschritt für die Seitenleiste.
+/// Progress for the sidebar.
 #[derive(Clone)]
 pub struct Status {
     pub label: String,
@@ -50,18 +50,18 @@ pub struct Status {
 pub struct Tasks {
     sender: mpsc::Sender<Command>,
     cancel: Arc<AtomicBool>,
-    /// Pfade, die gerade von der App selbst verschoben/kopiert werden.
+    /// Paths that the app itself is moving/copying at the moment.
     pub muted: Muted,
 }
 
-/// Pfade eigener Dateioperationen → ab wann Watcher-Meldungen wieder zählen.
-/// Ohne diese Sperre würde der Watcher z. B. eine Verschiebung zwischen Laufwerken als
-/// „gelöscht + neu“ sehen und dabei Alben/Bewertungen des Katalogeintrags verlieren.
+/// Paths of our own file operations → from when on watcher reports count again.
+/// Without this block the watcher would see e.g. a move between drives as
+/// "deleted + new" and lose the albums/ratings of the catalog entry.
 pub type Muted = Arc<Mutex<HashMap<PathBuf, Instant>>>;
 
-/// Hashes je Durchgang und Rechen-Thread, danach werden neue Befehle (Watcher, Dateioperationen) vorgezogen.
+/// Hashes per round and compute thread; after that new commands (watcher, file operations) go first.
 const HASH_BATCH: usize = 4;
-/// Version des Inhalts-Hashes im Katalog (früher BLAKE3, jetzt SHA-256 für die NAS-API).
+/// Version of the content hash in the catalog (formerly BLAKE3, now SHA-256 for the NAS API).
 const HASH_SETTING: &str = "hash.algo";
 const HASH_ALGO: &str = "sha256";
 
@@ -86,7 +86,7 @@ impl Tasks {
         let _ = self.sender.send(command);
     }
 
-    /// Bricht die laufende Indizierung ab (bereits Geschriebenes bleibt).
+    /// Cancels the running indexing (what has been written stays).
     pub fn cancel(&self) {
         self.cancel.store(true, Ordering::Relaxed);
     }
@@ -111,13 +111,13 @@ struct Worker {
     muted: Muted,
     thumb_dir: Option<PathBuf>,
     hashed: usize,
-    /// Nach „Abbrechen“ ruhen Hashes und Analysen bis F5 oder neuer Zustimmung.
+    /// After "Abbrechen" hashes and analyses rest until F5 or a new consent.
     paused: bool,
     analysis: super::discover::Analysis,
 }
 
 fn run(receiver: mpsc::Receiver<Command>, sender: mpsc::Sender<Command>, cancel: Arc<AtomicBool>, muted: Muted) {
-    // Indizieren, Hashes und Analysen sind Hintergrundarbeit; Oberfläche und Bild-Loader gehen vor.
+    // Indexing, hashes and analyses are background work; the interface and the picture loader go first.
     media_sorter_lib::lower_thread_priority();
     let catalog = match open_catalog() {
         Ok(catalog) => catalog,
@@ -148,7 +148,7 @@ fn run(receiver: mpsc::Receiver<Command>, sender: mpsc::Sender<Command>, cancel:
         paused: false,
         analysis: Default::default(),
     };
-    // Hashes laufen nur, wenn keine Befehle anstehen (niedrige Priorität), und erst nach dem Start.
+    // Hashes only run if no commands are waiting (low priority), and only after the start.
     let mut hashing = false;
     loop {
         let command = if hashing {
@@ -177,8 +177,8 @@ fn run(receiver: mpsc::Receiver<Command>, sender: mpsc::Sender<Command>, cancel:
     }
 }
 
-/// SHA-256 des Inhalts (exakte Duplikate, NAS-Abgleich) und dHash aus dem Raster-Vorschaubild.
-/// Videos bekommen keinen Bild-Hash (kein ffmpeg-Aufruf nur dafür).
+/// SHA-256 of the content (exact duplicates, comparison with the NAS) and dHash from the grid preview.
+/// Videos get no picture hash (no ffmpeg call just for that).
 fn hash_file(path: &Path, thumb_dir: Option<&Path>) -> Result<(String, Option<u64>)> {
     let hash = duplicates::content_hash(path)?;
     if matches!(formats::format_of(path), Some(formats::Format::Video)) {
@@ -196,7 +196,7 @@ fn hash_file(path: &Path, thumb_dir: Option<&Path>) -> Result<(String, Option<u6
 }
 
 impl Worker {
-    /// Niedrige Priorität: Hashes → Orte → Gesichter → Inhalt; `false` = nichts mehr zu tun.
+    /// Low priority: hashes → places → faces → content; `false` = nothing left to do.
     fn idle_batch(&mut self) -> bool {
         if self.cancel.load(Ordering::Relaxed) && !self.paused {
             self.paused = true;
@@ -216,13 +216,13 @@ impl Worker {
         match command {
             Command::Start { cli_root } => {
                 if self.catalog.setting(HASH_SETTING)?.as_deref() != Some(HASH_ALGO) {
-                    // Alte (BLAKE3-)Hashes passen nicht zu neuen → alle neu berechnen.
+                    // Old (BLAKE3) hashes do not match new ones → compute all again.
                     self.catalog.reset_task(Task::Hash)?;
                     self.catalog.set_setting(HASH_SETTING, HASH_ALGO)?;
                 }
                 if let Some(root) = cli_root {
                     let id = self.catalog.add_root(&root).context("Ordner konnte nicht hinzugefügt werden")?;
-                    // Der Ordner aus der Kommandozeile wird gleich angezeigt.
+                    // The folder from the command line is shown right away.
                     ui(move |c| c.select_root(id));
                 }
                 self.send_roots()?;
@@ -270,15 +270,15 @@ impl Worker {
 
     fn index_all(&mut self) -> Result<()> {
         for root in self.catalog.roots()? {
-            // Zuerst überwachen, damit Änderungen während des Abgleichs nicht verloren gehen.
+            // Watch first, so that changes during the comparison are not lost.
             self.watch(&root.path);
             self.index(&root.path);
         }
         Ok(())
     }
 
-    /// Indiziert einen Ordnerbaum; neue Medien erscheinen schon währenddessen
-    /// im Raster (etwa jede Sekunde ein Schub).
+    /// Indexes a folder tree; new media already appear in the grid
+    /// meanwhile (about one batch per second).
     fn index(&self, root: &Path) {
         self.cancel.store(false, Ordering::Relaxed);
         let catalog = &self.catalog;
@@ -310,7 +310,7 @@ impl Worker {
             }
             if last_flush.elapsed() >= Duration::from_secs(1) && !pending.is_empty() {
                 last_flush = Instant::now();
-                // Noch nicht geschriebene Dateien bleiben für den nächsten Schub liegen.
+                // Files not written yet are left for the next batch.
                 let mut ids = Vec::new();
                 pending.retain(|path| match catalog.id_for_path(path) {
                     Ok(Some(id)) => {
@@ -347,7 +347,7 @@ impl Worker {
         }
     }
 
-    /// Berechnet ein paar fehlende Hashes; `false` = nichts mehr zu tun.
+    /// Computes a few missing hashes; `false` = nothing left to do.
     fn hash_batch(&mut self) -> bool {
         let workers = media_sorter_lib::background_workers();
         let pending = match self.catalog.pending(Task::Hash, HASH_BATCH * workers) {
@@ -367,15 +367,15 @@ impl Worker {
             }
             return false;
         }
-        // Sichtbare Kacheln zuerst: kurz warten, solange der Bild-Loader zu tun hat (höchstens 1 s,
-        // damit neue Befehle nicht lange liegen bleiben).
+        // Visible tiles first: wait shortly as long as the picture loader is busy (at most 1 s,
+        // so that new commands do not wait long).
         for _ in 0..100 {
             if !super::loader::busy() || self.cancel.load(Ordering::Relaxed) {
                 break;
             }
             std::thread::sleep(Duration::from_millis(10));
         }
-        // Dekodieren dominiert: alle Hintergrund-Kerne, Dateien einzeln verteilt (ungleich große Bilder).
+        // Decoding dominates: all background cores, files handed out one by one (pictures of uneven size).
         let thumb_dir = self.thumb_dir.as_deref();
         let next = AtomicUsize::new(0);
         let (pending, next) = (&pending, &next);
@@ -403,7 +403,7 @@ impl Worker {
                 },
                 Err(error) => {
                     eprintln!("Hash fehlgeschlagen: {error:#}");
-                    // Nicht endlos wiederholen (wird beim nächsten Ändern der Datei erneut versucht).
+                    // Do not repeat endlessly (is tried again the next time the file changes).
                     let _ = self.catalog.mark_done(id, Task::Hash);
                 }
             }
@@ -444,7 +444,7 @@ impl Worker {
         }
         let report = indexer::index_paths(&self.catalog, &paths)?;
         if renamed_dir {
-            // Ein umbenannter Ordner ändert viele Pfade auf einmal → alles neu laden.
+            // A renamed folder changes many paths at once → load everything again.
             import_xmp(&self.catalog, &report.upserted);
             let items = self.catalog.load_all()?;
             ui(move |c| c.apply_replace(items));
@@ -455,7 +455,7 @@ impl Worker {
         }
     }
 
-    /// Entfernt Meldungen zu Pfaden, die die App gerade selbst verschiebt/kopiert.
+    /// Removes reports about paths that the app itself is moving/copying at the moment.
     fn unmuted(&self, changes: Vec<FsChange>) -> Vec<FsChange> {
         let Ok(mut muted) = self.muted.lock() else { return changes };
         let now = Instant::now();
@@ -473,7 +473,7 @@ impl Worker {
             .collect()
     }
 
-    /// Übernimmt XMP-Daten neuer Medien und schickt alle Änderungen ans Modell.
+    /// Takes over XMP data of new media and sends all changes to the model.
     fn finish(&self, report: IndexReport) {
         import_xmp(&self.catalog, &report.upserted);
         for (path, error) in &report.failed {
@@ -499,14 +499,14 @@ impl Worker {
     }
 }
 
-/// Bearbeitung aus XMP prüfen (fremde Datei): ungültig oder wirkungslos → `None`.
+/// Check edits from XMP (somebody else's file): invalid or without effect → `None`.
 fn edit_json(json: &str) -> Option<String> {
     let stack = edits::from_json(json).ok()?.sanitized();
     (!stack.is_identity()).then(|| edits::to_json(&stack))
 }
 
-/// Übernimmt Bewertung, Favorit, Beschriftung, Schlagwörter und Bearbeitung aus XMP
-/// (Sidecar oder eingebettet) – nur für Medien ohne eigene Katalogdaten.
+/// Takes over rating, favourite, caption, tags and edits from XMP
+/// (sidecar or embedded) – only for media without catalog data of their own.
 pub(super) fn import_xmp(catalog: &Catalog, ids: &[MediaId]) {
     let items: Vec<MediaItem> = match catalog.load_many(ids) {
         Ok(items) => items,

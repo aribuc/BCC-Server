@@ -1,20 +1,20 @@
-//! Aufnahmezeit aus dem Dateinamen – Rückfall, wenn EXIF/Metadaten kein Datum liefern.
+//! Time taken from the file name – fallback when EXIF/metadata have no date.
 //!
-//! Handgeschriebener Tokenizer statt Regex: Ziffernfolgen und die Trenner dazwischen werden
-//! gegen bekannte Muster geprüft (Kamera/Handy, WhatsApp, Signal, Screenshots, deutsche
-//! Schreibweise, Unix-Zeitstempel). Der genaueste plausible Treffer gewinnt.
+//! Hand-written tokenizer instead of regex: runs of digits and the separators between them are
+//! checked against known patterns (camera/phone, WhatsApp, Signal, screenshots, German
+//! notation, Unix timestamps). The most precise plausible match wins.
 
 use std::path::Path;
 
 use chrono::{DateTime, Datelike, Local, NaiveDate, NaiveDateTime, NaiveTime};
 
-/// Datum aus dem Dateinamen von `path` (ohne Endung).
+/// Date from the file name of `path` (without the extension).
 pub fn from_path(path: &Path) -> Option<NaiveDateTime> {
     from_name(path.file_stem()?.to_str()?)
 }
 
-/// Lokale (naive) Aufnahmezeit aus einem Dateinamen ohne Endung; `None` ohne plausibles Datum.
-/// Nur ein Datum → Mitternacht.
+/// Local (naive) time taken from a file name without extension; `None` without a plausible date.
+/// Only a date → midnight.
 pub fn from_name(stem: &str) -> Option<NaiveDateTime> {
     let bytes = stem.as_bytes();
     let mut runs = Vec::new();
@@ -42,7 +42,7 @@ pub fn from_name(stem: &str) -> Option<NaiveDateTime> {
 
 struct Name<'a> {
     stem: &'a str,
-    /// Byte-Bereiche der Ziffernfolgen.
+    /// Byte ranges of the runs of digits.
     runs: Vec<(usize, usize)>,
     max_year: i32,
 }
@@ -52,7 +52,7 @@ impl Name<'_> {
         self.runs.get(k).map(|&(a, b)| &self.stem[a..b])
     }
 
-    /// Trenner zwischen Ziffernfolge `k` und `k + 1`.
+    /// Separator between run `k` and `k + 1`.
     fn sep(&self, k: usize) -> Option<&str> {
         Some(&self.stem[self.runs.get(k)?.1..self.runs.get(k + 1)?.0])
     }
@@ -62,7 +62,7 @@ impl Name<'_> {
         NaiveDate::from_ymd_opt(year, month.parse().ok()?, day.parse().ok()?)
     }
 
-    /// Folgen `k + 1`, `k + 2` bei gleichem Ein-Zeichen-Trenner (`2024-05-12`, `12.05.2024`).
+    /// Runs `k + 1`, `k + 2` with the same one-character separator (`2024-05-12`, `12.05.2024`).
     fn triple(&self, k: usize) -> Option<(&str, &str)> {
         let sep = self.sep(k)?;
         if sep.len() != 1 || !"-_. ".contains(sep) || self.sep(k + 1)? != sep || self.num(k + 1)?.len() > 2 {
@@ -71,11 +71,11 @@ impl Name<'_> {
         Some((self.num(k + 1)?, self.num(k + 2)?))
     }
 
-    /// Treffer ab Ziffernfolge `k` mit Genauigkeit (3 = Tag, 5 = Minute, 6 = Sekunde).
+    /// Match from run `k` on, with its precision (3 = day, 5 = minute, 6 = second).
     fn at(&self, k: usize) -> Option<(u8, NaiveDateTime)> {
         let n = self.num(k)?;
         let (date, last) = match n.len() {
-            // Unix-Sekunden bzw. -Millisekunden (FB_IMG_…, mmexport…).
+            // Unix seconds or milliseconds (FB_IMG_…, mmexport…).
             10 | 13 => return unix(&n[..10], self.max_year).map(|date| (6, date)),
             8 => (self.date(&n[..4], &n[4..6], &n[6..])?, k),
             14 | 17 => return Some((6, self.date(&n[..4], &n[4..6], &n[6..8])?.and_time(hms(&n[8..])?))),
@@ -93,7 +93,7 @@ impl Name<'_> {
         Some((score, date.and_time(time)))
     }
 
-    /// Uhrzeit nach dem Datum, das mit Ziffernfolge `k` endet.
+    /// Time of day after the date that ends with run `k`.
     fn time(&self, k: usize) -> Option<(u8, NaiveTime)> {
         let sep = self.sep(k)?.trim().to_ascii_lowercase();
         if !["", "_", "-", ".", "t", "at", "um"].contains(&sep.as_str()) {
@@ -114,7 +114,7 @@ impl Name<'_> {
     }
 }
 
-/// `HHMMSS` oder `HHMMSSmmm`.
+/// `HHMMSS` or `HHMMSSmmm`.
 fn hms(digits: &str) -> Option<NaiveTime> {
     if digits.len() != 6 && digits.len() != 9 {
         return None;
@@ -124,7 +124,7 @@ fn hms(digits: &str) -> Option<NaiveTime> {
 
 fn unix(seconds: &str, max_year: i32) -> Option<NaiveDateTime> {
     let seconds: i64 = seconds.parse().ok()?;
-    // Ab 2000: kleinere Zahlen sind eher Zähler oder Telefonnummern.
+    // From 2000 on: smaller numbers are more likely counters or phone numbers.
     let local = DateTime::from_timestamp(seconds, 0)?.with_timezone(&Local).naive_local();
     (seconds >= 946_684_800 && local.year() <= max_year).then_some(local)
 }
@@ -186,7 +186,7 @@ mod tests {
             ("20240512_256000", Some(day)),
             ("2024-05-12 14.30 Feier", Some(minute)),
             ("Ordner 3 vom 2024-05-12 14-30-15", Some(full)),
-            // Negativ: Zähler, ungültige Werte, unplausible Jahre.
+            // Negative: counters, invalid values, implausible years.
             ("DSC_0001", None),
             ("DSC01234", None),
             ("IMG_1234", None),
@@ -217,7 +217,7 @@ mod tests {
         for name in ["1715524215123", "FB_IMG_1715524215123", "mmexport1715524215123", "received_1715524215", "1715524215"] {
             assert_eq!(from_name(name), expected, "{name}");
         }
-        // Vor 2000 bzw. weit in der Zukunft → kein Datum.
+        // Before 2000 or far in the future → no date.
         assert_eq!(from_name("0946684799"), None);
         assert_eq!(from_name("9999999999"), None);
     }

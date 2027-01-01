@@ -1,4 +1,4 @@
-//! SRP-6a client: proves the PIN to the server without sending it (bcc-platform server/bcc/srp.py,
+//! SRP-6a client: proves the PIN to the server without sending it (platform/server/bcc/srp.py,
 //! vectors server/tests/vectors/srp.json, same as BCC-Sync windows/Srp.cs).
 //! RFC 5054 3072-bit group, g = 5, SHA-256, numbers padded to 384 bytes,
 //! x = PBKDF2-HMAC-SHA256(pin, salt || name, iter, 32).

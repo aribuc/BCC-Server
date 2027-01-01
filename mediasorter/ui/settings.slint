@@ -1,6 +1,6 @@
-// Einstellungen (Strg + ,): Ordner, NAS, Hintergrund-Aufgaben. Was zu einer Ansicht gehört, steht dort (Ansicht-Menü,
-// Diashow, „Automatisch sortieren“).
-// Gespeichert wird in Catalog::setting (Rust: save_settings bzw. Discover.set-feature).
+// Settings (Ctrl + ,): folders, NAS, background tasks. What belongs to a view is there (view menu,
+// slide show, "Automatisch sortieren").
+// Stored in Catalog::setting (Rust: save_settings or Discover.set-feature).
 
 import { Theme } from "theme.slint";
 import { Icons } from "icons.slint";
@@ -9,7 +9,7 @@ import { Library, Nav, Organize, Discover } from "library.slint";
 import { DialogFrame, SmallLabel, ListRow, Group, IconCircle } from "organize.slint";
 import { NasSection } from "nas.slint";
 
-// Einstellungszeile: Icon im Kreis, Titel, Untertitel, Schalter; die ganze Zeile ist klickbar.
+// Settings row: icon in a circle, title, subtitle, switch; the whole row can be clicked.
 component SwitchRow inherits Rectangle {
     in property <string> icon;
     in property <string> title;
@@ -119,7 +119,7 @@ export component SettingsDialog inherits DialogFrame {
                 on: Discover.geo-on;
                 toggled => { Discover.set-feature(4, !Discover.geo-on); }
             }
-            // Gesichtserkennung abgeschaltet seit 2026-12-10.
+            // Face recognition switched off since 2026-12-10.
             if false: SwitchRow {
                 icon: Icons.users;
                 title: "Gesichter erkennen";

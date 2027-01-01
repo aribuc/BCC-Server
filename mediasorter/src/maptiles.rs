@@ -1,11 +1,11 @@
-//! OpenStreetMap-Kacheln: Web-Mercator-Mathematik, Kachel-Download mit Disk-Cache,
-//! Zusammensetzen eines Kartenbildes, Marker-Clustering und „Alles zeigen“-Zoom.
+//! OpenStreetMap tiles: web Mercator maths, tile download with a disk cache,
+//! putting together a map picture, clustering of markers and the "show everything" zoom.
 //!
-//! Nutzungsrichtlinie der OSM-Kachelserver (https://operations.osmfoundation.org/policies/tiles/):
-//! eindeutiger User-Agent, höchstens [`MAX_CONCURRENT_REQUESTS`] parallele Anfragen (prozessweit),
-//! Cache mindestens 7 Tage (hier [`CACHE_MAX_AGE`], danach Revalidierung per `If-Modified-Since`),
-//! kein Vorab-Laden großer Gebiete – geladen wird nur, was [`render_map`] gerade anzeigt.
-//! Im UI muss [`ATTRIBUTION`] sichtbar sein.
+//! Usage policy of the OSM tile servers (https://operations.osmfoundation.org/policies/tiles/):
+//! unique user agent, at most [`MAX_CONCURRENT_REQUESTS`] parallel requests (per process),
+//! cache for at least 7 days (here [`CACHE_MAX_AGE`], then revalidation with `If-Modified-Since`),
+//! no loading of large areas in advance – only what [`render_map`] is showing is loaded.
+//! [`ATTRIBUTION`] must be visible in the UI.
 
 use std::{
     collections::HashMap,
@@ -23,21 +23,21 @@ use anyhow::{anyhow, bail, Context, Result};
 
 use crate::thumbnails::Pixels;
 
-/// Pflicht-Quellenangabe, sichtbar auf bzw. unter der Karte anzeigen.
+/// Mandatory attribution, show it visibly on or below the map.
 pub const ATTRIBUTION: &str = "© OpenStreetMap-Mitwirkende";
 pub const USER_AGENT: &str = "MediaSorter/0.1 (desktop photo organizer)";
 pub const DEFAULT_TILE_URL: &str = "https://tile.openstreetmap.org/{z}/{x}/{y}.png";
 pub const TILE_SIZE: u32 = 256;
-/// Höchste Zoomstufe der OSM-Standardkacheln.
+/// Highest zoom level of the OSM standard tiles.
 pub const MAX_ZOOM: u32 = 19;
-/// Höchste Zoomstufe, die [`fit_bounds`] wählt (z. B. für ein einzelnes Foto).
+/// Highest zoom level that [`fit_bounds`] picks (e.g. for a single photo).
 pub const MAX_FIT_ZOOM: f64 = 16.0;
 pub const MAX_CONCURRENT_REQUESTS: usize = 2;
-/// Ab diesem Alter wird eine Kachel neu angefragt (bei Fehlern wird die alte weiter genutzt).
+/// From this age on a tile is requested again (on errors the old one is used on).
 pub const CACHE_MAX_AGE: Duration = Duration::from_secs(30 * 24 * 60 * 60);
-/// Größte Kantenlänge eines Kartenbildes in [`render_map`].
+/// Largest edge length of a map picture in [`render_map`].
 pub const MAX_RENDER_EDGE: u32 = 4096;
-/// Breitengrenze der Web-Mercator-Projektion.
+/// Latitude limit of the web Mercator projection.
 pub const MAX_LATITUDE: f64 = 85.051_128_779_806_59;
 
 const OFFLINE_BACKOFF: Duration = Duration::from_secs(60);
@@ -56,8 +56,8 @@ const PLACEHOLDER_LINE: [u8; 3] = [0xd0, 0xcb, 0xdf];
 // Web-Mercator
 // ---------------------------------------------------------------------------------------------
 
-/// Breite/Länge → Kachelkoordinate (gebrochen) bei `zoom` (auch gebrochen). `x` wird nicht
-/// umgebrochen (lon 180 → 2^zoom), `lat` wird auf ±[`MAX_LATITUDE`] begrenzt.
+/// Latitude/longitude → tile coordinate (fractional) at `zoom` (may be fractional too). `x` is not
+/// wrapped (lon 180 → 2^zoom), `lat` is limited to ±[`MAX_LATITUDE`].
 pub fn lat_lon_to_tile(lat: f64, lon: f64, zoom: f64) -> (f64, f64) {
     let n = zoom.exp2();
     let lat = lat.clamp(-MAX_LATITUDE, MAX_LATITUDE).to_radians();
@@ -66,7 +66,7 @@ pub fn lat_lon_to_tile(lat: f64, lon: f64, zoom: f64) -> (f64, f64) {
     (x, y)
 }
 
-/// Kachelkoordinate (gebrochen) → Breite/Länge. Umkehrung von [`lat_lon_to_tile`].
+/// Tile coordinate (fractional) → latitude/longitude. Inverse of [`lat_lon_to_tile`].
 pub fn tile_to_lat_lon(x: f64, y: f64, zoom: f64) -> (f64, f64) {
     let n = zoom.exp2();
     let lon = x / n * 360.0 - 180.0;
@@ -74,7 +74,7 @@ pub fn tile_to_lat_lon(x: f64, y: f64, zoom: f64) -> (f64, f64) {
     (lat, lon)
 }
 
-/// Sichtbarer Kartenausschnitt: Mittelpunkt, (gebrochener) Zoom und Größe in Pixeln.
+/// Visible part of the map: centre, (fractional) zoom and size in pixels.
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub struct MapView {
     pub center_lat: f64,
@@ -98,8 +98,8 @@ impl MapView {
         (x * TILE_SIZE as f64, y * TILE_SIZE as f64)
     }
 
-    /// Koordinate → Bildschirmpixel (kann außerhalb des Fensters liegen). Die Länge wird so
-    /// umgebrochen, dass der Punkt möglichst nah am Mittelpunkt liegt.
+    /// Coordinate → screen pixel (can be outside the window). The longitude is wrapped so
+    /// that the point is as close to the centre as possible.
     pub fn project(&self, lat: f64, lon: f64) -> (f64, f64) {
         let world = self.world_size();
         let (cx, cy) = self.center_world();
@@ -108,7 +108,7 @@ impl MapView {
         (dx + self.width as f64 / 2.0, y * TILE_SIZE as f64 - cy + self.height as f64 / 2.0)
     }
 
-    /// Bildschirmpixel → Koordinate (Länge normalisiert auf -180..180).
+    /// Screen pixel → coordinate (longitude normalised to -180..180).
     pub fn unproject(&self, x_px: f64, y_px: f64) -> (f64, f64) {
         let (cx, cy) = self.center_world();
         let wx = cx + x_px - self.width as f64 / 2.0;
@@ -117,13 +117,13 @@ impl MapView {
         (lat, normalize_lon(lon))
     }
 
-    /// Neuer Mittelpunkt nach Verschieben um `dx`/`dy` Pixel (Ziehen mit der Maus: negatives Delta).
+    /// New centre after moving by `dx`/`dy` pixels (dragging with the mouse: negative delta).
     pub fn panned(&self, dx_px: f64, dy_px: f64) -> Self {
         let (lat, lon) = self.unproject(self.width as f64 / 2.0 + dx_px, self.height as f64 / 2.0 + dy_px);
         Self { center_lat: lat, center_lon: lon, ..*self }
     }
 
-    /// Zoomen um `delta` Stufen, wobei die Koordinate unter (`x_px`, `y_px`) fest bleibt (Mausrad).
+    /// Zoom by `delta` steps, with the coordinate below (`x_px`, `y_px`) staying where it is (mouse wheel).
     pub fn zoomed_at(&self, delta: f64, x_px: f64, y_px: f64) -> Self {
         let (lat, lon) = self.unproject(x_px, y_px);
         let mut next = Self { zoom: clamp_zoom(self.zoom + delta), ..*self };
@@ -133,7 +133,7 @@ impl MapView {
     }
 }
 
-/// Koordinate → Bildschirmpixel, siehe [`MapView::project`].
+/// Coordinate → screen pixel, see [`MapView::project`].
 pub fn lat_lon_to_screen(
     lat: f64,
     lon: f64,
@@ -146,7 +146,7 @@ pub fn lat_lon_to_screen(
     MapView::new(center_lat, center_lon, zoom, width, height).project(lat, lon)
 }
 
-/// Bildschirmpixel → Koordinate, siehe [`MapView::unproject`].
+/// Screen pixel → coordinate, see [`MapView::unproject`].
 pub fn screen_to_lat_lon(
     x_px: f64,
     y_px: f64,
@@ -181,10 +181,10 @@ fn valid_point(lat: f64, lon: f64) -> bool {
 }
 
 // ---------------------------------------------------------------------------------------------
-// Kachel-Download mit Cache
+// Tile download with a cache
 // ---------------------------------------------------------------------------------------------
 
-/// Prozessweite Begrenzung paralleler Kachel-Anfragen (gilt für alle `TileFetcher`).
+/// Process-wide limit for parallel tile requests (goes for all `TileFetcher`s).
 static NETWORK_SLOTS: (Mutex<usize>, Condvar) = (Mutex::new(0), Condvar::new());
 
 struct NetworkSlot;
@@ -239,15 +239,15 @@ impl MemoryCache {
     }
 }
 
-/// Lädt OSM-Kacheln (256×256, RGB) mit Disk-Cache (`<cache>/<z>/<x>/<y>.png`) und kleinem
-/// Speicher-Cache. `Send + Sync`: eine Instanz kann (z. B. in einem `Arc`) von mehreren
-/// Threads genutzt werden; alle Methoden blockieren und gehören nicht in den UI-Thread.
+/// Loads OSM tiles (256×256, RGB) with a disk cache (`<cache>/<z>/<x>/<y>.png`) and a small
+/// memory cache. `Send + Sync`: one instance can be used by several threads (e.g. in an
+/// `Arc`); all methods block and do not belong in the UI thread.
 pub struct TileFetcher {
     cache_dir: Option<PathBuf>,
     url_template: String,
     agent: ureq::Agent,
     memory: Mutex<MemoryCache>,
-    /// Nach einem Netzwerkfehler wird bis zu diesem Zeitpunkt nicht erneut angefragt.
+    /// After a network error nothing is requested again until this time.
     offline_until: Mutex<Option<Instant>>,
     network_enabled: AtomicBool,
     requests: AtomicU64,
@@ -260,18 +260,18 @@ impl Default for TileFetcher {
 }
 
 impl TileFetcher {
-    /// Standard: OSM-Kachelserver, Cache in [`crate::paths::tiles_dir`] (ohne Cache, falls kein
-    /// Cache-Verzeichnis ermittelt werden kann).
+    /// Default: OSM tile server, cache in [`crate::paths::tiles_dir`] (without a cache if no
+    /// cache folder can be found).
     pub fn new() -> Self {
         Self::with_options(crate::paths::tiles_dir(), DEFAULT_TILE_URL)
     }
 
-    /// OSM-Kachelserver mit eigenem Cache-Verzeichnis (z. B. für Tests).
+    /// OSM tile server with its own cache folder (e.g. for tests).
     pub fn with_cache_dir(cache_dir: impl Into<PathBuf>) -> Self {
         Self::with_options(Some(cache_dir.into()), DEFAULT_TILE_URL)
     }
 
-    /// Volle Kontrolle: `url_template` mit Platzhaltern `{z}`, `{x}`, `{y}`.
+    /// Full control: `url_template` with the placeholders `{z}`, `{x}`, `{y}`.
     pub fn with_options(cache_dir: Option<PathBuf>, url_template: &str) -> Self {
         let config = ureq::Agent::config_builder()
             .user_agent(USER_AGENT)
@@ -294,8 +294,8 @@ impl TileFetcher {
         self.cache_dir.as_deref()
     }
 
-    /// Netzwerkzugriff erlauben/verbieten (z. B. Einstellung „Karte offline“). Ohne Netz werden
-    /// nur zwischengespeicherte Kacheln bzw. Platzhalter geliefert.
+    /// Allow/forbid network access (e.g. setting "Karte offline"). Without a network only
+    /// cached tiles or placeholders are returned.
     pub fn set_network_enabled(&self, enabled: bool) {
         self.network_enabled.store(enabled, Ordering::Relaxed);
         if enabled {
@@ -303,19 +303,19 @@ impl TileFetcher {
         }
     }
 
-    /// `true`, wenn das Netz abgeschaltet ist oder die letzte Anfrage gescheitert ist
-    /// (dann wird für eine Weile nicht erneut angefragt). Für einen Hinweis im UI.
+    /// `true` if the network is switched off or the last request failed
+    /// (then nothing is requested again for a while). For a hint in the UI.
     pub fn is_offline(&self) -> bool {
         !self.network_enabled.load(Ordering::Relaxed) || self.in_backoff()
     }
 
-    /// Anzahl tatsächlich gestellter HTTP-Anfragen (Diagnose/Tests).
+    /// Number of HTTP requests really made (diagnosis/tests).
     pub fn request_count(&self) -> u64 {
         self.requests.load(Ordering::Relaxed)
     }
 
-    /// Kachel `z/x/y` (Speicher-Cache → Disk-Cache → Netz). Ist sie nirgends verfügbar (offline),
-    /// kommt eine blasse Platzhalterkachel. Fehler nur bei ungültigen Kachelkoordinaten.
+    /// Tile `z/x/y` (memory cache → disk cache → network). If it is available nowhere (offline),
+    /// a pale placeholder tile comes. An error only for invalid tile coordinates.
     pub fn get(&self, z: u32, x: u32, y: u32) -> Result<Pixels> {
         validate_tile(z, x, y)?;
         Ok(match self.load(z, x, y, true) {
@@ -324,14 +324,14 @@ impl TileFetcher {
         })
     }
 
-    /// Wie [`get`](Self::get), aber mit Fehler statt Platzhalter, wenn die Kachel nicht geladen
-    /// werden kann.
+    /// Like [`get`](Self::get), but with an error instead of a placeholder if the tile cannot
+    /// be loaded.
     pub fn fetch(&self, z: u32, x: u32, y: u32) -> Result<Pixels> {
         validate_tile(z, x, y)?;
         self.load(z, x, y, true).map(|tile| copy_pixels(&tile))
     }
 
-    /// Nur aus Speicher-/Disk-Cache (auch abgelaufene Kacheln), nie aus dem Netz.
+    /// Only from the memory/disk cache (also expired tiles), never from the network.
     pub fn cached(&self, z: u32, x: u32, y: u32) -> Option<Pixels> {
         validate_tile(z, x, y).ok()?;
         self.load(z, x, y, false).ok().map(|tile| copy_pixels(&tile))
@@ -383,7 +383,7 @@ impl TileFetcher {
                     return Ok(tile);
                 }
                 Ok(None) => {
-                    // 304 Not Modified: Cache-Datei wurde aufgefrischt.
+                    // 304 Not Modified: the cache file was refreshed.
                     if let Some((tile, _)) = stale.take() {
                         lock(&self.memory).insert(key, Arc::clone(&tile));
                         return Ok(tile);
@@ -401,7 +401,7 @@ impl TileFetcher {
         Err(network_error)
     }
 
-    /// `Ok(None)` bei „304 Not Modified“ (Cache-Datei wurde angefasst).
+    /// `Ok(None)` for "304 Not Modified" (the cache file was touched).
     fn download(
         &self,
         z: u32,
@@ -416,7 +416,7 @@ impl TileFetcher {
             .replace("{x}", &x.to_string())
             .replace("{y}", &y.to_string());
         let _slot = NetworkSlot::acquire();
-        // Nach dem Warten auf einen freien Platz: inzwischen offline erkannt?
+        // After waiting for a free slot: found out to be offline in the meantime?
         if self.in_backoff() {
             bail!("Kartenkacheln derzeit nicht erreichbar (offline?).");
         }
@@ -456,7 +456,7 @@ impl TileFetcher {
             .map_err(|error| anyhow!(error).context("Kartenkachel unvollständig empfangen."))?;
         let tile = decode_tile(&bytes)?;
         if let Some(path) = path {
-            // Cache-Fehler (z. B. schreibgeschützt) sind nicht fatal.
+            // Cache errors (e.g. write-protected) are not fatal.
             let _ = write_atomically(path, &bytes);
         }
         Ok(Some(tile))
@@ -512,7 +512,7 @@ fn copy_pixels(pixels: &Pixels) -> Pixels {
     Pixels { width: pixels.width, height: pixels.height, has_alpha: pixels.has_alpha, data: pixels.data.clone() }
 }
 
-/// Blasse 256×256-Kachel mit dunklerem Rand – Ersatz für nicht ladbare Kacheln (offline).
+/// Pale 256×256 tile with a darker edge – stand-in for tiles that cannot be loaded (offline).
 pub fn placeholder_tile() -> Pixels {
     let size = TILE_SIZE as usize;
     let mut data = Vec::with_capacity(size * size * 3);
@@ -526,12 +526,12 @@ pub fn placeholder_tile() -> Pixels {
 }
 
 // ---------------------------------------------------------------------------------------------
-// Kartenbild
+// Map picture
 // ---------------------------------------------------------------------------------------------
 
-/// Setzt das Kartenbild (RGB, `width`×`height`) für Mittelpunkt und gebrochenen Zoom zusammen.
-/// Gebrochene Zoomstufen werden aus der nächstgelegenen ganzen Stufe skaliert (bilinear).
-/// Lädt nur die sichtbaren Kacheln (fehlende → Platzhalter); blockiert, bis alle da sind.
+/// Puts together the map picture (RGB, `width`×`height`) for a centre and a fractional zoom.
+/// Fractional zoom levels are scaled from the nearest whole level (bilinear).
+/// Loads only the visible tiles (missing → placeholder); blocks until all are there.
 pub fn render_map(
     fetcher: &TileFetcher,
     center_lat: f64,
@@ -554,7 +554,7 @@ pub fn render_map(
 
     let (cx, cy) = lat_lon_to_tile(center_lat, normalize_lon(center_lon), tile_zoom as f64);
     let (cx, cy) = (cx * tile, cy * tile);
-    // Quellpixel (Welt-Pixel bei tile_zoom) der linken oberen Ecke und Schrittweite.
+    // Source pixel (world pixels at tile_zoom) of the top left corner and step size.
     let step = 1.0 / scale;
     let origin_x = cx - width as f64 / 2.0 * step;
     let origin_y = cy - height as f64 / 2.0 * step;
@@ -565,7 +565,7 @@ pub fn render_map(
     let cols = (tx_max - tx_min + 1) as usize;
     let rows = (ty_max - ty_min + 1) as usize;
 
-    // Nur echte Kacheln (y im Bereich), x umgebrochen; jede Kachel genau einmal laden.
+    // Only real tiles (y in range), x wrapped; load every tile exactly once.
     let mut wanted: Vec<(u32, u32)> = Vec::new();
     for ty in ty_min.max(0)..=ty_max.min(tiles_per_axis - 1) {
         for tx in tx_min..=tx_max {
@@ -604,7 +604,7 @@ pub fn render_map(
     Ok(Pixels { width, height, has_alpha: false, data })
 }
 
-/// Lädt Kacheln mit einigen Threads (Netzzugriffe bleiben global auf 2 begrenzt).
+/// Loads tiles with a few threads (network access stays limited to 2 globally).
 fn load_tiles(fetcher: &TileFetcher, z: u32, wanted: &[(u32, u32)]) -> HashMap<(u32, u32), Arc<Pixels>> {
     let next = std::sync::atomic::AtomicUsize::new(0);
     let results = Mutex::new(HashMap::with_capacity(wanted.len()));
@@ -666,27 +666,27 @@ impl Sampler<'_> {
 }
 
 // ---------------------------------------------------------------------------------------------
-// Marker-Clustering & Ausschnitt
+// Marker clustering & section
 // ---------------------------------------------------------------------------------------------
 
-/// Gruppe von Markern, die auf dem Bildschirm zusammenfallen.
+/// Group of markers that coincide on the screen.
 #[derive(Debug, Clone, PartialEq)]
 pub struct Cluster {
-    /// Bildschirmposition (Mittelwert der Mitglieder) in Pixeln.
+    /// Position on the screen (mean of the members) in pixels.
     pub x_px: f64,
     pub y_px: f64,
-    /// Medien-IDs, aufsteigend sortiert.
+    /// Media ids, sorted ascending.
     pub ids: Vec<i64>,
-    /// Mittelpunkt der Mitglieder.
+    /// Centre of the members.
     pub lat: f64,
     pub lon: f64,
 }
 
-/// Fasst Punkte `(id, lat, lon)` im aktuellen Ausschnitt zu Clustern zusammen: Raster mit
-/// Zellgröße 2·`radius_px`, verankert in Weltkoordinaten (stabil beim Verschieben), danach
-/// werden Cluster vereinigt, deren Mittelpunkte näher als `radius_px` liegen. Punkte außerhalb
-/// des Fensters (+ `radius_px` Rand) und ungültige Koordinaten werden ignoriert.
-/// Ergebnis: größte Cluster zuerst.
+/// Merges points `(id, lat, lon)` in the current view into clusters: grid with the
+/// cell size 2·`radius_px`, anchored in world coordinates (stable when moving), then
+/// clusters whose centres are closer than `radius_px` are joined. Points outside
+/// the window (+ `radius_px` margin) and invalid coordinates are ignored.
+/// Result: largest clusters first.
 pub fn cluster_markers(
     points: &[(i64, f64, f64)],
     zoom: f64,
@@ -723,7 +723,7 @@ pub fn cluster_markers(
         acc.sx += x;
         acc.sy += y;
         acc.lat += lat;
-        // Länge relativ zum Mittelpunkt (Datumsgrenze), damit der Mittelwert stimmt.
+        // Longitude relative to the centre (date line), so that the mean is right.
         acc.dlon += (lon - center_lon + 180.0).rem_euclid(360.0) - 180.0;
         acc.ids.push(id);
     }
@@ -731,7 +731,7 @@ pub fn cluster_markers(
     let mut groups: Vec<Acc> = cells.into_values().collect();
     groups.sort_by(|a, b| b.ids.len().cmp(&a.ids.len()).then(a.sy.total_cmp(&b.sy)).then(a.sx.total_cmp(&b.sx)));
 
-    // Benachbarte Zellen, deren Schwerpunkte zu nah liegen, verschmelzen (größere schlucken kleinere).
+    // Neighbouring cells whose centroids are too close merge (larger ones swallow smaller ones).
     let mut merged: Vec<Acc> = Vec::with_capacity(groups.len());
     'outer: for group in groups {
         let n = group.ids.len() as f64;
@@ -771,10 +771,10 @@ pub fn cluster_markers(
     clusters
 }
 
-/// Ausschnitt `(center_lat, center_lon, zoom)`, der alle Punkte `(lat, lon)` mit etwas Rand
-/// zeigt. Berücksichtigt die Datumsgrenze (kleinster Längenbereich). Ein einzelner Punkt →
-/// [`MAX_FIT_ZOOM`]; keine gültigen Punkte → Weltansicht. Der Zoom ist gebrochen; für
-/// gestochen scharfe Kacheln kann der Aufrufer ihn abrunden.
+/// View `(center_lat, center_lon, zoom)` that shows all points `(lat, lon)` with some
+/// margin. Takes the date line into account (smallest range of longitudes). A single point →
+/// [`MAX_FIT_ZOOM`]; no valid points → view of the world. The zoom is fractional; for
+/// perfectly sharp tiles the caller can round it down.
 pub fn fit_bounds(points: &[(f64, f64)], width: u32, height: u32) -> (f64, f64, f64) {
     let (w, h) = (width.max(1) as f64, height.max(1) as f64);
     let valid: Vec<(f64, f64)> = points.iter().copied().filter(|&(lat, lon)| valid_point(lat, lon)).collect();
@@ -783,7 +783,7 @@ pub fn fit_bounds(points: &[(f64, f64)], width: u32, height: u32) -> (f64, f64, 
         return (20.0, 0.0, zoom);
     }
 
-    // Kleinster Längenbereich: größte Lücke zwischen sortierten Längen (inkl. über ±180) weglassen.
+    // Smallest range of longitudes: leave out the largest gap between sorted longitudes (incl. across ±180).
     let mut lons: Vec<f64> = valid.iter().map(|&(_, lon)| normalize_lon(lon)).collect();
     lons.sort_by(f64::total_cmp);
     let mut west = lons[0];
@@ -837,7 +837,7 @@ mod tests {
         }
     }
 
-    /// Fetcher ohne erreichbaren Server (Port 9 „discard“ auf localhost → Verbindung abgelehnt).
+    /// Fetcher without a reachable server (port 9 "discard" on localhost → connection refused).
     fn offline_fetcher(dir: &Path) -> TileFetcher {
         TileFetcher::with_options(Some(dir.to_path_buf()), "http://127.0.0.1:9/{z}/{x}/{y}.png")
     }
@@ -861,7 +861,7 @@ mod tests {
         assert_eq!((x.floor(), y.floor()), (550.0, 335.0));
         let (x, y) = lat_lon_to_tile(MAX_LATITUDE, -180.0, 3.0);
         assert!(x.abs() < 1e-9 && y.abs() < 1e-6);
-        // Pole werden begrenzt statt unendlich zu werden.
+        // Poles are limited instead of becoming infinite.
         assert!(lat_lon_to_tile(90.0, 0.0, 5.0).1.is_finite());
 
         for &(lat, lon) in &[(52.52, 13.405), (-33.87, 151.21), (0.0, 0.0), (85.0, -179.9), (-85.0, 179.9)] {
@@ -882,13 +882,13 @@ mod tests {
             let (x2, y2) = view.project(lat, lon);
             assert!((x - x2).abs() < 1e-6 && (y - y2).abs() < 1e-6);
         }
-        // Punkt jenseits der Datumsgrenze erscheint neben dem Mittelpunkt, nicht eine Welt weiter.
+        // A point beyond the date line appears next to the centre, not one world further.
         let view = MapView::new(0.0, 179.0, 4.0, 512, 512);
         let (x, _) = view.project(0.0, -179.0);
         assert!(x > 256.0 && x < 512.0, "{x}");
         let (_, lon) = view.unproject(x, 256.0);
         assert!((lon + 179.0).abs() < 1e-9);
-        // Freie Funktionen entsprechen MapView.
+        // Free functions correspond to MapView.
         assert_eq!(lat_lon_to_screen(48.0, 11.0, 48.0, 11.0, 3.0, 100, 50), (50.0, 25.0));
         let (lat, lon) = screen_to_lat_lon(50.0, 25.0, 48.0, 11.0, 3.0, 100, 50);
         assert!((lat - 48.0).abs() < 1e-9 && (lon - 11.0).abs() < 1e-9);
@@ -927,11 +927,11 @@ mod tests {
         assert_eq!(pixel(&tile, 100, 100), PLACEHOLDER);
         assert!(fetcher.is_offline());
         assert_eq!(fetcher.request_count(), 1);
-        // Während der Pause keine weiteren Anfragen.
+        // No further requests during the pause.
         assert!(fetcher.fetch(3, 4, 3).is_err());
         assert!(fetcher.get(3, 5, 3).is_ok());
         assert_eq!(fetcher.request_count(), 1);
-        // Nichts in den Cache geschrieben.
+        // Nothing written to the cache.
         assert!(!dir.0.join("3").exists());
 
         fetcher.set_network_enabled(false);
@@ -949,7 +949,7 @@ mod tests {
         assert_eq!(pixel(&tile, 5, 5), [200, 10, 10]);
         assert_eq!(fetcher.request_count(), 0);
 
-        // Abgelaufene Kachel: Revalidierung scheitert (offline) → alte Kachel wird weiter genutzt.
+        // Expired tile: revalidation fails (offline) → the old tile is used on.
         let old = write_tile(&dir.0, 2, 2, 1, [10, 200, 10]);
         let file = fs::File::options().write(true).open(&old).unwrap();
         file.set_modified(SystemTime::now() - CACHE_MAX_AGE - Duration::from_secs(3600)).unwrap();
@@ -959,7 +959,7 @@ mod tests {
         assert_eq!(fetcher.request_count(), 1);
         assert!(fetcher.cached(2, 2, 1).is_some());
 
-        // Kaputte Cache-Datei → Platzhalter statt Fehler.
+        // Broken cache file → placeholder instead of an error.
         let broken = dir.0.join("2").join("0").join("0.png");
         fs::create_dir_all(broken.parent().unwrap()).unwrap();
         fs::write(&broken, b"not a png").unwrap();
@@ -1006,7 +1006,7 @@ mod tests {
         assert_eq!(pixel(&map, 500, 500), colors[3]);
         assert_eq!(fetcher.request_count(), 0);
 
-        // Breiter als die Welt: x wird umgebrochen, oberhalb/unterhalb der Welt Hintergrund.
+        // Wider than the world: x is wrapped, background above/below the world.
         let wide = render_map(&fetcher, 0.0, 0.0, 1.0, 1024, 700).unwrap();
         assert_eq!(pixel(&wide, 10, 350 - 200), colors[1]);
         assert_eq!(pixel(&wide, 1000, 350 + 200), colors[2]);
@@ -1019,12 +1019,12 @@ mod tests {
         let dir = TempDir::new("render-frac");
         let fetcher = offline_fetcher(&dir.0);
         let colors = colored_world(&dir.0);
-        // Zoom 1.4 → Stufe 1, um 2^0.4 vergrößert; Quadranten bleiben erhalten.
+        // Zoom 1.4 → level 1, enlarged by 2^0.4; the quadrants are kept.
         let map = render_map(&fetcher, 0.0, 0.0, 1.4, 400, 300).unwrap();
         assert_eq!((map.width, map.height), (400, 300));
         assert_eq!(pixel(&map, 50, 50), colors[0]);
         assert_eq!(pixel(&map, 350, 250), colors[3]);
-        // Zoom 0.6 → Stufe 1 verkleinert (Welt 2^0.6·256 ≈ 388 px breit).
+        // Zoom 0.6 → level 1 scaled down (world 2^0.6·256 ≈ 388 px wide).
         let map = render_map(&fetcher, 0.0, 0.0, 0.6, 400, 400).unwrap();
         assert_eq!(pixel(&map, 150, 150), colors[0]);
         assert_eq!(pixel(&map, 250, 250), colors[3]);
@@ -1037,11 +1037,11 @@ mod tests {
         let fetcher = offline_fetcher(&dir.0);
         let map = render_map(&fetcher, 52.52, 13.405, 12.3, 300, 200).unwrap();
         assert_eq!(pixel(&map, 150, 100), PLACEHOLDER);
-        assert!(fetcher.request_count() <= 2, "Pause nach Fehler nicht eingehalten");
+        assert!(fetcher.request_count() <= 2, "the pause after an error was not kept");
         assert!(render_map(&fetcher, 0.0, 0.0, 3.0, 0, 10).is_err());
         assert!(render_map(&fetcher, 0.0, 0.0, 3.0, MAX_RENDER_EDGE + 1, 10).is_err());
         assert!(render_map(&fetcher, f64::NAN, 0.0, 3.0, 10, 10).is_err());
-        // Extremer Zoom wird begrenzt.
+        // Extreme zoom is limited.
         assert!(render_map(&fetcher, 0.0, 0.0, 40.0, 16, 16).is_ok());
     }
 
@@ -1052,7 +1052,7 @@ mod tests {
             (2, 52.5201, 13.4052),
             (3, 52.5199, 13.4049),
             (4, 48.8566, 2.3522),
-            (5, 40.7128, -74.0060), // außerhalb des Ausschnitts
+            (5, 40.7128, -74.0060), // outside the view
             (6, f64::NAN, 1.0),
         ];
         let clusters = cluster_markers(&points, 5.0, 50.0, 8.0, 800, 600, 30.0);
@@ -1063,10 +1063,10 @@ mod tests {
         let (x, y) = lat_lon_to_screen(52.52, 13.405, 50.0, 8.0, 5.0, 800, 600);
         assert!((clusters[0].x_px - x).abs() < 1.0 && (clusters[0].y_px - y).abs() < 1.0);
 
-        // Weit hineingezoomt fallen Berlin-Punkte auseinander.
+        // Zoomed in far, points in Berlin fall apart.
         let clusters = cluster_markers(&points[..3], 19.0, 52.52, 13.405, 800, 600, 10.0);
         assert_eq!(clusters.len(), 3);
-        // Weltansicht: alles Sichtbare in wenigen Clustern, keine ID geht verloren oder doppelt.
+        // World view: everything visible in a few clusters, no id gets lost or comes twice.
         let clusters = cluster_markers(&points, 1.0, 20.0, 0.0, 512, 512, 40.0);
         let mut ids: Vec<i64> = clusters.iter().flat_map(|c| c.ids.clone()).collect();
         ids.sort();
@@ -1076,7 +1076,7 @@ mod tests {
 
     #[test]
     fn clustering_is_stable_when_panning_and_merges_across_cells() {
-        // Zwei Punkte 4 px auseinander, die in benachbarten Rasterzellen landen können.
+        // Two points 4 px apart that can end up in neighbouring grid cells.
         let view = MapView::new(10.0, 10.0, 10.0, 600, 400);
         let a = view.unproject(300.0, 200.0);
         let b = view.unproject(304.0, 200.0);
@@ -1105,7 +1105,7 @@ mod tests {
             let (x, y) = lat_lon_to_screen(plat, plon, lat, lon, zoom, 800, 600);
             assert!((0.0..=800.0).contains(&x) && (0.0..=600.0).contains(&y), "{x},{y}");
         }
-        // Mindestens ein Punkt liegt nahe am Rand (der Zoom ist nicht unnötig klein).
+        // At least one point is close to the edge (the zoom is not needlessly small).
         let near_edge = points.iter().any(|&(plat, plon)| {
             let (x, y) = lat_lon_to_screen(plat, plon, lat, lon, zoom, 800, 600);
             x < 60.0 || x > 740.0 || y < 60.0 || y > 540.0
@@ -1125,12 +1125,12 @@ mod tests {
         let (_, _, zoom) = fit_bounds(&[(f64::NAN, 0.0)], 0, 0);
         assert_eq!(zoom, 0.0);
 
-        // Über die Datumsgrenze: kleiner Ausschnitt um ±180 statt Weltansicht.
+        // Across the date line: small view around ±180 instead of the whole world.
         let (_, lon, zoom) = fit_bounds(&[(-17.0, 178.5), (-16.5, -179.5)], 800, 600);
         assert!(lon.abs() > 179.0, "{lon}");
         assert!(zoom > 6.0, "{zoom}");
 
-        // Weltweit verteilte Punkte → niedriger Zoom.
+        // Points spread over the world → low zoom.
         let (_, _, zoom) = fit_bounds(&[(60.0, -150.0), (-40.0, 0.0), (50.0, 140.0)], 800, 600);
         assert!(zoom < 3.0, "{zoom}");
     }
@@ -1150,7 +1150,7 @@ mod tests {
         assert_eq!(pixel(&tile, 128, 128), PLACEHOLDER);
     }
 
-    /// Lädt eine echte Kachel vom OSM-Server (einmalig manuell ausführen:
+    /// Loads a real tile from the OSM server (run once by hand:
     /// `cargo test --lib maptiles -- --ignored`).
     #[test]
     #[ignore]
@@ -1161,11 +1161,11 @@ mod tests {
         assert_eq!((tile.width, tile.height), (TILE_SIZE, TILE_SIZE));
         assert!(dir.0.join("0").join("0").join("0.png").is_file());
         assert_eq!(fetcher.request_count(), 1);
-        // Zweiter Abruf aus dem Cache, ohne Netz.
+        // Second request from the cache, without a network.
         let fresh = TileFetcher::with_options(Some(dir.0.clone()), "http://127.0.0.1:9/{z}/{x}/{y}.png");
         assert_eq!(fresh.fetch(0, 0, 0).unwrap().data, tile.data);
         assert_eq!(fresh.request_count(), 0);
-        // Ozean-Pixel der Weltkachel ist bläulich.
+        // An ocean pixel of the world tile is bluish.
         let i = (200 * 256 + 20) * 3;
         assert!(tile.data[i + 2] > tile.data[i], "{:?}", &tile.data[i..i + 3]);
     }

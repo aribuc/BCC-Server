@@ -1,9 +1,9 @@
 import { Theme } from "theme.slint";
 import { Icon, Icons } from "icons.slint";
 
-// Blendet seinen Inhalt beim Erzeugen weich ein und schiebt ihn leicht hoch.
-// Trick: `p` wird in init einmal gelesen (Wert 0), danach wird `shown`
-// gesetzt – dadurch startet die Animation zuverlässig beim Erscheinen.
+// Fades its content in softly when created and moves it up slightly.
+// Trick: `p` is read once in init (value 0), then `shown`
+// is set – this starts the animation reliably when it appears.
 export component Reveal inherits Rectangle {
     in property <duration> delay: 0ms;
     in property <length> distance: 14px;
@@ -26,17 +26,17 @@ export component Reveal inherits Rectangle {
     }
 }
 
-// Hinweis zu einem Symbol-Knopf: erscheint nach kurzem Verweilen (gezeichnet von TipLayer, ganz oben im Fenster).
+// Hint for an icon button: appears after staying for a moment (drawn by TipLayer, at the very top of the window).
 export global Tip {
     in-out property <string> text;
-    // Mitte, Ober- und Unterkante des Knopfs im Fenster
+    // Centre, top and bottom edge of the button in the window
     in-out property <length> x;
     in-out property <length> top;
     in-out property <length> bottom;
 }
 
 export component TipLayer inherits Rectangle {
-    // Falls der Knopf verschwindet, während die Maus darauf steht
+    // In case the button disappears while the mouse is on it
     Timer {
         interval: 5s;
         running: Tip.text != "";
@@ -62,10 +62,10 @@ export component TipLayer inherits Rectangle {
     }
 }
 
-// Karte, die unter einem Knopf aufklappt; ein Klick daneben schließt sie.
+// Card that opens below a button; a click next to it closes it.
 export component Popover inherits Rectangle {
     in property <bool> open;
-    // rechte obere Ecke der Karte
+    // top right corner of the card
     in property <length> right;
     in property <length> top;
     in property <length> card-width: 320px;
@@ -122,10 +122,10 @@ export component Spinner inherits Rectangle {
     }
 }
 
-// Kurven aus docs/design.md: Standard cubic-bezier(.2,0,0,1), Feder cubic-bezier(.34,1.45,.64,1).
-// Werte, die überschießen können (Radius, Größe, Deckkraft), werden begrenzt.
+// Curves from docs/design.md: standard cubic-bezier(.2,0,0,1), spring cubic-bezier(.34,1.45,.64,1).
+// Values that can overshoot (radius, size, opacity) are limited.
 
-// Druck-Feedback: Zustandsebene (Hover/Druck) plus Kreis, der vom Klickpunkt aus wächst.
+// Press feedback: state layer (hover/press) plus a circle that grows from the point of the click.
 export component Ripple inherits Rectangle {
     in property <bool> hover;
     in property <bool> pressed;
@@ -147,15 +147,15 @@ export component Ripple inherits Rectangle {
     }
 }
 
-// Pillen-Knopf. Gefüllt (primary, eine Hauptaktion je Ansicht), tonal (Standard),
-// nur Text (text-only) oder rot für Löschen (danger).
+// Pill button. Filled (primary, one main action per view), tonal (default),
+// only text (text-only) or red for deleting (danger).
 export component Button inherits Rectangle {
     in property <string> label;
     in property <string> icon;
     in property <bool> primary;
     in property <bool> text-only;
     in property <bool> danger;
-    // Text-Knopf auf dunkler Snackbar
+    // Text button on a dark snackbar
     in property <bool> inverse;
     in property <bool> busy;
     in property <bool> enabled: true;
@@ -168,7 +168,7 @@ export component Button inherits Rectangle {
     min-width: layout.min-width;
     preferred-width: layout.preferred-width;
     horizontal-stretch: 0;
-    // Pille, beim Drücken etwas eckiger
+    // Pill, a little more angular when pressed
     property <length> radius: touch.pressed && enabled ? 12px : self.height / 2;
     animate radius { duration: 320ms; easing: cubic-bezier(0.34, 1.45, 0.64, 1); }
     border-radius: max(0px, min(self.height / 2, radius));
@@ -226,20 +226,20 @@ export component Button inherits Rectangle {
     }
 }
 
-// Runder Symbol-Knopf; aktiv = tonale Fläche.
+// Round icon button; active = tonal area.
 export component IconButton inherits Rectangle {
     in property <string> icon;
     in property <bool> active;
     in property <bool> enabled: true;
     in property <length> size: 40px;
     in property <string> tooltip;
-    // auf der dunklen Bühne der Fotoansicht
+    // on the dark stage of the photo view
     in property <bool> night;
-    // gefülltes Symbol (Herz eines Favoriten) bzw. dicke Punkte (Mehr)
+    // filled symbol (heart of a favourite) or thick dots (more)
     in property <bool> filled;
     in property <bool> thick;
     callback clicked();
-    // gedrückt halten (Original zeigen)
+    // hold down (show the original)
     callback down(on: bool);
 
     property <color> content: root.active ? (night ? Theme.night : Theme.on-secondary-container) : (night ? Theme.on-night : Theme.on-surface-variant);
@@ -258,7 +258,7 @@ export component IconButton inherits Rectangle {
     accessible-label: tooltip;
     accessible-action-default => { clicked(); }
 
-    // nach einem Klick kein Hinweis mehr, bis die Maus wiederkommt
+    // no hint after a click until the mouse comes back
     property <bool> used;
     property <bool> resting: touch.has-hover && !touch.pressed && !used;
     property <bool> hovered: touch.has-hover;
@@ -285,7 +285,7 @@ export component IconButton inherits Rectangle {
         }
     }
 
-    // eigene Ebene für den Klick-Kreis, damit Kinder (Zähler-Punkt) überstehen dürfen
+    // own layer for the click circle, so that children (counter dot) may stick out
     Rectangle {
         border-radius: root.border-radius;
         clip: true;
@@ -324,7 +324,7 @@ export component IconButton inherits Rectangle {
     }
 }
 
-// Profilbild ohne Foto: Kreis in primary mit erstem Buchstaben.
+// Profile picture without a photo: circle in primary with the first letter.
 export component Avatar inherits Rectangle {
     in property <string> letter;
     in property <length> size: 40px;
@@ -340,7 +340,7 @@ export component Avatar inherits Rectangle {
     }
 }
 
-// M3-Schalter: Daumen mit Haken, wenn an. Nur die Anzeige: Klicks fängt die ganze Zeile darum ab.
+// M3 switch: thumb with a check mark when on. Only the display: the whole row around it catches the clicks.
 export component Switch inherits Rectangle {
     in property <bool> on;
     callback toggled();
@@ -373,10 +373,10 @@ export component Switch inherits Rectangle {
     }
 }
 
-// Segmented Button (2–3 Möglichkeiten): Pillen-Rahmen, gewähltes Segment tonal mit Haken.
+// Segmented button (2–3 choices): pill frame, chosen segment tonal with a check mark.
 export component Segmented inherits Rectangle {
     in property <[string]> options;
-    // Der Aufrufer setzt den Wert in `selected`; eine Zuweisung hier löste die Bindung, und die Anzeige bliebe stehen.
+    // The caller sets the value in `selected`; an assignment here would break the binding, and the display would stop.
     in property <int> current;
     callback selected(index: int);
 
@@ -390,7 +390,7 @@ export component Segmented inherits Rectangle {
         x: root.current * root.segment-width;
         width: root.segment-width;
         background: Theme.secondary-container;
-        // clip schneidet nur eckig: die äußeren Ecken selbst runden
+        // clip only cuts angular: round the outer corners ourselves
         border-top-left-radius: root.current == 0 ? root.border-radius : 0px;
         border-bottom-left-radius: self.border-top-left-radius;
         border-top-right-radius: root.current == root.options.length - 1 ? root.border-radius : 0px;
@@ -445,7 +445,7 @@ export component Segmented inherits Rectangle {
             clicked => { root.selected(index); }
         }
     }
-    // Rahmen zuletzt, damit die Markierung ihn nicht überdeckt
+    // Frame last, so that the highlight does not cover it
     Rectangle {
         border-radius: root.border-radius;
         border-width: 1px;
@@ -453,7 +453,7 @@ export component Segmented inherits Rectangle {
     }
 }
 
-// Einzeilige Eingabe ohne Rahmen. Langer Text bleibt im Feld und rollt mit dem Cursor mit.
+// Single-line input without a frame. Long text stays in the field and scrolls along with the cursor.
 export component LineInput inherits Rectangle {
     in-out property <string> text <=> input.text;
     in property <string> placeholder;
@@ -526,14 +526,14 @@ export component LineInput inherits Rectangle {
     }
 }
 
-// Suchfeld: leer mit „?“ (Suchhilfe), sonst mit × zum Löschen.
+// Search field: empty with "?" (search help), otherwise with × to clear it.
 export component SearchBox inherits Rectangle {
     in-out property <string> text;
     in property <string> placeholder: "Suchen";
-    // Eine Frage liegt davor: Esc gehört ihr
+    // There is a question in front: Esc belongs to it
     in property <bool> covered;
     callback edited(text: string);
-    // rechte untere Ecke des Felds im Fenster
+    // bottom right corner of the field in the window
     callback help(right: length, bottom: length);
 
     public function focus-input() {

@@ -1,5 +1,5 @@
-// Seitenleiste: Bibliothek, Alben, Ordnerbaum und Werkzeuge. Anzahlen stehen nur am gewählten Eintrag
-// und beim Darüberfahren; unten Einstellungen und – nur solange etwas läuft – der Fortschritt.
+// Sidebar: library, albums, folder tree and tools. Numbers are only at the chosen entry
+// and when hovering; settings at the bottom and – only while something is running – the progress.
 
 import { ScrollView } from "std-widgets.slint";
 import { Theme } from "theme.slint";
@@ -12,16 +12,16 @@ component SideRow inherits Rectangle {
     in property <string> icon;
     in property <bool> active;
     in property <bool> enabled: true;
-    // Einrückung in Stufen (Ordner und Orte)
+    // Indentation in steps (folders and places)
     in property <int> level;
-    // Anzahl, -1 = keine
+    // Number, -1 = none
     in property <int> count: -1;
-    // kurzer Hinweis, immer sichtbar
+    // short hint, always visible
     in property <string> note;
-    // aufklappbar: Pfeil am rechten Rand
+    // can be folded out: arrow at the right edge
     in property <bool> branch;
     in property <bool> expanded;
-    // Breite der Knöpfe (@children), die beim Darüberfahren erscheinen
+    // Width of the buttons (@children) that appear when hovering
     in property <length> tools: 0px;
     property <bool> hover: touch.has-hover;
     callback clicked();
@@ -37,7 +37,7 @@ component SideRow inherits Rectangle {
     accessible-label: label;
     accessible-action-default => { clicked(); }
 
-    // Knöpfe liegen in der TouchArea, damit der Eintrag beim Darüberfahren hell bleibt.
+    // The buttons are inside the TouchArea, so that the entry stays bright while hovering.
     touch := TouchArea {
         enabled: root.enabled;
         mouse-cursor: root.enabled ? pointer : default;
@@ -110,7 +110,7 @@ component SideRow inherits Rectangle {
     }
 }
 
-// Überschrift einer Gruppe, rechts Platz für einen Knopf.
+// Heading of a group, with room for a button at the right.
 component SideTitle inherits HorizontalLayout {
     in property <string> label;
     height: 46px;
@@ -139,7 +139,7 @@ component SideHint inherits Text {
     vertical-alignment: center;
 }
 
-// Laufende Aufgabe mit Fortschritt und Abbrechen.
+// Running task with progress and cancel.
 component TaskStatus inherits Rectangle {
     height: 74px;
     border-radius: Theme.r-m;
@@ -178,7 +178,7 @@ component TaskStatus inherits Rectangle {
         }
         HorizontalLayout {
             padding-right: 8px;
-            // bestimmt mit Gesamtzahl, sonst gleitendes Segment
+            // determinate with a total, otherwise a gliding segment
             track := Rectangle {
                 height: 4px;
                 border-radius: 2px;
@@ -239,7 +239,7 @@ export component Sidebar inherits Rectangle {
             horizontal-scrollbar-policy: ScrollBarPolicy.always-off;
             VerticalLayout {
                 width: scroll.visible-width;
-                // Platz für die Bildlaufleiste
+                // Room for the scroll bar
                 padding-right: 14px;
                 padding-bottom: 12px;
                 spacing: 2px;
@@ -265,7 +265,7 @@ export component Sidebar inherits Rectangle {
                     count: Discover.place-count;
                     clicked => { root.open(10, -1); }
                 }
-                // Länder und Städte nur, solange man bei den Orten ist
+                // Countries and cities only while at the places
                 for row in (Nav.source == 10 || Nav.source == 12 || Nav.source == 15 ? Discover.places : []): SideRow {
                     level: row.header ? 1 : 2;
                     label: row.label;

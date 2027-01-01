@@ -1,36 +1,36 @@
-//! Ordnerüberwachung (rekursiv) auf Basis von `notify-debouncer-full`.
+//! Watching folders (recursively) based on `notify-debouncer-full`.
 //!
-//! Rohereignisse des Betriebssystems (inotify unter Linux, ReadDirectoryChangesW unter Windows)
-//! werden entprellt (Standard 1 s) und auf wenige, für den Katalog relevante Änderungen
-//! abgebildet ([`FsChange`]). Gemeldet werden nur Medien-Dateien (`scanner::media_kind`) und
-//! Ordner.
+//! Raw events of the operating system (inotify on Linux, ReadDirectoryChangesW on Windows)
+//! are debounced (default 1 s) and mapped to a few changes that matter for the catalog
+//! ([`FsChange`]). Only media files (`scanner::media_kind`) and folders are
+//! reported.
 //!
-//! Semantik der Varianten (für den Aufrufer):
-//! - `Changed(datei)`: Mediendatei neu oder verändert → neu indizieren (`indexer::index_paths`).
-//!   Die Datei kann inzwischen schon wieder fehlen (dann entfernen).
-//! - `Removed(pfad)`: Mediendatei oder **Ordner** verschwunden (gelöscht, in den Papierkorb oder
-//!   aus der Überwachung hinaus verschoben). Bei Ordnern alle Medien unterhalb entfernen.
-//! - `Renamed { from, to }`: Datei oder Ordner umbenannt/verschoben (innerhalb der Überwachung).
-//!   Bei Ordnern gilt die Umbenennung für alle Pfade mit Präfix `from`.
-//! - `Rescan(ordner)`: Inhalt unterhalb von `ordner` ist in unbekannter Weise verändert
-//!   (Ereignis-Überlauf, Backend-Fehler → Wurzel; oder ein neu angelegter / hineinverschobener
-//!   Ordner) → Teilbaum vollständig abgleichen (wie `indexer::index_root`).
+//! Meaning of the variants (for the caller):
+//! - `Changed(file)`: media file new or changed → index again (`indexer::index_paths`).
+//!   The file may already be missing again by then (then remove it).
+//! - `Removed(path)`: media file or **folder** gone (deleted, moved to the trash or
+//!   out of the watched area). For folders remove all media below it.
+//! - `Renamed { from, to }`: file or folder renamed/moved (within the watched area).
+//!   For folders the renaming goes for all paths with the prefix `from`.
+//! - `Rescan(folder)`: the content below `folder` has changed in an unknown way
+//!   (event overflow, backend error → root; or a folder that was newly created / moved
+//!   in) → compare the whole subtree (like `indexer::index_root`).
 //!
-//! Innerhalb eines Takts bleibt die Reihenfolge erhalten; `Rescan`s stehen immer am Ende.
+//! Within one tick the order is kept; `Rescan`s always are at the end.
 //!
-//! Plattform-Besonderheiten:
-//! - Linux/inotify liefert Umbenennungen mit Cookie; der Debouncer verbindet sie zu einem
-//!   `Name(Both)`-Ereignis. Gelöschte Ordner sind am `ISDIR`-Flag erkennbar. inotify meldet auch
-//!   Öffnen/Lesen – das wird ignoriert, damit die eigene Vorschau-Erzeugung keine Schleife auslöst.
-//! - Windows/ReadDirectoryChangesW liefert Umbenennungen als `OLD_NAME`/`NEW_NAME`-Paar ohne
-//!   Cookie (der Debouncer verbindet sie per File-ID; gelingt das nicht, verbinden wir
-//!   aufeinanderfolgende `From`/`To` im selben Ordner selbst). Verschieben in einen *anderen*
-//!   Ordner meldet Windows dagegen als `REMOVED` + `ADDED`; solche Paare werden per eindeutigem
-//!   Dateinamen wieder zu `Renamed` zusammengesetzt, damit Bewertungen/Tags erhalten bleiben.
-//!   `REMOVED` sagt nicht, ob es ein Ordner war – dafür führen wir eine Menge bekannter Ordner.
-//!   Ordner melden außerdem `MODIFIED`, wenn sich ihr Inhalt ändert; das wird ignoriert.
-//! - Verschwindet eine Wurzel selbst (gelöscht, Laufwerk getrennt), wird bewusst nichts gemeldet,
-//!   damit Nutzerdaten im Katalog nicht verloren gehen.
+//! Peculiarities of the platforms:
+//! - Linux/inotify returns renames with a cookie; the debouncer joins them into one
+//!   `Name(Both)` event. Deleted folders can be recognised by the `ISDIR` flag. inotify also reports
+//!   opening/reading – this is ignored, so that our own previews do not cause a loop.
+//! - Windows/ReadDirectoryChangesW returns renames as an `OLD_NAME`/`NEW_NAME` pair without a
+//!   cookie (the debouncer joins them by file id; if that fails, we join
+//!   consecutive `From`/`To` in the same folder ourselves). Moving to a *different*
+//!   folder is reported by Windows as `REMOVED` + `ADDED`; such pairs are put together
+//!   into `Renamed` again by a unique file name, so that ratings/tags are kept.
+//!   `REMOVED` does not say whether it was a folder – for that we keep a set of known folders.
+//!   Folders also report `MODIFIED` when their content changes; this is ignored.
+//! - If a root itself disappears (deleted, drive disconnected), nothing is reported on purpose,
+//!   so that user data in the catalog is not lost.
 
 use std::{
     collections::{BTreeMap, BTreeSet, HashMap, HashSet},
@@ -56,10 +56,10 @@ use notify_debouncer_full::{
 
 use crate::scanner::media_kind;
 
-/// Standard-Entprellzeit.
+/// Default debounce time.
 pub const DEFAULT_DEBOUNCE: Duration = Duration::from_secs(1);
 
-/// Eine für den Katalog relevante Dateisystem-Änderung (siehe Moduldoku für die Semantik).
+/// A change in the file system that matters for the catalog (see the module docs for the meaning).
 #[derive(Clone, Debug, PartialEq, Eq, Hash)]
 pub enum FsChange {
     Changed(PathBuf),
@@ -68,14 +68,14 @@ pub enum FsChange {
     Rescan(PathBuf),
 }
 
-/// Rekursive Überwachung beliebig vieler Wurzelordner.
+/// Watches any number of root folders recursively.
 ///
-/// Der Callback läuft auf einem Hintergrund-Thread des Debouncers und bekommt pro Entprell-Takt
-/// eine deduplizierte, geordnete, nie leere Liste. Nach dem Drop des `Watcher` wird er nicht mehr
-/// aufgerufen (ein gerade laufender Aufruf darf noch zu Ende laufen).
+/// The callback runs on a background thread of the debouncer and gets a deduplicated, ordered,
+/// never empty list per debounce tick. After the `Watcher` is dropped it is no longer
+/// called (a call that is running may still finish).
 pub struct Watcher {
-    /// Geteilt mit dem Ereignis-Thread, damit dieser neue Ordner in nicht-rekursiv überwachten
-    /// Bereichen nachmelden kann. Sperr-Reihenfolge: erst `debouncer`, dann `state`.
+    /// Shared with the event thread, so that it can register new folders later in areas that
+    /// are not watched recursively. Order of locks: first `debouncer`, then `state`.
     debouncer: Arc<Mutex<Option<Debounced>>>,
     state: Arc<Mutex<State>>,
     active: Arc<AtomicBool>,
@@ -83,24 +83,24 @@ pub struct Watcher {
 
 type Debounced = Debouncer<RecommendedWatcher, RecommendedCache>;
 
-/// Beim Backend angemeldete Pfade einer Wurzel. Normalfall: nur `(wurzel, Recursive)`. Enthält
-/// der Baum unlesbare Ordner (z. B. `lost+found` auf einem Laufwerk), scheitert die rekursive
-/// Anmeldung unter Linux komplett; dann werden deren Vorfahren nicht-rekursiv und alle lesbaren
-/// Geschwister-Teilbäume rekursiv angemeldet.
+/// Paths of a root registered with the backend. Normally only `(root, Recursive)`. If the
+/// tree contains unreadable folders (e.g. `lost+found` on a drive), the recursive
+/// registration fails completely on Linux; then their ancestors are registered non-recursively and all
+/// readable sibling subtrees recursively.
 type Segments = Vec<(PathBuf, RecursiveMode)>;
 
 impl Watcher {
-    /// Erstellt einen Watcher mit [`DEFAULT_DEBOUNCE`].
+    /// Creates a watcher with [`DEFAULT_DEBOUNCE`].
     pub fn new(on_changes: impl Fn(Vec<FsChange>) + Send + 'static) -> Result<Self> {
         Self::with_debounce(DEFAULT_DEBOUNCE, on_changes)
     }
 
-    /// Wie [`Watcher::new`], aber mit frei wählbarer Entprellzeit (mindestens 10 ms).
+    /// Like [`Watcher::new`], but with any debounce time (at least 10 ms).
     pub fn with_debounce(
         debounce: Duration,
         on_changes: impl Fn(Vec<FsChange>) + Send + 'static,
     ) -> Result<Self> {
-        // 0 ergäbe im Debouncer eine Tick-Rate von 0 → Dauerschleife.
+        // 0 would mean a tick rate of 0 in the debouncer → endless loop.
         let debounce = debounce.max(Duration::from_millis(10));
         let state = Arc::new(Mutex::new(State::new(cfg!(windows))));
         let active = Arc::new(AtomicBool::new(true));
@@ -119,8 +119,8 @@ impl Watcher {
                 let changes = match result {
                     Ok(events) => state.translate(&events, &probe_fs),
                     Err(errors) => {
-                        // Backend-Fehler (z. B. inotify-Limit, Lesefehler): Ereignisse können
-                        // verloren sein → betroffene Wurzeln neu abgleichen.
+                        // Backend error (e.g. inotify limit, read error): events may be
+                        // lost → compare the affected roots again.
                         let paths: Vec<PathBuf> = errors
                             .iter()
                             .flat_map(|e| e.paths.iter().cloned())
@@ -140,8 +140,8 @@ impl Watcher {
                 out.emit(changes);
             }
         };
-        // Symlinks nicht folgen – wie der Scanner. Sonst würde z. B. ein Link auf das
-        // Home-Verzeichnis das inotify-Limit sprengen und Pfade melden, die der Index nicht kennt.
+        // Do not follow symlinks – like the scanner. Otherwise e.g. a link to the
+        // home folder would break the inotify limit and report paths that the index does not know.
         let config = Config::default().with_follow_symlinks(false);
         let debouncer = new_debouncer_opt::<_, RecommendedWatcher, RecommendedCache>(
             debounce,
@@ -153,7 +153,7 @@ impl Watcher {
         .context("Die Ordnerüberwachung konnte nicht gestartet werden")?;
         *lock(&shared) = Some(debouncer);
         if cfg!(windows) {
-            // Zurückgehaltene Entfernungen melden, wenn kein Gegenstück mehr kam.
+            // Report removals that were held back if no counterpart came.
             let (emit, active) = (Arc::clone(&emit), Arc::clone(&active));
             let wait = (debounce * 3 / 2).max(Duration::from_millis(30));
             std::thread::Builder::new()
@@ -176,10 +176,10 @@ impl Watcher {
         })
     }
 
-    /// Überwacht `root` rekursiv. Mehrfaches Überwachen desselben Ordners ist ein No-op;
-    /// verschachtelte Wurzeln sind erlaubt. Liest einmal den Ordnerbaum ein (blockierend,
-    /// bei großen Bibliotheken ggf. im Hintergrund-Thread aufrufen). Unlesbare Unterordner
-    /// werden übersprungen; Fehler nur, wenn `root` selbst nicht überwacht werden kann.
+    /// Watches `root` recursively. Watching the same folder several times is a no-op;
+    /// nested roots are allowed. Reads the folder tree once (blocking,
+    /// call it in a background thread for large libraries). Unreadable subfolders
+    /// are skipped; an error only if `root` itself cannot be watched.
     pub fn watch(&mut self, root: &Path) -> Result<()> {
         let root = std::path::absolute(root)
             .with_context(|| format!("Ungültiger Ordnerpfad: {}", root.display()))?;
@@ -212,8 +212,8 @@ impl Watcher {
         };
         let mut watches = Segments::new();
         if !covered {
-            // Innere Wurzeln vorher abmelden: inotify entfernt beim Abmelden alle Watches
-            // unterhalb, das würde sonst die neue äußere Überwachung beschädigen.
+            // Unregister inner roots first: when unregistering, inotify removes all watches
+            // below, which would otherwise damage the new outer one.
             for (_, segments) in &inner {
                 unregister(debouncer, segments);
             }
@@ -234,7 +234,7 @@ impl Watcher {
                 });
             }
         }
-        // Bei einer verschachtelten Wurzel kennt die Ordnermenge den Teilbaum bereits.
+        // With a nested root the set of folders already knows the subtree.
         let dirs = if covered { Vec::new() } else { walk_dirs(&root) };
         let mut state = lock(&self.state);
         for entry in state.roots.iter_mut() {
@@ -250,9 +250,9 @@ impl Watcher {
         Ok(())
     }
 
-    /// Beendet die Überwachung von `root`. Unbekannte Wurzeln werden ignoriert. Innere Wurzeln
-    /// werden danach selbst angemeldet; gelingt das nicht, werden sie aus [`Watcher::roots`]
-    /// entfernt und ein Fehler zurückgegeben (erneut `watch` aufrufen).
+    /// Stops watching `root`. Unknown roots are ignored. Inner roots
+    /// are then registered themselves; if that fails, they are removed from [`Watcher::roots`]
+    /// and an error is returned (call `watch` again).
     pub fn unwatch(&mut self, root: &Path) -> Result<()> {
         let root = std::path::absolute(root)
             .with_context(|| format!("Ungültiger Ordnerpfad: {}", root.display()))?;
@@ -274,12 +274,12 @@ impl Watcher {
             (entry.watches.clone(), inner)
         };
 
-        // Innere Wurzeln, die danach keinen überwachten Vorfahren mehr haben, selbst anmelden.
+        // Register inner roots that no longer have a watched ancestor themselves.
         let mut reregistered: Vec<(PathBuf, Segments)> = Vec::new();
         let mut failed: Vec<PathBuf> = Vec::new();
         if !segments.is_empty() {
-            // Fehler (z. B. Ordner schon gelöscht → Backend hat die Watches bereits entfernt)
-            // sind hier bedeutungslos.
+            // Errors (e.g. folder already deleted → the backend has removed the watches already)
+            // mean nothing here.
             unregister(debouncer, &segments);
             for path in &inner {
                 let has_ancestor = inner.iter().any(|o| o != path && path.starts_with(o));
@@ -324,7 +324,7 @@ impl Watcher {
         Ok(())
     }
 
-    /// Aktuell überwachte Wurzeln (absolut, in Reihenfolge des Hinzufügens).
+    /// Roots watched at the moment (absolute, in the order they were added).
     pub fn roots(&self) -> Vec<PathBuf> {
         lock(&self.state)
             .roots
@@ -343,9 +343,9 @@ impl Drop for Watcher {
     }
 }
 
-/// Pfad, unter dem das Backend `root` anmeldet. Ist `root` selbst ein Symlink, würde notify ihn
-/// wegen `follow_symlinks(false)` stillschweigend auslassen; ein abschließender Trenner lässt den
-/// Kernel ihn auflösen, die gemeldeten Pfade beginnen trotzdem mit `root`.
+/// Path under which the backend registers `root`. If `root` itself is a symlink, notify would silently
+/// leave it out because of `follow_symlinks(false)`; a trailing separator lets the
+/// kernel resolve it, the reported paths still start with `root`.
 fn backend_path(root: &Path) -> PathBuf {
     match std::fs::symlink_metadata(root) {
         Ok(meta) if meta.file_type().is_symlink() => root.join(""),
@@ -357,9 +357,9 @@ fn is_limit(error: &notify::Error) -> bool {
     matches!(error.kind, notify::ErrorKind::MaxFilesWatch)
 }
 
-/// Meldet `root` rekursiv an. Schlägt das fehl (unter Linux genügt ein einziger unlesbarer
-/// Unterordner), wird `root` nicht-rekursiv angemeldet und jeder Unterordner einzeln versucht;
-/// unlesbare werden übersprungen. Bei Fehler sind alle Teil-Anmeldungen zurückgenommen.
+/// Registers `root` recursively. If that fails (on Linux a single unreadable
+/// subfolder is enough), `root` is registered non-recursively and every subfolder is tried on its own;
+/// unreadable ones are skipped. On an error all partial registrations are taken back.
 fn register(
     debouncer: &mut Debounced,
     root: &Path,
@@ -385,7 +385,7 @@ fn register_tree(
             return Ok(());
         }
         Err(error) => {
-            // notify lässt bei Abbruch mitten im Baum Teil-Watches zurück.
+            // notify leaves partial watches behind when it stops in the middle of the tree.
             let _ = debouncer.unwatch(dir);
             if is_limit(&error) {
                 return Err(error);
@@ -405,7 +405,7 @@ fn register_tree(
     for child in children {
         match register_tree(debouncer, &child, out) {
             Err(error) if is_limit(&error) => return Err(error),
-            // unlesbar oder inzwischen verschwunden → überspringen
+            // unreadable or gone in the meantime → skip
             _ => {}
         }
     }
@@ -418,21 +418,21 @@ fn unregister(debouncer: &mut Debounced, segments: &Segments) {
     }
 }
 
-/// Neue Ordner direkt in einem nur nicht-rekursiv überwachten Ordner meldet das Backend nicht
-/// selbst an – das übernimmt hier der Ereignis-Thread.
+/// New folders directly in a folder that is only watched non-recursively are not registered by the
+/// backend itself – the event thread does that here.
 fn attach_dirs(debouncer: &Mutex<Option<Debounced>>, state: &Mutex<State>, dirs: Vec<PathBuf>) {
     let mut guard = lock(debouncer);
     let Some(debouncer) = guard.as_mut() else {
         return;
     };
     for dir in dirs {
-        // Symlinks werden (wie vom Scanner) nicht verfolgt.
+        // Symlinks are not followed (just like in the scanner).
         if std::fs::symlink_metadata(&dir).map_or(true, |m| m.file_type().is_symlink()) {
             continue;
         }
         let mut segments = Segments::new();
         if register(debouncer, &dir, &mut segments).is_err() {
-            continue; // Rescan(dir) wurde bereits gemeldet
+            continue; // Rescan(dir) was already reported
         }
         let mut state = lock(state);
         let owner = state.roots.iter_mut().find(|r| {
@@ -445,7 +445,7 @@ fn attach_dirs(debouncer: &Mutex<Option<Debounced>>, state: &Mutex<State>, dirs:
                 entry.watches.retain(|(p, _)| *p != dir);
                 entry.watches.extend(segments);
             }
-            // Wurzel inzwischen abgemeldet
+            // The root was unregistered meanwhile
             None => unregister(debouncer, &segments),
         }
     }
@@ -457,7 +457,7 @@ fn lock<T>(mutex: &Mutex<T>) -> MutexGuard<'_, T> {
         .unwrap_or_else(|poisoned| poisoned.into_inner())
 }
 
-/// Dateisystem-Abfrage: `None` = existiert nicht, `Some(true)` = Ordner, `Some(false)` = Datei.
+/// Asks the file system: `None` = does not exist, `Some(true)` = folder, `Some(false)` = file.
 type Probe<'a> = &'a dyn Fn(&Path) -> Option<bool>;
 
 fn probe_fs(path: &Path) -> Option<bool> {
@@ -468,7 +468,7 @@ fn is_media(path: &Path) -> bool {
     media_kind(path).is_some()
 }
 
-/// Alle Ordner unterhalb von `root` (inklusive `root`).
+/// All folders below `root` (including `root`).
 fn walk_dirs(root: &Path) -> Vec<PathBuf> {
     walkdir::WalkDir::new(root)
         .into_iter()
@@ -478,8 +478,8 @@ fn walk_dirs(root: &Path) -> Vec<PathBuf> {
         .collect()
 }
 
-/// Entfernt `prefix` und alle Nachfahren und gibt sie zurück. `PathBuf` vergleicht
-/// komponentenweise, daher liegen Nachfahren in der sortierten Menge direkt hinter dem Präfix.
+/// Removes `prefix` and all descendants and returns them. `PathBuf` compares
+/// by components, so descendants come right after the prefix in the sorted set.
 fn remove_prefix(dirs: &mut BTreeSet<PathBuf>, prefix: &Path) -> Vec<PathBuf> {
     let doomed: Vec<PathBuf> = dirs
         .range(prefix.to_path_buf()..)
@@ -494,7 +494,7 @@ fn remove_prefix(dirs: &mut BTreeSet<PathBuf>, prefix: &Path) -> Vec<PathBuf> {
 
 struct RootEntry {
     path: PathBuf,
-    /// Beim Backend angemeldete Pfade (leer bei Wurzeln innerhalb einer anderen Wurzel).
+    /// Paths registered with the backend (empty for roots inside another root).
     watches: Segments,
 }
 
@@ -504,28 +504,28 @@ impl RootEntry {
     }
 }
 
-/// Zustand für die Übersetzung von Rohereignissen.
+/// State for translating raw events.
 struct State {
     roots: Vec<RootEntry>,
-    /// Bekannte Ordner unterhalb der Wurzeln (für Windows, das bei `REMOVED` den Typ nicht nennt,
-    /// und für Umbenennungen, deren Gegenstück fehlt).
+    /// Known folders below the roots (for Windows, which does not name the type with `REMOVED`,
+    /// and for renames whose counterpart is missing).
     dirs: BTreeSet<PathBuf>,
-    /// `REMOVED`+`ADDED` mit gleichem Namen zu `Renamed` verbinden (Windows-Verhalten).
+    /// Join `REMOVED`+`ADDED` with the same name into `Renamed` (what Windows does).
     pair_moves: bool,
 }
 
-/// Zwischenschritt: vereinfachte Rohereignisse.
+/// Intermediate step: simplified raw events.
 #[derive(Debug)]
 enum Raw {
     Rescan(Option<PathBuf>),
     Created(PathBuf),
     Modified(PathBuf),
-    /// `Some(true)`, wenn das Backend sicher einen Ordner meldet.
+    /// `Some(true)` if the backend reports a folder for certain.
     Removed(PathBuf, Option<bool>),
     Renamed(PathBuf, PathBuf),
 }
 
-/// Herkunft einer übersetzten Änderung (für Verschiebe-Paarung und Bereinigung).
+/// Origin of a translated change (for pairing moves and cleaning up).
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 enum Origin {
     Appeared { dir: bool },
@@ -546,14 +546,14 @@ impl State {
         self.roots.iter().any(|r| r.path == path)
     }
 
-    /// Liegt `path` in (oder auf) einer aktuell überwachten Wurzel?
+    /// Is `path` in (or at) a root that is watched at the moment?
     fn inside(&self, path: &Path) -> bool {
         self.roots.iter().any(|r| path.starts_with(&r.path))
     }
 
-    /// Ereignisse außerhalb der Wurzeln verwerfen (z. B. noch gepufferte Ereignisse einer gerade
-    /// abgemeldeten Wurzel – die App hat deren Medien schon entfernt). Umbenennungen über die
-    /// Grenze werden zu Verschwinden bzw. Auftauchen.
+    /// Drop events outside the roots (e.g. events still buffered from a root that was just
+    /// unregistered – the app has already removed its media). Renames across the
+    /// border become disappearing or appearing.
     fn scope(&self, raw: Raw) -> Option<Raw> {
         match raw {
             Raw::Rescan(_) => Some(raw),
@@ -569,7 +569,7 @@ impl State {
         }
     }
 
-    /// Neue (oder hineinbenannte) Ordner, deren Elternordner nur nicht-rekursiv überwacht wird.
+    /// New folders (or folders renamed into here) whose parent folder is only watched non-recursively.
     fn dirs_to_attach(&self, changes: &[FsChange]) -> Vec<PathBuf> {
         let flat: Vec<&Path> = self
             .roots
@@ -593,7 +593,7 @@ impl State {
             .collect()
     }
 
-    /// `Rescan` für die Wurzeln, die `paths` enthalten (ohne Pfade bzw. ohne Treffer: alle).
+    /// `Rescan` for the roots that contain `paths` (without paths or without a match: all).
     fn rescan_for(&self, paths: &[PathBuf]) -> Vec<FsChange> {
         let matching: Vec<PathBuf> = self
             .roots
@@ -624,7 +624,7 @@ impl State {
                     let paths: Vec<PathBuf> = path.into_iter().collect();
                     for change in self.rescan_for(&paths) {
                         if let FsChange::Rescan(root) = &change {
-                            // Ordnermenge des Teilbaums neu aufbauen.
+                            // Build the set of folders of the subtree anew.
                             remove_prefix(&mut self.dirs, root);
                             self.dirs.extend(walk_dirs(root));
                         }
@@ -633,8 +633,8 @@ impl State {
                 }
                 Raw::Created(path) => match probe(&path) {
                     Some(true) => {
-                        // Schon bekannt (z. B. vom Elternordner im selben Takt mit erfasst)?
-                        // Dann nicht jede Ebene eines hineinkopierten Baums erneut durchlaufen.
+                        // Already known (e.g. covered by the parent folder in the same tick)?
+                        // Then do not walk every level of a copied tree again.
                         if self.dirs.insert(path.clone()) {
                             self.dirs.extend(walk_dirs(&path));
                         }
@@ -646,7 +646,7 @@ impl State {
                     _ => {}
                 },
                 Raw::Modified(path) => {
-                    // Ordner melden Änderungen ihres Inhalts (Windows) bzw. Attribute – ignorieren.
+                    // Folders report changes of their content (Windows) or attributes – ignore.
                     if probe(&path) != Some(true) && !self.dirs.contains(&path) && is_media(&path) {
                         out.push((FsChange::Changed(path), Origin::Other));
                     }
@@ -678,7 +678,7 @@ impl State {
                         (true, false) => {
                             out.push((FsChange::Removed(from), Origin::Vanished { dir: false }))
                         }
-                        // z. B. "bild.jpg.part" → "bild.jpg" (Download/Speichern über Temp-Datei)
+                        // e.g. "bild.jpg.part" → "bild.jpg" (download/saving through a temporary file)
                         (false, true) => {
                             out.push((FsChange::Changed(to), Origin::Appeared { dir: false }))
                         }
@@ -694,10 +694,10 @@ impl State {
     }
 }
 
-/// Wandelt Debouncer-Ereignisse in [`Raw`] um und verbindet unverbundene `From`/`To`-Paare im
-/// selben Ordner (Windows `OLD_NAME`/`NEW_NAME`, falls der Debouncer sie nicht per File-ID
-/// zuordnen konnte). Zwischen den beiden dürfen wenige andere Ereignisse liegen (z. B.
-/// `MODIFIED` des Elternordners), aber kein weiteres `From`.
+/// Turns debouncer events into [`Raw`] and joins unjoined `From`/`To` pairs in the
+/// same folder (Windows `OLD_NAME`/`NEW_NAME`, in case the debouncer could not match them by
+/// file id). A few other events may lie between the two (e.g.
+/// `MODIFIED` of the parent folder), but no other `From`.
 fn simplify(events: &[DebouncedEvent]) -> Vec<Raw> {
     const LOOKAHEAD: usize = 4;
     let is_from = |e: &DebouncedEvent| {
@@ -746,8 +746,8 @@ fn simplify(events: &[DebouncedEvent]) -> Vec<Raw> {
                         .take(LOOKAHEAD)
                         .take_while(|(i, e)| !is_from(e) && !consumed.contains(i))
                         .find(|(_, e)| {
-                            // Verschiedene Cookies (inotify) = zwei verschiedene Vorgänge
-                            // (hinaus- und hineinverschoben), keine Umbenennung.
+                            // Different cookies (inotify) = two different operations
+                            // (moved out and moved in), not a rename.
                             is_to(e)
                                 && e.attrs.tracker() == event.attrs.tracker()
                                 && e.paths
@@ -775,8 +775,8 @@ fn simplify(events: &[DebouncedEvent]) -> Vec<Raw> {
             },
             EventKind::Modify(ModifyKind::Metadata(MetadataKind::AccessTime)) => {}
             EventKind::Modify(_) => out.push(Raw::Modified(path)),
-            // Nur abgeschlossenes Schreiben ist interessant; Öffnen/Lesen (z. B. durch die eigene
-            // Vorschau-Erzeugung) darf keine Rückkopplung auslösen.
+            // Only finished writing matters; opening/reading (e.g. by our own
+            // previews) must not cause feedback.
             EventKind::Access(AccessKind::Close(AccessMode::Write)) => {
                 out.push(Raw::Modified(path))
             }
@@ -786,12 +786,12 @@ fn simplify(events: &[DebouncedEvent]) -> Vec<Raw> {
     out
 }
 
-/// Änderungen, die *vor* einer Umbenennung ihres Pfads (oder eines Elternordners) im selben Takt
-/// liegen, tragen noch den alten Pfad (der Debouncer schreibt nur die Warteschlange des
-/// umbenannten Elements um, nicht die seiner Kinder). Beispiel: Datei in Ordner kopiert, Ordner
-/// sofort umbenannt. Solche `Changed` werden auf den neuen Pfad umgeschrieben und hinter das
-/// `Renamed` gestellt – sonst würde die App den alten (fehlenden) Pfad indizieren bzw. entfernen
-/// und die Datei unter dem neuen Pfad nie aufnehmen.
+/// Changes that come *before* a rename of their path (or of a parent folder) in the same tick
+/// still carry the old path (the debouncer only rewrites the queue of the
+/// renamed element, not those of its children). Example: file copied into a folder, folder
+/// renamed right away. Such `Changed` are rewritten to the new path and put after the
+/// `Renamed` – otherwise the app would index or remove the old (missing) path
+/// and never take in the file under the new path.
 fn follow_renames(changes: Vec<(FsChange, Origin)>) -> Vec<(FsChange, Origin)> {
     if !changes
         .iter()
@@ -800,13 +800,13 @@ fn follow_renames(changes: Vec<(FsChange, Origin)>) -> Vec<(FsChange, Origin)> {
         return changes;
     }
     let mut out: Vec<Option<(FsChange, Origin)>> = Vec::with_capacity(changes.len());
-    // Pfad eines noch offenen `Changed` → Position in `out`
+    // Path of a `Changed` that is still open → position in `out`
     let mut pending: BTreeMap<PathBuf, usize> = BTreeMap::new();
     for (change, origin) in changes {
         match change {
             FsChange::Changed(path) => {
                 if let Some(earlier) = pending.insert(path.clone(), out.len()) {
-                    out[earlier] = None; // nur das letzte Vorkommen zählt
+                    out[earlier] = None; // only the last occurrence counts
                 }
                 out.push(Some((FsChange::Changed(path), origin)));
             }
@@ -848,7 +848,7 @@ fn follow_renames(changes: Vec<(FsChange, Origin)>) -> Vec<(FsChange, Origin)> {
     out.into_iter().flatten().collect()
 }
 
-/// Meldet an den Aufrufer; geteilt von Ereignis-Thread und Park-Zeitgeber, damit die Reihenfolge stimmt.
+/// Reports to the caller; shared by the event thread and the parking timer, so that the order is right.
 struct Emitter {
     parking: MoveParking,
     on_changes: Box<dyn Fn(Vec<FsChange>) + Send>,
@@ -859,22 +859,22 @@ impl Emitter {
         if changes.is_empty() {
             return;
         }
-        // Ein Panic im Aufrufer-Callback darf den Überwachungs-Thread nicht beenden.
+        // A panic in the caller's callback must not end the watching thread.
         let _ = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| (self.on_changes)(changes)));
     }
 }
 
-/// Hält Entfernt-Meldungen ohne Gegenstück einen Takt zurück: Fällt ein Verschieben genau auf die
-/// Taktgrenze, landen `REMOVED` und `ADDED` in zwei Takten. Ohne Zurückhalten würde der Katalog das
-/// Medium samt Bewertung, Schlagwörtern, Alben und Gesichtern löschen und neu (leer) aufnehmen.
+/// Holds back removals without a counterpart for one tick: if a move falls exactly on the
+/// border between ticks, `REMOVED` and `ADDED` end up in two ticks. Without holding back, the catalog would
+/// delete the medium with its rating, tags, albums and faces and take it in again as new (empty).
 #[derive(Default)]
 struct MoveParking {
     parked: Vec<(PathBuf, Instant)>,
 }
 
 impl MoveParking {
-    /// Verbindet geparkte Entfernungen mit diesem Takt, parkt dessen einzelne Entfernungen und
-    /// gibt zurück, was jetzt gemeldet wird (unverbundene alte Entfernungen zuerst).
+    /// Joins parked removals with this tick, parks its single removals and
+    /// returns what is reported now (unjoined old removals first).
     fn step(&mut self, changes: Vec<FsChange>, probe: Probe, now: Instant) -> Vec<FsChange> {
         let name = |p: &Path| p.file_name().map(|n| n.to_owned());
         let mut changes = changes;
@@ -905,7 +905,7 @@ impl MoveParking {
                 front.push(FsChange::Removed(old[index].0.clone()));
             }
         }
-        // Einzelne Entfernungen dieses Takts (kein gleichnamiges Element im Takt) parken.
+        // Park single removals of this tick (no element of the same name in the tick).
         let names: Vec<Option<OsString>> = changes
             .iter()
             .map(|c| match c {
@@ -926,7 +926,7 @@ impl MoveParking {
         front
     }
 
-    /// Entfernungen, die länger als `age` gewartet haben (ruft der Zeitgeber auf).
+    /// Removals that have waited longer than `age` (called by the timer).
     fn expire(&mut self, now: Instant, age: Duration) -> Vec<FsChange> {
         let (due, keep): (Vec<_>, Vec<_>) = std::mem::take(&mut self.parked)
             .into_iter()
@@ -936,9 +936,9 @@ impl MoveParking {
     }
 }
 
-/// Windows meldet Verschieben in einen anderen Ordner als `REMOVED` + `ADDED`. Gibt es in einem
-/// Takt genau ein verschwundenes und genau ein aufgetauchtes Element mit gleichem Namen und Typ
-/// (alter Pfad fehlt, neuer existiert), wird daraus `Renamed`.
+/// Windows reports moving to another folder as `REMOVED` + `ADDED`. If there is exactly one
+/// element that disappeared and one that appeared in a tick with the same name and type
+/// (old path missing, new one exists), it becomes `Renamed`.
 fn pair_moves(changes: Vec<(FsChange, Origin)>, probe: Probe) -> Vec<(FsChange, Origin)> {
     type Key = (OsString, bool);
     let mut vanished: HashMap<Key, Vec<usize>> = HashMap::new();
@@ -971,7 +971,7 @@ fn pair_moves(changes: Vec<(FsChange, Origin)>, probe: Probe) -> Vec<(FsChange, 
             continue;
         };
         let ([from_index], [to_index]) = (from_indices.as_slice(), to_indices.as_slice()) else {
-            continue; // mehrdeutig → lieber nicht raten
+            continue; // ambiguous → better not guess
         };
         let (FsChange::Removed(from), FsChange::Changed(to) | FsChange::Rescan(to)) =
             (&changes[*from_index].0, &changes[*to_index].0)
@@ -999,14 +999,14 @@ fn pair_moves(changes: Vec<(FsChange, Origin)>, probe: Probe) -> Vec<(FsChange, 
         .collect()
 }
 
-/// Dedupliziert und bereinigt einen Takt:
-/// - Änderungen unterhalb eines `Rescan` entfallen (der Abgleich deckt sie ab), ebenso
-///   verschachtelte `Rescan`s.
-/// - Einträge unterhalb eines entfernten Ordners entfallen (sofern sie nicht wieder existieren).
-/// - Gleiche `Changed`/`Removed`/`Rescan` werden auf das letzte Vorkommen reduziert, damit z. B.
-///   „gelöscht, neu angelegt“ im richtigen Endzustand landet.
-/// - `Renamed` bleibt immer erhalten (trägt Nutzerdaten) und steht vor den `Rescan`s, die ans
-///   Ende wandern.
+/// Deduplicates and cleans up a tick:
+/// - Changes below a `Rescan` are dropped (the comparison covers them), and so are
+///   nested `Rescan`s.
+/// - Entries below a removed folder are dropped (unless they exist again).
+/// - Equal `Changed`/`Removed`/`Rescan` are reduced to the last occurrence, so that e.g.
+///   "deleted, created again" ends up in the right final state.
+/// - `Renamed` is always kept (carries user data) and comes before the `Rescan`s, which move to
+///   the end.
 fn normalize(changes: Vec<(FsChange, Origin)>, probe: Probe) -> Vec<FsChange> {
     let rescans: Vec<PathBuf> = changes
         .iter()
@@ -1022,7 +1022,7 @@ fn normalize(changes: Vec<(FsChange, Origin)>, probe: Probe) -> Vec<FsChange> {
             _ => None,
         })
         .collect();
-    // Vorfahren-Suche statt Vergleich mit jedem Eintrag: O(Tiefe) statt O(Anzahl) pro Änderung.
+    // Search for ancestors instead of comparing with every entry: O(depth) instead of O(number) per change.
     let rescans: HashSet<PathBuf> = rescans.into_iter().collect();
     let removed_dirs: HashSet<PathBuf> = removed_dirs.into_iter().collect();
     let under = |path: &Path, set: &HashSet<PathBuf>, strict: bool| {
@@ -1074,7 +1074,7 @@ mod tests {
         time::{Instant, SystemTime, UNIX_EPOCH},
     };
 
-    // ---------- synthetische Ereignisse (Plattformverhalten nachgestellt) ----------
+    // ---------- synthetic events (imitating the platforms) ----------
 
     fn ev(kind: EventKind, paths: &[&str]) -> DebouncedEvent {
         let mut event = Event::new(kind);
@@ -1095,7 +1095,7 @@ mod tests {
         state
     }
 
-    /// Fake-Dateisystem: Pfad → ist Ordner.
+    /// Fake file system: path → is a folder.
     fn fs(entries: &[(&str, bool)]) -> impl Fn(&Path) -> Option<bool> {
         let map: HashMap<PathBuf, bool> = entries
             .iter()
@@ -1144,7 +1144,7 @@ mod tests {
         );
         assert!(st.dirs.contains(&p("/r/neu/sub")));
         assert!(!st.dirs.contains(&p("/r/alt/sub")));
-        // Späteres Löschen (Windows: RemoveKind::Any) wird als Ordner erkannt.
+        // Deleting later (Windows: RemoveKind::Any) is recognised as a folder.
         let events = [ev(EventKind::Remove(RemoveKind::Any), &["/r/neu"])];
         assert_eq!(
             st.translate(&events, &fs(&[])),
@@ -1246,7 +1246,7 @@ mod tests {
             ev(EventKind::Create(CreateKind::Any), &["/r/b/x.jpg"]),
             ev(EventKind::Remove(RemoveKind::Any), &["/r/a/urlaub"]),
             ev(EventKind::Create(CreateKind::Any), &["/r/b/urlaub"]),
-            // mehrdeutig: zwei neue Dateien gleichen Namens → keine Paarung
+            // ambiguous: two new files of the same name → no pairing
             ev(EventKind::Remove(RemoveKind::Any), &["/r/a/dup.jpg"]),
             ev(EventKind::Create(CreateKind::Any), &["/r/b/dup.jpg"]),
             ev(EventKind::Create(CreateKind::Any), &["/r/c/dup.jpg"]),
@@ -1269,7 +1269,7 @@ mod tests {
         );
     }
 
-    // ---------- Verschieben über zwei Takte (Windows: REMOVED und ADDED in verschiedenen Takten) ----------
+    // ---------- moving across two ticks (Windows: REMOVED and ADDED in different ticks) ----------
 
     #[test]
     fn parked_removal_pairs_with_next_tick() {
@@ -1352,7 +1352,7 @@ mod tests {
             DebouncedEvent::new(overflow, Instant::now()),
             ev(EventKind::Create(CreateKind::File), &["/r/c.jpg"]),
         ];
-        // Renamed bleibt (Nutzerdaten), Changed ist durch den Rescan abgedeckt, Rescans am Ende.
+        // Renamed stays (user data), Changed is covered by the rescan, rescans at the end.
         assert_eq!(
             st.translate(&events, &fs(&[])),
             vec![
@@ -1451,7 +1451,7 @@ mod tests {
         assert_eq!(dirs.len(), 2);
     }
 
-    // ---------- echte Ordner ----------
+    // ---------- real folders ----------
 
     struct TempDir(PathBuf);
 
@@ -1502,7 +1502,7 @@ mod tests {
             Self { watcher, seen }
         }
 
-        /// Wartet (max. 5 s), bis `pred` auf allen bisher gemeldeten Änderungen erfüllt ist.
+        /// Waits (at most 5 s) until `pred` holds for all changes reported so far.
         fn wait_for(&self, pred: impl Fn(&[FsChange]) -> bool) -> Vec<FsChange> {
             let start = Instant::now();
             loop {
@@ -1512,7 +1512,7 @@ mod tests {
                 }
                 assert!(
                     start.elapsed() < TIMEOUT,
-                    "Zeitüberschreitung, bisher: {seen:?}"
+                    "timed out, so far: {seen:?}"
                 );
                 std::thread::sleep(Duration::from_millis(25));
             }
@@ -1522,7 +1522,7 @@ mod tests {
             self.wait_for(|seen| seen.contains(change))
         }
 
-        /// Wartet, bis eine Weile nichts mehr kommt, und leert die Liste.
+        /// Waits until nothing has come for a while and empties the list.
         fn settle(&self) {
             let mut last = usize::MAX;
             let start = Instant::now();
@@ -1569,7 +1569,7 @@ mod tests {
         );
         h.settle();
 
-        // Nur lesen erzeugt keine Ereignisse (keine Rückkopplung durch Vorschau-Erzeugung).
+        // Just reading causes no events (no feedback from making previews).
         let _ = std::fs::read(&file).unwrap();
         std::thread::sleep(Duration::from_millis(800));
         assert_eq!(h.take(), vec![]);
@@ -1611,13 +1611,13 @@ mod tests {
         );
         h.settle();
 
-        // Pfade im umbenannten Ordner stimmen danach.
+        // Paths in the renamed folder are right afterwards.
         let inner = new.join("Tag 1").join("neu.jpg");
         write(&inner, b"y");
         h.wait_contains(&FsChange::Changed(inner));
         h.settle();
 
-        // Verschieben in einen anderen Unterordner.
+        // Moving to another subfolder.
         let moved = dir.path().join("Archiv").join("Urlaub 2024");
         std::fs::rename(&new, &moved).unwrap();
         h.wait_contains(&FsChange::Renamed {
@@ -1626,7 +1626,7 @@ mod tests {
         });
         h.settle();
 
-        // Löschen des verschobenen Ordners wird als Ordner erkannt.
+        // Deleting the moved folder is recognised as a folder.
         std::fs::remove_dir_all(&moved).unwrap();
         h.wait_contains(&FsChange::Removed(moved));
     }
@@ -1671,7 +1671,7 @@ mod tests {
     fn real_nested_roots_and_unwatch() {
         let dir = TempDir::new();
         let mut h = Harness::new(dir.path());
-        // Doppelt überwachen ist ein No-op, verschachtelte Wurzel ebenfalls erlaubt.
+        // Watching twice is a no-op, a nested root is allowed too.
         h.watcher.watch(dir.path()).unwrap();
         let nested = dir.path().join("innen");
         std::fs::create_dir(&nested).unwrap();
@@ -1679,7 +1679,7 @@ mod tests {
         assert_eq!(h.watcher.roots().len(), 2);
         h.settle();
 
-        // Äußere Wurzel abmelden → innere wird weiter überwacht, äußere nicht mehr.
+        // Unregister the outer root → the inner one is still watched, the outer one no longer.
         h.watcher.unwatch(dir.path()).unwrap();
         assert_eq!(h.watcher.roots(), vec![nested.clone()]);
         let inner_file = nested.join("i.jpg");
@@ -1694,8 +1694,8 @@ mod tests {
             "{seen:?}"
         );
 
-        // Äußere Wurzel nach der inneren hinzufügen → beide Bereiche werden gemeldet, ohne
-        // Duplikate.
+        // Add the outer root after the inner one → both areas are reported, without
+        // duplicates.
         h.watcher.watch(dir.path()).unwrap();
         write(&inner_file, b"yy");
         write(&outer_file, b"yy");
@@ -1711,7 +1711,7 @@ mod tests {
         h.settle();
 
         h.watcher.unwatch(&nested).unwrap();
-        h.watcher.unwatch(&nested).unwrap(); // unbekannt → Ok
+        h.watcher.unwatch(&nested).unwrap(); // unknown → Ok
         write(&inner_file, b"zzz");
         h.wait_contains(&FsChange::Changed(inner_file));
 
@@ -1767,12 +1767,12 @@ mod tests {
             write(&file, b"x");
             h.wait_contains(&FsChange::Changed(file));
             h.settle();
-            // Wurzel selbst ist nur nicht-rekursiv angemeldet: Dateien direkt darin ...
+            // The root itself is only registered non-recursively: files directly in it ...
             let top = dir.path().join("oben.jpg");
             write(&top, b"x");
             h.wait_contains(&FsChange::Changed(top));
             h.settle();
-            // ... und neue Ordner darin werden nachträglich angemeldet.
+            // ... and new folders in it are registered later.
             let fresh = dir.path().join("2025");
             std::fs::create_dir(&fresh).unwrap();
             h.wait_contains(&FsChange::Rescan(fresh.clone()));
@@ -1785,7 +1785,7 @@ mod tests {
             write(&deep, b"x");
             h.wait_contains(&FsChange::Changed(deep));
             h.settle();
-            // Umbenannter Teilbaum bleibt überwacht.
+            // A renamed subtree stays watched.
             let renamed = dir.path().join("Fotos alt");
             std::fs::rename(&ok, &renamed).unwrap();
             h.wait_contains(&FsChange::Renamed {
@@ -1797,7 +1797,7 @@ mod tests {
             write(&later, b"x");
             h.wait_contains(&FsChange::Changed(later));
             h.settle();
-            // Abmelden entfernt alle Teil-Anmeldungen.
+            // Unregistering removes all partial registrations.
             h.watcher.unwatch(dir.path()).unwrap();
             write(&renamed.join("d.jpg"), b"x");
             write(&dir.path().join("e.jpg"), b"x");
@@ -1885,8 +1885,8 @@ mod tests {
 
     #[test]
     fn review_changes_before_directory_rename_follow_the_rename() {
-        // Linux: Datei in bestehendem Ordner geschrieben, Ordner innerhalb des Takts umbenannt.
-        // Der Debouncer liefert das Create noch mit dem alten Pfad.
+        // Linux: file written in an existing folder, folder renamed within the tick.
+        // The debouncer still returns the create with the old path.
         let mut st = state(&["/r/alt"], false);
         let probe = fs(&[("/r/neu", true), ("/r/neu/x.jpg", false), ("/r/neu/y.jpg", false)]);
         let events = [
@@ -1908,7 +1908,7 @@ mod tests {
                 FsChange::Changed(p("/r/neu/y.jpg")),
             ]
         );
-        // Windows-Variante ohne File-ID-Zuordnung: Datei geändert, dann umbenannt.
+        // Windows variant without matching by file id: file changed, then renamed.
         let mut st = state(&[], false);
         let probe = fs(&[("/r/b.jpg", false)]);
         let events = [
@@ -1970,8 +1970,8 @@ mod tests {
         }
     }
 
-    /// Großer Takt (z. B. Archiv mit 2000 Ordnern × 50 Bildern hineinkopiert, dazu 5000
-    /// Umbenennungen und 2000 gelöschte Ordner). `cargo test --release --lib -- --ignored perf_`
+    /// Large tick (e.g. an archive with 2000 folders × 50 pictures copied in, plus 5000
+    /// renames and 2000 deleted folders). `cargo test --release --lib -- --ignored perf_`
     #[test]
     #[ignore]
     fn perf_large_batch() {

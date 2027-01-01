@@ -1,6 +1,6 @@
-// Packt die fertige App (target/release/media-sorter.exe) + DLLs/Lizenzen in payload.bin.
-// DLL-Ordner: MS_SETUP_DIST (Standard: ../../_persist/dist/MediaSorter-win64, ohne dessen MediaSorter.exe).
-// Fehlt die Release-Exe, wird ein leeres Archiv eingebettet (Tests/Entwicklung); das Setup meldet das dann.
+// Packs the finished app (target/release/media-sorter.exe) + DLLs/licenses into payload.bin.
+// DLL folder: MS_SETUP_DIST (default: ../../_persist/dist/MediaSorter-win64, without its MediaSorter.exe).
+// If the release exe is missing, an empty archive is embedded (tests/development); the setup then says so.
 
 #[path = "src/pack.rs"]
 mod pack;
@@ -36,7 +36,7 @@ fn main() {
     println!("cargo:rerun-if-env-changed=MS_SETUP_DIST");
     println!("cargo:rerun-if-env-changed=MS_SETUP_EMPTY");
 
-    // Icon des Setups (Explorer, Taskleiste): dieselbe Ressource wie die App.
+    // Icon of the setup (Explorer, taskbar): the same resource as the app.
     if std::env::var("CARGO_CFG_TARGET_ENV").as_deref() == Ok("msvc") {
         let res = manifest.join("../icons/app.res");
         println!("cargo:rerun-if-changed={}", res.display());

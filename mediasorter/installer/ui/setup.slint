@@ -1,11 +1,11 @@
-// MediaSorter-Setup: gleiche Optik wie die App (Material 3 Expressive, docs/design.md).
+// MediaSorter setup: the same look as the app (Material 3 Expressive, docs/design.md).
 import "../../assets/fonts/GoogleSansFlex.ttf";
 import { Theme } from "../../ui/theme.slint";
 export { Theme }
 import { Icon, Icons } from "../../ui/icons.slint";
 import { Button, Reveal } from "../../ui/widgets.slint";
 
-// M3-Schalter (wie in den Einstellungen der App)
+// M3 switch (as in the app's settings)
 component Switch inherits Rectangle {
     in property <bool> on;
     in property <string> label;
@@ -72,7 +72,7 @@ component SwitchRow inherits Rectangle {
     }
 }
 
-// Fortschrittsbalken mit Feder (Wert 0..1)
+// Progress bar with a spring (value 0..1)
 component Progress inherits Rectangle {
     in property <float> value;
     height: 8px;
@@ -88,7 +88,7 @@ component Progress inherits Rectangle {
     }
 }
 
-// Großes rundes Symbol oben auf jeder Seite; federt beim Erscheinen.
+// Large round symbol at the top of every page; springs when it appears.
 component Badge inherits Rectangle {
     in property <string> icon;
     in property <image> picture;
@@ -167,8 +167,8 @@ export component SetupWindow inherits Window {
     background: Theme.surface;
     default-font-family: "Google Sans Flex";
 
-    // 0 Willkommen, 1 Installieren, 2 BCC-Sync?, 3 BCC-Sync lädt, 4 Fertig, 5 Fehler,
-    // 10 Entfernen?, 11 Entfernt
+    // 0 welcome, 1 installing, 2 BCC-Sync?, 3 BCC-Sync loading, 4 done, 5 error,
+    // 10 remove?, 11 removed
     in-out property <int> page;
     in property <bool> update;
     in property <string> version;

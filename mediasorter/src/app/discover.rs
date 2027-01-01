@@ -1,6 +1,6 @@
-//! Entdecken: Orte (Geocoding, Seitenleiste, Karte), Personen (Gesichter) und
-//! Inhaltssuche (CLIP). Analysen laufen im Katalog-Worker (`Analysis`), die Karte
-//! in einem eigenen Thread; der UI-Thread setzt nur Ergebnisse ein.
+//! Discover: places (geocoding, sidebar, map), people (faces) and
+//! content search (CLIP). Analyses run in the catalog worker (`Analysis`), the map
+//! in a thread of its own; the UI thread only puts in results.
 
 use std::{
     collections::{HashMap, HashSet},
@@ -33,21 +33,21 @@ use crate::{Discover, Library, MainWindow, MapMarker, Nav, Organize, PersonCard,
 
 pub const MAP_SETTING: &str = "map.online";
 pub const FACES_SETTING: &str = "faces.enabled";
-/// Gesichtserkennung abgeschaltet (Nutzer 2026-12-10): läuft nie, egal was gespeichert ist.
-/// shortcut: Code (faces.rs, Personen-Ansicht) bleibt vorerst drin; bei Bedarf ganz entfernen.
+/// Face detection switched off (user, 2026-12-10): never runs, no matter what is stored.
+/// shortcut: the code (faces.rs, people view) stays in for now; remove it completely if needed.
 const FACES_ENABLED: bool = false;
 pub const SEMANTIC_SETTING: &str = "semantic.enabled";
-/// Orte bestimmen (offline); Standard an, deshalb nur "0" = aus.
+/// Find places (offline); on by default, so only "0" = off.
 pub const GEO_SETTING: &str = "geo.enabled";
 
 const GEO_BATCH: usize = 200;
-/// Clusterradius der Karten-Markierungen (logische Pixel).
+/// Cluster radius of the map markers (logical pixels).
 const MARKER_RADIUS: f64 = 34.0;
-/// shortcut: Clustern ist quadratisch – höchstens so viele unbenannte Gesichter (beste zuerst);
-/// bei sehr großen Bibliotheken auf inkrementelles Zuordnen (`faces::PersonIndex`) umstellen.
+/// shortcut: clustering is quadratic – at most this many unnamed faces (best first);
+/// with very large libraries switch to assigning incrementally (`faces::PersonIndex`).
 const MAX_UNNAMED_FACES: usize = 4000;
 const MAX_GROUPS: usize = 120;
-/// Kantenlänge der runden Ausschnitte (Pixel): Gesichter, Karten-Markierungen.
+/// Edge length of the round crops (pixels): faces, map markers.
 const FACE_EDGE: u32 = 232;
 const MARKER_EDGE: u32 = 112;
 
@@ -65,25 +65,25 @@ fn enabled(catalog: &Catalog, key: &str) -> bool {
 }
 
 // ---------------------------------------------------------------------------------------------
-// Hintergrund-Analysen (Katalog-Worker)
+// Background analyses (catalog worker)
 // ---------------------------------------------------------------------------------------------
 
 #[derive(Default)]
 pub struct Analysis {
     geocoder: Option<Geocoder>,
     faces: Option<FaceModels>,
-    /// Modell nicht ladbar → in dieser Sitzung nicht erneut versuchen.
+    /// Model cannot be loaded → do not try again in this session.
     faces_failed: bool,
     semantic_failed: bool,
-    /// Fortschritt der laufenden Phase (Label, erledigt).
+    /// Progress of the running phase (label, done).
     phase: &'static str,
     done: usize,
-    /// Neue Gesichter → Personen-Übersicht neu senden, sobald die Erkennung ruht.
+    /// New faces → send the overview of people again as soon as the detection rests.
     people_dirty: bool,
 }
 
 impl Analysis {
-    /// Eine Portion Arbeit; `false` = alles erledigt (oder nicht erlaubt).
+    /// One portion of work; `false` = everything done (or not allowed).
     pub fn batch(&mut self, catalog: &Catalog, cancel: &AtomicBool, thumb_dir: Option<&Path>) -> bool {
         let geo_on = catalog.setting(GEO_SETTING).ok().flatten().is_none_or(|v| v != "0");
         let worked = (geo_on && self.geo(catalog).unwrap_or_else(|error| self.failed("Orte", error)))
@@ -168,7 +168,7 @@ impl Analysis {
         if self.faces.is_none() {
             let dir = faces::default_models_dir()?;
             if !faces::models_present(&dir) {
-                // Zustimmung liegt vor (Einstellung) – Modelle einmalig laden.
+                // Consent has been given (setting) – load the models once.
                 let mut progress = |done: u64, total: u64| download_status("Gesichtserkennung wird geladen", done, total);
                 if let Err(error) = faces::download_to(&dir, cancel, &mut progress) {
                     if cancel.load(Ordering::Relaxed) {
@@ -187,7 +187,7 @@ impl Analysis {
             }
         }
         let Some(models) = self.faces.as_mut() else { return Ok(false) };
-        // Dekodieren dominiert → parallel; Erkennung danach seriell (ONNX nutzt selbst alle Kerne).
+        // Decoding dominates → parallel; detection after that one by one (ONNX itself uses all cores).
         let images: Vec<Result<_>> = std::thread::scope(|scope| {
             let jobs: Vec<_> = pending
                 .iter()
@@ -249,7 +249,7 @@ impl Analysis {
             }
         }
         let model = clip_model().inspect_err(|_| self.semantic_failed = true)?;
-        // Vorschau laden/skalieren parallel; die Sitzung selbst ist gesperrt (ClipModel).
+        // Loading/scaling the previews in parallel; the session itself is locked (ClipModel).
         let next = AtomicUsize::new(0);
         let (pending, next, model) = (&pending, &next, &*model);
         let vectors: Vec<_> = std::thread::scope(|scope| {
@@ -262,7 +262,7 @@ impl Analysis {
                             if cancel.load(Ordering::Relaxed) {
                                 break;
                             }
-                            // Raster-Vorschau (480 px, gecacht, auch RAW/HEIC) reicht für 224 px Modell-Eingabe.
+                            // The grid preview (480 px, cached, also RAW/HEIC) is enough for the 224 px model input.
                             let vector = thumbnails::cached_thumbnail(path, thumb_dir, loader::GRID_EDGE)
                                 .ok()
                                 .filter(|pixels| !pixels.has_alpha)
@@ -301,14 +301,14 @@ fn download_status(label: &'static str, done: u64, total: u64) {
 }
 
 // ---------------------------------------------------------------------------------------------
-// Inhaltssuche
+// Content search
 // ---------------------------------------------------------------------------------------------
 
 static CLIP: Mutex<Option<Arc<ClipModel>>> = Mutex::new(None);
 type Embeddings = Arc<Vec<(MediaId, Vec<f32>)>>;
 static EMBEDDINGS: Mutex<Option<Embeddings>> = Mutex::new(None);
 
-/// Ein Modell für Worker (Bild) und Suche (Text); ort-Umgebung über `faces::ort_environment`.
+/// One model for the worker (picture) and the search (text); ort environment through `faces::ort_environment`.
 fn clip_model() -> Result<Arc<ClipModel>> {
     let mut clip = CLIP.lock().unwrap_or_else(|e| e.into_inner());
     if let Some(model) = clip.as_ref() {
@@ -324,8 +324,8 @@ fn embeddings_changed() {
     *EMBEDDINGS.lock().unwrap_or_else(|e| e.into_inner()) = None;
 }
 
-/// Ähnlichkeit je Medium für `inhalt:<text>` (läuft im Ansichts-Thread). Ohne Zustimmung
-/// oder Modell: keine Treffer.
+/// Similarity per medium for `inhalt:<text>` (runs in the view thread). Without consent
+/// or model: no matches.
 pub(super) fn rank(text: &str, enabled: bool) -> HashMap<MediaId, f32> {
     if !enabled || !ClipModel::available() {
         return HashMap::new();
@@ -350,26 +350,26 @@ pub(super) fn rank(text: &str, enabled: bool) -> HashMap<MediaId, f32> {
 }
 
 // ---------------------------------------------------------------------------------------------
-// Personen (Worker)
+// People (worker)
 // ---------------------------------------------------------------------------------------------
 
 pub enum PeopleOp {
     Load,
-    /// Person umbenennen (`person`) bzw. unbenannte Gesichter `faces` benennen.
-    /// Gibt es den Namen schon, wird zusammengeführt.
+    /// Rename a person (`person`) or name unnamed faces `faces`.
+    /// If the name already exists, the two are merged.
     Name { person: Option<i64>, faces: Vec<i64>, name: String },
-    /// Gesichter der Person (bzw. der Gruppe `faces`) auf diesen Medien entfernen.
+    /// Remove the faces of the person (or of the group `faces`) on these media.
     Remove { person: Option<i64>, faces: Vec<i64>, media: Vec<MediaId> },
 }
 
-/// Person oder unbenannte Gruppe für die Übersicht.
+/// Person or unnamed group for the overview.
 #[derive(Clone, Debug, Default)]
 pub struct PersonData {
     pub id: i64,
     pub name: String,
     pub faces: Vec<i64>,
     pub media: Vec<MediaId>,
-    /// Medium und Gesichtsrahmen (x, y, w, h relativ) des Titelbilds.
+    /// Medium and face frame (x, y, w, h relative) of the cover.
     pub cover: Option<(MediaId, [f32; 4])>,
 }
 
@@ -420,7 +420,7 @@ pub(super) fn people_command(catalog: &Catalog, op: PeopleOp) -> Result<()> {
             if person.is_some() {
                 catalog.assign_faces(&wrong, None, false)?;
             }
-            // Falsches Gesicht nicht wieder als unbenannte Gruppe vorschlagen.
+            // Do not suggest a wrong face as an unnamed group again.
             catalog.set_faces_ignored(&wrong, true)?;
             media
         }
@@ -503,7 +503,7 @@ fn count(n: usize, one: &str, many: &str) -> String {
 }
 
 // ---------------------------------------------------------------------------------------------
-// Karte (eigener Thread, nur der neueste Auftrag zählt)
+// Map (own thread, only the newest job counts)
 // ---------------------------------------------------------------------------------------------
 
 struct MapJob {
@@ -532,11 +532,11 @@ fn start_map_thread() -> MapSlot {
                     guard = ready.wait(guard).unwrap_or_else(|e| e.into_inner());
                 }
             };
-            // Erst sofort aus dem Cache, dann (mit Zustimmung) mit nachgeladenen Kacheln.
+            // First at once from the cache, then (with consent) with tiles loaded afterwards.
             let passes: &[bool] = if job.online { &[false, true] } else { &[false] };
             for &network in passes {
                 if network && worker.0.lock().is_ok_and(|next| next.is_some()) {
-                    break; // schon ein neuerer Auftrag da
+                    break; // there already is a newer job
                 }
                 fetcher.set_network_enabled(network);
                 let v = job.view;
@@ -557,20 +557,20 @@ fn start_map_thread() -> MapSlot {
 }
 
 // ---------------------------------------------------------------------------------------------
-// UI-Zustand und Controller
+// UI state and controller
 // ---------------------------------------------------------------------------------------------
 
 #[derive(Default)]
 pub struct DiscoverState {
-    /// Seitenleiste „Orte“: Schlüssel (Index) → (Land, Stadt).
+    /// Sidebar "Orte": key (index) → (country, city).
     place_keys: Vec<(String, Option<String>)>,
     expanded: HashSet<String>,
     people: Vec<PersonData>,
     unnamed: Vec<PersonData>,
-    /// Gesichter der gerade angezeigten unbenannten Gruppe.
+    /// Faces of the unnamed group shown at the moment.
     open_group: Vec<i64>,
     map_size: (u32, u32),
-    /// Ansicht des angezeigten Kartenbilds.
+    /// View of the map picture shown.
     shown: Option<MapView>,
     generation: u64,
     applied: u64,
@@ -602,8 +602,8 @@ pub(super) fn connect(window: &MainWindow) {
     d.on_set_feature(|kind, on| with_controller(|c| c.set_feature(kind, on)));
 }
 
-/// Runder Ausschnitt (RGBA, außen transparent) – der Software-Renderer schneidet Bilder
-/// nicht rund zu. `face` = Gesichtsrahmen (relativ) → Quadrat um das Gesicht, sonst die Mitte.
+/// Round crop (RGBA, transparent outside) – the software renderer does not cut pictures
+/// round. `face` = face frame (relative) → square around the face, otherwise the centre.
 fn round_crop(image: &Image, face: Option<[f32; 4]>, edge: u32) -> Option<Image> {
     let buffer = image.to_rgba8()?;
     let (w, h) = (buffer.width() as f32, buffer.height() as f32);
@@ -612,7 +612,7 @@ fn round_crop(image: &Image, face: Option<[f32; 4]>, edge: u32) -> Option<Image>
         Some([x, y, fw, fh]) => ((x + fw / 2.0) * w, (y + fh / 2.0) * h, (fw * w).max(fh * h) * 1.8),
         None => (w / 2.0, h / 2.0, w.min(h)),
     };
-    // Sehr schmale Panoramen haben Vorschaubilder unter 8 px Höhe.
+    // Very narrow panoramas have previews less than 8 px high.
     let side = side.max(8.0).min(w.min(h)).max(1.0);
     let left = (cx - side / 2.0).min(w - side).max(0.0) as u32;
     let top = (cy - side / 2.0).min(h - side).max(0.0) as u32;
@@ -621,7 +621,7 @@ fn round_crop(image: &Image, face: Option<[f32; 4]>, edge: u32) -> Option<Image>
     let r = edge as f32 / 2.0;
     for (x, y, pixel) in round.enumerate_pixels_mut() {
         let d = ((x as f32 + 0.5 - r).powi(2) + (y as f32 + 0.5 - r).powi(2)).sqrt();
-        // 1 px weicher Rand gegen Treppenstufen
+        // 1 px soft edge against stair steps
         pixel.0[3] = (pixel.0[3] as f32 * (r - d).clamp(0.0, 1.0)) as u8;
     }
     let buffer = slint::SharedPixelBuffer::<slint::Rgba8Pixel>::clone_from_slice(round.as_raw(), edge, edge);
@@ -663,7 +663,7 @@ impl Controller {
         }
     }
 
-    // ---- Orte ----
+    // ---- places ----
 
     pub(super) fn update_places(&self) {
         let (rows, gps, active) = {
@@ -698,7 +698,7 @@ impl Controller {
                     }
                 }
             }
-            // Markierung folgt dem gewählten Ort, auch wenn sich die Reihenfolge ändert.
+            // The highlight follows the chosen place even if the order changes.
             let active = match &state.source {
                 Source::Place(country, city) => keys.iter().position(|(k, c)| k == country && c == city),
                 _ => None,
@@ -726,7 +726,7 @@ impl Controller {
         self.update_places();
     }
 
-    /// Nach einem Wechsel in der Seitenleiste.
+    /// After a change in the sidebar.
     pub(super) fn discover_selected(&self) {
         let source = self.state.borrow().source.clone();
         if let Some(window) = self.window() {
@@ -773,7 +773,7 @@ impl Controller {
         }
     }
 
-    /// Vorschaubild aus dem Cache (oder Laden anstoßen).
+    /// Preview from the cache (or start loading it).
     fn thumb(&self, id: MediaId) -> Option<Image> {
         let mut state = self.state.borrow_mut();
         let state = &mut *state;
@@ -789,7 +789,7 @@ impl Controller {
         )
     }
 
-    // ---- Karte ----
+    // ---- map ----
 
     fn map_points(&self) -> Vec<(i64, f64, f64)> {
         let state = self.state.borrow();
@@ -810,7 +810,7 @@ impl Controller {
             }
             state.discover.map_size = size;
             if let Some(view) = state.discover.shown.as_mut() {
-                // Mitte bleibt, nur die Größe ändert sich.
+                // The centre stays, only the size changes.
                 *view = MapView::new(view.center_lat, view.center_lon, view.zoom, size.0, size.1);
             }
         }
@@ -822,7 +822,7 @@ impl Controller {
         self.map_render(None);
     }
 
-    /// Ziehen beendet (`None`) oder Zoom um `delta` an (x, y): neue Ansicht relativ zum angezeigten Bild.
+    /// Dragging ended (`None`) or zoom by `delta` at (x, y): new view relative to the picture shown.
     fn map_move(&self, zoom: Option<(f64, f64, f64)>) {
         let Some(window) = self.window() else { return };
         let d = window.global::<Discover>();
@@ -843,7 +843,7 @@ impl Controller {
                 return;
             }
             if target.is_none() && state.discover.shown.is_some() {
-                // Erneut geöffnet: letzte Ansicht behalten.
+                // Opened again: keep the last view.
                 drop(state);
                 return self.map_move(None);
             }
@@ -957,7 +957,7 @@ impl Controller {
         self.show_source(15, -1, Source::Pick(Arc::new(ids), title));
     }
 
-    // ---- Personen ----
+    // ---- people ----
 
     pub(super) fn set_people(&self, people: Vec<PersonData>, unnamed: Vec<PersonData>, summary: String) {
         let names: HashMap<i64, String> = people.iter().map(|p| (p.id, p.name.clone())).collect();
@@ -1048,7 +1048,7 @@ impl Controller {
             match &mut state.source {
                 Source::Person(id) => PeopleOp::Remove { person: Some(*id), faces: Vec::new(), media: media.clone() },
                 Source::Pick(ids, _) => {
-                    // Sofort aus der Gruppe nehmen (die Gruppe selbst ist ein fester Schnappschuss).
+                    // Take it out of the group at once (the group itself is a fixed snapshot).
                     let mut rest = (**ids).clone();
                     rest.retain(|id| !media.contains(id));
                     *ids = Arc::new(rest);
@@ -1068,9 +1068,9 @@ impl Controller {
         }
     }
 
-    // ---- Zustimmung ----
+    // ---- consent ----
 
-    /// Neue Vektoren: eine offene `inhalt:`-Suche neu ranken.
+    /// New vectors: rank an open `inhalt:` search again.
     fn embeddings_ready(&self) {
         let open = media_sorter_lib::search::parse(&self.state.borrow().query, chrono::Local::now().date_naive()).semantic.is_some();
         if open {
@@ -1078,7 +1078,7 @@ impl Controller {
         }
     }
 
-    /// Sucht die Anfrage mit `inhalt:` ohne Zustimmung: einmal pro Sitzung nachfragen.
+    /// If the query searches with `inhalt:` without consent: ask once per session.
     pub(super) fn check_semantic_consent(&self) {
         let ask = {
             let mut state = self.state.borrow_mut();
@@ -1138,12 +1138,12 @@ impl Controller {
             d.set_consent(kind);
             d.set_consent_title(title.into());
             d.set_consent_text(SharedString::from(text));
-            // Die Tasten bleiben, wo sie sind: Die Frage kommt schon beim Tippen von „inhalt:h“.
+            // The keys stay where they are: the question already comes while typing "inhalt:h".
             organize.set_dialog(12);
         }
     }
 
-    /// Schalter in den Einstellungen. Einschalten braucht (außer bei Orten) erst die Zustimmung.
+    /// Switch in the settings. Switching on needs the consent first (except for places).
     fn set_feature(&self, kind: i32, on: bool) {
         if on {
             if kind == 4 {
@@ -1160,7 +1160,7 @@ impl Controller {
         }
         let Some(window) = self.window() else { return };
         let d = window.global::<Discover>();
-        // Laufende Analysen prüfen die Einstellung vor jeder Portion und hören dann auf.
+        // Running analyses check the setting before every portion and then stop.
         match kind {
             1 => d.set_map_online(false),
             2 => {

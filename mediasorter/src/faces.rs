@@ -1,25 +1,25 @@
-//! Offline-Gesichtserkennung und -wiedererkennung.
+//! Offline face detection and recognition.
 //!
-//! * Erkennung: **YuNet** (`face_detection_yunet_2023mar.onnx`, MIT-Lizenz) liefert Gesichtsboxen und
-//!   fünf Landmarken (rechtes Auge, linkes Auge, Nasenspitze, rechter und linker Mundwinkel – jeweils
-//!   aus Sicht der abgebildeten Person, im Bild also zuerst das *linke* Auge).
-//! * Merkmale: **SFace** (`face_recognition_sface_2021dec.onnx`, Apache-2.0) berechnet aus einem
-//!   auf 112×112 ausgerichteten Gesicht einen 128-dimensionalen Vektor. Zwei Gesichter gelten als
-//!   dieselbe Person, wenn die Kosinus-Ähnlichkeit ≥ [`MATCH_THRESHOLD`] (0,363, veröffentlichter
-//!   SFace-Schwellwert) ist.
+//! * Detection: **YuNet** (`face_detection_yunet_2023mar.onnx`, MIT license) returns face boxes and
+//!   five landmarks (right eye, left eye, tip of the nose, right and left corner of the mouth – each
+//!   from the point of view of the person shown, so in the picture the *left* eye comes first).
+//! * Features: **SFace** (`face_recognition_sface_2021dec.onnx`, Apache-2.0) computes a
+//!   128-dimensional vector from a face aligned to 112×112. Two faces count as
+//!   the same person when the cosine similarity is ≥ [`MATCH_THRESHOLD`] (0.363, the published
+//!   SFace threshold).
 //!
-//! Beide Modelle stammen aus dem OpenCV Zoo und werden über [`download`] einmalig nach
-//! `paths::models_dir()` geladen (Prüfsumme SHA-256). Danach läuft alles offline.
+//! Both models come from the OpenCV Zoo and are downloaded once by [`download`] to
+//! `paths::models_dir()` (checksum SHA-256). After that everything works offline.
 //!
-//! Ablauf für den Indexer: einmal [`FaceModels::load`] pro Arbeitsthread, dann pro Bild
-//! [`FaceModels::analyze_file`] bzw. [`FaceModels::analyze`] (wenn das Bild schon dekodiert ist).
-//! Die Ergebnisse ([`Face`]) haben normalisierte Boxen (0..1, bezogen auf das EXIF-gedrehte Bild)
-//! und L2-normierte Merkmalsvektoren – passend zu `catalog::NewFace`.
-//! Gruppierung unbekannter Gesichter: [`cluster`]; Personenvorschläge: [`PersonIndex`] /
+//! Steps for the indexer: [`FaceModels::load`] once per worker thread, then per picture
+//! [`FaceModels::analyze_file`] or [`FaceModels::analyze`] (if the picture is already decoded).
+//! The results ([`Face`]) have normalised boxes (0..1, relative to the picture turned by EXIF)
+//! and L2-normalised feature vectors – matching `catalog::NewFace`.
+//! Grouping of unknown faces: [`cluster`]; suggestions for people: [`PersonIndex`] /
 //! [`suggest_person`].
 //!
-//! ONNX Runtime erlaubt nur **eine** `Environment` pro Prozess; [`ort_environment`] stellt sie
-//! bereit und sollte auch von anderen Modulen (Inhaltssuche) benutzt werden.
+//! ONNX Runtime allows only **one** `Environment` per process; [`ort_environment`] provides it
+//! and should be used by other modules (content search) too.
 
 use std::{
     collections::HashMap,
@@ -45,41 +45,41 @@ use sha2::{Digest, Sha256};
 use crate::paths;
 
 // ---------------------------------------------------------------------------------------------
-// Konstanten und Modelle
+// Constants and models
 // ---------------------------------------------------------------------------------------------
 
-/// Dateiname des YuNet-Erkennungsmodells.
+/// File name of the YuNet detection model.
 pub const DETECTOR_FILE: &str = "face_detection_yunet_2023mar.onnx";
-/// Dateiname des SFace-Merkmalsmodells.
+/// File name of the SFace feature model.
 pub const RECOGNIZER_FILE: &str = "face_recognition_sface_2021dec.onnx";
-/// Länge eines Merkmalsvektors.
+/// Length of a feature vector.
 pub const EMBEDDING_DIM: usize = 128;
-/// Kosinus-Schwellwert von SFace: ab hier gilt ein Paar als dieselbe Person.
+/// Cosine threshold of SFace: from here on a pair counts as the same person.
 pub const MATCH_THRESHOLD: f32 = 0.363;
-/// Seitenlänge des (festen) YuNet-Eingangs.
+/// Side length of the (fixed) YuNet input.
 pub const DETECTOR_INPUT: u32 = 640;
-/// Seitenlänge des ausgerichteten SFace-Eingangs.
+/// Side length of the aligned SFace input.
 pub const ALIGNED_SIZE: u32 = 112;
 
-/// Text für „Über“/Lizenzen im UI.
+/// Text for "About"/licenses in the UI.
 pub const ATTRIBUTION: &str = "Gesichtserkennung: YuNet (face_detection_yunet_2023mar, MIT-Lizenz, \
      © Shiqi Yu et al.) und SFace (face_recognition_sface_2021dec, Apache-2.0, © Yaoyao Zhong et al.), \
      bereitgestellt über OpenCV Zoo (github.com/opencv/opencv_zoo).";
 
-/// Beschreibung einer herunterladbaren Modelldatei.
+/// Description of a model file that can be downloaded.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct ModelFile {
     pub file_name: &'static str,
-    /// Download-Quellen in Reihenfolge der Bevorzugung (alle liefern dieselbe Datei).
+    /// Download sources in order of preference (all deliver the same file).
     pub urls: &'static [&'static str],
     /// SHA-256 in Kleinbuchstaben-Hex.
     pub sha256: &'static str,
-    /// Größe in Bytes.
+    /// Size in bytes.
     pub size: u64,
     pub license: &'static str,
 }
 
-/// Die beiden benötigten Modelle (zusammen ca. 39 MB).
+/// The two models that are needed (about 39 MB together).
 pub const MODELS: [ModelFile; 2] = [
     ModelFile {
         file_name: DETECTOR_FILE,
@@ -103,20 +103,20 @@ pub const MODELS: [ModelFile; 2] = [
     },
 ];
 
-/// Standard-Modellverzeichnis (`paths::models_dir()`).
+/// Default folder of the models (`paths::models_dir()`).
 pub fn default_models_dir() -> Result<PathBuf> {
     paths::models_dir().context("Kein Datenverzeichnis für Modelle gefunden")
 }
 
-/// Liegen beide Modelle (mit korrekter Größe) im Verzeichnis? Prüft nicht die Prüfsumme –
-/// die wird beim Download geprüft.
+/// Are both models in the folder (with the right size)? Does not check the checksum –
+/// that is checked while downloading.
 pub fn models_present(dir: &Path) -> bool {
     MODELS.iter().all(|model| {
         fs::metadata(dir.join(model.file_name)).is_ok_and(|meta| meta.is_file() && meta.len() == model.size)
     })
 }
 
-/// [`models_present`] für das Standard-Modellverzeichnis.
+/// [`models_present`] for the default model folder.
 pub fn models_available() -> bool {
     default_models_dir().is_ok_and(|dir| models_present(&dir))
 }
@@ -125,17 +125,17 @@ pub fn models_available() -> bool {
 // Download
 // ---------------------------------------------------------------------------------------------
 
-/// Lädt fehlende Modelle nach `paths::models_dir()` und gibt das Verzeichnis zurück.
-/// `progress(geladen, gesamt)` in Bytes über beide Dateien. Blockiert – im Hintergrund aufrufen.
+/// Downloads missing models to `paths::models_dir()` and returns the folder.
+/// `progress(loaded, total)` in bytes over both files. Blocks – call it in the background.
 pub fn download(progress: &mut dyn FnMut(u64, u64)) -> Result<PathBuf> {
     let dir = default_models_dir()?;
     download_to(&dir, &AtomicBool::new(false), progress)?;
     Ok(dir)
 }
 
-/// Wie [`download`], aber mit Zielverzeichnis und Abbruch-Flag. Bereits vorhandene Dateien mit
-/// passender Prüfsumme werden übersprungen; jede Datei wird in eine temporäre Datei geschrieben,
-/// geprüft und erst dann umbenannt.
+/// Like [`download`], but with a target folder and a flag to cancel. Files that are already there with
+/// the right checksum are skipped; every file is written to a temporary file,
+/// checked and only then renamed.
 pub fn download_to(dir: &Path, cancel: &AtomicBool, progress: &mut dyn FnMut(u64, u64)) -> Result<()> {
     fs::create_dir_all(dir)
         .with_context(|| format!("Modellverzeichnis „{}“ kann nicht angelegt werden", dir.display()))?;
@@ -209,8 +209,8 @@ fn hex(bytes: &[u8]) -> String {
     bytes.iter().map(|byte| format!("{byte:02x}")).collect()
 }
 
-/// Schreibt `reader` über eine temporäre Datei nach `target`, prüft Größe und SHA-256 und benennt
-/// erst dann um. Bei Fehler/Abbruch bleibt keine Teildatei zurück.
+/// Writes `reader` to `target` through a temporary file, checks size and SHA-256 and only then
+/// renames it. On an error or when cancelled no partial file is left behind.
 fn write_verified(
     mut reader: impl Read,
     target: &Path,
@@ -254,7 +254,7 @@ fn write_verified(
         file.sync_all().context("Schreiben fehlgeschlagen")?;
         drop(file);
         if let Err(error) = fs::rename(&temp, target) {
-            // Windows: Ziel evtl. schreibgeschützt/vorhanden – einmal löschen und erneut versuchen.
+            // Windows: target may be write-protected/present – delete it once and try again.
             let _ = fs::remove_file(target);
             fs::rename(&temp, target).with_context(|| {
                 format!("„{}“ kann nicht ersetzt werden ({error}) – wird die Datei gerade benutzt?", target.display())
@@ -274,14 +274,14 @@ fn write_verified(
 
 static ENVIRONMENT: OnceLock<std::result::Result<Environment, String>> = OnceLock::new();
 
-/// Die prozessweite ONNX-Runtime-Umgebung (ort erlaubt nur eine pro Prozess).
-/// Andere Module, die ort benutzen, sollten genau diese verwenden.
+/// The process-wide ONNX Runtime environment (ort allows only one per process).
+/// Other modules that use ort should use exactly this one.
 #[cfg(not(any(windows, target_os = "linux")))]
 fn builder() -> std::result::Result<ort::environment::EnvironmentBuilder, String> {
     Ok(ort::init())
 }
 
-/// Linux: Bibliothek aus dem Paket der Distribution laden; fehlt sie, Fehler statt Panik.
+/// Linux: load the library from the distribution's package; if it is missing, an error instead of a panic.
 #[cfg(target_os = "linux")]
 fn builder() -> std::result::Result<ort::environment::EnvironmentBuilder, String> {
     const PLACES: [&str; 4] = [
@@ -299,12 +299,12 @@ fn builder() -> std::result::Result<ort::environment::EnvironmentBuilder, String
     ort::init_from(library).map_err(|e| e.to_string())
 }
 
-/// Windows: `onnxruntime.dll` neben der .exe laden; fehlt sie, Fehler statt Panik.
+/// Windows: load `onnxruntime.dll` next to the .exe; if it is missing, an error instead of a panic.
 #[cfg(windows)]
 fn builder() -> std::result::Result<ort::environment::EnvironmentBuilder, String> {
     let exe = std::env::current_exe().map_err(|e| e.to_string())?;
     let mut dll = exe.with_file_name("onnxruntime.dll");
-    // Entwicklung (cargo test/run): Pfad aus .cargo/config.toml, weil Test-Exes nicht in target\debug liegen.
+    // Development (cargo test/run): path from .cargo/config.toml, because test exes are not in target\debug.
     if !dll.is_file() {
         if let Some(path) = std::env::var_os("ORT_DYLIB_PATH") {
             dll = path.into();
@@ -346,20 +346,20 @@ fn load_session(env: &Environment, path: &Path, threads: usize) -> Result<Sessio
 // Datentypen
 // ---------------------------------------------------------------------------------------------
 
-/// Einstellungen der Gesichtserkennung.
+/// Settings of the face detection.
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct DetectOptions {
-    /// Mindest-Konfidenz (0..1). OpenCV verwendet 0,9; 0,8 findet etwas mehr Profile.
+    /// Minimum confidence (0..1). OpenCV uses 0.9; 0.8 finds a few more profiles.
     pub score_threshold: f32,
-    /// IoU-Grenze der Non-Maximum-Suppression.
+    /// IoU limit of the non-maximum suppression.
     pub nms_threshold: f32,
-    /// Kleinere Gesichter (kürzere Boxseite in Pixeln des Originalbildes) werden verworfen,
-    /// weil ihre Merkmale unbrauchbar sind.
+    /// Smaller faces (shorter side of the box in pixels of the original picture) are dropped
+    /// because their features are useless.
     pub min_face_size: f32,
-    /// Höchstens so viele Gesichter pro Bild (die sichersten).
+    /// At most this many faces per picture (the most certain ones).
     pub max_faces: usize,
-    /// Große Bilder zusätzlich in 2×2 überlappenden Kacheln absuchen (findet kleine Gesichter in
-    /// Gruppenfotos, kostet etwa die fünffache Erkennungszeit).
+    /// Also search large pictures in 2×2 overlapping tiles (finds small faces in
+    /// group photos, costs about five times the detection time).
     pub tiled: bool,
 }
 
@@ -369,7 +369,7 @@ impl Default for DetectOptions {
     }
 }
 
-/// Ein erkanntes Gesicht in Pixelkoordinaten des übergebenen Bildes (intern).
+/// A detected face in pixel coordinates of the given picture (internal).
 #[derive(Clone, Debug, PartialEq)]
 struct Detection {
     x: f32,
@@ -380,8 +380,8 @@ struct Detection {
     landmarks: [[f32; 2]; 5],
 }
 
-/// Ein erkanntes Gesicht: Box und Landmarken normalisiert (0..1) bezogen auf das übergebene
-/// (EXIF-gedrehte) Bild.
+/// A detected face: box and landmarks normalised (0..1), relative to the given
+/// picture (turned by EXIF).
 #[derive(Clone, Debug, PartialEq)]
 pub struct DetectedFace {
     pub x: f32,
@@ -389,11 +389,11 @@ pub struct DetectedFace {
     pub w: f32,
     pub h: f32,
     pub score: f32,
-    /// Rechtes Auge, linkes Auge, Nase, rechter Mundwinkel, linker Mundwinkel (Sicht der Person).
+    /// Right eye, left eye, nose, right corner of the mouth, left corner of the mouth (from the person's view).
     pub landmarks: [[f32; 2]; 5],
 }
 
-/// Gesicht mit Merkmalsvektor (L2-normiert, [`EMBEDDING_DIM`] Werte) – Felder wie `catalog::NewFace`.
+/// Face with feature vector (L2-normalised, [`EMBEDDING_DIM`] values) – fields like `catalog::NewFace`.
 #[derive(Clone, Debug, PartialEq)]
 pub struct Face {
     pub x: f32,
@@ -431,8 +431,8 @@ fn normalized(detection: &Detection, width: f32, height: f32) -> DetectedFace {
 // Engine
 // ---------------------------------------------------------------------------------------------
 
-/// Geladene Modelle. Nicht gleichzeitig nutzbar (`&mut self`), aber `Send`:
-/// eine Instanz pro Arbeitsthread anlegen. Laden kostet ca. 0,1–0,3 s.
+/// Loaded models. Cannot be used at the same time (`&mut self`), but `Send`:
+/// create one instance per worker thread. Loading takes about 0.1–0.3 s.
 pub struct FaceModels {
     detector: Session,
     recognizer: Session,
@@ -440,22 +440,22 @@ pub struct FaceModels {
 }
 
 impl FaceModels {
-    /// Liegen die Modelle in `paths::models_dir()`?
+    /// Are the models in `paths::models_dir()`?
     pub fn available() -> bool {
         models_available()
     }
 
-    /// Lädt fehlende Modelle nach `paths::models_dir()`; `progress(Bytes geladen, Bytes gesamt)`.
+    /// Downloads missing models to `paths::models_dir()`; `progress(bytes loaded, bytes in total)`.
     pub fn download(progress: &mut dyn FnMut(u64, u64)) -> Result<()> {
         download(progress).map(|_| ())
     }
 
-    /// Lädt beide Modelle aus `paths::models_dir()` mit 2 Rechenthreads.
+    /// Loads both models from `paths::models_dir()` with 2 compute threads.
     pub fn load() -> Result<Self> {
         Self::load_from(&default_models_dir()?, 2)
     }
 
-    /// Lädt beide Modelle aus `dir`; `threads` = Intra-Op-Threads von ONNX Runtime.
+    /// Loads both models from `dir`; `threads` = intra-op threads of ONNX Runtime.
     pub fn load_from(dir: &Path, threads: usize) -> Result<Self> {
         let env = ort_environment()?;
         let detector = load_session(env, &dir.join(DETECTOR_FILE), threads)?;
@@ -471,13 +471,13 @@ impl FaceModels {
         self.options = options;
     }
 
-    /// Dekodiert die Datei (mit EXIF-Drehung), erkennt Gesichter und berechnet ihre Merkmale.
+    /// Decodes the file (with EXIF rotation), detects faces and computes their features.
     pub fn analyze_file(&mut self, path: &Path) -> Result<Vec<Face>> {
         let image = decode_oriented(path)?;
         self.analyze(&image).with_context(|| format!("Gesichtserkennung für „{}“ fehlgeschlagen", path.display()))
     }
 
-    /// Erkennung + Merkmale in einem Schritt (konvertiert das Bild nur einmal).
+    /// Detection + features in one step (converts the picture only once).
     pub fn analyze(&mut self, image: &DynamicImage) -> Result<Vec<Face>> {
         let rgb = as_rgb(image);
         let (width, height) = (rgb.width() as f32, rgb.height() as f32);
@@ -490,14 +490,14 @@ impl FaceModels {
         Ok(faces)
     }
 
-    /// Nur Erkennung, nach Konfidenz absteigend, gefiltert nach [`DetectOptions`].
+    /// Only detection, by falling confidence, filtered by [`DetectOptions`].
     pub fn detect(&mut self, image: &DynamicImage) -> Result<Vec<DetectedFace>> {
         let rgb = as_rgb(image);
         let (width, height) = (rgb.width() as f32, rgb.height() as f32);
         Ok(self.detect_px(&rgb)?.iter().map(|d| normalized(d, width, height)).collect())
     }
 
-    /// Merkmalsvektor (L2-normiert) für ein Gesicht aus [`detect`](Self::detect) auf demselben Bild.
+    /// Feature vector (L2-normalised) for a face from [`detect`](Self::detect) on the same picture.
     pub fn embed(&mut self, image: &DynamicImage, face: &DetectedFace) -> Result<Vec<f32>> {
         let rgb = as_rgb(image);
         let (width, height) = (rgb.width() as f32, rgb.height() as f32);
@@ -528,7 +528,7 @@ impl FaceModels {
         self.embed_aligned(&aligned)
     }
 
-    /// Merkmalsvektor für ein bereits ausgerichtetes 112×112-Gesicht.
+    /// Feature vector for a 112×112 face that is already aligned.
     pub fn embed_aligned(&mut self, aligned: &RgbImage) -> Result<Vec<f32>> {
         if aligned.dimensions() != (ALIGNED_SIZE, ALIGNED_SIZE) {
             bail!("Ausgerichtetes Gesicht muss {ALIGNED_SIZE}×{ALIGNED_SIZE} Pixel groß sein");
@@ -536,7 +536,7 @@ impl FaceModels {
         let plane = (ALIGNED_SIZE * ALIGNED_SIZE) as usize;
         let mut data = vec![0f32; 3 * plane];
         for (i, pixel) in aligned.pixels().enumerate() {
-            // SFace erwartet RGB (OpenCV: blobFromImage(..., swapRB = true) auf BGR).
+            // SFace expects RGB (OpenCV: blobFromImage(..., swapRB = true) on BGR).
             data[i] = pixel[0] as f32;
             data[plane + i] = pixel[1] as f32;
             data[2 * plane + i] = pixel[2] as f32;
@@ -575,7 +575,7 @@ impl FaceModels {
     }
 }
 
-/// Dekodiert ein Bild und wendet die EXIF-Ausrichtung an.
+/// Decodes a picture and applies the EXIF orientation.
 pub fn decode_oriented(path: &Path) -> Result<DynamicImage> {
     let mut decoder = ImageReader::open(path)
         .with_context(|| format!("Bild „{}“ kann nicht geöffnet werden", path.display()))?
@@ -593,11 +593,11 @@ pub fn decode_oriented(path: &Path) -> Result<DynamicImage> {
 }
 
 // ---------------------------------------------------------------------------------------------
-// YuNet: Vor- und Nachverarbeitung
+// YuNet: preparation and evaluation
 // ---------------------------------------------------------------------------------------------
 
 const STRIDES: [usize; 3] = [8, 16, 32];
-/// Höchstens so viele Kandidaten gehen in die NMS (wie OpenCV `top_k`).
+/// At most this many candidates go into the NMS (like OpenCV `top_k`).
 const NMS_TOP_K: usize = 5000;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -608,8 +608,8 @@ struct Rect {
     h: u32,
 }
 
-/// Ausschnitte für den Detektor: immer das ganze Bild, bei `tiled` und großen Bildern zusätzlich
-/// 2×2 überlappende Kacheln.
+/// Crops for the detector: always the whole picture, with `tiled` and large pictures also
+/// 2×2 overlapping tiles.
 fn detection_tiles(width: u32, height: u32, tiled: bool) -> Vec<Rect> {
     let mut rects = vec![Rect { x: 0, y: 0, w: width, h: height }];
     if tiled && width.max(height) > 2 * DETECTOR_INPUT {
@@ -624,9 +624,9 @@ fn detection_tiles(width: u32, height: u32, tiled: bool) -> Vec<Rect> {
     rects
 }
 
-/// Skaliert den Ausschnitt so, dass die längere Seite `size` Pixel hat, legt ihn oben links in ein
-/// schwarzes `size`×`size`-Feld und liefert den NCHW-Tensor in **BGR**, Wertebereich 0..255
-/// (wie OpenCVs FaceDetectorYN), sowie den Skalierungsfaktor.
+/// Scales the crop so that the longer side has `size` pixels, puts it at the top left of a
+/// black `size`×`size` field and returns the NCHW tensor in **BGR**, range 0..255
+/// (like OpenCV's FaceDetectorYN), and the scale factor.
 fn letterbox(image: &RgbImage, rect: Rect, size: u32) -> (Vec<f32>, f32) {
     let scale = size as f32 / rect.w.max(rect.h) as f32;
     let nw = ((rect.w as f32 * scale).round() as u32).clamp(1, size);
@@ -672,7 +672,7 @@ struct Level {
     kps: Vec<f32>,
 }
 
-/// Anker-freie Dekodierung wie in OpenCVs `FaceDetectorYN` (face_detect.cpp).
+/// Anchor-free decoding as in OpenCV's `FaceDetectorYN` (face_detect.cpp).
 fn decode_yunet(levels: &[Level], input_size: usize, threshold: f32) -> Result<Vec<Detection>> {
     let mut detections = Vec::new();
     for level in levels {
@@ -715,8 +715,8 @@ fn overlap(a: &Detection, b: &Detection) -> (f32, f32) {
     (iou, if smaller > 0.0 { inter / smaller } else { 0.0 })
 }
 
-/// Greedy-NMS absteigend nach Konfidenz. `containment`: zusätzlich Boxen verwerfen, die zu über
-/// 60 % in einer sichereren liegen (Kachelränder).
+/// Greedy NMS by falling confidence. `containment`: also drop boxes that lie more than
+/// 60 % inside a more certain one (tile edges).
 fn nms(mut candidates: Vec<Detection>, threshold: f32, containment: bool) -> Vec<Detection> {
     candidates.sort_by(|a, b| b.score.total_cmp(&a.score));
     candidates.truncate(NMS_TOP_K);
@@ -734,16 +734,16 @@ fn nms(mut candidates: Vec<Detection>, threshold: f32, containment: bool) -> Vec
 }
 
 // ---------------------------------------------------------------------------------------------
-// SFace: Ausrichtung
+// SFace: alignment
 // ---------------------------------------------------------------------------------------------
 
-/// Referenzpunkte (ArcFace-Template) im 112×112-Bild, Reihenfolge wie YuNet-Landmarken.
+/// Reference points (ArcFace template) in the 112×112 picture, in the order of the YuNet landmarks.
 const TEMPLATE: [[f32; 2]; 5] =
     [[38.2946, 51.6963], [73.5318, 51.5014], [56.0252, 71.7366], [41.5493, 92.3655], [70.7299, 92.2041]];
 
-/// Ähnlichkeitstransformation (Drehung, gleichmäßige Skalierung, Verschiebung) nach kleinsten
-/// Quadraten (Umeyama ohne Spiegelung): `dst ≈ [[a, -b], [b, a]]·src + t`.
-/// Rückgabe `[a, b, tx, ty]`, `None` bei entarteten Punkten.
+/// Similarity transform (rotation, uniform scaling, shift) by least
+/// squares (Umeyama without mirroring): `dst ≈ [[a, -b], [b, a]]·src + t`.
+/// Returns `[a, b, tx, ty]`, `None` for degenerate points.
 fn similarity_transform(src: &[[f32; 2]; 5], dst: &[[f32; 2]; 5]) -> Option<[f32; 4]> {
     let n = src.len() as f64;
     let mean = |points: &[[f32; 2]; 5]| {
@@ -772,9 +772,9 @@ fn similarity_transform(src: &[[f32; 2]; 5], dst: &[[f32; 2]; 5]) -> Option<[f32
     Some([a as f32, b as f32, tx as f32, ty as f32])
 }
 
-/// Richtet ein Gesicht anhand der fünf Landmarken (Pixel in `image`) auf das 112×112-Template aus
-/// (bilinear, außerhalb des Bildes schwarz; bei starker Verkleinerung überabgetastet gegen
-/// Aliasing). `None` bei entarteten Landmarken.
+/// Aligns a face to the 112×112 template with the five landmarks (pixels in `image`)
+/// (bilinear, black outside the picture; oversampled against aliasing when it gets much
+/// smaller). `None` for degenerate landmarks.
 pub fn align_face(image: &RgbImage, landmarks: &[[f32; 2]; 5]) -> Option<RgbImage> {
     let [a, b, tx, ty] = similarity_transform(landmarks, &TEMPLATE)?;
     let k2 = a * a + b * b;
@@ -795,7 +795,7 @@ pub fn align_face(image: &RgbImage, landmarks: &[[f32; 2]; 5]) -> Option<RgbImag
         let mut acc = [0f32; 3];
         for j in 0..samples {
             for i in 0..samples {
-                // Ziel → Quelle: src = R⁻¹ (dst − t), R⁻¹ = [[a, b], [−b, a]] / k².
+                // Target → source: src = R⁻¹ (dst − t), R⁻¹ = [[a, b], [−b, a]] / k².
                 let du = u as f32 + (i as f32 + 0.5) / samples as f32 - 0.5 - tx;
                 let dv = v as f32 + (j as f32 + 0.5) / samples as f32 - 0.5 - ty;
                 let sx = (a * du + b * dv) / k2;
@@ -820,10 +820,10 @@ pub fn align_face(image: &RgbImage, landmarks: &[[f32; 2]; 5]) -> Option<RgbImag
 }
 
 // ---------------------------------------------------------------------------------------------
-// Vergleich, Gruppierung, Vorschläge
+// Comparison, grouping, suggestions
 // ---------------------------------------------------------------------------------------------
 
-/// Normiert `v` auf Länge 1 (Nullvektoren bleiben unverändert).
+/// Normalises `v` to length 1 (zero vectors stay unchanged).
 pub fn normalize(v: &mut [f32]) {
     let norm = v.iter().map(|x| x * x).sum::<f32>().sqrt();
     if norm > 0.0 && norm.is_finite() {
@@ -831,7 +831,7 @@ pub fn normalize(v: &mut [f32]) {
     }
 }
 
-/// Kosinus-Ähnlichkeit (−1..1). 0 bei unterschiedlicher Länge, leeren oder Null-Vektoren.
+/// Cosine similarity (−1..1). 0 for different lengths, empty or zero vectors.
 pub fn cosine_similarity(a: &[f32], b: &[f32]) -> f32 {
     if a.len() != b.len() || a.is_empty() {
         return 0.0;
@@ -854,17 +854,17 @@ fn dot(a: &[f32], b: &[f32]) -> f32 {
     a.iter().zip(b).map(|(x, y)| x * y).sum()
 }
 
-/// Nachbarn pro Gesicht im Ähnlichkeitsgraphen (begrenzt Speicher bei vielen Fotos einer Person).
+/// Neighbours per face in the similarity graph (limits memory with many photos of one person).
 const CLUSTER_NEIGHBOURS: usize = 32;
 const CLUSTER_ITERATIONS: usize = 30;
 
-/// Gruppiert Merkmalsvektoren nach Personen (Chinese Whispers auf dem k-nächste-Nachbarn-Graphen;
-/// Kanten nur bei Kosinus-Ähnlichkeit ≥ `threshold`, gewichtet mit der Ähnlichkeit).
+/// Groups feature vectors by person (Chinese whispers on the k-nearest-neighbour graph;
+/// edges only with a cosine similarity ≥ `threshold`, weighted with the similarity).
 ///
-/// Rückgabe: Gruppen als Indizes in `embeddings` (aufsteigend), größte Gruppe zuerst; jedes
-/// Element kommt genau einmal vor (Einzelgänger als Gruppe der Größe 1). Leere/Null-Vektoren oder
-/// Vektoren abweichender Länge bleiben Einzelgänger. Deterministisch. Laufzeit O(n²·d), verteilt
-/// auf bis zu 8 Threads.
+/// Returns: groups as indices into `embeddings` (ascending), largest group first; every
+/// element appears exactly once (loners as a group of size 1). Empty/zero vectors or
+/// vectors of a different length stay loners. Deterministic. Running time O(n²·d), spread
+/// over up to 8 threads.
 pub fn cluster_indices<E: AsRef<[f32]>>(embeddings: &[E], threshold: f32) -> Vec<Vec<usize>> {
     let n = embeddings.len();
     if n == 0 {
@@ -895,7 +895,7 @@ pub fn cluster_indices<E: AsRef<[f32]>>(embeddings: &[E], threshold: f32) -> Vec
         list.dedup_by_key(|&mut (j, _)| j);
     }
 
-    // Chinese Whispers mit fester Pseudozufallsreihenfolge (xorshift).
+    // Chinese whispers with a fixed pseudo-random order (xorshift).
     let mut labels: Vec<usize> = (0..n).collect();
     let mut order: Vec<usize> = (0..n).collect();
     let mut rng = 0x9E37_79B9_7F4A_7C15u64;
@@ -939,8 +939,8 @@ pub fn cluster_indices<E: AsRef<[f32]>>(embeddings: &[E], threshold: f32) -> Vec
     clusters
 }
 
-/// Pro gültigem Vektor die bis zu [`CLUSTER_NEIGHBOURS`] ähnlichsten Nachbarn mit
-/// Ähnlichkeit ≥ `threshold` (Aufrufer symmetrisiert).
+/// For every valid vector the up to [`CLUSTER_NEIGHBOURS`] most similar neighbours with a
+/// similarity ≥ `threshold` (the caller makes it symmetric).
 fn knn_graph(flat: &[f32], valid: &[bool], dim: usize, threshold: f32) -> Vec<Vec<(usize, f32)>> {
     let n = valid.len();
     let threads = std::thread::available_parallelism().map_or(1, |p| p.get()).clamp(1, 8).min(n.div_ceil(256));
@@ -972,16 +972,16 @@ fn knn_graph(flat: &[f32], valid: &[bool], dim: usize, threshold: f32) -> Vec<Ve
     result
 }
 
-/// Vorschlag „dieses Gesicht ist vermutlich Person X“.
+/// Suggestion "this face is probably person X".
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct PersonMatch {
     pub person_id: i64,
-    /// Mittel aus bester Einzelähnlichkeit und Ähnlichkeit zum Schwerpunkt aller bestätigten
-    /// Gesichter der Person.
+    /// Mean of the best single similarity and the similarity to the centroid of all confirmed
+    /// faces of the person.
     pub similarity: f32,
 }
 
-/// Bestätigte Gesichter pro Person, vorbereitet für schnelle Vorschläge.
+/// Confirmed faces per person, prepared for fast suggestions.
 #[derive(Clone, Debug, Default)]
 pub struct PersonIndex {
     persons: Vec<PersonEntry>,
@@ -997,8 +997,8 @@ struct PersonEntry {
     count: usize,
 }
 
-/// Höchstzahl gespeicherter Einzelvektoren pro Person (für die Max-Ähnlichkeit); der Schwerpunkt
-/// nutzt immer alle.
+/// Largest number of single vectors kept per person (for the max similarity); the centroid
+/// always uses all of them.
 const MAX_SAMPLES_PER_PERSON: usize = 256;
 
 impl PersonIndex {
@@ -1006,7 +1006,7 @@ impl PersonIndex {
         Self::default()
     }
 
-    /// Baut den Index aus `(person_id, embedding)`-Paaren (z. B. alle bestätigten Gesichter).
+    /// Builds the index from `(person_id, embedding)` pairs (e.g. all confirmed faces).
     pub fn from_faces<'a>(faces: impl IntoIterator<Item = (i64, &'a [f32])>) -> Self {
         let mut index = Self::new();
         for (person, embedding) in faces {
@@ -1015,7 +1015,7 @@ impl PersonIndex {
         index
     }
 
-    /// Fügt ein bestätigtes Gesicht hinzu. Vektoren falscher Länge oder Nullvektoren werden ignoriert.
+    /// Adds a confirmed face. Vectors of the wrong length and zero vectors are ignored.
     pub fn add(&mut self, person_id: i64, embedding: &[f32]) {
         if embedding.len() != EMBEDDING_DIM || !embedding.iter().all(|x| x.is_finite()) {
             return;
@@ -1048,7 +1048,7 @@ impl PersonIndex {
         entry.count += 1;
     }
 
-    /// Anzahl Personen im Index.
+    /// Number of people in the index.
     pub fn len(&self) -> usize {
         self.persons.len()
     }
@@ -1057,7 +1057,7 @@ impl PersonIndex {
         self.persons.is_empty()
     }
 
-    /// Alle Personen nach Ähnlichkeit absteigend (leer bei falscher Vektorlänge).
+    /// All people by falling similarity (empty for a wrong vector length).
     pub fn rank(&self, embedding: &[f32]) -> Vec<PersonMatch> {
         if embedding.len() != EMBEDDING_DIM {
             return Vec::new();
@@ -1077,16 +1077,16 @@ impl PersonIndex {
         matches
     }
 
-    /// Beste Person, falls ihre Ähnlichkeit ≥ `threshold` (typisch [`MATCH_THRESHOLD`]).
+    /// Best person, if their similarity is ≥ `threshold` (typically [`MATCH_THRESHOLD`]).
     pub fn suggest(&self, embedding: &[f32], threshold: f32) -> Option<PersonMatch> {
         self.rank(embedding).into_iter().next().filter(|m| m.similarity >= threshold)
     }
 }
 
-/// Gruppiert Gesichter `(face_id, embedding)` nach Personen (siehe [`cluster_indices`]); Rückgabe
-/// Face-IDs je Gruppe, größte zuerst, Einzelgänger als 1er-Gruppen. Inkrementell: nur die noch
-/// unzugeordneten Gesichter übergeben; neue Gruppen danach per [`PersonIndex`] bekannten
-/// Personen vorschlagen.
+/// Groups faces `(face_id, embedding)` by person (see [`cluster_indices`]); returns the
+/// face ids per group, largest first, loners as groups of 1. Incremental: only pass the faces
+/// that are not assigned yet; afterwards suggest known people for new groups with
+/// [`PersonIndex`].
 pub fn cluster(embeddings: &[(i64, Vec<f32>)], threshold: f32) -> Vec<Vec<i64>> {
     let vectors: Vec<&[f32]> = embeddings.iter().map(|(_, e)| e.as_slice()).collect();
     cluster_indices(&vectors, threshold)
@@ -1095,16 +1095,16 @@ pub fn cluster(embeddings: &[(i64, Vec<f32>)], threshold: f32) -> Vec<Vec<i64>> 
         .collect()
 }
 
-/// Einmaliger Vorschlag ohne vorbereiteten Index: `persons` = (Person, bestätigte Merkmale).
-/// Rückgabe (Person, Ähnlichkeit), falls ≥ `threshold`. Für viele Gesichter [`PersonIndex`] nutzen.
+/// Single suggestion without a prepared index: `persons` = (person, confirmed features).
+/// Returns (person, similarity) if ≥ `threshold`. For many faces use [`PersonIndex`].
 pub fn suggest_person(embedding: &[f32], persons: &[(i64, Vec<Vec<f32>>)], threshold: f32) -> Option<(i64, f32)> {
     PersonIndex::from_faces(persons.iter().flat_map(|(id, list)| list.iter().map(move |e| (*id, e.as_slice()))))
         .suggest(embedding, threshold)
         .map(|m| (m.person_id, m.similarity))
 }
 
-/// Quadratischer Ausschnitt um eine normalisierte Box `(x, y, w, h)` (z. B. aus der Datenbank) mit
-/// etwas Rand, skaliert auf `size`×`size` – für Personen-Kacheln im UI.
+/// Square crop around a normalised box `(x, y, w, h)` (e.g. from the database) with
+/// some margin, scaled to `size`×`size` – for the person tiles in the UI.
 pub fn face_crop(image: &DynamicImage, face_box: (f32, f32, f32, f32), size: u32) -> DynamicImage {
     let (iw, ih) = (image.width() as f32, image.height() as f32);
     let (x, y, w, h) = face_box;
@@ -1183,12 +1183,12 @@ mod tests {
         for (x, y, p) in aligned.enumerate_pixels() {
             assert_eq!(p.0, image.get_pixel(x, y).0, "at {x},{y}");
         }
-        // Gleiches Muster in 4-facher Größe: Ergebnis ungefähr gleich (Überabtastung).
+        // Same pattern at 4 times the size: about the same result (oversampling).
         let big = imageops::resize(&image, 448, 448, imageops::FilterType::Nearest);
         let landmarks = TEMPLATE.map(|[x, y]| [x * 4.0 + 1.5, y * 4.0 + 1.5]);
         let p = align_face(&big, &landmarks).unwrap().get_pixel(56, 56).0;
         assert!((p[0] as i32 - 112).abs() <= 3 && (p[1] as i32 - 112).abs() <= 3 && p[2] == 77, "{p:?}");
-        // Landmarken außerhalb des Bildes: schwarz statt Panik.
+        // Landmarks outside the picture: black instead of a panic.
         let outside = TEMPLATE.map(|[x, y]| [x + 10_000.0, y - 10_000.0]);
         assert!(align_face(&image, &outside).unwrap().pixels().all(|p| p.0 == [0, 0, 0]));
         assert!(align_face(&image, &[[1.0, 1.0]; 5]).is_none());
@@ -1208,17 +1208,17 @@ mod tests {
     fn yunet_decoding_matches_opencv_formula() {
         let size = 64;
         let mut levels = empty_levels(size);
-        // Stride 16: 4 Spalten; Zelle r=1, c=2 → idx 6.
+        // Stride 16: 4 columns; cell r=1, c=2 → idx 6.
         let level = &mut levels[1];
         let idx = 6;
         level.cls[idx] = 0.9;
-        level.obj[idx] = 1.2; // wird auf 1 begrenzt
+        level.obj[idx] = 1.2; // is limited to 1
         level.bbox[4 * idx..4 * idx + 4].copy_from_slice(&[0.5, 0.25, 0.0, 2.0f32.ln()]);
         for i in 0..5 {
             level.kps[10 * idx + 2 * i] = i as f32 * 0.1;
             level.kps[10 * idx + 2 * i + 1] = 0.5;
         }
-        levels[0].cls[3] = 0.5; // unter der Schwelle
+        levels[0].cls[3] = 0.5; // below the threshold
         levels[0].obj[3] = 0.5;
         let found = decode_yunet(&levels, size, 0.8).unwrap();
         assert_eq!(found.len(), 1);
@@ -1304,9 +1304,9 @@ mod tests {
             embeddings.push(noisy(&centers[person], 1000 + k, 0.8));
             truth.push(person);
         }
-        embeddings.push(unit(9999, EMBEDDING_DIM)); // Ausreißer
-        embeddings.push(vec![0.0; EMBEDDING_DIM]); // Nullvektor
-        embeddings.push(vec![1.0; 5]); // falsche Länge
+        embeddings.push(unit(9999, EMBEDDING_DIM)); // outlier
+        embeddings.push(vec![0.0; EMBEDDING_DIM]); // Zero vector
+        embeddings.push(vec![1.0; 5]); // wrong length
         let clusters = cluster_indices(&embeddings, MATCH_THRESHOLD);
         assert_eq!(clusters.iter().map(Vec::len).sum::<usize>(), embeddings.len());
         assert_eq!(clusters.iter().filter(|c| c.len() == 20).count(), 3, "{clusters:?}");
@@ -1316,7 +1316,7 @@ mod tests {
         for outlier in 60..63 {
             assert!(clusters.contains(&vec![outlier]));
         }
-        assert_eq!(cluster_indices(&embeddings, MATCH_THRESHOLD), clusters); // deterministisch
+        assert_eq!(cluster_indices(&embeddings, MATCH_THRESHOLD), clusters); // deterministic
         assert_eq!(cluster(&[(42, unit(1, 8))], 0.5), vec![vec![42]]);
     }
 
@@ -1339,8 +1339,8 @@ mod tests {
             index.add(10, &noisy(&alice, k, 0.5));
             index.add(20, &noisy(&bob, 100 + k, 0.5));
         }
-        index.add(30, &[1.0; 3]); // falsche Länge → ignoriert
-        index.add(30, &[0.0; EMBEDDING_DIM]); // Nullvektor → ignoriert
+        index.add(30, &[1.0; 3]); // wrong length → ignored
+        index.add(30, &[0.0; EMBEDDING_DIM]); // Zero vector → ignored
         assert_eq!(index.len(), 2);
         let m = index.suggest(&noisy(&alice, 77, 0.5), MATCH_THRESHOLD).unwrap();
         assert_eq!(m.person_id, 10);
@@ -1379,7 +1379,7 @@ mod tests {
         bad[5] = 0;
         let error = write_verified(std::io::Cursor::new(&bad), &target, &model, &cancel, &mut |_| {}).unwrap_err();
         assert!(error.to_string().contains("Prüfsumme"), "{error}");
-        assert_eq!(fs::read(&target).unwrap(), data); // Ziel unverändert
+        assert_eq!(fs::read(&target).unwrap(), data); // target unchanged
         assert!(write_verified(std::io::Cursor::new(&data[..10]), &target, &model, &cancel, &mut |_| {}).is_err());
         let mut long = data.clone();
         long.push(1);
@@ -1414,15 +1414,15 @@ mod tests {
     }
 
     // -----------------------------------------------------------------------------------------
-    // Validierung mit echten Modellen und Fotos:
+    // Validation with real models and photos:
     //   FACES_TESTDATA=<dir> cargo test --release --lib faces -- --ignored --nocapture
-    // <dir> (Standard <tmp>/mediasorter-face-testdata) erhält `models/` und `images/`; fehlende
-    // Dateien werden heruntergeladen.
+    // <dir> (default <tmp>/mediasorter-face-testdata) gets `models/` and `images/`; missing
+    // files are downloaded.
     // -----------------------------------------------------------------------------------------
 
     const WIKI: &str = "https://commons.wikimedia.org/wiki/Special:FilePath/";
 
-    /// (lokaler Name, URL) – OpenCV-Beispiele und gemeinfreie Porträts (US-Regierung/NASA).
+    /// (local name, URL) – OpenCV examples and public domain portraits (US government/NASA).
     fn sample_images() -> Vec<(&'static str, String)> {
         vec![
             ("lena.jpg", "https://raw.githubusercontent.com/opencv/opencv/4.x/samples/data/lena.jpg".into()),
@@ -1475,7 +1475,7 @@ mod tests {
         assert!(calls.windows(2).all(|w| w[0].0 <= w[1].0));
         let mut count = 0;
         download_to(&dir, &AtomicBool::new(false), &mut |_, _| count += 1).unwrap();
-        assert_eq!(count, 1 + MODELS.len()); // nichts erneut geladen
+        assert_eq!(count, 1 + MODELS.len()); // nothing loaded again
         let cancelled = scratch_dir("download-cancel");
         let error = download_to(&cancelled, &AtomicBool::new(true), &mut |_, _| {}).unwrap_err();
         assert!(error.to_string().contains("abgebrochen"));
@@ -1490,7 +1490,7 @@ mod tests {
         let mut engine = FaceModels::load_from(&models, 2).unwrap();
         let mut results: HashMap<&str, Vec<Face>> = HashMap::new();
         let mut timings = Vec::new();
-        engine.analyze_file(&images.join("lena.jpg")).unwrap(); // Aufwärmen
+        engine.analyze_file(&images.join("lena.jpg")).unwrap(); // Warm-up
         for (name, _) in sample_images() {
             let image = decode_oriented(&images.join(name)).unwrap();
             let start = std::time::Instant::now();
@@ -1520,7 +1520,7 @@ mod tests {
         }
         assert_eq!(results["apollo11_crew.jpg"].len(), 3);
         assert_eq!(results["obama_family_2011.jpg"].len(), 4);
-        // Messi: Gesichtsmitte etwa bei x 0,36..0,5, y 0,15..0,35.
+        // Messi: centre of the face about at x 0.36..0.5, y 0.15..0.35.
         assert!(results["messi5.jpg"].iter().any(|f| {
             let (cx, cy) = (f.x + f.w / 2.0, f.y + f.h / 2.0);
             (0.36..0.5).contains(&cx) && (0.15..0.35).contains(&cy)
@@ -1548,7 +1548,7 @@ mod tests {
         assert!(min_same > MATCH_THRESHOLD, "same-person similarity {min_same}");
         assert!(max_diff < MATCH_THRESHOLD, "different-person similarity {max_diff}");
 
-        // Obama im Familienfoto wird über den Personenindex vorgeschlagen.
+        // Obama in the family photo is suggested through the person index.
         let (o1, o2, b1, b2, bush) =
             (one("obama_2012.jpg"), one("obama_2009.jpg"), one("biden_2021.jpg"), one("biden_2013.jpg"), one("bush.jpg"));
         let index =
@@ -1561,7 +1561,7 @@ mod tests {
         assert_eq!(suggestions.iter().filter(|s| **s == Some(1)).count(), 1);
         assert!(suggestions.iter().all(|s| s.is_none() || *s == Some(1)));
 
-        // Gruppierung aller Gesichter.
+        // Grouping of all faces.
         let mut all = Vec::new();
         let mut labels = Vec::new();
         for (name, faces) in &results {

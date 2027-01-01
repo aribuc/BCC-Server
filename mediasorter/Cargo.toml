@@ -39,9 +39,9 @@ num-bigint = "=0.4.6"
 base64 = "=0.22.1"
 rand_core = { version = "=0.6.4", features = ["getrandom"] }
 
-# Für windows-gnu gibt es keine fertige ONNX Runtime zum Linken: die onnxruntime.dll
-# (Microsoft-Release, passend zu ort 2.0.0-rc.15 = ORT 1.31) liegt neben der .exe und wird zur Laufzeit geladen.
-# Linux: genauso, aber aus dem Paket der Distribution (Arch: onnxruntime).
+# There is no finished ONNX Runtime to link against for windows-gnu: onnxruntime.dll
+# (Microsoft release, matching ort 2.0.0-rc.15 = ORT 1.31) lies next to the .exe and is loaded at run time.
+# Linux: the same, but from the distribution's package (Arch: onnxruntime).
 [target.'cfg(any(windows, target_os = "linux"))'.dependencies]
 ort = { version = "=2.0.0-rc.15", features = ["load-dynamic"] }
 
@@ -49,11 +49,11 @@ ort = { version = "=2.0.0-rc.15", features = ["load-dynamic"] }
 slint-build = "1.18.1"
 
 [profile.dev]
-# Eigener Code (Bildbearbeitung, Suche) sonst zu langsam für flüssige Live-Vorschau.
+# Our own code (picture editing, search) is otherwise too slow for a smooth live preview.
 opt-level = 1
 
 [profile.dev.package."*"]
-# Bilddekodierung ist im Debug-Build sonst quälend langsam.
+# Decoding pictures is painfully slow in the debug build otherwise.
 opt-level = 2
 
 [profile.release]

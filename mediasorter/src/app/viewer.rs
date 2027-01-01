@@ -1,4 +1,4 @@
-//! Großansicht: Öffnen, Blättern und Vorschau-Daten.
+//! Large view: opening, paging and preview data.
 
 use media_sorter_lib::{catalog::MediaId, library};
 use slint::{ComponentHandle, ModelRc, VecModel};
@@ -42,7 +42,7 @@ impl Controller {
         let target = {
             let state = self.state.borrow();
             let Some(current) = state.viewer.and_then(|id| state.position_of(id)) else { return };
-            // Videos überspringen – die öffnen sich nicht in der Großansicht. Gerade gelöschte auch.
+            // Skip videos – they do not open in the large view. Ones just deleted too.
             let photo = |id: MediaId| state.model.get(id).is_some_and(|item| !item.is_video());
             let mut target = current as i64 + delta as i64;
             loop {
@@ -59,8 +59,8 @@ impl Controller {
         }
     }
 
-    /// Das gezeigte Foto wird gerade gelöscht: gleich zum nächsten. Bis die Datei weg ist, vergeht etwas Zeit, und ein
-    /// schnelles „Entf“ träfe sonst noch einmal dasselbe Foto.
+    /// The photo shown is being deleted: on to the next one right away. It takes some time until the file is gone, and a
+    /// quick "Delete" would otherwise hit the same photo once more.
     pub(super) fn leave_photo(&self, gone: &[MediaId]) {
         let next = {
             let state = self.state.borrow();
@@ -68,7 +68,7 @@ impl Controller {
             let photo = |id: MediaId| !gone.contains(&id) && state.model.get(id).is_some_and(|item| !item.is_video());
             super::next_to(&state.view_ids, id, photo).and_then(|(id, way)| Some((state.position_of(id)?, id, way)))
         };
-        // Es war das letzte: `view_ready` schließt die Großansicht, sobald es weg ist.
+        // It was the last one: `view_ready` closes the large view as soon as it is gone.
         let Some((position, id, way)) = next else { return };
         self.state.borrow_mut().viewer = Some(id);
         if let Some(window) = self.window() {
@@ -77,7 +77,7 @@ impl Controller {
         self.show_preview(position);
     }
 
-    /// Stark vergrößert: Die Vorschau reicht nicht mehr, das Foto in voller Auflösung laden.
+    /// Strongly enlarged: the preview is no longer enough, load the photo in full resolution.
     pub(super) fn load_full(&self) {
         let mut state = self.state.borrow_mut();
         let Some(id) = state.viewer.filter(|&id| id >= 0) else { return };
@@ -103,16 +103,16 @@ impl Controller {
             }
             state.viewer.take().and_then(|id| state.position_of(id))
         };
-        // Das Raster zeigt danach die Stelle, an der man zuletzt war; die Auswahl bleibt, wie sie war.
+        // Afterwards the grid shows the place where one was last; the selection stays as it was.
         if let Some(position) = position {
             self.reveal(position);
         }
     }
 
-    /// Setzt die Vorschau-Daten für Position `position` und lädt die große
-    /// Version (plus Nachbarn) nach.
+    /// Sets the preview data for position `position` and then loads the large
+    /// version (plus neighbours).
     pub(super) fn show_preview(&self, position: usize) {
-        // Weitergeblättert, während eine Beschreibung getippt wurde: Sie gehört zum bisherigen Foto.
+        // Paged on while a caption was being typed: it belongs to the previous photo.
         let other = {
             let state = self.state.borrow();
             state.caption.as_ref().is_some_and(|(id, _)| Some(id) != state.view_ids.get(position))
@@ -120,15 +120,15 @@ impl Controller {
         if other {
             self.save_caption();
         }
-        // Logische Pixel: 100 % heißt ein Bildpixel pro Bildschirmpixel.
+        // Logical pixels: 100 % means one picture pixel per screen pixel.
         let scale = self.window().map_or(1.0, |window| window.window().scale_factor()).max(0.1);
         let (preview, has_previous, has_next) = {
             let mut state = self.state.borrow_mut();
             let Some(&id) = state.view_ids.get(position) else { return };
-            // Die volle Auflösung braucht viel Speicher: nur für das angezeigte Foto behalten.
+            // The full resolution needs a lot of memory: only keep it for the photo shown.
             state.full.take_if(|(full, _)| *full != id);
 
-            // Große Version des aktuellen Bildes zuerst, dann die Nachbarn.
+            // Large version of the current picture first, then the neighbours.
             let neighbours = [Some(position), position.checked_add(1), position.checked_sub(1)];
             for neighbour in neighbours.into_iter().flatten() {
                 let Some(item) = state.view_ids.get(neighbour).and_then(|&id| state.model.get(id)) else {
@@ -155,7 +155,7 @@ impl Controller {
             let record = &item.media.record;
 
             let image = sharp.clone().or(thumb);
-            // Gespeicherte Bearbeitung (Drehen, Zuschneiden) ändert die angezeigte Größe.
+            // A saved edit (turning, cropping) changes the size shown.
             let size = match (record.width, record.height) {
                 (Some(width), Some(height)) => Some(
                     super::loader::edits_of(item).map_or((width, height), |stack| stack.output_size(width, height)),
@@ -194,7 +194,7 @@ impl Controller {
                 date: library::display_date(record).into(),
                 day: library::display_day(record).into(),
                 time: library::display_time(record).into(),
-                // ohne Ortsnamen stehen die Koordinaten in der Hauptzeile
+                // without names of places the coordinates are in the main line
                 place: if place.is_empty() { coordinates.as_str().into() } else { place.as_str().into() },
                 coordinates: if place.is_empty() { "".into() } else { coordinates.as_str().into() },
                 camera: library::camera_name(record).unwrap_or_default().into(),
@@ -222,10 +222,10 @@ impl Controller {
     }
 
     // ------------------------------------------------------------------
-    // Diashow
+    // Slide show
     // ------------------------------------------------------------------
 
-    /// Startet bei der Großansicht, sonst beim ausgewählten bzw. ersten Bild.
+    /// Starts at the large view, otherwise at the selected or first picture.
     pub(super) fn slideshow_start(&self) {
         let Some(window) = self.window() else { return };
         let viewer_open = window.global::<Library>().get_viewer_open();
@@ -254,7 +254,7 @@ impl Controller {
         window.window().set_fullscreen(true);
     }
 
-    /// Nächstes/vorheriges Foto, am Ende wieder von vorn.
+    /// Next/previous photo, at the end from the start again.
     pub(super) fn slideshow_step(&self, delta: i32) {
         let target = {
             let state = self.state.borrow();
@@ -278,7 +278,7 @@ impl Controller {
         let Some(window) = self.window() else { return };
         window.global::<Show>().set_open(false);
         window.window().set_fullscreen(false);
-        // Intervall kann in der Diashow geändert worden sein.
+        // The interval may have been changed during the slide show.
         self.save_settings();
         if !window.global::<Library>().get_viewer_open() {
             self.viewer_closed();

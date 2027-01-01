@@ -1,5 +1,5 @@
-// Diashow: Vollbild-Überlagerung mit Überblendung und leichtem Ken-Burns-Zoom.
-// Rust blättert (Show.step) über die Großansicht-Daten (Library.preview).
+// Slide show: full-screen overlay with cross-fading and a slight Ken Burns zoom.
+// Rust pages (Show.step) through the data of the large view (Library.preview).
 
 import { Theme } from "theme.slint";
 import { Icon, Icons } from "icons.slint";
@@ -9,7 +9,7 @@ import { Library } from "library.slint";
 export global Show {
     in-out property <bool> open;
     in-out property <bool> paused;
-    // Sekunden pro Bild
+    // Seconds per picture
     in-out property <int> interval: 4;
     callback start();
     callback step(delta: int);
@@ -19,11 +19,11 @@ export global Show {
 export component Slideshow inherits Rectangle {
     property <float> o: Show.open ? 1 : 0;
     animate o { duration: 400ms; easing: cubic-bezier(0.2, 0, 0, 1); }
-    // sofort sichtbar: Was unsichtbar ist, bekommt keine Tasten
+    // visible at once: what is invisible gets no keys
     visible: Show.open || o > 0.001;
     background: black.with-alpha(root.o);
 
-    // Überblendung: altes Bild blendet aus, neues ein; Ken Burns läuft über die Standzeit.
+    // Cross-fading: the old picture fades out, the new one in; Ken Burns runs while it stands.
     property <image> previous;
     property <bool> snap;
     property <float> fade: 1;
@@ -37,7 +37,7 @@ export component Slideshow inherits Rectangle {
         snap = true;
         fade = 0;
         kb = 0;
-        // Lesen erzwingt die Auswertung im Snap-Zustand.
+        // Reading forces the evaluation in the snap state.
         if (front.opacity < 0 || front.width < 0) {
             debug("unreachable");
         }
@@ -50,7 +50,7 @@ export component Slideshow inherits Rectangle {
         previous = Library.preview.image;
         restart-motion();
         Show.step(delta);
-        // restart() würde einen pausierten Timer wieder anwerfen.
+        // restart() would start a paused timer again.
         if (!Show.paused) {
             ticker.restart();
         }
@@ -58,7 +58,7 @@ export component Slideshow inherits Rectangle {
 
     function show-controls() {
         controls = true;
-        // start() startet nur einen stehenden Timer, restart() setzt einen laufenden zurück.
+        // start() only starts a timer that stands still, restart() resets a running one.
         hide.start();
         hide.restart();
     }
@@ -138,7 +138,7 @@ export component Slideshow inherits Rectangle {
         }
     }
 
-    // Steuerleiste unten; blendet bei Mausbewegung ein.
+    // Control bar at the bottom; fades in when the mouse moves.
     bar := Rectangle {
         property <float> p: root.controls && Show.open ? 1 : 0;
         animate p { duration: 320ms; easing: cubic-bezier(0.2, 0, 0, 1); }

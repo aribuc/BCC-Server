@@ -1,21 +1,21 @@
-//! Suchsprache & Abgleich (rein, keine Datenbank).
+//! Search language & matching (pure, no database).
 //!
-//! Deutsch zuerst, englische Aliase. Überblick über die Syntax:
+//! German first, English aliases. Overview of the syntax:
 //!
-//! - freie Wörter (UND-verknüpft), `"exakte phrase"` (auch „…“), `-ausschluss`, `-"phrase"`
+//! - free words (joined with AND), `"exact phrase"` (also „…“), `-excluded`, `-"phrase"`
 //! - `tag:`/`#urlaub`, `kamera:`/`camera:`, `ort:`/`place:`, `person:`/`@anna`, `album:`,
-//!   `ordner:`/`folder:`, `text:`/`name:` (freier Text)
-//! - `datum:`/`date:` mit `2023`, `2023-07`, `2023-07-14`, `14.07.2023`, `2021..2023`,
-//!   `>=2020`, `märz 2021`, `heute`, `letzte woche` …; zusätzlich `vor:`, `nach:`, `seit:`, `bis:`
-//!   und `monat:7`
-//! - nackte Jahreszahl (1900–2100), `märz 2021`, `14. märz 2021`, nackter Monatsname (`juli`
-//!   = Juli in jedem Jahr), relative Angaben (`heute`, `gestern`, `letzte woche`, `letzter monat`,
+//!   `ordner:`/`folder:`, `text:`/`name:` (free text)
+//! - `datum:`/`date:` with `2023`, `2023-07`, `2023-07-14`, `14.07.2023`, `2021..2023`,
+//!   `>=2020`, `märz 2021`, `heute`, `letzte woche` …; also `vor:`, `nach:`, `seit:`, `bis:`
+//!   and `monat:7`
+//! - a bare year (1900–2100), `märz 2021`, `14. märz 2021`, a bare name of a month (`juli`
+//!   = July of every year), relative dates (`heute`, `gestern`, `letzte woche`, `letzter monat`,
 //!   `dieses jahr`, `letztes jahr`, `letzte 7 tage`)
 //! - `sterne:3`/`rating:>=3`/`★★★`/`★3`/`3 sterne`, `favorit`/`fav`, `typ:foto|video`,
 //!   `gps:ja|nein`, `gesichter:ja|nein`
-//! - `inhalt:hund am strand` / `zeigt:…` (Rest der Eingabe oder in Anführungszeichen)
+//! - `inhalt:hund am strand` / `zeigt:…` (rest of the input or in quotation marks)
 //!
-//! Unbekannte `schlüssel:wert` werden als freier Text behandelt. `parse` darf nie panicken.
+//! Unknown `key:value` pairs are treated as free text. `parse` must never panic.
 
 use std::cell::OnceCell;
 
@@ -23,13 +23,13 @@ use chrono::{Datelike, Days, Months, NaiveDate, NaiveDateTime};
 
 use crate::scanner::MediaKind;
 
-/// Ergebnis von [`parse`]. Alle Textfelder sind normalisiert (siehe [`normalize`]),
-/// außer `semantic`, das den Originaltext (Whitespace zusammengefasst) enthält.
+/// Result of [`parse`]. All text fields are normalised (see [`normalize`]),
+/// except `semantic`, which contains the original text (white space merged).
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub struct SearchQuery {
-    /// Freie Wörter/Phrasen (UND), kleingeschrieben, ohne Akzente.
+    /// Free words/phrases (AND), in lower case, without accents.
     pub terms: Vec<String>,
-    /// `-wort`: Medien, deren Text eines davon enthält, werden ausgeschlossen.
+    /// `-word`: media whose text contains one of these are excluded.
     pub excluded: Vec<String>,
     pub tags: Vec<String>,
     pub cameras: Vec<String>,
@@ -46,13 +46,13 @@ pub struct SearchQuery {
     pub kind: Option<MediaKind>,
     pub has_gps: Option<bool>,
     pub has_faces: Option<bool>,
-    /// `inhalt:...` / `zeigt:...` → Inhaltssuche (CLIP), wird separat ausgewertet.
+    /// `inhalt:...` / `zeigt:...` → content search (CLIP), is evaluated separately.
     pub semantic: Option<String>,
-    /// Monatsname ohne Jahr (`juli`): dieser Monat in allen Jahren (1–12).
+    /// Name of a month without a year (`juli`): this month in all years (1–12).
     pub month: Option<u32>,
 }
 
-/// Sicht auf ein Medium für [`matches`].
+/// View of a medium for [`matches`].
 #[derive(Clone, Copy, Debug)]
 pub struct Searchable<'a> {
     pub name: &'a str,
@@ -72,7 +72,7 @@ pub struct Searchable<'a> {
 }
 
 impl SearchQuery {
-    /// `true`, wenn die Anfrage nichts filtert.
+    /// `true` if the query filters nothing.
     pub fn is_empty(&self) -> bool {
         self.terms.is_empty()
             && self.excluded.is_empty()
@@ -93,12 +93,12 @@ impl SearchQuery {
             && self.month.is_none()
     }
 
-    /// Vorbereiteter Abgleicher für viele Medien (normalisiert die Suchbegriffe nur einmal).
+    /// Prepared matcher for many media (normalises the search terms only once).
     pub fn matcher(&self) -> Matcher {
         Matcher::new(self)
     }
 
-    /// Kurze deutsche Beschreibungen der aktiven Filter (z. B. für „Chips“ im UI).
+    /// Short German descriptions of the active filters (e.g. for "chips" in the UI).
     pub fn describe(&self) -> Vec<String> {
         let mut out = Vec::new();
         out.extend(self.terms.iter().map(|t| format!("„{t}“")));
@@ -185,12 +185,12 @@ const MONTH_NAMES_DE: [&str; 12] = [
 ];
 
 // ---------------------------------------------------------------------------
-// Normalisierung
+// Normalisation
 // ---------------------------------------------------------------------------
 
-/// Kleinschreibung, Umlaute/Akzente gefaltet (ä→a, ß→ss, æ→ae, ł→l …), kombinierende
-/// Zeichen entfernt (NFD-Dateinamen), Whitespace/Steuerzeichen zu einem Leerzeichen
-/// zusammengefasst und getrimmt.
+/// Lower case, umlauts/accents folded (ä→a, ß→ss, æ→ae, ł→l …), combining
+/// characters removed (NFD file names), white space/control characters merged into one
+/// space and trimmed.
 pub fn normalize(text: &str) -> String {
     let mut out = String::with_capacity(text.len());
     normalize_into(&mut out, text);
@@ -264,9 +264,9 @@ fn fold_char(c: char) -> Option<&'static str> {
     })
 }
 
-/// Faltet die deutschen Ersatzschreibungen ae/oe/ue → a/o/u, damit „Muenchen“ und
-/// „München“ (→ „munchen“) zueinander passen. Wird beim Abgleich zusätzlich zur
-/// normalen Form verwendet.
+/// Folds the German replacement spellings ae/oe/ue → a/o/u, so that "Muenchen" and
+/// "München" (→ "munchen") match each other. Used for matching in addition to the
+/// normal form.
 fn fold_digraphs(text: &str) -> String {
     if !(text.contains("ae") || text.contains("oe") || text.contains("ue")) {
         return text.to_owned();
@@ -354,10 +354,10 @@ struct Token {
     neg: bool,
     sigil: Option<Sigil>,
     key: Option<Key>,
-    /// Roher Wert (ohne Schlüssel/Sigil/Anführungszeichen).
+    /// Raw value (without key/sigil/quotation marks).
     value: String,
     quoted: bool,
-    /// Roher Text des Tokens ohne führendes `-` (für die Rückfalllösung „freier Text“).
+    /// Raw text of the token without a leading `-` (for the fallback "free text").
     raw: String,
 }
 
@@ -390,7 +390,7 @@ fn collect(chars: &[char]) -> String {
     chars.iter().collect()
 }
 
-/// `start` zeigt auf ein öffnendes Anführungszeichen. Liefert (Inhalt, Index danach).
+/// `start` points to an opening quotation mark. Returns (content, index after it).
 fn read_quoted(chars: &[char], start: usize) -> (String, usize) {
     let n = chars.len();
     let mut j = start + 1;
@@ -401,7 +401,7 @@ fn read_quoted(chars: &[char], start: usize) -> (String, usize) {
     (text, (j + 1).min(n))
 }
 
-/// Liest einen Wert ab `start`: in Anführungszeichen oder bis zum nächsten Whitespace.
+/// Reads a value from `start`: in quotation marks or up to the next white space.
 fn read_value(chars: &[char], start: usize) -> (String, bool, usize) {
     let n = chars.len();
     if start < n && is_open_quote(chars[start]) {
@@ -430,7 +430,7 @@ fn lex(input: &str) -> Vec<Token> {
             i += 1;
         }
         if i > dash_start && (i >= n || chars[i].is_whitespace()) {
-            // Alleinstehender Strich („2019 - 2021“), kein Ausschluss.
+            // A dash on its own ("2019 - 2021"), not an exclusion.
             tokens.push(Token::plain(false, collect(&chars[dash_start..i])));
             continue;
         }
@@ -478,13 +478,13 @@ fn lex(input: &str) -> Vec<Token> {
             let key_text = collect(&chars[i..j]);
             let mut k = j + 1;
             if let Some(key) = key_kind(&normalize(&key_text)) {
-                // „ort: berlin“ – Wert nach Leerzeichen erlauben.
+                // "ort: berlin" – allow a value after a space.
                 while k < n && chars[k].is_whitespace() {
                     k += 1;
                 }
                 let (value, quoted, next) =
-                    // Auch negiert den Rest verbrauchen (wird dann ignoriert), damit
-                    // „-inhalt:hund am strand“ nicht „am“/„strand“ als Textfilter hinterlässt.
+                    // Use up the rest when negated too (it is then ignored), so that
+                    // "-inhalt:hund am strand" does not leave "am"/"strand" behind as a text filter.
                     if key == Key::Semantic && k < n && !is_open_quote(chars[k]) {
                         (collect(&chars[k..]), false, n)
                     } else {
@@ -501,7 +501,7 @@ fn lex(input: &str) -> Vec<Token> {
                 i = next;
                 continue;
             }
-            // Unbekannter Schlüssel → freier Text (Anführungszeichen-Wert bleibt zusammen).
+            // Unknown key → free text (a value in quotation marks stays together).
             let (value, quoted, next) = read_value(&chars, k);
             if quoted {
                 let raw = format!("{key_text}:{value}");
@@ -540,7 +540,7 @@ enum DateFilter {
     Month(u32),
 }
 
-/// Zerlegt eine Sucheingabe. `today` ist der Bezugspunkt für relative Datumsangaben.
+/// Takes a search input apart. `today` is the reference for relative dates.
 pub fn parse(input: &str, today: NaiveDate) -> SearchQuery {
     let tokens = lex(input);
     let mut q = SearchQuery::default();
@@ -584,10 +584,10 @@ pub fn parse(input: &str, today: NaiveDate) -> SearchQuery {
     q
 }
 
-/// `datum:letzte woche`, `datum:14. märz 2021`, `ab:märz 2020`: ein Datumsschlüssel ohne
-/// Anführungszeichen übernimmt bis zu drei folgende freie Wörter, wenn erst der
-/// zusammengesetzte Wert ein gültiges Datum ergibt (längste Übereinstimmung gewinnt).
-/// Liefert das zusammengesetzte Token und die Zahl der zusätzlich verbrauchten Tokens.
+/// `datum:letzte woche`, `datum:14. märz 2021`, `ab:märz 2020`: a date key without
+/// quotation marks takes over up to three following free words if only the
+/// combined value makes a valid date (the longest match wins).
+/// Returns the combined token and the number of additional tokens used.
 fn extend_date_token(tokens: &[Token], today: NaiveDate) -> Option<(Token, usize)> {
     let (first, rest) = tokens.split_first()?;
     let key = first.key?;
@@ -639,7 +639,7 @@ fn dedup_keep_order(list: &mut Vec<String>) {
     list.retain(|s| seen.insert(s.clone()));
 }
 
-/// Satzzeichen, die freie Wörter umgeben können („Urlaub,“ „(Berlin)“).
+/// Punctuation that can surround free words ("Urlaub," "(Berlin)").
 fn trim_punct(word: &str) -> &str {
     word.trim_matches(|c: char| {
         matches!(
@@ -717,8 +717,8 @@ fn apply_date(q: &mut SearchQuery, filter: DateFilter) {
     }
 }
 
-/// `ab 2020`, `seit märz 2021`, `bis 2021`, `vor 2020`, `nach 2020` ohne Doppelpunkt.
-/// Nur wenn danach ein vollständiger Zeitraum folgt; liefert die verbrauchten Wörter.
+/// `ab 2020`, `seit märz 2021`, `bis 2021`, `vor 2020`, `nach 2020` without a colon.
+/// Only if a complete period follows; returns the words used.
 fn preposition_date(q: &mut SearchQuery, words: &[String], today: NaiveDate) -> Option<usize> {
     let (w0, rest) = words.split_first()?;
     let key = match w0.as_str() {
@@ -741,8 +741,8 @@ fn preposition_date(q: &mut SearchQuery, words: &[String], today: NaiveDate) -> 
     Some(n + 1)
 }
 
-/// Verarbeitet eine Folge unmarkierter Wörter (normalisiert) und liefert die Anzahl
-/// verbrauchter Wörter (mindestens 1).
+/// Processes a run of unmarked words (normalised) and returns the number of
+/// words used (at least 1).
 fn parse_plain(q: &mut SearchQuery, words: &[String], today: NaiveDate) -> usize {
     let Some(w0) = words.first().map(String::as_str) else {
         return 1;
@@ -799,7 +799,7 @@ fn apply_token(q: &mut SearchQuery, t: &Token, today: NaiveDate) {
         return;
     }
     let Some(key) = t.key else {
-        // Negiertes Wort oder Phrase.
+        // Negated word or phrase.
         if t.quoted {
             push_phrase(if t.neg { &mut q.excluded } else { &mut q.terms }, &t.value);
         } else if t.neg {
@@ -881,7 +881,7 @@ fn apply_keyed(q: &mut SearchQuery, key: Key, t: &Token, today: NaiveDate) {
                     (MediaKind::Video, true) => MediaKind::Image,
                 })
             }
-            // Unbekannter Typ (z. B. „jpg“) → als Text, findet so die Dateiendung.
+            // Unknown type (e.g. "jpg") → as text, so it finds the file extension.
             None => push_text(if neg { &mut q.excluded } else { &mut q.terms }, &v),
         },
         Key::Rating => {
@@ -951,7 +951,7 @@ fn parse_kind(v: &str) -> Option<MediaKind> {
 }
 
 // ---------------------------------------------------------------------------
-// Bewertungen
+// Ratings
 // ---------------------------------------------------------------------------
 
 fn is_star_char(c: char) -> bool {
@@ -967,8 +967,8 @@ fn is_star_token(w: &str) -> bool {
         })
 }
 
-/// `3`, `>=3`, `≥3`, `>3` (→ 4), `=3`, `3+`, `3..5`, `★★★`, `★3`, `3★`. `<…` wird nicht
-/// unterstützt (`None`). Liefert die Mindestbewertung.
+/// `3`, `>=3`, `≥3`, `>3` (→ 4), `=3`, `3+`, `3..5`, `★★★`, `★3`, `3★`. `<…` is not
+/// supported (`None`). Returns the minimum rating.
 fn parse_rating(value: &str) -> Option<u8> {
     let stars = value.chars().filter(|c| is_star_char(*c)).count();
     let rest: String = value
@@ -1028,7 +1028,7 @@ fn rating_phrase(words: &[String]) -> Option<(usize, u8)> {
 }
 
 // ---------------------------------------------------------------------------
-// Datumsangaben
+// Dates
 // ---------------------------------------------------------------------------
 
 fn month_from_name(word: &str, allow_abbrev: bool) -> Option<u32> {
@@ -1163,7 +1163,7 @@ const THIS_WORDS: &[&str] = &[
     "aktuellen",
 ];
 
-/// Kalenderzeitraum, `back` Perioden vor der aktuellen (0 = aktuelle). Wochen beginnen montags.
+/// Calendar period, `back` periods before the current one (0 = current). Weeks start on Monday.
 fn period(unit: Unit, today: NaiveDate, back: u32) -> Option<(NaiveDate, NaiveDate)> {
     match unit {
         Unit::Day => {
@@ -1185,7 +1185,7 @@ fn period(unit: Unit, today: NaiveDate, back: u32) -> Option<(NaiveDate, NaiveDa
     }
 }
 
-/// Beginn der letzten `n` Einheiten bis einschließlich heute.
+/// Start of the last `n` units up to and including today.
 fn rolling(n: u32, unit: Unit, today: NaiveDate) -> Option<NaiveDate> {
     let n64 = u64::from(n);
     match unit {
@@ -1239,8 +1239,8 @@ fn relative(words: &[String], today: NaiveDate) -> Option<(usize, DateFilter)> {
     Some((1, range(span)))
 }
 
-/// Einzelner Zeitpunkt/-raum: Jahr, Jahr-Monat, Tag (ISO, deutsch, mit `/`), heute/gestern.
-/// Ohne `keyed` werden nur Jahre 1900–2100 als nackte Jahreszahl akzeptiert.
+/// Single point/period in time: year, year-month, day (ISO, German, with `/`), heute/gestern.
+/// Without `keyed` only years 1900–2100 are accepted as a bare year.
 fn parse_atom(s: &str, today: NaiveDate, keyed: bool) -> Option<(NaiveDate, NaiveDate)> {
     match s {
         "heute" | "today" => return period(Unit::Day, today, 0),
@@ -1255,7 +1255,7 @@ fn parse_atom(s: &str, today: NaiveDate, keyed: bool) -> Option<(NaiveDate, Naiv
     {
         return None;
     }
-    // Ab hier reines ASCII → Byte-Slicing ist sicher.
+    // From here on pure ASCII → slicing bytes is safe.
     let s = s.strip_suffix('.').unwrap_or(s);
     if let Some(y) = parse_year4(s) {
         if !keyed && !(1900..=2100).contains(&y) {
@@ -1283,7 +1283,7 @@ fn parse_atom(s: &str, today: NaiveDate, keyed: bool) -> Option<(NaiveDate, Naiv
         [m, y] if y.len() == 4 && m.len() <= 2 => month_span(parse_year4(y)?, num(m)?),
         [a, b, y] if y.len() == 4 && a.len() <= 2 && b.len() <= 2 => {
             let (a, b) = (num(a)?, num(b)?);
-            // Europäisch T.M.J; bei „/“ und eindeutigem US-Format M/T/J umdrehen.
+            // European D.M.Y; swap with "/" and a clear US format M/D/Y.
             let (d, m) = if sep == '/' && a <= 12 && b > 12 {
                 (b, a)
             } else {
@@ -1295,7 +1295,7 @@ fn parse_atom(s: &str, today: NaiveDate, keyed: bool) -> Option<(NaiveDate, Naiv
     }
 }
 
-/// Bereich von Zeitraum `a` bis Zeitraum `b`; vertauschte Angaben werden umgedreht.
+/// Range from period `a` to period `b`; swapped values are turned round.
 fn span_between(
     a: Option<(NaiveDate, NaiveDate)>,
     b: Option<(NaiveDate, NaiveDate)>,
@@ -1306,9 +1306,9 @@ fn span_between(
     }
 }
 
-/// Bereiche (`a..b`, `a..`, `..b`, `a–b`, `2019-2021`), Vergleiche (`>=a`, `<a` …) oder ein Atom.
-/// Ohne `keyed` müssen alle Grenzen in den Jahren 1900–2100 liegen (sonst eher Dateiname/Nummer
-/// wie „1234-5678“).
+/// Ranges (`a..b`, `a..`, `..b`, `a–b`, `2019-2021`), comparisons (`>=a`, `<a` …) or an atom.
+/// Without `keyed` all bounds must be in the years 1900–2100 (otherwise more likely a file name/number
+/// like "1234-5678").
 fn parse_range_expr(s: &str, today: NaiveDate, keyed: bool) -> Option<DateFilter> {
     let filter = parse_range_expr_inner(s, today, keyed)?;
     (keyed || within_bare_years(filter)).then_some(filter)
@@ -1381,8 +1381,8 @@ fn parse_range_expr_inner(s: &str, today: NaiveDate, keyed: bool) -> Option<Date
     Some(DateFilter::Range(Some(a), Some(b)))
 }
 
-/// Versucht, am Anfang von `words` (normalisiert) eine Datumsangabe zu erkennen.
-/// Liefert (verbrauchte Wörter, Filter). Längste Übereinstimmung gewinnt.
+/// Tries to recognise a date at the start of `words` (normalised).
+/// Returns (words used, filter). The longest match wins.
 fn parse_date_words(
     words: &[String],
     today: NaiveDate,
@@ -1392,7 +1392,7 @@ fn parse_date_words(
     if let Some(found) = relative(words, today) {
         return Some(found);
     }
-    // „14. märz 2021“
+    // "14. märz 2021"
     if words.len() >= 3 {
         if let (Some(d), Some(m), Some(y)) = (
             parse_day(w0),
@@ -1404,7 +1404,7 @@ fn parse_date_words(
             }
         }
     }
-    // „märz 2021“, „mär 2021“, „Maerz 2021“
+    // "märz 2021", "mär 2021", "Maerz 2021"
     if words.len() >= 2 {
         if let (Some(m), Some(y)) = (month_from_name(w0, true), parse_year4(&words[1])) {
             if let Some((a, b)) = month_span(y, m) {
@@ -1412,7 +1412,7 @@ fn parse_date_words(
             }
         }
     }
-    // „2019 bis 2021“, „2019 - 2021“
+    // "2019 bis 2021", "2019 - 2021"
     if words.len() >= 3 && matches!(words[1].as_str(), "bis" | "to" | "until" | "-" | "–" | "..")
     {
         if let (Some(a), Some(b)) = (
@@ -1431,7 +1431,7 @@ fn parse_date_words(
     month_from_name(w0, keyed).map(|m| (1, DateFilter::Month(m)))
 }
 
-/// Wert hinter `datum:` usw. – muss vollständig als Datum lesbar sein.
+/// Value after `datum:` etc. – must be readable as a date completely.
 fn parse_date_value(v: &str, today: NaiveDate) -> Option<DateFilter> {
     let alphabetic_start = v.chars().next().is_some_and(char::is_alphabetic);
     let words: Vec<String> = v
@@ -1444,7 +1444,7 @@ fn parse_date_value(v: &str, today: NaiveDate) -> Option<DateFilter> {
 }
 
 // ---------------------------------------------------------------------------
-// Abgleich
+// Matching
 // ---------------------------------------------------------------------------
 
 #[derive(Clone, Debug)]
@@ -1471,7 +1471,7 @@ impl Needle {
     }
 }
 
-/// Vorbereiteter Abgleicher – für viele Medien schneller als wiederholtes [`matches`].
+/// Prepared matcher – faster for many media than calling [`matches`] again and again.
 #[derive(Clone, Debug)]
 pub struct Matcher {
     terms: Vec<Needle>,
@@ -1492,7 +1492,7 @@ pub struct Matcher {
     has_faces: Option<bool>,
 }
 
-/// Findet `needle` am Wortanfang in `hay` (Präfix eines Wortes, auch mehrere Wörter).
+/// Finds `needle` at the start of a word in `hay` (prefix of a word, also several words).
 fn word_prefix(hay: &str, needle: &str) -> bool {
     if needle.is_empty() {
         return true;
@@ -1553,11 +1553,11 @@ fn haystack(item: &Searchable) -> String {
         .chain(item.persons)
         .map(String::as_str);
     for field in fixed.into_iter().chain(lists) {
-        // Trenner, damit Phrasen nicht über Feldgrenzen hinweg passen.
+        // Separator, so that phrases do not match across the borders of fields.
         hay.push('\u{1}');
         normalize_into(&mut hay, field);
     }
-    // Windows- und Unix-Pfadtrenner gleich behandeln (Needles ebenso, siehe `Matcher::new`).
+    // Treat Windows and Unix path separators the same (needles too, see `Matcher::new`).
     if hay.contains('\\') {
         hay = hay.replace('\\', "/");
     }
@@ -1567,7 +1567,7 @@ fn haystack(item: &Searchable) -> String {
 impl Matcher {
     pub fn new(q: &SearchQuery) -> Self {
         Self {
-            // Freitext wird (wie der Heuhaufen) mit „/“ statt „\“ verglichen.
+            // Free text is compared (like the haystack) with "/" instead of "\".
             terms: Needle::list(&q.terms, true),
             excluded: Needle::list(&q.excluded, true),
             tags: Needle::list(&q.tags, false),
@@ -1587,7 +1587,7 @@ impl Matcher {
         }
     }
 
-    /// Prüft alle Filter außer `semantic`.
+    /// Checks all filters except `semantic`.
     pub fn matches(&self, item: &Searchable) -> bool {
         if self.kind.is_some_and(|k| k != item.kind)
             || self.favorite.is_some_and(|f| f != item.favorite)
@@ -1641,8 +1641,8 @@ impl Matcher {
     }
 }
 
-/// Prüft, ob `item` zur Anfrage passt (ohne `semantic`). Für viele Medien besser
-/// einmal [`SearchQuery::matcher`] erzeugen.
+/// Checks whether `item` matches the query (without `semantic`). For many media better
+/// create one [`SearchQuery::matcher`].
 pub fn matches(query: &SearchQuery, item: &Searchable) -> bool {
     Matcher::new(query).matches(item)
 }
@@ -1655,7 +1655,7 @@ mod tests {
     type Span = (Option<NaiveDate>, Option<NaiveDate>);
     type Field = fn(&SearchQuery) -> &Vec<String>;
 
-    /// Freitag, 15. März 2024 (Schaltjahr).
+    /// Friday, 15 March 2024 (leap year).
     fn today() -> NaiveDate {
         d(2024, 3, 15)
     }
@@ -1756,7 +1756,7 @@ mod tests {
         assert_eq!(normalize("Œuvre"), "oeuvre");
         assert_eq!(normalize("İstanbul"), "istanbul");
         assert_eq!(normalize("Þórr"), "thorr");
-        // NFD (z. B. macOS-Dateinamen)
+        // NFD (e.g. macOS file names)
         assert_eq!(normalize("Mu\u{308}nchen"), "munchen");
     }
 
@@ -1836,9 +1836,9 @@ mod tests {
         assert_eq!(p("„Am Strand“").terms, s(&["am strand"]));
         assert_eq!(p("“am strand”").terms, s(&["am strand"]));
         assert_eq!(p("«am strand»").terms, s(&["am strand"]));
-        // nicht geschlossen → bis zum Ende
+        // not closed → up to the end
         assert_eq!(p("\"am strand").terms, s(&["am strand"]));
-        // direkt angehängtes Wort
+        // word attached directly
         assert_eq!(p("\"am strand\"x").terms, s(&["am strand", "x"]));
     }
 
@@ -1855,7 +1855,7 @@ mod tests {
         assert!(hit("\"untergang am strand\"", &item));
         assert!(hit("\"anna müller\"", &item));
         assert!(!hit("\"strand am\"", &item));
-        // keine Treffer über Feldgrenzen hinweg (caption → place)
+        // no matches across the borders of fields (caption → place)
         assert!(!hit("\"strand munchen\"", &item));
     }
 
@@ -1883,8 +1883,8 @@ mod tests {
     fn exclusion_matching() {
         let item = Item::new();
         assert!(hit("strand -regen", &item));
-        assert!(!hit("strand -meer", &item)); // Tag „Meer“
-        assert!(!hit("-muenchen", &item)); // Umlaut-Ersatz auch beim Ausschluss
+        assert!(!hit("strand -meer", &item)); // Tag "Meer"
+        assert!(!hit("-muenchen", &item)); // Replacement for umlauts in exclusions too
         assert!(!hit("-\"am strand\"", &item));
         assert!(hit("-\"strand am\"", &item));
     }
@@ -1900,7 +1900,7 @@ mod tests {
         assert_eq!(p("-gps:ja").has_gps, Some(false));
         assert_eq!(p("-gps:nein").has_gps, Some(true));
         assert_eq!(p("-gesichter:ja").has_faces, Some(false));
-        // nicht negierbar → ignoriert
+        // cannot be negated → ignored
         assert!(p("-sterne:3").is_empty());
         assert!(p("-datum:2021").is_empty());
         assert!(p("-inhalt:hund").is_empty());
@@ -1990,7 +1990,7 @@ mod tests {
         assert!(hit("ordner:bilder/urlaub", &item));
         assert!(hit("ordner:\"urlaub 2021\"", &item));
         assert!(!hit("ordner:laub", &item));
-        // REVIEW: freier Text vergleicht Pfadtrenner ebenfalls unabhängig von / und \
+        // REVIEW: free text also compares path separators independent of / and \
         assert!(hit("bilder/urlaub", &item));
         assert!(hit("\"bilder\\urlaub 2021\"", &item));
         assert!(!hit("-bilder/urlaub", &item));
@@ -2027,7 +2027,7 @@ mod tests {
         assert_eq!(q.tags, s(&["urlaub", "sommer am see", "doppelt"]));
         assert_eq!(q.persons, s(&["anna", "anna muller", "max mustermann"]));
         assert!(q.terms.is_empty());
-        // @ und # mitten im Wort sind normaler Text
+        // @ and # in the middle of a word are normal text
         assert_eq!(p("a@b.de C#").terms, s(&["a@b.de", "c#"]));
     }
 
@@ -2088,19 +2088,19 @@ mod tests {
             assert_eq!(p(input).min_rating, expected, "{input}");
         }
         assert!(p("3 sterne").terms.is_empty());
-        // nicht unterstützt → freier Text, keine Bewertung
+        // not supported → free text, no rating
         let q = p("rating:<3");
         assert_eq!(q.min_rating, None);
         assert_eq!(q.terms, s(&["rating:<3"]));
-        // riesige Zahlen panicken nicht
+        // huge numbers do not panic
         assert_eq!(p("sterne:99999999999999999999999").min_rating, Some(255));
-        // „sterne“ allein ist ein freies Wort
+        // "sterne" alone is a free word
         assert_eq!(p("sterne").terms, s(&["sterne"]));
     }
 
     #[test]
     fn rating_matching() {
-        let item = Item::new(); // 3 Sterne
+        let item = Item::new(); // 3 stars
         assert!(hit("sterne:3", &item));
         assert!(hit("★★", &item));
         assert!(!hit("rating:>3", &item));
@@ -2143,7 +2143,7 @@ mod tests {
         }
         assert_eq!(p("type:video").kind, Some(MediaKind::Video));
         assert_eq!(p("art:foto").kind, Some(MediaKind::Image));
-        // unbekannter Typ → Wert als Text (findet Dateiendung)
+        // unknown type → value as text (finds file extensions)
         let q = p("typ:JPG");
         assert_eq!(q.kind, None);
         assert_eq!(q.terms, s(&["jpg"]));
@@ -2188,7 +2188,7 @@ mod tests {
         item.persons.clear();
         assert!(hit("gps:nein gesichter:nein", &item));
         assert!(!hit("gesichter:ja", &item));
-        // Person ohne erkannte Gesichtsregion zählt als „mit Gesichtern“
+        // A person without a detected face region counts as "with faces"
         item.persons = s(&["Bob"]);
         assert!(hit("gesichter:ja", &item));
     }
@@ -2282,19 +2282,19 @@ mod tests {
 
     #[test]
     fn relative_dates_month_and_week_edges() {
-        // Januar → letzter Monat im Vorjahr
+        // January → last month is in the previous year
         let q = parse("letzter monat", d(2024, 1, 10));
         assert_eq!(range(&q), span(d(2023, 12, 1), d(2023, 12, 31)));
-        // Montag: diese Woche beginnt heute
+        // Monday: this week starts today
         let q = parse("diese woche", d(2024, 3, 11));
         assert_eq!(range(&q), span(d(2024, 3, 11), d(2024, 3, 17)));
         // Sonntag
         let q = parse("letzte woche", d(2024, 3, 17));
         assert_eq!(range(&q), span(d(2024, 3, 4), d(2024, 3, 10)));
-        // Jahreswechsel
+        // Turn of the year
         let q = parse("letzte woche", d(2024, 1, 3));
         assert_eq!(range(&q), span(d(2023, 12, 25), d(2023, 12, 31)));
-        // 31. März → letzter Monat Februar
+        // 31 March → last month is February
         let q = parse("letzter monat", d(2023, 3, 31));
         assert_eq!(range(&q), span(d(2023, 2, 1), d(2023, 2, 28)));
     }
@@ -2379,21 +2379,21 @@ mod tests {
             assert!(q.terms.is_empty(), "{input} → {:?}", q.terms);
             assert!(q.month.is_none(), "{input}");
         }
-        // Nur so viele Wörter, wie zum Datum gehören.
+        // Only as many words as belong to the date.
         let q = p("datum:2021 strand");
         assert_eq!(range(&q), span(d(2021, 1, 1), d(2021, 12, 31)));
         assert_eq!(q.terms, s(&["strand"]));
         let q = p("datum:letzte reise");
         assert_eq!(q.terms, s(&["datum:letzte", "reise"]));
-        // negiert: ganze Datumsangabe ignorieren, nichts bleibt als Text übrig
+        // negated: ignore the whole date, nothing is left as text
         assert!(p("-datum:letzte woche").is_empty());
-        // Ausschlüsse/Tags dahinter werden nicht verschluckt
+        // Exclusions/tags after it are not swallowed
         let q = p("datum:2021 -regen #x");
         assert_eq!(q.excluded, s(&["regen"]));
         assert_eq!(q.tags, s(&["x"]));
     }
 
-    /// REVIEW: `ab 2020` left „ab“ behind as a substring filter.
+    /// REVIEW: `ab 2020` left "ab" behind as a substring filter.
     #[test]
     fn bare_prepositions_before_dates() {
         let cases: Vec<(&str, Span)> = vec![
@@ -2415,13 +2415,13 @@ mod tests {
         let q = p("hund vor haus");
         assert_eq!(q.terms, s(&["hund", "vor", "haus"]));
         assert!(q.date_from.is_none() && q.date_to.is_none());
-        // Monatsname ohne Jahr ist kein Zeitpunkt → Text bleibt
+        // Name of a month without a year is not a point in time → the text stays
         let q = p("ab juli");
         assert_eq!(q.terms, s(&["ab"]));
         assert_eq!(q.month, Some(7));
-        // Jahresgrenzen ohne Schlüssel gelten weiter
+        // Limits for years without a key still count
         assert_eq!(p("ab 1234").terms, s(&["ab", "1234"]));
-        // „ab 4 sternen“ bleibt eine Bewertung
+        // "ab 4 sternen" stays a rating
         assert_eq!(p("ab 4 sternen").min_rating, Some(4));
     }
 
@@ -2433,7 +2433,7 @@ mod tests {
         assert_eq!(p("1234–5678").terms, s(&["1234–5678"]));
         assert_eq!(p("1234..5678").terms, s(&["1234..5678"]));
         assert_eq!(p("1234 bis 5678").terms, s(&["1234", "bis", "5678"]));
-        // mit Schlüssel weiterhin erlaubt
+        // still allowed with a key
         assert_eq!(
             range(&p("datum:1850-1860")),
             span(d(1850, 1, 1), d(1860, 12, 31))
@@ -2442,7 +2442,7 @@ mod tests {
             range(&p("datum:1850..1860")),
             span(d(1850, 1, 1), d(1860, 12, 31))
         );
-        // Normalfall bleibt
+        // The normal case stays
         assert_eq!(range(&p("1999-2001")), span(d(1999, 1, 1), d(2001, 12, 31)));
     }
 
@@ -2492,7 +2492,7 @@ mod tests {
             assert_eq!(range(&q), expected, "{input}");
             assert!(q.terms.is_empty(), "{input} → {:?}", q.terms);
         }
-        // ungültige Daten → freier Text
+        // invalid dates → free text
         for input in ["2023-02-30", "2023-13", "32.01.2023", "1.2", "20230714"] {
             let q = p(input);
             assert!(q.date_from.is_none(), "{input}");
@@ -2568,7 +2568,7 @@ mod tests {
             assert_eq!(q.month, Some(m), "{input}");
             assert!(q.date_from.is_none() && q.terms.is_empty(), "{input}");
         }
-        // Abkürzungen allein sind kein Datum („Jan“ ist auch ein Vorname)
+        // Abbreviations alone are not a date ("Jan" is a first name too)
         for input in ["jan", "mär", "aug", "dez"] {
             let q = p(input);
             assert_eq!(q.month, None, "{input}");
@@ -2637,7 +2637,7 @@ mod tests {
 
     #[test]
     fn case_and_umlaut_insensitive_matching() {
-        let item = Item::new(); // Ort „München, Deutschland“
+        let item = Item::new(); // Place "München, Deutschland"
         for input in [
             "München",
             "münchen",
@@ -2897,7 +2897,7 @@ mod tests {
             }
         }
 
-        // Pseudo-Zufallseingaben aus problematischen Bausteinen (deterministisch).
+        // Pseudo-random inputs from problematic building blocks (deterministic).
         let pieces = [
             "\"", "„", "“", "”", "«", "»", "-", "#", "@", ":", "..", ".", "/", "\\", "–", ">", "<",
             "=", ">=", "★", "☆", "⭐", " ", "  ", "\t", "\n", "tag:", "datum:", "inhalt:",
@@ -2926,7 +2926,7 @@ mod tests {
             let _ = q.describe();
         }
 
-        // Rein zufällige Zeichen inkl. Surrogat-naher Bereiche.
+        // Purely random characters incl. ranges close to surrogates.
         for _ in 0..5_000 {
             let len = (next() % 24) as usize;
             let input: String = (0..len)
@@ -2945,7 +2945,7 @@ mod tests {
         check::<Searchable<'static>>();
     }
 
-    /// REVIEW: sehr lange Eingaben (z. B. eingefügter Text) bleiben linear und panicken nicht.
+    /// REVIEW: very long inputs (e.g. pasted text) stay linear and do not panic.
     #[test]
     fn huge_input_is_linear() {
         let chunk = "Urlaub München 2021 #tag @anna -regen \"am strand\" datum:letzte woche \

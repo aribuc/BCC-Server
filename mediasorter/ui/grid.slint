@@ -1,5 +1,5 @@
-// Raster: Fotos im echten Seitenverhältnis, nach Tagen. Lage und Größe jeder Kachel kommen aus Rust
-// (src/app/timeline.rs); hier stehen nur Aussehen und Maus.
+// Grid: photos in their real aspect ratio, by day. Position and size of every tile come from Rust
+// (src/app/timeline.rs); only looks and mouse are here.
 
 import { ScrollView } from "std-widgets.slint";
 import { Theme } from "theme.slint";
@@ -8,22 +8,22 @@ import { Library, Tile, Heading, Selection } from "library.slint";
 
 component MediaCard inherits Rectangle {
     in property <Tile> item;
-    // Absolute Position und Größe des Vorschaubildes (für die Hero-Animation).
+    // Absolute position and size of the preview (for the hero animation).
     callback activate(index: int, x: length, y: length, w: length, h: length);
-    // Maus (absolute Koordinaten) – Auswahl und Aufziehen macht das Raster.
+    // Mouse (absolute coordinates) – the grid does selecting and dragging a frame.
     callback press(index: int, x: length, y: length, ctrl: bool, shift: bool);
     callback drag(x: length, y: length);
-    // Liefert true, wenn der Klick die Kachel öffnen soll.
+    // Returns true if the click should open the tile.
     callback release() -> bool;
     callback context(index: int, x: length, y: length);
 
-    // Neue Ansicht: Bilder blenden nacheinander ein; beim Scrollen sind vorhandene sofort da.
+    // New view: pictures fade in one after the other; when scrolling, existing ones are there at once.
     in property <int> order;
     property <bool> shown: !Library.stagger;
     init => { self.shown = true; }
 
     property <bool> hover: touch.has-hover || check.has-hover;
-    // 1 = ausgewählt: das Foto rückt etwas nach innen
+    // 1 = selected: the photo moves inwards a little
     property <float> sel: item.selected ? 1 : 0;
     animate sel { duration: 200ms; easing: cubic-bezier(0.2, 0, 0, 1); }
     property <length> inset: min(12px, root.item.height * 0.1) * root.sel;
@@ -65,7 +65,7 @@ component MediaCard inherits Rectangle {
             }
         }
 
-        // Runde Ecken: ein Rahmen in der Farbe des Hintergrunds statt eines Zuschnitts (der bräuchte je Kachel eine eigene Ebene).
+        // Round corners: a frame in the colour of the background instead of clipping (that would need a layer of its own per tile).
         Rectangle {
             x: root.inset - 3px;
             y: root.inset - 3px;
@@ -76,7 +76,7 @@ component MediaCard inherits Rectangle {
             border-color: root.item.selected ? Theme.secondary-container : Theme.surface;
         }
 
-        // Dunkler Verlauf hinter dem Auswahl-Kreis
+        // Dark gradient behind the selection circle
         if root.hover && !root.item.selected: Rectangle {
             x: 0;
             y: 0;
@@ -113,7 +113,7 @@ component MediaCard inherits Rectangle {
             }
         }
 
-        // Nur auf diesem Gerät / nur auf dem NAS; liegt es an beiden Orten, bleibt die Kachel frei.
+        // Only on this device / only on the NAS; if it is in both places, the tile stays clear.
         if root.item.nas == 1 || root.item.nas == 2: Rectangle {
             x: parent.width - self.width - 7px;
             y: parent.height - self.height - 7px;
@@ -129,7 +129,7 @@ component MediaCard inherits Rectangle {
             }
         }
 
-        // Favorit und Bewertung
+        // Favourite and rating
         if root.item.favorite || root.item.rating > 0: Rectangle {
             x: 7px;
             y: parent.height - self.height - 7px;
@@ -182,7 +182,7 @@ component MediaCard inherits Rectangle {
 
     touch := TouchArea {
         mouse-cursor: pointer;
-        // Beim Auswählen schaltet jeder Klick um; Doppelklick öffnet trotzdem.
+        // While selecting, every click toggles; a double click opens anyway.
         double-clicked => {
             if (Selection.mode || Selection.count > 0) {
                 root.activate-me();
@@ -207,7 +207,7 @@ component MediaCard inherits Rectangle {
         }
     }
 
-    // Auswahl-Kreis: beim Darüberfahren und solange etwas ausgewählt ist
+    // Selection circle: when hovering and as long as something is selected
     if root.hover || root.item.selected || Selection.mode || Selection.count > 0: Rectangle {
         x: 7px;
         y: 7px;
@@ -235,7 +235,7 @@ component MediaCard inherits Rectangle {
     }
 }
 
-// Überschrift eines Tages oder Monats.
+// Heading of a day or month.
 component SectionTitle inherits Rectangle {
     in property <Heading> item;
 
@@ -255,7 +255,7 @@ component SectionTitle inherits Rectangle {
             overflow: elide;
             max-width: root.width;
         }
-        // Der Ort nur, wenn daneben wirklich Platz ist
+        // The place only if there really is room next to it
         if root.item.subtitle != "" && root.item.width > 330px: Text {
             text: root.item.subtitle;
             color: Theme.on-surface-variant;
@@ -269,22 +269,22 @@ component SectionTitle inherits Rectangle {
 
 export component MediaGrid inherits Rectangle {
     in property <length> side-padding: 24px;
-    // Rechts Platz für die Jahresleiste lassen.
+    // Leave room for the year bar at the right.
     in property <length> right-padding: 24px;
     in property <bool> scrollbar: true;
     callback activate(index: int, x: length, y: length, w: length, h: length);
     callback context(index: int, x: length, y: length);
-    // Klick ins Raster: Tastaturfokus zurück an die Kürzel
+    // Click into the grid: keyboard focus back to the shortcuts
     callback grabbed();
 
-    // Breite ohne Ränder und sichtbare Höhe (Rust liest beides vor jedem Anordnen, siehe MainWindow)
+    // Width without margins and visible height (Rust reads both before every layout, see MainWindow)
     out property <length> usable: max(1px, scroll.visible-width - side-padding - right-padding);
     out property <length> visible-height: scroll.visible-height;
     property <length> reach: max(0px, Library.content-height - scroll.visible-height);
-    // Stelle der Ansicht für die Jahresleiste
+    // Position of the view for the year bar
     out property <float> at: reach > 0px ? -scroll.content-y / reach : 0;
 
-    // ---- Auswahl per Klick und Aufziehen (Inhaltskoordinaten) ----
+    // ---- selecting by click and by dragging a frame (content coordinates) ----
     property <bool> pressing;
     property <bool> banding;
     property <bool> dragged;
@@ -299,7 +299,7 @@ export component MediaGrid inherits Rectangle {
     function to-content-x(x: length) -> length { return x - scroll.absolute-position.x; }
     function to-content-y(y: length) -> length { return y - scroll.absolute-position.y - scroll.content-y; }
     function band(done: bool) {
-        // Fügt immer hinzu wie ein Klick beim Auswählen: Ein verrutschter Klick wirft sonst die ganze Auswahl weg.
+        // Always adds, like a click while selecting: otherwise a slipped click throws away the whole selection.
         Selection.band(root.px - root.side-padding, root.py, root.bx - root.side-padding, root.by, true, done);
     }
 
@@ -324,14 +324,14 @@ export component MediaGrid inherits Rectangle {
         root.by = to-content-y(y);
         if (!root.dragged && (abs(root.bx - root.px) > 6px || abs(root.by - root.py) > 6px)) {
             root.dragged = true;
-            // Aufziehen nur beim Auswählen oder mit Strg
+            // Dragging a frame only while selecting or with Ctrl
             root.banding = Selection.mode || Selection.count > 0 || root.press-ctrl;
         }
         if (root.banding) {
             root.band(false);
         }
     }
-    // true = Kachel öffnen (einfacher Klick, solange nichts ausgewählt wird)
+    // true = open the tile (single click as long as nothing is being selected)
     function release() -> bool {
         if (!root.pressing) {
             return false;
@@ -378,7 +378,7 @@ export component MediaGrid inherits Rectangle {
         changed content-y => { root.report-viewport(); }
         changed visible-height => { root.report-viewport(); }
 
-        // Freie Fläche: Klick hebt die Auswahl auf, Ziehen zieht (beim Auswählen/mit Strg) ein Rechteck auf.
+        // Free area: a click clears the selection, dragging (while selecting/with Ctrl) draws a rectangle.
         TouchArea {
             width: scroll.visible-width;
             height: max(Library.content-height, scroll.visible-height);
@@ -435,7 +435,7 @@ export component MediaGrid inherits Rectangle {
         }
     }
 
-    // Klebende Überschriften: Rust füllt Library.sticky beim Scrollen, die nächste Überschrift schiebt sie hinaus.
+    // Sticky headings: Rust fills Library.sticky while scrolling, the next heading pushes them out.
     if Library.sticky.length > 0: Rectangle {
         x: 0;
         y: Library.sticky-shift;
