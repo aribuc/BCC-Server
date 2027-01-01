@@ -759,12 +759,16 @@ def three() -> None:
 RAID = "mdadm --detail /dev/md/bcc-nas; cat /sys/class/block/$(basename $(readlink -f /dev/md/bcc-nas))/md/{level,raid_disks,degraded,sync_action} | xargs"
 
 
+IN_STEP = "for i in $(seq 200); do [ \"$(cat /sys/class/block/$(basename $(readlink -f /dev/md/bcc-nas))/md/{degraded,sync_action} | xargs)\" = '0 idle' ] && exit 0; sleep 3; done; exit 1"
+
+
 def raid() -> None:
     v = machine("raid", "uefi", [D("r0", 40, "nvme", "SYSTEM10"), *(D(f"r{i}", 20, "sata", f"GLEICH0{i}") for i in (1, 2, 3))], 1)
     sheet = finish(v, Person(v, scan(v), "--raid", "1"), backup=False)
     out = v.run(RAID)
     check(out.splitlines()[-1].startswith("raid5 3 0 "), "raid: three disks hold the files together", out)
     check(int(v.run("df --output=size -B1 /srv/nas | tail -1")) > 37e9, "raid: as much space as two of them")
+    check(v.ask(IN_STEP, 700)[0] == 0, "raid: the disks are in step", v.run(RAID))       # only from now on one of them may go missing
     v.run("echo Sonnencreme > /srv/nas/familie/Liste.txt; sha256sum /srv/nas/familie/Liste.txt > /root/sum; sync")
     v.off()
     gone = v.disks.pop(2)
@@ -782,7 +786,7 @@ def raid() -> None:
     v.start(); v.ready = 0; v.wait_ready(0, 240)
     v.run("for i in $(seq 90); do mountpoint -q /srv/nas && break; sleep 2; done; nohup setsid bash /opt/bcc/src/deploy/setup.sh > /root/screen.txt 2>&1 < /dev/null & for i in $(seq 90); do [ -s /run/bcc-setup/screen.json ] && break; sleep 2; done; sleep 4", 400)
     Person(v, setup_view(v)["url"], "--replace", "1").wait()
-    check(v.ask("for i in $(seq 200); do [ \"$(cat /sys/class/block/$(basename $(readlink -f /dev/md/bcc-nas))/md/{degraded,sync_action} | xargs)\" = '0 idle' ] && exit 0; sleep 3; done; exit 1", 700)[0] == 0, "raid: the new disk is filled", v.run(RAID))
+    check(v.ask(IN_STEP, 700)[0] == 0, "raid: the new disk is filled", v.run(RAID))
     say(f"raid: after the restart in {v.restart(240):.0f} s, without {gone['serial']}")
     v.run("for i in $(seq 90); do mountpoint -q /srv/nas && break; sleep 2; done")
     check(v.ask("sha256sum -c /root/sum && systemctl start bcc-healthcheck && ! grep RAID /var/lib/bcc/health.state")[0] == 0, "raid: files and self-check are fine with the new disk", v.run(RAID))

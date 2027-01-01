@@ -14,6 +14,22 @@ Type=oneshot
 ExecStart=/usr/local/sbin/bcc-nas-heal
 TimeoutStartSec=5min
 U
+cat > /etc/systemd/system/bcc-raid.service <<'U'
+[Unit]
+Description=BCC: start the disks for the files although one of them is missing
+[Service]
+Type=oneshot
+ExecStart=/usr/local/sbin/bcc-nas-heal raid
+U
+cat > /etc/systemd/system/bcc-raid.timer <<'U'
+[Unit]
+Description=BCC: look after the RAID 30 seconds after the start
+[Timer]
+OnBootSec=30s
+AccuracySec=1s
+[Install]
+WantedBy=timers.target
+U
 cat > /etc/systemd/system/bcc-nas-heal.timer <<'U'
 [Unit]
 Description=BCC: check the NAS disk every 2 minutes
@@ -80,7 +96,7 @@ WantedBy=timers.target
 U
 systemctl daemon-reload
 systemctl disable bcc-autoreboot-after.service >/dev/null 2>&1 || true
-systemctl enable --now bcc-nas-heal.timer bcc-autoreboot.timer bcc-cleanup.timer >/dev/null 2>&1
+systemctl enable --now bcc-nas-heal.timer bcc-raid.timer bcc-autoreboot.timer bcc-cleanup.timer >/dev/null 2>&1
 systemctl start --no-block bcc-cleanup.service 2>/dev/null || true   # free space right after an update, not only on Sunday
 systemctl enable bcc-autoreboot-after.timer >/dev/null 2>&1
 

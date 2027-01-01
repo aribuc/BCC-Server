@@ -42,7 +42,7 @@ function DiskRow({ disk: d }: { disk: Disk }) {
         {full.map((p) => <div key={p.path} className="small" style={{ gridColumn: "1 / -1" }}><Badge tone={p.percent >= 90 ? "bad" : "warn"}>{p.label}: {pct(p.percent)} full</Badge></div>)}
         {d.raid && <div className="small" style={{ gridColumn: "1 / -1" }}>
           {d.raid.missing > 0 ? <Badge tone="bad">{raidName(d.raid.level)}: {d.raid.missing} of {d.raid.disks} disks missing</Badge>
-            : d.raid.syncing != null ? <Badge tone="accent">{raidName(d.raid.level)}: disks are being synchronised, {d.raid.syncing}%</Badge>
+            : d.raid.syncing != null ? <Badge tone="accent">{raidName(d.raid.level)}: disks are being synchronised, {d.raid.syncing}%. Only after that one of them may break</Badge>
             : <Badge tone="ok">{raidName(d.raid.level)}: all {d.raid.disks} disks fine</Badge>}
         </div>}
       </>}

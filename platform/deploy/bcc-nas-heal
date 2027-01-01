@@ -12,6 +12,18 @@ mkdir -p "$STATE"
 log() { echo "$*"; }
 notify() { /usr/local/sbin/bcc-notify "$1" "$2" "$3" >/dev/null 2>&1 || true; }
 
+# The files lie on several disks (RAID) and one of them is missing: the early start of Linux (initramfs) has taken the others
+# and would wait for the last one forever. Start without it. bcc-raid.timer does only this, 30 seconds after the start.
+raid_start() {
+  local md member
+  for md in /sys/class/block/md*; do
+    [ "$(cat "$md/md/array_state" 2>/dev/null)" = inactive ] || continue
+    member=$(ls "$md/slaves" | head -n 1)
+    case $(lsblk -dnro LABEL "/dev/$member") in *:bcc-nas) mdadm --run "/dev/${md##*/}" ;; esac
+  done
+}
+if [ "${1:-}" = raid ]; then raid_start; exit; fi
+
 # the changeover to encryption unmounts the disk on purpose
 systemctl is-active -q bcc-encrypt-nas && exit 0
 
@@ -62,6 +74,7 @@ replug() {   # $1 = sysfs name (2-1 or usb2)
   for _ in $(seq 20); do device >/dev/null && return 0; sleep 1; done
   return 1
 }
+device >/dev/null || { raid_start; udevadm settle -t 20; }
 if ! device >/dev/null; then
   port=$(cat "$STATE/port" 2>/dev/null); bus=$(cat "$STATE/bus" 2>/dev/null)
   { [ -n "$port" ] && replug "$port"; } || { [ -n "$bus" ] && replug "$bus"; } || true
