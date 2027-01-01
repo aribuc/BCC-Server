@@ -4,7 +4,8 @@ Everything needed to go on after a restart or a power cut is in <folder>/state.j
   {"v": 1, "code": setup code, "mode": "stick" | "own" | "change", "stage": "ask" | "run" | "finish",
    "draft": choices so far, "plan": confirmed choices (plan.freeze) | null, "done": [finished steps], "error": {"step", "text"} | null,
    "notes": [sentences for the last page], "started": time}
-PIN, passwords and keys are only kept in memory. After a restart they are missing on purpose; the page hands them over again.
+The PIN lies beside it (<folder>/pin) until the account is made, so that nobody has to type it twice. Keys of a backup or of an old disk are only
+kept in memory: they open everything. After a restart they are missing on purpose; the page hands them over again.
 """
 import json
 import os
@@ -74,6 +75,12 @@ class Engine:
                                   "plan": None, "done": [], "error": None, "notes": [], "started": int(time.time())}
         if self.s["mode"] == "change" and self.s["stage"] == "ask":
             self.s["draft"] = {**pl.clean({}), "kind": "change", "parts": machine.current()["parts"]}
+        if self.s["stage"] == "run":
+            try:
+                with open(os.path.join(folder, "pin")) as f:
+                    self.secrets["pin"] = f.read()
+            except OSError:
+                pass
         self._save()
 
     # ------------------------------------------------------------ state file
@@ -86,12 +93,30 @@ class Engine:
             return None
 
     def _save(self) -> None:
-        path = os.path.join(self.folder, "state.json")
+        self._write("state.json", json.dumps(self.s, ensure_ascii=False, indent=1))
+
+    def _write(self, name: str, text: str) -> None:
+        path = os.path.join(self.folder, name)
         with os.fdopen(os.open(path + ".new", os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o600), "w") as f:
-            json.dump(self.s, f, ensure_ascii=False, indent=1)
+            f.write(text)
             f.flush()
             os.fsync(f.fileno())
         os.replace(path + ".new", path)
+
+    def _keep_pin(self) -> None:
+        if "pin" in self.secrets and "pin" in self._wanted():
+            self._write("pin", self.secrets["pin"])
+
+    def _drop_pin(self) -> None:
+        """Written over first: on a hard disk a deleted file could still be read."""
+        try:
+            with open(os.path.join(self.folder, "pin"), "r+b") as f:
+                f.write(b"0" * os.fstat(f.fileno()).st_size)
+                f.flush()
+                os.fsync(f.fileno())
+            os.remove(f.name)
+        except FileNotFoundError:
+            pass
 
     def new_code(self) -> str:
         with self.lock:
@@ -275,6 +300,7 @@ class Engine:
             p["naskey"] = "naskey" in pl.secrets_for(d, self.disks)
             self.s.update(plan=p, draft=d, stage="run", error=None, notes=[], done=[x for x in self.s["done"] if x in ("to-disk", "restart")], started=int(time.time()))
             self._save()
+            self._keep_pin()
             self._go()
 
     def _take(self, what: str, text) -> None:
@@ -292,6 +318,7 @@ class Engine:
                 raise Bad("Das wird gerade nicht gebraucht.")
             for k, v in secrets.items():
                 self._take(k, v)
+            self._keep_pin()
             self.wake.notify_all()
 
     def retry(self) -> None:
@@ -388,13 +415,15 @@ class Engine:
                 for x in reads:
                     self.secrets.pop(x, None)
                 self._save()
+                if "pin" in reads:
+                    self._drop_pin()
         with self.lock:
             self.s["stage"] = "finish"
             self.run.update(step=None, percent=100, text="")
             self._save()
 
     def _line(self, line: str) -> None:
-        """One line of a step script: PROGRESS <0-100> <text> | INFO <text>"""
+        """One line of a step script: PROGRESS <0-100> <text> | WAIT <text> | INFO <text>"""
         word, _, rest = line.partition(" ")
         with self.lock:
             if word == "PROGRESS":
@@ -403,6 +432,8 @@ class Engine:
                     self.run["percent"] = max(self.run["percent"], min(100, int(n)))
                     if text.strip():
                         self.run["text"] = text.strip()[:200]
+            elif word == "WAIT":
+                self.run["text"] = rest.strip()[:200]
             elif word == "INFO" and rest.strip():                  # something the person should know: stands on the last page
                 self.m.log(line)
                 if rest.strip()[:500] not in self.s["notes"] and len(self.s["notes"]) < 20:

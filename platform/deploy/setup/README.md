@@ -9,7 +9,7 @@ The person answers a few questions on the phone (QR code on the server's screen)
 | `engine.py` | questions → plan → steps; keeps `/var/lib/bcc-setup/state.json`, goes on after a power cut |
 | `machine.py` | the real computer (`tests/pretend.py` is the pretend one) |
 | `plan.py`, `disks.py` | what may happen to which disk |
-| `steps/*.sh` | one script per step, may be run again at any time. Settings come as `SETUP_*`, secrets on stdin; answers `PROGRESS`, `INFO`, `ERROR`, the rest goes to `/var/log/bcc-setup.log` |
+| `steps/*.sh` | one script per step, may be run again at any time. Settings come as `SETUP_*`, secrets on stdin; answers `PROGRESS`, `WAIT` (for the network, goes on by itself), `INFO`, `ERROR`, the rest goes to `/var/log/bcc-setup.log` |
 | `restore.py` | brings a server back from its backup (`docs/restore.md`) |
 | `screen.py`, `web/` | the screen at the server and the page on the phone |
 

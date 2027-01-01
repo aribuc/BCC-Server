@@ -76,7 +76,8 @@ code from the screen.
 | <img src="docs/installation-images/6-extras.png" width="230" alt="What should it be able to do"> | <img src="docs/installation-images/7-check.png" width="230" alt="This is what happens now"> | <img src="docs/installation-images/8-running.png" width="230" alt="The server is setting itself up"> |
 | You can change this later | Take a moment to read what happens to your disks | Now you can put the phone away |
 
-The computer restarts once along the way. The stick can stay plugged in. If the power goes out, switch it on again: it carries on.
+The computer restarts once along the way. The stick can stay plugged in. If the power goes out, switch it on again: it carries on. The same goes for the network: when it is
+back, the setup goes on by itself. You only type your PIN once.
 
 ## 4. Keep the emergency sheet safe
 

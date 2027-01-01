@@ -508,9 +508,17 @@ def one() -> None:
     say("one: power cut in the middle of loading the programs")
     v.stick = None
     v.start(); v.ready = 0
+    v.qmp("set_link", name="n0", up=False)                # like a phone that stops sharing its network when the computer restarts
     say(f"one: system answers again after {v.wait_ready(0, 240):.0f} s")
+    end = time.time() + 180
+    while "von selbst weiter" not in (r := setup_view(v).get("run") or {}).get("text", "") and time.time() < end:
+        time.sleep(1)
+    v.shot("no-network")
+    check("von selbst weiter" in r.get("text", "") and not r.get("error"), "one: without a network the setup waits", r)
+    check("pin" not in r.get("wants", []), "one: nobody has to type the PIN again", r)
+    v.qmp("set_link", name="n0", up=True)
     follow(v)
-    wait_percent(v, "install", 10, 40, person=p)
+    wait_percent(v, "install", 10, 40, person=p)          # nobody presses a button
     say("one: " + v.run("grep -aE 'integrity|Error|Untagged' /var/log/bcc-setup.log | tail -5", check=False).strip())
     v.following = False
     v.pull_plug()

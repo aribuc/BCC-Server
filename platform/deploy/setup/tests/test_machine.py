@@ -25,6 +25,13 @@ def test_answers_and_error(tmp_path):
     assert go() == "Kabel"
 
 
+def test_waiting_for_the_network_is_not_stuck(tmp_path, monkeypatch):
+    monkeypatch.setattr(machine, "QUIET", 1)
+    monkeypatch.setattr(machine, "work_done", lambda: (0, 0.0))
+    _, lines, go = make(tmp_path, "for i in $(seq 14); do echo 'WAIT Kein Internet'; sleep 0.5; done")
+    assert go() is None and len(lines) == 14
+
+
 def test_a_step_that_hangs_ends_with_a_sentence(tmp_path, monkeypatch):
     monkeypatch.setattr(machine, "QUIET", 1)
     monkeypatch.setattr(machine, "work_done", lambda: (0, 0.0))

@@ -38,19 +38,18 @@ list=("$(image $CADDY/docker-compose.yml)|Der Webserver wird geladen …|10")
 ! feature vaultwarden || list+=("$(image "$PAYLOAD/deploy/vaultwarden-compose.yml")|Der Passwort-Manager wird geladen …|20")
 ! feature homeassistant || list+=("$(image "$PAYLOAD/deploy/homeassistant-compose.yml")|Smart Home wird geladen (das ist der größte Teil) …|110")
 total=0; for x in "${list[@]}"; do total=$((total + ${x##*|})); done
+SERVICES=(https://registry-1.docker.io/v2/ https://ghcr.io/v2/)
 at=4
 for x in "${list[@]}"; do
   IFS='|' read -r image text share <<<"$x"
-  to=$((at + 95 * share / total)); ok=
-  for try in 1 2 3; do
-    if slowly $at $to "$share" "$text" docker pull -q "$image" && whole "$image"; then ok=1; break; fi
-    sleep $((try * 5))
+  to=$((at + 95 * share / total)); try=1
+  until slowly $at $to "$share" "$text" docker pull -q "$image" && whole "$image"; do
+    if [ $try -lt 3 ]; then sleep $((try * 5)); try=$((try + 1)); continue; fi
+    if docker image inspect "$image" >/dev/null 2>&1 && whole "$image"; then break; fi       # loaded earlier: good enough
+    ! online "${SERVICES[@]}" || fail "Der Dienst, von dem die Programme kommen, antwortet gerade nicht richtig. Warte ein paar Minuten und versuch es noch einmal."
+    until online "${SERVICES[@]}"; do waiting "Kein Internet. Ist der Router online? Sobald es wieder da ist, geht es von selbst weiter."; done
+    try=1
   done
-  if [ -z "$ok" ] && docker image inspect "$image" >/dev/null 2>&1 && whole "$image"; then ok=1; fi       # loaded earlier: good enough
-  if [ -z "$ok" ]; then
-    online https://registry-1.docker.io/v2/ https://ghcr.io/v2/ && fail "Der Dienst, von dem die Programme kommen, antwortet gerade nicht richtig. Warte ein paar Minuten und versuch es noch einmal."
-    fail "Das Internet ist gerade nicht erreichbar. Ist der Router online? Danach einfach noch einmal versuchen."
-  fi
   at=$to
 done
 sync; rm -f "$STATE/loading"

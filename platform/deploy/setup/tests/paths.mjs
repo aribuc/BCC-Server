@@ -44,6 +44,7 @@ async function plain(s, d, wanted, steps = FULL) {
   const e = s.env_of("disks"); same({ system: e.SYSTEM_DISK, data: e.DATA === "system" ? "system" : e.DATA_DISK, keep: e.DATA_KEEP, backup: e.BACKUP_DISK }, wanted, "disks");
   same(s.steps().find((x) => x[0] === "admin")[1], ME.pin, "secrets of the step admin");
   ok(!readFileSync(join(s.dir, "log.txt"), "utf8").includes(ME.pin) && !JSON.stringify(s.read("state.json")).includes(ME.pin), "the PIN was written down");
+  ok(!existsSync(join(s.dir, "pin")), "the PIN is gone when the account is there");
   return { erase, sheet };
 }
 
@@ -112,7 +113,7 @@ const TESTS = {
     await d.open(await s.url()); await b.reload(); await b.wait("Hallo"); await d.ready(); await d.hello(); await b.wait("Wer bist du"); await b.reload(); await b.wait("Wer bist du"); await d.me(); await b.wait("Welche Platte"); await b.reload(); await b.wait("Welche Platte"); await d.ready(); await b.wait("Festplatte, 2 TB"); await b.click("Weiter"); await b.wait("Was soll er");
     await b.click("Smart Home"); await sleep(500); await b.reload(); await b.wait("Was soll er"); same(await b.js(`document.querySelectorAll(".switch")[1].getAttribute("aria-checked")`), "true", "switch after a reload"); await b.click("Weiter");
     await b.wait("Bitte noch einmal eingeben"); await d.shot("again"); await d.me(); await d.disks(); await d.extras(); await d.confirm(); await b.reload(); await b.wait("%"); await b.wait("Der Server startet neu", 60000);
-    await b.wait("Damit ich gleich alles fertig machen kann", 60000); await d.shot("asks-again"); await b.fill("n-pin", ME.pin); await b.click("Weiter"); await d.progress(5); await b.reload(); await b.wait("Notfall-Zettel"); ok((await d.sheet())["Passwort"], "sheet after a reload");
+    await d.progress(5); await b.reload(); await b.wait("Notfall-Zettel"); ok((await d.sheet())["Passwort"], "sheet after a reload");
     ok(s.env_of("install").FEATURES.includes("vaultwarden=off homeassistant=on"), "only what was switched on"); await d.done(); }],
   "power cut": ["three", async (s, d, b) => {
     await d.open(await s.url()); await d.hello(); await d.me(); await d.disks(); await d.extras(); await d.confirm(); await b.wait("Der Server startet neu", 60000);
@@ -120,8 +121,8 @@ const TESTS = {
     await s.kill(); s.start(); await d.progress(5); same(s.steps().filter((x) => x[0] === "disks").length, 1, "a finished step does not run again"); same(s.steps().filter((x) => x[0] === "containers").length, 2, "the interrupted step runs again"); await d.sheet(); await d.done(); }, { speed: 40 }],
   "page was closed": ["one", async (s, d, b) => {
     await d.open(await s.url()); await d.hello(); await d.me(); await d.disks(); await d.extras(); await d.confirm(); await b.wait("Der Server startet neu", 60000); await b.blank();
-    for (let i = 0; i < 600 && !(s.read("screen.json").run?.need ?? []).length; i++) await sleep(100); same(s.read("screen.json").run.need, ["pin"], "the server waits for the PIN"); await b.go(await s.url()); await b.wait("Ich brauche dich kurz"); await d.shot("needs-you");
-    await b.fill("n-pin", "123"); await b.click("Weiter"); await b.wait("Mindestens 4 Zeichen"); await b.fill("n-pin", ME.pin); await b.click("Weiter"); await d.progress(5); await d.sheet(); }],
+    for (let i = 0; i < 1200 && s.read("screen.json").stage !== "finish"; i++) await sleep(100);
+    same(s.read("screen.json").stage, "finish", "nobody is needed until the end"); await b.go(await s.url()); await d.sheet(); }],
   "two phones": ["one", async (s, d, b, more) => {
     const c = await more(), e = new Drive(c); await d.open(await s.url()); await e.open(await s.url()); await d.hello(); await d.me(); await d.disks(); await d.extras(); await d.confirm(); await c.wait("%", 20000);
     await d.progress(5); await e.progress(1); ok((await e.sheet())["Passwort"] === (await d.sheet())["Passwort"], "same sheet on both"); await d.done(); await c.wait("So geht es weiter"); }],

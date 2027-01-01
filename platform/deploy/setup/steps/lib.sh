@@ -1,6 +1,6 @@
 # shellcheck shell=bash
 # Common parts of the step scripts (sourced). They are started by the wizard (machine.py) as root and speak its protocol on stdout:
-#   PROGRESS <0-100> <text> | INFO <text> | ERROR <text> and exit code 1. Everything else goes to stderr = /var/log/bcc-setup.log.
+#   PROGRESS <0-100> <text> | WAIT <text> | INFO <text> | ERROR <text> and exit code 1. Everything else goes to stderr = /var/log/bcc-setup.log.
 # Every step may run again at any time. The choices are in SETUP_* (plan.environment), secrets come through stdin.
 set -Eeuo pipefail
 umask 022
@@ -17,6 +17,7 @@ export DEBIAN_FRONTEND=noninteractive LC_ALL=C.UTF-8 LVM_SUPPRESS_FD_WARNINGS=1
 APT=(apt-get -o DPkg::Lock::Timeout=600 -y -q)
 
 progress() { printf 'PROGRESS %s %s\n' "$1" "$2" >&3; echo "[$1 %] $2"; }
+waiting()  { printf 'WAIT %s\n' "$1" >&3; echo "WAIT $1"; sleep 5; }      # goes on by itself, in a loop around it
 info()     { printf 'INFO %s\n' "$1" >&3; echo "INFO $1"; }
 fail()     { trap - ERR; printf 'ERROR %s\n' "$1" >&3; echo "ERROR $1"; exit 1; }
 trap 'fail "${OOPS:-Bei diesem Schritt ist etwas schiefgegangen. Meistens hilft es, es noch einmal zu versuchen.}"; ' ERR
@@ -34,8 +35,8 @@ slowly() {
 }
 
 network() {   # after a restart a step begins at once, the WLAN needs a moment longer
-  for _ in $(seq 45); do bcc_net_resolve && return; sleep 2; done
-  fail "Der Server hat gerade keine Verbindung zum Router. Prüfe Netzwerkkabel oder WLAN und versuch es noch einmal."
+  for _ in $(seq 10); do bcc_net_resolve && return; sleep 2; done
+  until bcc_net_resolve; do waiting "Keine Verbindung zum Router. Prüfe Kabel oder WLAN, dann geht es von selbst weiter."; done
 }
 
 online() {   # <address …>: one of them answers

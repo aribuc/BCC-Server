@@ -238,10 +238,10 @@ class Machine:
             p.stdin.close()
         except BrokenPipeError:
             pass
-        error = ""
+        error, watch = "", Watch(QUIET)
 
         def listen():
-            nonlocal error
+            nonlocal error, watch
             for line in p.stdout:
                 line = line.rstrip("\n")
                 if self.child is not p:
@@ -249,11 +249,12 @@ class Machine:
                 if line.startswith("ERROR "):
                     error = line[6:].strip()[:500]
                 else:
+                    if line.startswith("WAIT "):                   # for the network, as long as it takes: that is not stuck
+                        watch = Watch(QUIET)
                     on_line(line)
 
         ear = threading.Thread(target=listen, daemon=True)
         ear.start()
-        watch = Watch(QUIET)
         while True:
             ear.join(5)
             if not ear.is_alive():
