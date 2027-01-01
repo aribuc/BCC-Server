@@ -750,7 +750,7 @@ fun EditorScreen(
                             }, label = { Text(label) })
                         }
                     }
-                    EdSliderRow("Straighten", "%.1f°".format(r.geo.straighten), r.geo.straighten.toFloat(), -45f..45f, onReset = {
+                    EdSliderRow("Straighten", "%.1f°".format(java.util.Locale.ENGLISH, r.geo.straighten), r.geo.straighten.toFloat(), -45f..45f, onReset = {
                         r = r.copy(geo = r.geo.copy(straighten = 0.0))
                     }) { r = r.copy(geo = r.geo.copy(straighten = (it * 2).roundToInt() / 2.0)) }
                     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceEvenly) {

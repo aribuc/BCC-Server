@@ -304,7 +304,7 @@ private fun StatusCard(s: SyncState, onRun: () -> Unit) {
                     r -> s.progress
                     s.off -> "Switch on below what should be backed up."
                     s.lastRun == 0L -> "The first backup starts as soon as the phone is in a Wi-Fi."
-                    else -> "Last time: " + DateFormat.getDateTimeInstance(DateFormat.MEDIUM, DateFormat.SHORT).format(Date(s.lastRun)) +
+                    else -> "Last time: " + DateFormat.getDateTimeInstance(DateFormat.MEDIUM, DateFormat.SHORT, java.util.Locale.UK).format(Date(s.lastRun)) +
                         (if (s.lastResult.isNotBlank()) "\n${s.lastResult}" else "")
                 }, style = MaterialTheme.typography.bodyMedium)
             }

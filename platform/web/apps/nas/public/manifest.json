@@ -2,7 +2,7 @@
   "id": "/",
   "name": "BCC",
   "short_name": "BCC",
-  "description": "Dateien, Fotos und Kalender auf unserem Heimserver",
+  "description": "Files, photos and calendar on your own server",
   "lang": "en",
   "start_url": "/",
   "scope": "/",
