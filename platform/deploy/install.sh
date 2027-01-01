@@ -445,9 +445,10 @@ OnUnitActiveSec=15min
 [Install]
 WantedBy=timers.target
 EOF
-  systemctl daemon-reload
-  systemctl enable --now bcc-healthcheck.timer >/dev/null 2>&1
 fi
+# outside: after a power cut in between the files are there, but nothing is switched on
+systemctl daemon-reload
+systemctl enable --now bcc-healthcheck.timer >/dev/null 2>&1
 install -m 755 "$SRC/deploy/bcc-backup" /usr/local/sbin/bcc-backup
 cat > /etc/systemd/system/bcc-backup.service <<'EOF'
 [Unit]
