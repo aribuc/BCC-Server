@@ -6,8 +6,9 @@ import java.time.LocalTime
 import java.time.temporal.TemporalAdjusters
 
 /**
- * "Morgen 15 Uhr Zahnarzt", "Fr 18:30-20 Uhr Kino", "12.12. Weihnachtsfeier", "übermorgen ganztägig Ausflug",
- * "nächsten Montag 9 Uhr Elternabend 2 Stunden", "jeden Dienstag 17 Uhr Turnen". The rest of the text is the title.
+ * "Dentist tomorrow 3 pm", "Fri 18:30-20:00 cinema", "12.12. Christmas party", "next Monday 9 am parents' evening 2 hours",
+ * "every Tuesday 17:00 gymnastics", and the same in German: "Morgen 15 Uhr Zahnarzt", "jeden Dienstag 17 Uhr Turnen".
+ * The rest of the text is the title.
  */
 object QuickParse {
     data class Result(
@@ -19,15 +20,22 @@ object QuickParse {
         val weekly: DayOfWeek? = null,  // "jeden Dienstag"
     )
 
-    private val DAYS = listOf(
-        "montag" to DayOfWeek.MONDAY, "mo" to DayOfWeek.MONDAY, "dienstag" to DayOfWeek.TUESDAY, "di" to DayOfWeek.TUESDAY,
-        "mittwoch" to DayOfWeek.WEDNESDAY, "mi" to DayOfWeek.WEDNESDAY, "donnerstag" to DayOfWeek.THURSDAY, "do" to DayOfWeek.THURSDAY,
-        "freitag" to DayOfWeek.FRIDAY, "fr" to DayOfWeek.FRIDAY, "samstag" to DayOfWeek.SATURDAY, "sa" to DayOfWeek.SATURDAY,
-        "sonntag" to DayOfWeek.SUNDAY, "so" to DayOfWeek.SUNDAY,
-    ).toMap()
-    private val MONTHS = listOf("januar", "februar", "märz", "april", "mai", "juni", "juli", "august", "september", "oktober", "november", "dezember")
+    private val DAYS = buildMap {
+        listOf("monday mon montag mo", "tuesday tue tues dienstag di", "wednesday wed mittwoch mi", "thursday thu thurs donnerstag do",
+            "friday fri freitag fr", "saturday sat samstag sa", "sunday sun sonntag so")
+            .forEachIndexed { i, names -> names.split(' ').forEach { put(it, DayOfWeek.of(i + 1)) } }
+    }
+    private val SURE = setOf("mon", "tue", "thu", "fri")    // short, but hardly ever another word ("sun", "sat" and "wed" are)
+    private val MONTHS = buildMap {
+        listOf("january jan januar", "february feb februar", "march mar märz", "april apr", "may mai", "june jun juni", "july jul juli", "august aug",
+            "september sep sept", "october oct oktober okt", "november nov", "december dec dezember dez")
+            .forEachIndexed { i, names -> names.split(' ').forEach { put(it, i + 1) } }
+    }
 
-    private val TIME = Regex("""^(\d{1,2})(?:[:.](\d{2}))?(?:\s*uhr)?$""")
+    private val DAY_NUMBER = Regex("""^\d{1,2}(\.|st|nd|rd|th)?$""")
+    private val BEFORE = setOf("um", "ab", "at", "from")
+    private val UNTIL = setOf("bis", "-", "to", "till", "until")
+    private val TIME = Regex("""^(\d{1,2})(?:[:.](\d{2}))?(uhr|am|pm)?$""")
 
     fun parse(input: String, today: LocalDate = LocalDate.now()): Result {
         val words = input.trim().split(Regex("\\s+")).filter { it.isNotEmpty() }.toMutableList()
@@ -42,15 +50,19 @@ object QuickParse {
         fun w(k: Int) = words.getOrNull(k)?.lowercase()?.trim(',', ';')
 
         fun timeAt(k: Int): Pair<LocalTime, Int>? {
-            // "15", "15:30", "15 Uhr", "15.30 Uhr", "um 15"
+            // "15", "15:30", "15 Uhr", "um 15", "3 pm", "3:30pm", "at 15"
             val a = w(k) ?: return null
-            val hasUhr = w(k + 1) == "uhr"
             val m = TIME.matchEntire(a) ?: return null
-            if (!hasUhr && !a.contains(':') && !a.endsWith("uhr") && w(k - 1) != "um" && w(k - 1) != "ab") return null
-            val h = m.groupValues[1].toInt()
+            val own = m.groupValues[3]
+            val next = w(k + 1)?.takeIf { own.isEmpty() && (it == "uhr" || it == "am" && DAYS[w(k + 2)?.trimEnd('.')] == null || it == "pm") }
+            val unit = own.ifEmpty { next ?: "" }
+            if (unit.isEmpty() && !a.contains(':') && w(k - 1) !in BEFORE) return null
+            var h = m.groupValues[1].toInt()
             val min = m.groupValues[2].ifEmpty { "0" }.toInt()
             if (h > 24 || min > 59) return null
-            return LocalTime.of(h % 24, min) to (if (hasUhr) 2 else 1)
+            if (unit == "pm" && h < 12) h += 12
+            if (unit == "am" && h == 12) h = 0
+            return LocalTime.of(h % 24, min) to (if (next != null) 2 else 1)
         }
 
         while (i < words.size) {
@@ -58,24 +70,25 @@ object QuickParse {
             val at = i
             // date words
             when {
-                x == "heute" -> { date = today; i++; continue }
-                x == "morgen" && date == null -> { date = today.plusDays(1); i++; continue }
+                x == "today" || x == "heute" -> { date = today; i++; continue }
+                (x == "tomorrow" || x == "morgen") && date == null -> { date = today.plusDays(1); i++; continue }
                 x == "übermorgen" || x == "uebermorgen" -> { date = today.plusDays(2); i++; continue }
-                x == "ganztägig" || x == "ganztaegig" || x == "ganztags" -> { allDay = true; i++; continue }
-                (x == "nächsten" || x == "naechsten" || x == "nächster" || x == "kommenden" || x == "am") && DAYS[w(i + 1)?.trimEnd('.')] != null -> {
+                x == "all" && w(i + 1) == "day" -> { allDay = true; i += 2; continue }
+                x == "all-day" || x == "ganztägig" || x == "ganztaegig" || x == "ganztags" -> { allDay = true; i++; continue }
+                (x == "next" || x == "on" || x == "nächsten" || x == "naechsten" || x == "nächster" || x == "kommenden" || x == "am") && DAYS[w(i + 1)?.trimEnd('.')] != null -> {
                     val d = DAYS[w(i + 1)!!.trimEnd('.')]!!
-                    date = if (x == "am") today.with(TemporalAdjusters.nextOrSame(d)) else today.with(TemporalAdjusters.next(d))
+                    date = if (x == "am" || x == "on") today.with(TemporalAdjusters.nextOrSame(d)) else today.with(TemporalAdjusters.next(d))
                     i += 2; continue
                 }
-                (x == "jeden" || x == "jede" || x == "immer") && DAYS[w(i + 1)?.trimEnd('.', 's')] != null -> {
+                (x == "every" || x == "jeden" || x == "jede" || x == "immer") && DAYS[w(i + 1)?.trimEnd('.', 's')] != null -> {
                     val d = DAYS[w(i + 1)!!.trimEnd('.', 's')]!!
                     weekly = d; date = today.with(TemporalAdjusters.nextOrSame(d)); i += 2; continue
                 }
-                DAYS[x.trimEnd('.')] != null && date == null && (x.length > 2 || x.endsWith(".") || i == 0) -> {
+                DAYS[x.trimEnd('.')] != null && date == null && (x.length > 3 || x in SURE || x.endsWith(".") || i == 0) -> {
                     date = today.with(TemporalAdjusters.nextOrSame(DAYS[x.trimEnd('.')]!!)); i++; continue
                 }
             }
-            // 12.12. / 12.12.2026 / 3. Mai
+            // 12.12. / 12.12.2026
             Regex("""^(\d{1,2})\.(\d{1,2})\.(\d{2,4})?$""").matchEntire(x)?.let { m ->
                 val d = m.groupValues[1].toInt(); val mo = m.groupValues[2].toInt()
                 var y = m.groupValues[3].toIntOrNull() ?: today.year
@@ -86,18 +99,19 @@ object QuickParse {
                 }
             }
             if (i != at) continue
-            Regex("""^(\d{1,2})\.$""").matchEntire(x)?.let { m ->
-                val mi = MONTHS.indexOf(w(i + 1))
-                if (mi >= 0) {
-                    runCatching { LocalDate.of(today.year, mi + 1, m.groupValues[1].toInt()) }.getOrNull()?.let { dd ->
-                        date = if (dd < today) dd.plusYears(1) else dd
-                        i += 2
-                    }
-                }
+            // "3. Mai", "3 May", "3rd May", "May 3"
+            val order = when {
+                DAY_NUMBER.matches(x) && MONTHS[w(i + 1)] != null -> x to w(i + 1)!!
+                MONTHS[x] != null && DAY_NUMBER.matches(w(i + 1) ?: "") && w(i + 2) !in setOf("uhr", "am", "pm") -> w(i + 1)!! to x
+                else -> null
+            }
+            if (order != null) runCatching { LocalDate.of(today.year, MONTHS[order.second]!!, order.first.filter { it.isDigit() }.toInt()) }.getOrNull()?.let { dd ->
+                date = if (dd < today) dd.plusYears(1) else dd
+                i += 2
             }
             if (i != at) continue
-            // "um" before a time
-            if ((x == "um" || x == "ab") && timeAt(i + 1) != null) { i++; continue }
+            // "at" before a time
+            if (x in BEFORE && timeAt(i + 1) != null) { i++; continue }
             // time range "18-20 uhr", "18:30-20:00"
             Regex("""^(\d{1,2})(?:[:.](\d{2}))?-(\d{1,2})(?:[:.](\d{2}))?(uhr)?$""").matchEntire(x)?.let { m ->
                 val h1 = m.groupValues[1].toInt(); val h2 = m.groupValues[3].toInt()
@@ -110,7 +124,7 @@ object QuickParse {
             if (i != at) continue
             if (start == null) timeAt(i)?.let { (t, n) ->
                 start = t; i += n
-                if (w(i) == "bis" || w(i) == "-") timeAt(i + 1)?.let { (t2, n2) -> end = t2; i += 1 + n2 }
+                if (w(i) in UNTIL) timeAt(i + 1)?.let { (t2, n2) -> end = t2; i += 1 + n2 }
                     ?: Regex("""^(\d{1,2})(?:[:.](\d{2}))?$""").matchEntire(w(i + 1) ?: "")?.let { m2 ->
                         end = LocalTime.of(m2.groupValues[1].toInt() % 24, m2.groupValues[2].ifEmpty { "0" }.toInt()); i += 2
                     }
@@ -121,9 +135,9 @@ object QuickParse {
                 val unit = w(i + 1)
                 val v = m.groupValues[1].replace(',', '.').toDouble()
                 when (unit) {
-                    "stunden", "stunde", "std", "std.", "h" -> { durMin = (v * 60).toInt(); i += 2 }
-                    "minuten", "min", "min." -> { durMin = v.toInt(); i += 2 }
-                    "tage" -> if (start == null) { allDay = true; durMin = (v * 1440).toInt(); i += 2 }
+                    "hours", "hour", "stunden", "stunde", "std", "std.", "h" -> { durMin = (v * 60).toInt(); i += 2 }
+                    "minutes", "minuten", "min", "min." -> { durMin = v.toInt(); i += 2 }
+                    "days", "tage" -> if (start == null) { allDay = true; durMin = (v * 1440).toInt(); i += 2 }
                 }
             }
             if (i != at) continue
@@ -132,7 +146,7 @@ object QuickParse {
         }
         val d = date ?: today
         if (start != null && end == null) end = start.plusMinutes((durMin ?: 60).toLong()).let { if (it < start) LocalTime.of(23, 59) else it }
-        val t = title.joinToString(" ").trim().replaceFirstChar { it.uppercase() }.ifEmpty { "(Ohne Titel)" }
+        val t = title.joinToString(" ").trim().replaceFirstChar { it.uppercase() }.ifEmpty { "(No title)" }
         return if (allDay || start == null) Result(t, d, null, null, days = ((durMin ?: 1440) / 1440).coerceAtLeast(1), weekly = weekly)
         else Result(t, d, start, end, weekly = weekly)
     }

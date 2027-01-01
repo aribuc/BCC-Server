@@ -38,7 +38,7 @@ class Api(private val c: Context, private val token: String?) {
         val text = (if (code in 200..299) conn.inputStream else conn.errorStream)?.bufferedReader()?.use { it.readText() } ?: ""
         if (code !in 200..299) {
             val detail = try { JSONObject(text).optString("detail") } catch (e: Exception) { "" }
-            throw HttpError(code, detail.ifBlank { "Fehler $code" })
+            throw HttpError(code, detail.ifBlank { "Error $code" })
         }
         return if (text.isBlank()) JSONObject() else JSONObject(text)
     }

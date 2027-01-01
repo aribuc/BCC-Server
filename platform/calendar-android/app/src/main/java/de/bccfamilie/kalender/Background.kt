@@ -75,11 +75,11 @@ object Notify {
 
     fun channels(c: Context) {
         val nm = c.getSystemService(NotificationManager::class.java)
-        nm.createNotificationChannel(NotificationChannel(REMINDERS, "Erinnerungen", NotificationManager.IMPORTANCE_HIGH).apply {
-            description = "Erinnerungen an Termine"
+        nm.createNotificationChannel(NotificationChannel(REMINDERS, "Reminders", NotificationManager.IMPORTANCE_HIGH).apply {
+            description = "Reminders of events"
         })
-        nm.createNotificationChannel(NotificationChannel(CHANGES, "Änderungen von anderen", NotificationManager.IMPORTANCE_DEFAULT).apply {
-            description = "Wenn jemand in einem geteilten Kalender etwas einträgt, ändert oder löscht"
+        nm.createNotificationChannel(NotificationChannel(CHANGES, "Changes by others", NotificationManager.IMPORTANCE_DEFAULT).apply {
+            description = "When somebody adds, changes or deletes something in a shared calendar"
         })
     }
 
@@ -100,7 +100,7 @@ object Notify {
     @Suppress("MissingPermission")
     fun changes(c: Context, lines: List<String>) {
         if (lines.isEmpty() || !allowed(c)) return
-        val title = if (lines.size == 1) "Kalender geändert" else "${lines.size} Änderungen im Kalender"
+        val title = if (lines.size == 1) "Calendar changed" else "${lines.size} changes in the calendar"
         val style = NotificationCompat.InboxStyle().also { s -> lines.take(7).forEach { s.addLine(it) } }
         NotificationManagerCompat.from(c).notify(CHANGES_ID, NotificationCompat.Builder(c, CHANGES)
             .setSmallIcon(R.drawable.ic_notify).setContentTitle(title).setContentText(lines.first()).setStyle(style)
@@ -120,7 +120,7 @@ object Notify {
             .setCategory(NotificationCompat.CATEGORY_EVENT).setPriority(NotificationCompat.PRIORITY_HIGH)
             .setWhen(start).setShowWhen(true)
             .setContentIntent(open(c, eventId, start, id)).setAutoCancel(true)
-            .addAction(0, "In 10 Min. erinnern", snooze)
+            .addAction(0, "Remind me in 10 min", snooze)
             .build())
     }
 }
@@ -128,8 +128,8 @@ object Notify {
 /** Reminders: one exact alarm at the next due time; when it rings, everything due until then is shown. */
 object Reminders {
     private const val LOOKAHEAD = 35L * 24 * 3600_000
-    private val TIME = DateTimeFormatter.ofPattern("HH:mm", Locale.GERMAN)
-    private val DAY = DateTimeFormatter.ofPattern("EEE, d. MMM", Locale.GERMAN)
+    private val TIME = DateTimeFormatter.ofPattern("HH:mm", Locale.ENGLISH)
+    private val DAY = DateTimeFormatter.ofPattern("EEE d MMM", Locale.ENGLISH)
 
     private fun pending(c: Context) = PendingIntent.getBroadcast(c, 0, Intent(c, AlarmReceiver::class.java).setAction(AlarmReceiver.FIRE),
         PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT)
@@ -185,8 +185,8 @@ object Reminders {
     fun text(i: Inst, zone: ZoneId = ZoneId.systemDefault(), now: Long = System.currentTimeMillis()): String {
         val s = Instant.ofEpochMilli(i.start).atZone(zone)
         val today = Instant.ofEpochMilli(now).atZone(zone).toLocalDate()
-        val day = when (s.toLocalDate()) { today -> "Heute"; today.plusDays(1) -> "Morgen"; else -> s.format(DAY) }
-        val time = if (i.allDay) "ganztägig" else s.format(TIME) + " – " + Instant.ofEpochMilli(i.end).atZone(zone).format(TIME)
+        val day = when (s.toLocalDate()) { today -> "Today"; today.plusDays(1) -> "Tomorrow"; else -> s.format(DAY) }
+        val time = if (i.allDay) "all day" else s.format(TIME) + " – " + Instant.ofEpochMilli(i.end).atZone(zone).format(TIME)
         return listOf("$day, $time", i.ev.loc.trim()).filter { it.isNotBlank() }.joinToString(" · ")
     }
 
@@ -198,7 +198,7 @@ object Reminders {
         val from = last(c)
         for ((i, _, _, exp) in due(s.shown, from, now + 30_000)) {
             if (exp < now) continue          // phone was off: don't show what is already over
-            Notify.reminder(c, i.key, i.ev.id, i.ev.title.ifBlank { "(Ohne Titel)" }, text(i), i.start)
+            Notify.reminder(c, i.key, i.ev.id, i.ev.title.ifBlank { "(No title)" }, text(i), i.start)
         }
         Store.prefs().edit().putLong("remLast", now + 30_000).apply()
         schedule(c)
@@ -255,7 +255,7 @@ object Reminders {
         write(l, keep = false)
         val i = Store.state.value.shown.occurrence(l.event, l.start) ?: return
         if (maxOf(i.end, l.at + TEN_MINUTES) < System.currentTimeMillis()) return
-        Notify.reminder(c, i.key, i.ev.id, i.ev.title.ifBlank { "(Ohne Titel)" }, text(i), i.start)
+        Notify.reminder(c, i.key, i.ev.id, i.ev.title.ifBlank { "(No title)" }, text(i), i.start)
     }
 }
 

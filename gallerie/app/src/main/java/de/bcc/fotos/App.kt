@@ -87,7 +87,7 @@ class App : Application(), SingletonImageLoader.Factory {
         val h = GalleryKeys.http ?: throw java.io.IOException(de.bcc.fotos.editor.NEED_NAS)
         try { h.postBytes("/api/edit/erase", req) }
         catch (e: de.bcc.fotos.e2e.E2eException) { 
-            throw de.bcc.fotos.editor.EraseRefused(e.message ?: "Radierer gerade nicht da.", cannot = e.code == 404 || e.code >= 500)
+            throw de.bcc.fotos.editor.EraseRefused(e.message ?: "The eraser is not there right now.", cannot = e.code == 404 || e.code >= 500)
         }
     })
 

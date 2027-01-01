@@ -83,11 +83,11 @@ class QrScanActivity : Activity() {
         requestedOrientation = ActivityInfo.SCREEN_ORIENTATION_PORTRAIT
         preview = TextureView(this)
         hint = TextView(this).apply {
-            text = "QR-Code ins Bild halten"
+            text = "Hold the QR code into the picture"
             setTextColor(Color.WHITE); textSize = 18f; gravity = Gravity.CENTER
             setPadding(32, 48, 32, 48); setBackgroundColor(0x88000000.toInt())
         }
-        val cancel = Button(this).apply { text = "Abbrechen"; setOnClickListener { finish() } }
+        val cancel = Button(this).apply { text = "Cancel"; setOnClickListener { finish() } }
         setContentView(FrameLayout(this).apply {
             setBackgroundColor(Color.BLACK)
             addView(preview, FrameLayout.LayoutParams(-1, -1, Gravity.CENTER))
@@ -112,7 +112,7 @@ class QrScanActivity : Activity() {
     override fun onRequestPermissionsResult(requestCode: Int, permissions: Array<out String>, results: IntArray) {
         super.onRequestPermissionsResult(requestCode, permissions, results)
         if (requestCode == ASK_CAMERA && results.firstOrNull() != PackageManager.PERMISSION_GRANTED) {
-            hint.text = "Ohne Kamera-Zugriff kann die App keinen Code scannen. Du kannst den Code auch eintippen."
+            hint.text = "Without access to the camera the app cannot scan a code. You can also type the code."
         }
     }
 
@@ -139,7 +139,7 @@ class QrScanActivity : Activity() {
     private fun pick(sizes: Array<Size>): Size =
         sizes.filter { it.width >= 640 }.minByOrNull { abs(it.width * it.height - 1280 * 720) } ?: sizes.first()
 
-    private fun noCamera() = runOnUiThread { hint.text = "Die Kamera konnte nicht starten. Bitte den Code eintippen." }
+    private fun noCamera() = runOnUiThread { hint.text = "The camera could not start. Please type the code." }
 
     /** Another app holds the camera, or the page was closed meanwhile: a hint instead of a crash. */
     private fun open() = try { openCamera() } catch (e: Exception) { noCamera() }
@@ -150,7 +150,7 @@ class QrScanActivity : Activity() {
         val id = mgr.cameraIdList.firstOrNull {
             mgr.getCameraCharacteristics(it).get(CameraCharacteristics.LENS_FACING) == CameraCharacteristics.LENS_FACING_BACK
         } ?: mgr.cameraIdList.firstOrNull()
-        if (id == null) { hint.text = "Keine Kamera gefunden. Bitte den Code eintippen."; return }
+        if (id == null) { hint.text = "No camera found. Please type the code."; return }
         val map = mgr.getCameraCharacteristics(id).get(CameraCharacteristics.SCALER_STREAM_CONFIGURATION_MAP) ?: return
         val size = pick(map.getOutputSizes(ImageFormat.YUV_420_888))
         fitPreview(size)
@@ -173,11 +173,11 @@ class QrScanActivity : Activity() {
                 override fun onOpened(cam: CameraDevice) { camera = cam; try { session(cam, size, r) } catch (e: Exception) { noCamera() } }
                 override fun onDisconnected(cam: CameraDevice) { cam.close() }
                 override fun onError(cam: CameraDevice, error: Int) {
-                    cam.close(); runOnUiThread { hint.text = "Die Kamera konnte nicht starten. Bitte den Code eintippen." }
+                    cam.close(); runOnUiThread { hint.text = "The camera could not start. Please type the code." }
                 }
             }, h)
         } catch (e: SecurityException) {
-            hint.text = "Ohne Kamera-Zugriff kann die App keinen Code scannen."
+            hint.text = "Without access to the camera the app cannot scan a code."
         }
     }
 
@@ -201,7 +201,7 @@ class QrScanActivity : Activity() {
                     } catch (_: Exception) {}
                 }
                 override fun onConfigureFailed(s: CameraCaptureSession) {
-                    runOnUiThread { hint.text = "Die Kamera konnte nicht starten. Bitte den Code eintippen." }
+                    runOnUiThread { hint.text = "The camera could not start. Please type the code." }
                 }
             }))
     }

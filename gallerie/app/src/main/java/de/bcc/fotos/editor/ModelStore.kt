@@ -24,7 +24,7 @@ class ModelStore(private val dir: File, private val http: OkHttpClient, private 
 
     private fun list(): JSONObject =
         http.newCall(Request.Builder().url("$base/updates/models.json").header("Cache-Control", "no-cache").build()).execute().use { r ->
-            if (!r.isSuccessful) throw IOException("KI-Modelle sind auf dem NAS noch nicht da.")
+            if (!r.isSuccessful) throw IOException("The AI models are not on the server yet.")
             JSONObject(r.body.string())
         }
 
@@ -37,15 +37,15 @@ class ModelStore(private val dir: File, private val http: OkHttpClient, private 
     suspend fun get(name: String, onProgress: (Float) -> Unit): File = lock.withLock {
         withContext(Dispatchers.IO) {
             val list = try { list() } catch (e: IOException) {
-                if (e.message == "KI-Modelle sind auf dem NAS noch nicht da.") throw e
+                if (e.message == "The AI models are not on the server yet.") throw e
                 // no network: the file already loaded, if its checksum still fits the name ("name-<sha8>.onnx")
-                return@withContext offline(name) ?: throw IOException("KI-Modell braucht einmal Netz zum NAS.")
+                return@withContext offline(name) ?: throw IOException("The AI model needs a connection to the server once.")
             }
             val e = list.optJSONObject(name)
             val file = e?.optString("file") ?: ""
             val sha = e?.optString("sha256")?.lowercase() ?: ""
             val size = e?.optLong("size") ?: 0
-            if (e == null || !Regex("^[a-z0-9-]+\\.onnx$").matches(file) || sha.length != 64 || size <= 0) throw IOException("KI-Modell fehlt auf dem NAS.")
+            if (e == null || !Regex("^[a-z0-9-]+\\.onnx$").matches(file) || sha.length != 64 || size <= 0) throw IOException("The AI model is missing on the server.")
             dir.mkdirs()
             val target = File(dir, file)
             // older versions of this model go
@@ -56,7 +56,7 @@ class ModelStore(private val dir: File, private val http: OkHttpClient, private 
             val md = MessageDigest.getInstance("SHA-256")
             try {
                 http.newCall(Request.Builder().url("$base/updates/models/$file").build()).execute().use { r ->
-                    if (!r.isSuccessful) throw IOException("KI-Modell konnte nicht geladen werden.")
+                    if (!r.isSuccessful) throw IOException("The AI model could not be loaded.")
                     var n = 0L
                     r.body.byteStream().use { input ->
                         part.outputStream().use { out ->
@@ -65,16 +65,16 @@ class ModelStore(private val dir: File, private val http: OkHttpClient, private 
                                 val k = input.read(buf)
                                 if (k < 0) break
                                 n += k
-                                if (n > size) throw IOException("Modell fehlerhaft")
+                                if (n > size) throw IOException("The model is damaged")
                                 out.write(buf, 0, k); md.update(buf, 0, k)
                                 onProgress(n.toFloat() / size)
                             }
                         }
                     }
-                    if (n != size) throw IOException("Modell unvollständig – bitte nochmal versuchen")
+                    if (n != size) throw IOException("The model is not complete – please try again")
                 }
-                if (hex(md.digest()) != sha) throw IOException("Modell fehlerhaft")
-                if (!part.renameTo(target)) throw IOException("KI-Modell konnte nicht gespeichert werden.")
+                if (hex(md.digest()) != sha) throw IOException("The model is damaged")
+                if (!part.renameTo(target)) throw IOException("The AI model could not be saved.")
                 target
             } finally {
                 part.delete()

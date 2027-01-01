@@ -82,7 +82,7 @@ import de.bcc.fotos.data.SPACE_FAMILY
 import de.bcc.fotos.data.TrashEntry
 
 /**
- * One trash for phone and NAS, like in other gallery apps: tapping opens the picture, a long press or "Auswählen" picks
+ * One trash for phone and NAS, like in other gallery apps: tapping opens the picture, a long press or "Select" picks
  * several. It follows by itself when another app changes the phone's trash.
  */
 @OptIn(ExperimentalMaterial3Api::class)
@@ -301,7 +301,7 @@ private fun Beside(left: @Composable () -> Unit, right: List<@Composable () -> U
         }
     }
 
-/** "noch 30 Tage · Handy und NAS", for the large view. */
+/** "30 days left · phone and server", for the large view. */
 @Composable
 fun trashState(e: TrashEntry): String {
     val where = stringResource(

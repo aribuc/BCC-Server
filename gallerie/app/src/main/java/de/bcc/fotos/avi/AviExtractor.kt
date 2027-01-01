@@ -25,7 +25,7 @@ import kotlin.math.min
 
 /** The phone cannot show this video format; [format] is its name ("DivX 3"). */
 @UnstableApi
-class AviFormatException(val format: String) : ParserException("Videoformat $format", null, false, C.DATA_TYPE_MEDIA)
+class AviFormatException(val format: String) : ParserException("Video format $format", null, false, C.DATA_TYPE_MEDIA)
 
 /**
  * AVI files for the player. Android and Media3 only know a part of them: videos of older digital cameras stayed black, many
@@ -74,7 +74,7 @@ class AviExtractor : Extractor {
         if (steps != null) step(input, seekPosition) else piece(input, seekPosition)
     } catch (e: UnknownFormat) { throw AviFormatException(e.format) } catch (e: BrokenFile) { throw ParserException.createForMalformedContainer(e.message, e) } catch (e: EOFException) {
         // At the end, although something more should come. As a network error the player would try it again and again
-        throw ParserException.createForMalformedContainer("AVI: zu kurz", e)
+        throw ParserException.createForMalformedContainer("AVI: too short", e)
     }
 
     private fun step(input: ExtractorInput, p: PositionHolder): Int {
@@ -248,7 +248,7 @@ class AviExtractors(private val rest: ExtractorsFactory = DefaultExtractorsFacto
     override fun createExtractors(uri: Uri, responseHeaders: Map<String, List<String>>): Array<Extractor> =
         arrayOf<Extractor>(AviExtractor()) + rest.createExtractors(uri, responseHeaders)
 
-    @Deprecated("wie in Media3") @Suppress("DEPRECATION")
+    @Deprecated("as in Media3") @Suppress("DEPRECATION")
     override fun experimentalSetTextTrackTranscodingEnabled(on: Boolean) = apply { rest.experimentalSetTextTrackTranscodingEnabled(on) }
     override fun setSubtitleParserFactory(f: SubtitleParser.Factory) = apply { rest.setSubtitleParserFactory(f) }
     override fun experimentalSetCodecsToParseWithinGopSampleDependencies(codecs: Int) = apply { rest.experimentalSetCodecsToParseWithinGopSampleDependencies(codecs) }

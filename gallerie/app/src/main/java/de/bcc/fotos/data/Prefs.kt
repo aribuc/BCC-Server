@@ -98,7 +98,7 @@ class Prefs(context: Context) {
         get() = sp.getBoolean("placesAdded", false)
         set(value) = sp.edit { putBoolean("placesAdded", value) }
 
-    /** Media ids the person brought back to the phone: "Nach dem Sichern vom Handy löschen" leaves them alone. */
+    /** Media ids the person brought back to the phone: "Delete from the phone after the backup" leaves them alone. */
     var stayOnPhone: Set<String>
         get() = sp.getStringSet("stayOnPhone", null).orEmpty()
         set(value) = sp.edit { putStringSet("stayOnPhone", value) }

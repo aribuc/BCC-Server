@@ -83,7 +83,7 @@ object Notify {
     fun channel(c: Context) {
         val nm = c.getSystemService(NotificationManager::class.java)
         nm.createNotificationChannel(NotificationChannel(CHANNEL, "App-Updates", NotificationManager.IMPORTANCE_DEFAULT).apply {
-            description = "Neue Versionen der BCC-Apps"
+            description = "New versions of the BCC apps"
         })
     }
 
@@ -98,8 +98,8 @@ object Notify {
     @Suppress("MissingPermission")
     fun updates(c: Context, apps: List<StoreApp>) {
         if (!allowed(c)) return
-        val title = if (apps.size == 1) "Update für ${apps[0].name}" else "${apps.size} Updates verfügbar"
-        val text = if (apps.size == 1) "Version ${apps[0].version} ist da. Tippen zum Aktualisieren." else apps.joinToString(", ") { it.name }
+        val title = if (apps.size == 1) "Update for ${apps[0].name}" else "${apps.size} updates available"
+        val text = if (apps.size == 1) "Version ${apps[0].version} is here. Tap to update." else apps.joinToString(", ") { it.name }
         NotificationManagerCompat.from(c).notify(UPDATES_ID, NotificationCompat.Builder(c, CHANNEL)
             .setSmallIcon(R.drawable.ic_notify).setContentTitle(title).setContentText(text)
             .setContentIntent(openStore(c)).setAutoCancel(true).build())
@@ -111,8 +111,8 @@ object Notify {
         if (!allowed(c)) return
         val pi = PendingIntent.getActivity(c, id.hashCode(), confirm, PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT)
         NotificationManagerCompat.from(c).notify(id.hashCode(), NotificationCompat.Builder(c, CHANNEL)
-            .setSmallIcon(R.drawable.ic_notify).setContentTitle("$name ist bereit")
-            .setContentText("Tippen, um das Update zu installieren.")
+            .setSmallIcon(R.drawable.ic_notify).setContentTitle("$name is ready")
+            .setContentText("Tap to install the update.")
             .setContentIntent(pi).setAutoCancel(true).build())
     }
 

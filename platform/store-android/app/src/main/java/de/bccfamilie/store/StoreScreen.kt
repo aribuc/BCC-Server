@@ -159,7 +159,7 @@ fun StoreScreen() {
             job != null -> Unit
             !canInstall -> c.startActivity(Installer.allowInstallsIntent(c))
             inst == null || Catalog.hasUpdate(app, inst) -> Installer.scope.launch { Installer.install(c.applicationContext, app) }
-            else -> if (!Installer.open(c, inst.pkg)) scope.launch { snackbar.showSnackbar("Diese App lässt sich nicht öffnen.") }
+            else -> if (!Installer.open(c, inst.pkg)) scope.launch { snackbar.showSnackbar("This app cannot be opened.") }
         }
     }
 
@@ -171,9 +171,9 @@ fun StoreScreen() {
                 title = { Text("BCC Store") },
                 actions = {
                     IconButton(onClick = { scope.launch { refreshing = true; load(); refreshing = false } }) {
-                        Icon(Icons.Filled.Refresh, "Aktualisieren")
+                        Icon(Icons.Filled.Refresh, "Update")
                     }
-                    IconButton(onClick = { settings = true }) { Icon(Icons.Filled.Settings, "Einstellungen") }
+                    IconButton(onClick = { settings = true }) { Icon(Icons.Filled.Settings, "Settings") }
                 },
                 scrollBehavior = scroll,
             )
@@ -188,18 +188,18 @@ fun StoreScreen() {
             when {
                 apps == null && error == null -> Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) { LoadingIndicator() }
                 apps == null -> Offline(error!!) { code -> scanned = code; scope.launch { error = null; load(ask = true) } }
-                list.isEmpty() -> EmptyState(Icons.Filled.Apps, "Noch keine Apps", "Sobald Apps auf dem BCC-Server liegen, erscheinen sie hier.")
+                list.isEmpty() -> EmptyState(Icons.Filled.Apps, "No apps yet", "As soon as there are apps on the BCC server, they appear here.")
                 else -> LazyColumn(
                     contentPadding = PaddingValues(start = 16.dp, end = 16.dp, bottom = 32.dp),
                     verticalArrangement = Arrangement.spacedBy(2.dp),
                     modifier = Modifier.fillMaxSize(),
                 ) {
                     if (error != null) item(key = "offline") {
-                        Banner(Icons.Filled.CloudOff, "Gerade keine Verbindung", error!!, null, null, Modifier.animateItem())
+                        Banner(Icons.Filled.CloudOff, "No connection right now", error!!, null, null, Modifier.animateItem())
                     }
                     if (!canInstall) item(key = "allow") {
-                        Banner(Icons.Filled.InstallMobile, "Installieren erlauben",
-                            "Android fragt einmal, ob der BCC Store Apps installieren darf.", "Erlauben",
+                        Banner(Icons.Filled.InstallMobile, "Allow installing",
+                            "Android asks once whether the BCC Store may install apps.", "Allow",
                             { c.startActivity(Installer.allowInstallsIntent(c)) }, Modifier.animateItem())
                     }
                     if (updates.isNotEmpty()) item(key = "updates") {
@@ -208,14 +208,14 @@ fun StoreScreen() {
                             else Installer.scope.launch { for (a in updates.sortedBy { it.self }) Installer.install(c.applicationContext, a) }
                         }
                     }
-                    item(key = "title") { GroupTitle("Apps der Familie") }
+                    item(key = "title") { GroupTitle("Apps of the family") }
                     itemsIndexed(list, key = { _, a -> a.id }) { i, a ->
                         AppRow(a, installed[a.id], jobs[a.id], i, list.size, Modifier.animateItem(), onClick = { detail = a.id }) { act(a) }
                     }
                     item(key = "hint") {
                         Text(
-                            "Die Apps kommen direkt vom BCC-Server und werden vor dem Installieren geprüft. " +
-                                "Unterwegs nur mit eingeschaltetem VPN in der BCC-App.",
+                            "The apps come directly from the BCC server and are checked before they are installed. " +
+                                "When you are out, only with the VPN of the BCC app switched on.",
                             style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
                             textAlign = TextAlign.Center, modifier = Modifier.fillMaxWidth().padding(horizontal = 24.dp, vertical = 20.dp),
                         )
@@ -281,18 +281,18 @@ private fun AppIcon(app: StoreApp, inst: Installed?, size: Dp) {
 private fun sizeText(b: Long): String = when {
     b <= 0 -> ""
     b < 1024 * 1024 -> "${(b + 1023) / 1024} KB"
-    else -> String.format(Locale.GERMAN, "%.1f MB", b / 1024.0 / 1024.0)
+    else -> String.format(Locale.ENGLISH, "%.1f MB", b / 1024.0 / 1024.0)
 }
 
 private fun statusText(app: StoreApp, inst: Installed?, job: Job?): String = when (job) {
-    is Job.Downloading -> "Wird geladen … ${(job.progress * 100).toInt()} %"
-    Job.Installing -> "Wird installiert …"
-    is Job.Confirm -> "Wartet auf deine Bestätigung"
+    is Job.Downloading -> "Loading … ${(job.progress * 100).toInt()} %"
+    Job.Installing -> "Installing …"
+    is Job.Confirm -> "Waiting for your confirmation"
     null -> when {
         inst == null -> listOf("Version ${app.version}", sizeText(app.size)).filter { it.isNotEmpty() }.joinToString(" · ")
-        inst.pkg != app.pkg -> "Neue Version ${app.version} – zieht auf den neuen Namen um"
+        inst.pkg != app.pkg -> "New version ${app.version} – moves to the new name"
         app.code > inst.code -> "Update: ${inst.version} → ${app.version}"
-        else -> "Installiert · Version ${inst.version}" + if (app.self) " · diese App" else ""
+        else -> "Installed · version ${inst.version}" + if (app.self) " · this app" else ""
     }
 }
 
@@ -314,13 +314,13 @@ private fun ActionButton(app: StoreApp, inst: Installed?, job: Job?, onAction: (
                 if (p != null && p > 0f) CircularWavyProgressIndicator(progress = { p }, modifier = Modifier.size(32.dp))
                 else CircularWavyProgressIndicator(modifier = Modifier.size(32.dp))
             }
-            "confirm" -> Button(onClick = onAction) { Text("Bestätigen") }
-            "install" -> FilledTonalButton(onClick = onAction) { Text("Installieren") }
-            "update" -> Button(onClick = onAction) { Text("Aktualisieren") }
+            "confirm" -> Button(onClick = onAction) { Text("Confirm") }
+            "install" -> FilledTonalButton(onClick = onAction) { Text("Install") }
+            "update" -> Button(onClick = onAction) { Text("Update") }
             "self" -> Box(Modifier.size(48.dp), contentAlignment = Alignment.Center) {
-                Icon(Icons.Filled.Check, "Aktuell", tint = MaterialTheme.colorScheme.primary)
+                Icon(Icons.Filled.Check, "Up to date", tint = MaterialTheme.colorScheme.primary)
             }
-            else -> OutlinedButton(onClick = onAction) { Text("Öffnen") }
+            else -> OutlinedButton(onClick = onAction) { Text("Open") }
         }
     }
 }
@@ -377,7 +377,7 @@ private fun UpdatesCard(updates: List<StoreApp>, modifier: Modifier, onAll: () -
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Icon(Icons.Filled.SystemUpdate, null, tint = MaterialTheme.colorScheme.onPrimaryContainer)
                 Spacer(Modifier.width(12.dp))
-                Text(if (updates.size == 1) "1 Update verfügbar" else "${updates.size} Updates verfügbar",
+                Text(if (updates.size == 1) "1 update available" else "${updates.size} updates available",
                     style = MaterialTheme.typography.titleLarge, color = MaterialTheme.colorScheme.onPrimaryContainer)
             }
             Spacer(Modifier.height(4.dp))
@@ -387,7 +387,7 @@ private fun UpdatesCard(updates: List<StoreApp>, modifier: Modifier, onAll: () -
             Button(onClick = onAll) {
                 Icon(Icons.Filled.Download, null, Modifier.size(ButtonDefaults.IconSize))
                 Spacer(Modifier.width(ButtonDefaults.IconSpacing))
-                Text(if (updates.size == 1) "Aktualisieren" else "Alle aktualisieren")
+                Text(if (updates.size == 1) "Update" else "Update all")
             }
         }
     }
@@ -414,14 +414,14 @@ private fun Offline(error: String, onRetry: (code: String) -> Unit) {
     val c = androidx.compose.ui.platform.LocalContext.current
     var server by remember { mutableStateOf(Server.host) }
     var wrong by remember { mutableStateOf(false) }
-    EmptyState(Icons.Filled.CloudOff, if (Server.host.isEmpty()) "Mit deinem Server verbinden" else "Keine Verbindung", error) {
+    EmptyState(Icons.Filled.CloudOff, if (Server.host.isEmpty()) "Connect to your server" else "No connection", error) {
         Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(12.dp)) {
             ScanServerButton { address, code -> Server.set(c, address); onRetry(code) }
             // the router decides the server's address - if it changed, enter the new one here
             androidx.compose.material3.OutlinedTextField(server, { server = it.trim(); wrong = false }, singleLine = true, isError = wrong,
-                label = { Text("Server-Adresse") },
-                supportingText = { Text(if (wrong) "Das ist keine gültige Adresse, z. B. 192.168.178.20" else "Zeigt der Router in seiner Geräteliste") })
-            FilledTonalButton(onClick = { if (Server.valid(server)) { Server.set(c, server); onRetry("") } else wrong = true }) { Text(if (Server.host.isEmpty()) "Verbinden" else "Erneut versuchen") }
+                label = { Text("Address of the server") },
+                supportingText = { Text(if (wrong) "This is not a valid address, example: 192.168.178.20" else "The router shows it in its list of devices") })
+            FilledTonalButton(onClick = { if (Server.valid(server)) { Server.set(c, server); onRetry("") } else wrong = true }) { Text(if (Server.host.isEmpty()) "Connect" else "Try again") }
         }
     }
 }
@@ -438,7 +438,7 @@ private fun DetailSheet(app: StoreApp, inst: Installed?, job: Job?, snackbar: Sn
                 Spacer(Modifier.width(20.dp))
                 Column(Modifier.weight(1f)) {
                     Text(app.name, style = MaterialTheme.typography.headlineSmall)
-                    val date = if (app.published > 0) SimpleDateFormat("d. MMMM yyyy", Locale.GERMAN).format(Date(app.published * 1000)) else ""
+                    val date = if (app.published > 0) SimpleDateFormat("d MMMM yyyy", Locale.ENGLISH).format(Date(app.published * 1000)) else ""
                     Text(listOf("Version ${app.version}", sizeText(app.size), date).filter { it.isNotEmpty() }.joinToString(" · "),
                         style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 }
@@ -451,7 +451,7 @@ private fun DetailSheet(app: StoreApp, inst: Installed?, job: Job?, snackbar: Sn
                 Spacer(Modifier.height(16.dp))
                 Surface(shape = MaterialTheme.shapes.large, color = MaterialTheme.colorScheme.surfaceContainerHigh, modifier = Modifier.fillMaxWidth()) {
                     Column(Modifier.padding(16.dp)) {
-                        Text("Was ist neu", style = MaterialTheme.typography.titleSmall, color = MaterialTheme.colorScheme.primary)
+                        Text("What is new", style = MaterialTheme.typography.titleSmall, color = MaterialTheme.colorScheme.primary)
                         Spacer(Modifier.height(4.dp))
                         Text(app.notes, style = MaterialTheme.typography.bodyMedium)
                     }
@@ -468,19 +468,19 @@ private fun DetailSheet(app: StoreApp, inst: Installed?, job: Job?, snackbar: Sn
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
                 val update = Catalog.hasUpdate(app, inst)
                 when {
-                    job is Job.Confirm -> Button(onClick = onAction, Modifier.weight(1f).heightIn(min = 48.dp)) { Text("Bestätigen") }
+                    job is Job.Confirm -> Button(onClick = onAction, Modifier.weight(1f).heightIn(min = 48.dp)) { Text("Confirm") }
                     job != null -> FilledTonalButton(onClick = {}, enabled = false, modifier = Modifier.weight(1f).heightIn(min = 48.dp)) {
-                        Text(if (job is Job.Installing) "Wird installiert …" else "Wird geladen …")
+                        Text(if (job is Job.Installing) "Installing …" else "Loading …")
                     }
-                    inst == null -> Button(onClick = onAction, Modifier.weight(1f).heightIn(min = 48.dp)) { Text("Installieren") }
-                    update -> Button(onClick = onAction, Modifier.weight(1f).heightIn(min = 48.dp)) { Text("Aktualisieren") }
+                    inst == null -> Button(onClick = onAction, Modifier.weight(1f).heightIn(min = 48.dp)) { Text("Install") }
+                    update -> Button(onClick = onAction, Modifier.weight(1f).heightIn(min = 48.dp)) { Text("Update") }
                 }
-                if (inst != null && !app.self) FilledTonalButton(onClick = onOpen, Modifier.weight(1f).heightIn(min = 48.dp)) { Text("Öffnen") }
+                if (inst != null && !app.self) FilledTonalButton(onClick = onOpen, Modifier.weight(1f).heightIn(min = 48.dp)) { Text("Open") }
             }
             if (inst != null && !app.self && job == null) {
                 Spacer(Modifier.height(4.dp))
                 TextButton(onClick = onUninstall, modifier = Modifier.align(Alignment.CenterHorizontally)) {
-                    Text("Deinstallieren", color = MaterialTheme.colorScheme.error)
+                    Text("Uninstall", color = MaterialTheme.colorScheme.error)
                 }
             }
         }
@@ -494,16 +494,16 @@ private fun SettingsSheet(prefs: Prefs, onDismiss: () -> Unit) {
     var notify by remember { mutableStateOf(prefs.notify) }
     ModalBottomSheet(onDismissRequest = onDismiss) {
         Column(Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).padding(horizontal = 16.dp).padding(bottom = 24.dp).navigationBarsPadding()) {
-            Text("Einstellungen", style = MaterialTheme.typography.headlineSmall, modifier = Modifier.padding(start = 8.dp, bottom = 8.dp))
+            Text("Settings", style = MaterialTheme.typography.headlineSmall, modifier = Modifier.padding(start = 8.dp, bottom = 8.dp))
             GroupTitle("Updates")
-            SettingRow(Icons.Filled.SystemUpdate, "Automatisch aktualisieren",
-                "Updates im Hintergrund laden und installieren. Bei Apps, die nicht über den Store kamen, fragt Android einmal nach.",
+            SettingRow(Icons.Filled.SystemUpdate, "Update automatically",
+                "Load and install updates in the background. For apps that did not come from the Store, Android asks once.",
                 auto, 0, 2) { auto = it; prefs.auto = it }
             Spacer(Modifier.height(2.dp))
-            SettingRow(Icons.Filled.Notifications, "Bei Updates benachrichtigen",
-                "Hinweis, wenn eine neue Version da ist (wenn nicht automatisch aktualisiert wird).",
+            SettingRow(Icons.Filled.Notifications, "Tell me about updates",
+                "A note when a new version is there (when it is not updated automatically).",
                 notify, 1, 2) { notify = it; prefs.notify = it }
-            GroupTitle("Über")
+            GroupTitle("About")
             Surface(shape = MaterialTheme.shapes.large, color = MaterialTheme.colorScheme.surfaceContainer, modifier = Modifier.fillMaxWidth()) {
                 Row(Modifier.padding(16.dp), verticalAlignment = Alignment.CenterVertically) {
                     Box(Modifier.size(40.dp).background(MaterialTheme.colorScheme.primaryContainer, CircleShape), contentAlignment = Alignment.Center) {
@@ -512,7 +512,7 @@ private fun SettingsSheet(prefs: Prefs, onDismiss: () -> Unit) {
                     Spacer(Modifier.width(16.dp))
                     Column {
                         Text("BCC Store", style = MaterialTheme.typography.titleMedium)
-                        Text("Version ${versionName(c)} · sucht etwa zweimal am Tag nach Updates", style = MaterialTheme.typography.bodyMedium,
+                        Text("Version ${versionName(c)} · looks for updates about twice a day", style = MaterialTheme.typography.bodyMedium,
                             color = MaterialTheme.colorScheme.onSurfaceVariant)
                     }
                 }

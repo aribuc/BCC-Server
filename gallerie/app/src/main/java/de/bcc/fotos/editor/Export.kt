@@ -27,12 +27,12 @@ internal fun sampleFor(w: Int, h: Int, maxTexture: Int): Int {
 private fun decodeFor(src: ByteArray, maxTexture: Int): Bitmap {
     val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
     BitmapFactory.decodeByteArray(src, 0, src.size, bounds)
-    if (bounds.outWidth <= 0) throw IllegalArgumentException("Bild lässt sich nicht lesen.")
+    if (bounds.outWidth <= 0) throw IllegalArgumentException("The picture cannot be read.")
     val opts = BitmapFactory.Options().apply {
         inSampleSize = sampleFor(bounds.outWidth, bounds.outHeight, maxTexture)
         inPreferredConfig = Bitmap.Config.ARGB_8888
     }
-    return BitmapFactory.decodeByteArray(src, 0, src.size, opts) ?: throw IllegalArgumentException("Bild lässt sich nicht lesen.")
+    return BitmapFactory.decodeByteArray(src, 0, src.size, opts) ?: throw IllegalArgumentException("The picture cannot be read.")
 }
 
 /** The GPU's largest texture side (a short-lived offscreen context). */
@@ -54,7 +54,7 @@ suspend fun exportJpeg(ctx: Context, src: ByteArray, r: Recipe, store: ModelStor
     // KI before the GL part: it suspends (model download), and the GL context belongs to one thread
     var ready: Bitmap? = null
     if (r.ai.isNotEmpty()) {
-        val s = store ?: throw IllegalStateException("KI-Modelle fehlen.")
+        val s = store ?: throw IllegalStateException("The AI models are missing.")
         val bmp = decodeFor(src, maxTextureSize())
         val up = uprightBitmap(bmp, exifOrientation(src))
         if (up !== bmp) bmp.recycle()
@@ -127,7 +127,7 @@ private fun drawToBitmap(prog: EditProgram, r: Recipe, g: Geometry): Bitmap {
                 raw.clear()
                 GLES30.glReadPixels(0, 0, tw, th, GLES30.GL_RGBA, GLES30.GL_UNSIGNED_BYTE, raw)
                 val err = GLES30.glGetError()
-                if (err != GLES30.GL_NO_ERROR) throw IllegalStateException("Grafikfehler $err beim Speichern.")
+                if (err != GLES30.GL_NO_ERROR) throw IllegalStateException("Graphics error $err while saving.")
                 raw.position(0)
                 tile.copyPixelsFromBuffer(raw)
                 srcRect.set(0, 0, tw, th)
@@ -164,9 +164,9 @@ private class OffscreenGl {
         val cfg = arrayOfNulls<EGLConfig>(1); val n = IntArray(1)
         val attrs = intArrayOf(EGL14.EGL_RENDERABLE_TYPE, 0x40 /* EGL_OPENGL_ES3_BIT_KHR */, EGL14.EGL_SURFACE_TYPE, EGL14.EGL_PBUFFER_BIT,
             EGL14.EGL_RED_SIZE, 8, EGL14.EGL_GREEN_SIZE, 8, EGL14.EGL_BLUE_SIZE, 8, EGL14.EGL_ALPHA_SIZE, 8, EGL14.EGL_NONE)
-        check(EGL14.eglChooseConfig(display, attrs, 0, cfg, 0, 1, n, 0) && n[0] > 0) { "GLES 3 fehlt" }
+        check(EGL14.eglChooseConfig(display, attrs, 0, cfg, 0, 1, n, 0) && n[0] > 0) { "GLES 3 is missing" }
         context = EGL14.eglCreateContext(display, cfg[0], EGL14.EGL_NO_CONTEXT, intArrayOf(EGL14.EGL_CONTEXT_CLIENT_VERSION, 3, EGL14.EGL_NONE), 0)
-        check(context != EGL14.EGL_NO_CONTEXT) { "GLES 3 fehlt" }
+        check(context != EGL14.EGL_NO_CONTEXT) { "GLES 3 is missing" }
         surface = EGL14.eglCreatePbufferSurface(display, cfg[0], intArrayOf(EGL14.EGL_WIDTH, 1, EGL14.EGL_HEIGHT, 1, EGL14.EGL_NONE), 0)
         check(EGL14.eglMakeCurrent(display, surface, surface, context)) { "EGL" }
     }

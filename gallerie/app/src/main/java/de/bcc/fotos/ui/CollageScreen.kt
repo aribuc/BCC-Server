@@ -79,11 +79,11 @@ private data class CellView(val zoom: Double = 1.0, val cx: Double = 0.5, val cy
 private fun decodeUpright(bytes: ByteArray, limit: Int): Bitmap {
     val b = BitmapFactory.Options().apply { inJustDecodeBounds = true }
     BitmapFactory.decodeByteArray(bytes, 0, bytes.size, b)
-    if (b.outWidth <= 0) throw IllegalArgumentException("Ein Foto lässt sich nicht öffnen.")
+    if (b.outWidth <= 0) throw IllegalArgumentException("A photo cannot be opened.")
     var s = 1
     while (max(b.outWidth, b.outHeight) / (s * 2) >= limit) s *= 2
     var bmp = BitmapFactory.decodeByteArray(bytes, 0, bytes.size, BitmapFactory.Options().apply { inSampleSize = s })
-        ?: throw IllegalArgumentException("Ein Foto lässt sich nicht öffnen.")
+        ?: throw IllegalArgumentException("A photo cannot be opened.")
     val k = limit.toFloat() / max(bmp.width, bmp.height)
     val m = Matrix()
     if (k < 1f) m.postScale(k, k)
@@ -138,9 +138,9 @@ fun CollageScreen(photos: List<Photo>, load: suspend (Photo) -> ByteArray, save:
         try {
             bmps = withContext(Dispatchers.IO) { photos.map { decodeUpright(load(it), limit) } }
         } catch (e: Exception) {
-            error = "Ein Foto lässt sich nicht öffnen."
+            error = "A photo cannot be opened."
         } catch (e: OutOfMemoryError) {
-            error = "Zu wenig Speicher für diese Fotos."
+            error = "Not enough memory for these photos."
         }
     }
     androidx.compose.runtime.DisposableEffect(Unit) { onDispose { bmps?.forEach { it.recycle() } } }
@@ -169,10 +169,10 @@ fun CollageScreen(photos: List<Photo>, load: suspend (Photo) -> ByteArray, save:
 
     Column(Modifier.fillMaxSize().background(Color(0xFF111111))) {
         Row(Modifier.fillMaxWidth().statusBarsPadding().padding(horizontal = 4.dp, vertical = 2.dp), verticalAlignment = Alignment.CenterVertically) {
-            IconButton(onClick = { onDone(false) }, enabled = !busy) { Icon(Icons.Outlined.Close, "Abbrechen", tint = Color.White) }
+            IconButton(onClick = { onDone(false) }, enabled = !busy) { Icon(Icons.Outlined.Close, "Cancel", tint = Color.White) }
             Text("Collage", color = Color.White, style = MaterialTheme.typography.titleMedium, modifier = Modifier.weight(1f))
             Button(onClick = doSave, enabled = bmps != null && !busy) {
-                if (busy) CircularProgressIndicator(Modifier.size(18.dp), strokeWidth = 2.dp) else Text("Speichern")
+                if (busy) CircularProgressIndicator(Modifier.size(18.dp), strokeWidth = 2.dp) else Text("Save")
             }
         }
         BoxWithConstraints(Modifier.weight(1f).fillMaxWidth().padding(12.dp), contentAlignment = Alignment.Center) {
@@ -229,7 +229,7 @@ fun CollageScreen(photos: List<Photo>, load: suspend (Photo) -> ByteArray, save:
                     }
                 }
             }
-            FilterChip(selected = border, onClick = { border = !border }, label = { Text("Rand") })
+            FilterChip(selected = border, onClick = { border = !border }, label = { Text("Border") })
         }
     }
 }

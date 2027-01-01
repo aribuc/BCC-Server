@@ -100,7 +100,7 @@ class SyncActivity : ComponentActivity() {
         enableEdgeToEdge()
         super.onCreate(savedInstanceState)
         if (SyncPrefs(this).token == null) {      // logging in happens on the app's start page
-            toast(this, "Bitte zuerst in der App anmelden.")
+            toast(this, "Please sign in in the app first.")
             startActivity(Intent(this, MainActivity::class.java))
             finish()
             return
@@ -120,7 +120,7 @@ fun rememberPhotoSwitch(prefs: SyncPrefs, onChange: (Boolean) -> Unit): (Boolean
         if (hasPhotoAccess(c)) SyncJob.runNow(c)
         else {
             prefs.photos = false; onChange(false)
-            toast(c, "Ohne Zugriff auf Fotos geht die Foto-Sicherung nicht. Bitte „Alle erlauben“ wählen.")
+            toast(c, "Without access to the photos the photo backup does not work. Please choose “Allow all”.")
             // refused twice: Android does not ask any more, only its settings page helps
             val ask = if (Build.VERSION.SDK_INT >= 33) Manifest.permission.READ_MEDIA_IMAGES else Manifest.permission.READ_EXTERNAL_STORAGE
             if ((c as? android.app.Activity)?.shouldShowRequestPermissionRationale(ask) == false)
@@ -139,7 +139,7 @@ fun rememberPhotoSwitch(prefs: SyncPrefs, onChange: (Boolean) -> Unit): (Boolean
 
 private data class SyncState(val progress: String, val lastRun: Long, val lastResult: String, val lastOk: Boolean, val off: Boolean)
 
-private fun syncState(p: SyncPrefs) = SyncState(if (Syncer.running.get()) p.progress.ifBlank { "Verbinde …" } else "",      // the stored text alone could be left over from a run that was killed
+private fun syncState(p: SyncPrefs) = SyncState(if (Syncer.running.get()) p.progress.ifBlank { "Connecting …" } else "",      // the stored text alone could be left over from a run that was killed
     p.lastRun, p.lastResult, p.lastOk, !p.photos && p.folders.isEmpty())
 
 @Composable
@@ -172,8 +172,8 @@ private fun SyncScreen(onBack: () -> Unit) {
         val f = regrant
         regrant = null
         if (uri != null && f != null) {
-            if (regrantFolder(c, prefs, f, uri)) toast(c, "Zugriff auf „${f.label}“ ist wieder da.")
-            else toast(c, "Das war ein anderer Ordner – bitte „${f.label}“ wählen.")
+            if (regrantFolder(c, prefs, f, uri)) toast(c, "The access to “${f.label}” is back.")
+            else toast(c, "That was another folder – please choose “${f.label}”.")
             folders = prefs.folders
         }
     }
@@ -184,8 +184,8 @@ private fun SyncScreen(onBack: () -> Unit) {
         modifier = Modifier.nestedScroll(scroll.nestedScrollConnection),
         containerColor = MaterialTheme.colorScheme.surface,
         topBar = {
-            LargeTopAppBar(title = { Text("Backup & Foto-Sync", maxLines = 1, overflow = TextOverflow.Ellipsis) },
-                navigationIcon = { IconButton(onClick = onBack) { Icon(Icons.AutoMirrored.Filled.ArrowBack, "Zurück") } },
+            LargeTopAppBar(title = { Text("Backup & photo sync", maxLines = 1, overflow = TextOverflow.Ellipsis) },
+                navigationIcon = { IconButton(onClick = onBack) { Icon(Icons.AutoMirrored.Filled.ArrowBack, "Back") } },
                 scrollBehavior = scroll,
                 colors = TopAppBarDefaults.topAppBarColors(containerColor = MaterialTheme.colorScheme.surface,
                     scrolledContainerColor = MaterialTheme.colorScheme.surfaceContainer))
@@ -194,30 +194,30 @@ private fun SyncScreen(onBack: () -> Unit) {
         LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = pad.calculateTopPadding(),
             bottom = pad.calculateBottomPadding() + 32.dp), verticalArrangement = Arrangement.spacedBy(2.dp)) {
             item {
-                Text("Läuft automatisch im Hintergrund, sobald das Handy im WLAN ist – zu Hause oder unterwegs mit dem VPN.",
+                Text("Runs automatically in the background as soon as the phone is in a Wi-Fi – at home or elsewhere with the VPN.",
                     Modifier.padding(start = 4.dp, end = 4.dp, bottom = 16.dp), style = MaterialTheme.typography.bodyLarge,
                     color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
-            item { Appear(from = 0.9f) { StatusCard(state) { SyncJob.runNow(c); toast(c, "Startet, sobald WLAN da ist.") } } }
+            item { Appear(from = 0.9f) { StatusCard(state) { SyncJob.runNow(c); toast(c, "Starts as soon as there is Wi-Fi.") } } }
 
-            item { GroupTitle("Fotos & Videos", Modifier.padding(top = 8.dp)) }
+            item { GroupTitle("Photos & videos", Modifier.padding(top = 8.dp)) }
             item {
-                SettingRow(0, 2, Icons.Filled.PhotoLibrary, "Fotos & Videos sichern",
-                    "Kamera-Fotos landen unter Handy-Backup › dieses Handy › Fotos › Jahr › Monat › Tag", onClick = { setPhotos(!photos) }) {
+                SettingRow(0, 2, Icons.Filled.PhotoLibrary, "Back up photos & videos",
+                    "Photos of the camera go to Phone backup › this phone › Fotos › year › month › day", onClick = { setPhotos(!photos) }) {
                     Switch(photos, { setPhotos(it) }, thumbContent = if (photos) ({ Icon(Icons.Filled.Check, null, Modifier.size(SwitchDefaults.IconSize)) }) else null)
                 }
             }
             item {
-                SettingRow(1, 2, Icons.Filled.DeleteSweep, "Gelöschte Fotos mitlöschen",
-                    if (mirror) "An – am Handy gelöscht = auch auf dem NAS gelöscht (30 Tage im Papierkorb)" else "Aus – das NAS behält alle Fotos, auch wenn du am Handy Platz machst",
+                SettingRow(1, 2, Icons.Filled.DeleteSweep, "Delete deleted photos too",
+                    if (mirror) "On – deleted on the phone = also deleted on the server (30 days in the trash)" else "Off – the server keeps all photos, even when you make room on the phone",
                     onClick = { setMirror(!mirror) }) {
                     Switch(mirror, { setMirror(it) }, thumbContent = if (mirror) ({ Icon(Icons.Filled.Check, null, Modifier.size(SwitchDefaults.IconSize)) }) else null)
                 }
             }
 
-            item { GroupTitle("Handy-Ordner", Modifier.padding(top = 8.dp)) }
+            item { GroupTitle("Folders of the phone", Modifier.padding(top = 8.dp)) }
             item {
-                Text("Diese Ordner werden gesichert – getrennt von deinen NAS-Dateien. Ansehen kannst du sie in der App unter „Handy-Backup“.",
+                Text("These folders are backed up – separate from your files. You can look at them in the app under “Phone backup”.",
                     Modifier.padding(start = 16.dp, end = 16.dp, bottom = 10.dp), style = MaterialTheme.typography.bodyMedium,
                     color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
@@ -231,15 +231,15 @@ private fun SyncScreen(onBack: () -> Unit) {
                     Spacer(Modifier.width(16.dp))
                     Column(Modifier.weight(1f)) {
                         Text(f.label, style = MaterialTheme.typography.titleMedium, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                        if (!access) Text("Zugriff fehlt – tippen und denselben Ordner wählen", style = MaterialTheme.typography.bodyMedium,
+                        if (!access) Text("Access missing – tap and choose the same folder", style = MaterialTheme.typography.bodyMedium,
                             color = MaterialTheme.colorScheme.error)
                     }
                     IconButton(onClick = {
                         try { c.contentResolver.releasePersistableUriPermission(Uri.parse(f.uri), Intent.FLAG_GRANT_READ_URI_PERMISSION) } catch (_: Exception) {}
                         prefs.folders = prefs.folders.filter { it.uri != f.uri }
                         folders = prefs.folders
-                        toast(c, "„${f.label}“ wird nicht mehr gesichert. Das Backup bleibt erhalten.")
-                    }) { Icon(Icons.Filled.RemoveCircleOutline, "Nicht mehr sichern", tint = MaterialTheme.colorScheme.error) }
+                        toast(c, "“${f.label}” is no longer backed up. The backup stays.")
+                    }) { Icon(Icons.Filled.RemoveCircleOutline, "Stop backing up", tint = MaterialTheme.colorScheme.error) }
                 }
             }
             item(key = "add") {
@@ -248,25 +248,25 @@ private fun SyncScreen(onBack: () -> Unit) {
                         Icon(Icons.Filled.Add, null, tint = MaterialTheme.colorScheme.onPrimary)
                     }
                     Spacer(Modifier.width(16.dp))
-                    Text("Ordner hinzufügen", style = MaterialTheme.typography.titleMedium, color = MaterialTheme.colorScheme.primary)
+                    Text("Add a folder", style = MaterialTheme.typography.titleMedium, color = MaterialTheme.colorScheme.primary)
                 }
             }
             item {
-                Text("Tipp: z. B. Download, Documents oder WhatsApp › Media. Was du am Handy löschst, bleibt im Backup erhalten.",
+                Text("Tip: for example Download, Documents or WhatsApp › Media. What you delete on the phone stays in the backup.",
                     Modifier.padding(start = 16.dp, end = 16.dp, top = 10.dp), style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
             item {
-                Text("Angemeldet als ${prefs.user} · Gerät „${prefs.device}“", Modifier.fillMaxWidth().padding(top = 28.dp),
+                Text("Signed in as ${prefs.user} · device “${prefs.device}”", Modifier.fillMaxWidth().padding(top = 28.dp),
                     style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.outline,
                     textAlign = androidx.compose.ui.text.style.TextAlign.Center)
             }
         }
     }
 
-    if (askMirror) ConfirmDialog("Auch auf dem NAS löschen?",
-        "Wenn du am Handy ein Foto löschst, wird es auch auf dem NAS gelöscht. Es liegt dann noch 30 Tage im NAS-Papierkorb.\n\n" +
-            "Aus = Das NAS behält alle Fotos, auch wenn du am Handy Platz machst.", "Ja, mitlöschen", { askMirror = false }) {
+    if (askMirror) ConfirmDialog("Delete on the server too?",
+        "When you delete a photo on the phone, it is deleted on the server too. It then stays in the trash of the server for another 30 days.\n\n" +
+            "Off = the server keeps all photos, even when you make room on the phone.", "Yes, delete too", { askMirror = false }) {
         prefs.volumes = emptySet(); prefs.deleteMirror = true; mirror = true
     }
 }
@@ -276,11 +276,11 @@ private fun SyncScreen(onBack: () -> Unit) {
 private fun StatusCard(s: SyncState, onRun: () -> Unit) {
     val running = s.progress.isNotBlank()
     val title = statusTitle(s.off, running, s.lastRun, s.lastOk, s.lastResult)
-    val bad = title == "Letzte Sicherung hatte Probleme"
+    val bad = title == "The last backup had problems"
     val icon = when {
         running -> Icons.Filled.CloudSync
         bad -> Icons.Filled.ErrorOutline
-        title == "Alles gesichert" -> Icons.Filled.CloudDone
+        title == "Everything is backed up" -> Icons.Filled.CloudDone
         else -> Icons.Filled.Schedule
     }
     val container = if (bad) MaterialTheme.colorScheme.errorContainer else MaterialTheme.colorScheme.primaryContainer
@@ -302,16 +302,16 @@ private fun StatusCard(s: SyncState, onRun: () -> Unit) {
             AnimatedContent(running, label = "detail", transitionSpec = { fadeIn(tween(200)) togetherWith fadeOut(tween(120)) }) { r ->
                 Text(when {
                     r -> s.progress
-                    s.off -> "Schalte unten ein, was gesichert werden soll."
-                    s.lastRun == 0L -> "Die erste Sicherung startet, sobald das Handy im WLAN ist."
-                    else -> "Zuletzt: " + DateFormat.getDateTimeInstance(DateFormat.MEDIUM, DateFormat.SHORT).format(Date(s.lastRun)) +
+                    s.off -> "Switch on below what should be backed up."
+                    s.lastRun == 0L -> "The first backup starts as soon as the phone is in a Wi-Fi."
+                    else -> "Last time: " + DateFormat.getDateTimeInstance(DateFormat.MEDIUM, DateFormat.SHORT).format(Date(s.lastRun)) +
                         (if (s.lastResult.isNotBlank()) "\n${s.lastResult}" else "")
                 }, style = MaterialTheme.typography.bodyMedium)
             }
             AnimatedVisibility(running, enter = fadeIn() + expandVertically(), exit = fadeOut() + shrinkVertically()) {
                 LinearWavyProgressIndicator(Modifier.fillMaxWidth().padding(vertical = 4.dp), color = onContainer, trackColor = onContainer.copy(alpha = 0.18f))
             }
-            Button(onClick = onRun, shapes = ButtonDefaults.shapes(), enabled = !running, modifier = Modifier.height(48.dp)) { Text("Jetzt sichern") }
+            Button(onClick = onRun, shapes = ButtonDefaults.shapes(), enabled = !running, modifier = Modifier.height(48.dp)) { Text("Back up now") }
         }
     }
 }
@@ -319,13 +319,13 @@ private fun StatusCard(s: SyncState, onRun: () -> Unit) {
 /** Remembers a chosen phone folder (readable after restarts) under a unique name. Returns false if it was already there. */
 private fun addFolder(c: Context, prefs: SyncPrefs, uri: Uri): Boolean {
     prefs.folders.firstOrNull { sameFolder(Uri.parse(it.uri), uri) }?.let { f ->
-        if (regrantFolder(c, prefs, f, uri)) toast(c, "Zugriff auf „${f.label}“ ist wieder da.")
+        if (regrantFolder(c, prefs, f, uri)) toast(c, "The access to “${f.label}” is back.")
         return false
     }
     c.contentResolver.takePersistableUriPermission(uri, Intent.FLAG_GRANT_READ_URI_PERMISSION)
     val docUri = DocumentsContract.buildDocumentUriUsingTree(uri, DocumentsContract.getTreeDocumentId(uri))
     var label = c.contentResolver.query(docUri, arrayOf(DocumentsContract.Document.COLUMN_DISPLAY_NAME), null, null, null)
-        ?.use { if (it.moveToFirst()) it.getString(0) else null } ?: "Ordner"
+        ?.use { if (it.moveToFirst()) it.getString(0) else null } ?: "Folder"
     label = label.replace("/", "-")
     val taken = prefs.folders.map { it.label }.toSet()
     var unique = label

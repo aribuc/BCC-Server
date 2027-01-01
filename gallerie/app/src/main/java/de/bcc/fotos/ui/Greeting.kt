@@ -30,7 +30,7 @@ import java.time.ZoneId
 
 /** "Guten Morgen/Tag/Abend, <first name>"; morning 5–10, day 11–17, evening 18–4. Same rules as the website (greeting.ts). */
 fun greeting(hour: Int, displayName: String?): String {
-    val g = when (hour) { in 5..10 -> "Guten Morgen"; in 11..17 -> "Guten Tag"; else -> "Guten Abend" }
+    val g = when (hour) { in 5..10 -> "Good morning"; in 11..17 -> "Good afternoon"; else -> "Good evening" }
     val first = displayName?.trim()?.split(Regex("\\s+"))?.firstOrNull().orEmpty()
     return if (first.isEmpty()) g else "$g, ${first.replaceFirstChar { it.uppercaseChar() }}"
 }
@@ -83,7 +83,7 @@ fun GreetingHeader(photos: List<Photo>, thumbUrl: (Long, Int) -> String, onOpen:
         Text(text, style = MaterialTheme.typography.headlineSmall, color = fg)
         val p = pod
         if (p != null) {
-            Text("Foto des Tages", style = MaterialTheme.typography.labelLarge, color = fg.copy(alpha = 0.8f), modifier = Modifier.padding(top = 2.dp, bottom = 12.dp))
+            Text("Photo of the day", style = MaterialTheme.typography.labelLarge, color = fg.copy(alpha = 0.8f), modifier = Modifier.padding(top = 2.dp, bottom = 12.dp))
             Thumb(
                 p, 1024, thumbUrl,
                 Modifier.fillMaxWidth().aspectRatio(16f / 9f).clip(MaterialTheme.shapes.large)

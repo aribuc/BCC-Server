@@ -95,17 +95,17 @@ object Reminder {
         // minutes before midnight of the first day; negative = on the day
         val dayBefore = Math.floorDiv(m + 1439, 1440)    // 0 = same day
         val t = LocalTime.MIDNIGHT.minusMinutes(m.toLong()).format(Fmt.time)
-        when (dayBefore) { 0 -> "Am Tag um $t"; 1 -> "Am Vortag um $t"; 7 -> "1 Woche vorher um $t"; else -> "$dayBefore Tage vorher um $t" }
+        when (dayBefore) { 0 -> "On the day at $t"; 1 -> "The day before at $t"; 7 -> "1 week before at $t"; else -> "$dayBefore days before at $t" }
     } else when {
-        m == 0 -> "Zum Terminbeginn"
-        m % 10080 == 0 -> (m / 10080).let { if (it == 1) "1 Woche vorher" else "$it Wochen vorher" }
-        m % 1440 == 0 -> (m / 1440).let { if (it == 1) "1 Tag vorher" else "$it Tage vorher" }
-        m % 60 == 0 -> (m / 60).let { if (it == 1) "1 Stunde vorher" else "$it Stunden vorher" }
-        m == 1 -> "1 Minute vorher"
-        else -> "$m Minuten vorher"
+        m == 0 -> "When it starts"
+        m % 10080 == 0 -> (m / 10080).let { if (it == 1) "1 week before" else "$it weeks before" }
+        m % 1440 == 0 -> (m / 1440).let { if (it == 1) "1 day before" else "$it days before" }
+        m % 60 == 0 -> (m / 60).let { if (it == 1) "1 hour before" else "$it hours before" }
+        m == 1 -> "1 minute before"
+        else -> "$m minutes before"
     }
 
-    /** Default reminders for new events (Einstellungen). NONE = keine. */
+    /** Default reminders for new events (Settings). NONE = none. */
     const val NONE = Int.MIN_VALUE
     fun defaults(allDay: Boolean): List<Int> {
         val v = Store.prefs().getInt(if (allDay) "remAllDay" else "remTimed", if (allDay) 420 else 30)
@@ -127,14 +127,14 @@ fun repeatChoices(d: LocalDate): List<Pair<String?, String>> {
     val n = (d.dayOfMonth - 1) / 7 + 1
     val last = d.plusWeeks(1).month != d.month
     return buildList {
-        add(null to "Einmalig")
-        add(Rule("DAILY").format() to "Täglich")
-        add(Rule("WEEKLY", byDay = listOf(0 to dow)).format() to "Wöchentlich am ${Recurrence.dayName(dow)}")
-        add(Rule("WEEKLY", byDay = DayOfWeek.entries.take(5).map { 0 to it }).format() to "Jeden Werktag (Mo – Fr)")
-        add(Rule("MONTHLY", byDay = listOf(n to dow)).format() to "Monatlich am ${Recurrence.ordinal(n)} ${Recurrence.dayName(dow)}")
-        if (last) add(Rule("MONTHLY", byDay = listOf(-1 to dow)).format() to "Monatlich am letzten ${Recurrence.dayName(dow)}")
-        add(Rule("MONTHLY", byMonthDay = listOf(d.dayOfMonth)).format() to "Monatlich am ${d.dayOfMonth}.")
-        add(Rule("YEARLY").format() to "Jährlich am ${d.format(DateTimeFormatter.ofPattern("d. MMMM", DE))}")
+        add(null to "Once")
+        add(Rule("DAILY").format() to "Daily")
+        add(Rule("WEEKLY", byDay = listOf(0 to dow)).format() to "Weekly on ${Recurrence.dayName(dow)}")
+        add(Rule("WEEKLY", byDay = DayOfWeek.entries.take(5).map { 0 to it }).format() to "Every weekday (Mon – Fri)")
+        add(Rule("MONTHLY", byDay = listOf(n to dow)).format() to "Monthly on the ${Recurrence.ordinal(n)} ${Recurrence.dayName(dow)}")
+        if (last) add(Rule("MONTHLY", byDay = listOf(-1 to dow)).format() to "Monthly on the last ${Recurrence.dayName(dow)}")
+        add(Rule("MONTHLY", byMonthDay = listOf(d.dayOfMonth)).format() to "Monthly on day ${d.dayOfMonth}")
+        add(Rule("YEARLY").format() to "Yearly on ${d.format(DateTimeFormatter.ofPattern("d MMMM", DE))}")
     }
 }
 
@@ -197,31 +197,31 @@ fun EditorScreen(s: State, initial: Ev, isNew: Boolean, onCancel: () -> Unit, on
     Surface(Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.surface) {
         Column(Modifier.fillMaxSize().statusBarsPadding().navigationBarsPadding().imePadding()) {
             Row(Modifier.fillMaxWidth().padding(horizontal = 4.dp, vertical = 4.dp), verticalAlignment = Alignment.CenterVertically) {
-                IconButton(onClick = { if (changed) confirmClose = true else onCancel() }) { Icon(Icons.Filled.Close, "Schließen") }
+                IconButton(onClick = { if (changed) confirmClose = true else onCancel() }) { Icon(Icons.Filled.Close, "Close") }
                 Spacer(Modifier.weight(1f))
-                Button(onClick = { onSave(build()) }, shapes = ButtonDefaults.shapes(), modifier = Modifier.padding(end = 8.dp)) { Text("Speichern") }
+                Button(onClick = { onSave(build()) }, shapes = ButtonDefaults.shapes(), modifier = Modifier.padding(end = 8.dp)) { Text("Save") }
             }
             Column(Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).padding(bottom = 32.dp)) {
                 if (isNew) {
                     Surface(shape = RoundedCornerShape(28.dp), color = MaterialTheme.colorScheme.surfaceContainerHigh, modifier = Modifier.padding(horizontal = 16.dp, vertical = 4.dp)) {
                         Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.padding(start = 16.dp)) {
                             Icon(Icons.Filled.AutoAwesome, null, tint = MaterialTheme.colorScheme.primary)
-                            TextField(quick, { quick = it }, placeholder = { Text("Schnell: „Zahnarzt morgen 15 Uhr“") }, singleLine = true,
+                            TextField(quick, { quick = it }, placeholder = { Text("Quick: “Dentist tomorrow 3 pm”") }, singleLine = true,
                                 modifier = Modifier.weight(1f), keyboardOptions = KeyboardOptions(imeAction = ImeAction.Done),
                                 keyboardActions = KeyboardActions(onDone = { applyQuick() }),
                                 colors = TextFieldDefaults.colors(focusedContainerColor = Color.Transparent, unfocusedContainerColor = Color.Transparent,
                                     focusedIndicatorColor = Color.Transparent, unfocusedIndicatorColor = Color.Transparent))
-                            if (quick.isNotBlank()) IconButton(onClick = { applyQuick() }) { Icon(Icons.AutoMirrored.Filled.Send, "Übernehmen") }
+                            if (quick.isNotBlank()) IconButton(onClick = { applyQuick() }) { Icon(Icons.AutoMirrored.Filled.Send, "Use it") }
                         }
                     }
                 }
-                TextField(title, { title = it }, placeholder = { Text("Titel hinzufügen", fontSize = 26.sp) }, textStyle = MaterialTheme.typography.headlineSmall,
+                TextField(title, { title = it }, placeholder = { Text("Add a title", fontSize = 26.sp) }, textStyle = MaterialTheme.typography.headlineSmall,
                     modifier = Modifier.fillMaxWidth().padding(start = 56.dp, end = 16.dp, top = 8.dp),
                     keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Sentences),
                     colors = TextFieldDefaults.colors(focusedContainerColor = Color.Transparent, unfocusedContainerColor = Color.Transparent))
                 HorizontalDivider(Modifier.padding(vertical = 8.dp))
 
-                Line(Icons.Filled.AccessTime, "Ganztägig") { Switch(allDay, { whole(it) }) }
+                Line(Icons.Filled.AccessTime, "All day") { Switch(allDay, { whole(it) }) }
                 Row(Modifier.fillMaxWidth().padding(start = 56.dp, end = 16.dp)) {
                     Text(sd.format(Fmt.dayShort), Modifier.weight(1f).clickable { pick = "sd" }.padding(vertical = 12.dp), style = MaterialTheme.typography.bodyLarge)
                     if (!allDay) Text(st.format(Fmt.time), Modifier.clickable { pick = "st" }.padding(12.dp), style = MaterialTheme.typography.bodyLarge)
@@ -235,8 +235,8 @@ fun EditorScreen(s: State, initial: Ev, isNew: Boolean, onCancel: () -> Unit, on
                 HorizontalDivider(Modifier.padding(vertical = 8.dp))
 
                 val c = s.cal(cal)
-                Line(Icons.Filled.Event, c?.name ?: "Kalender wählen", onClick = { pick = "cal" }) { c?.let { Dot(s.colorOf(it.id)) } }
-                Line(Icons.Filled.Palette, color?.let { v -> PALETTE.firstOrNull { it.second == v }?.first } ?: "Kalenderfarbe", onClick = { pick = "color" }) {
+                Line(Icons.Filled.Event, c?.name ?: "Choose a calendar", onClick = { pick = "cal" }) { c?.let { Dot(s.colorOf(it.id)) } }
+                Line(Icons.Filled.Palette, color?.let { v -> PALETTE.firstOrNull { it.second == v }?.first } ?: "Colour of the calendar", onClick = { pick = "color" }) {
                     Dot(color ?: s.colorOf(cal))
                 }
                 HorizontalDivider(Modifier.padding(vertical = 8.dp))
@@ -247,15 +247,15 @@ fun EditorScreen(s: State, initial: Ev, isNew: Boolean, onCancel: () -> Unit, on
                     Column(Modifier.weight(1f)) {
                         for (m in reminders.sorted()) Row(verticalAlignment = Alignment.CenterVertically) {
                             Text(Reminder.label(m, allDay), Modifier.weight(1f))
-                            IconButton(onClick = { reminders = reminders - m }) { Icon(Icons.Filled.Close, "Entfernen", Modifier.size(18.dp)) }
+                            IconButton(onClick = { reminders = reminders - m }) { Icon(Icons.Filled.Close, "Remove", Modifier.size(18.dp)) }
                         }
-                        Text("Erinnerung hinzufügen", Modifier.clickable { pick = "rem" }.padding(vertical = 12.dp), color = MaterialTheme.colorScheme.primary)
+                        Text("Add a reminder", Modifier.clickable { pick = "rem" }.padding(vertical = 12.dp), color = MaterialTheme.colorScheme.primary)
                         if (reminders.isNotEmpty()) RemindersOff()
                     }
                 }
                 HorizontalDivider(Modifier.padding(vertical = 8.dp))
-                Field(Icons.Filled.LocationOn, loc, { loc = it }, "Ort hinzufügen")
-                Field(Icons.AutoMirrored.Filled.Notes, desc, { desc = it }, "Beschreibung hinzufügen", single = false)
+                Field(Icons.Filled.LocationOn, loc, { loc = it }, "Add a place")
+                Field(Icons.AutoMirrored.Filled.Notes, desc, { desc = it }, "Add a description", single = false)
             }
         }
     }
@@ -278,28 +278,28 @@ fun EditorScreen(s: State, initial: Ev, isNew: Boolean, onCancel: () -> Unit, on
             }
             pick = null
         }
-        "tz" -> ListDialog("Zeitzone", (listOf(ZoneId.systemDefault().id, tz) + ZONES).distinct().map { it to zoneLabel(it) }, tz, { pick = null }) { tz = it; pick = null }
+        "tz" -> ListDialog("Time zone", (listOf(ZoneId.systemDefault().id, tz) + ZONES).distinct().map { it to zoneLabel(it) }, tz, { pick = null }) { tz = it; pick = null }
         "rr" -> RepeatDialog(sd, rrule, { pick = null }) { rrule = it; pick = null }
-        "cal" -> ListDialog("Kalender", s.writable.map { it.id to it.name }, cal, { pick = null }) { cal = it; pick = null }
-        "color" -> AlertDialog(onDismissRequest = { pick = null }, title = { Text("Farbe") }, text = {
+        "cal" -> ListDialog("Calendar", s.writable.map { it.id to it.name }, cal, { pick = null }) { cal = it; pick = null }
+        "color" -> AlertDialog(onDismissRequest = { pick = null }, title = { Text("Colour") }, text = {
             Column {
                 Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp)).clickable { color = null; pick = null }.padding(8.dp), verticalAlignment = Alignment.CenterVertically) {
-                    Dot(s.colorOf(cal), 24.dp); Spacer(Modifier.width(12.dp)); Text("Kalenderfarbe")
+                    Dot(s.colorOf(cal), 24.dp); Spacer(Modifier.width(12.dp)); Text("Colour of the calendar")
                 }
                 Spacer(Modifier.size(8.dp))
                 ColorPicker(color) { color = it; pick = null }
             }
-        }, confirmButton = { TextButton(onClick = { pick = null }) { Text("Fertig") } })
-        "rem" -> ListDialog("Erinnerung", (if (allDay) Reminder.ALLDAY else Reminder.TIMED).filter { it !in reminders }.map { it.toString() to Reminder.label(it, allDay) }
-            + ("custom" to "Benutzerdefiniert …"), null, { pick = null }) { v ->
+        }, confirmButton = { TextButton(onClick = { pick = null }) { Text("Done") } })
+        "rem" -> ListDialog("Reminder", (if (allDay) Reminder.ALLDAY else Reminder.TIMED).filter { it !in reminders }.map { it.toString() to Reminder.label(it, allDay) }
+            + ("custom" to "Custom …"), null, { pick = null }) { v ->
             if (v == "custom") pick = "remc" else { reminders = reminders + v.toInt(); pick = null }
         }
-        "remc" -> TextDialog("Minuten vorher", "", "Hinzufügen", { pick = null }, label = "Minuten") { v ->
-            val m = v.toIntOrNull()?.takeIf { it in 0..40320 } ?: throw Exception("Bitte eine Zahl zwischen 0 und 40320.")
+        "remc" -> TextDialog("minutes before", "", "Add", { pick = null }, label = "minutes") { v ->
+            val m = v.toIntOrNull()?.takeIf { it in 0..40320 } ?: throw Exception("Please enter a number between 0 and 40320.")
             reminders = (reminders + m).distinct()
         }
     }
-    if (confirmClose) ConfirmDialog("Änderungen verwerfen?", "Was du eingegeben hast, wird nicht gespeichert.", "Verwerfen", { confirmClose = false }) { onCancel() }
+    if (confirmClose) ConfirmDialog("Discard the changes?", "What you entered is not saved.", "Discard", { confirmClose = false }) { onCancel() }
 }
 
 /** Only there while Android keeps the reminders back: says so and leads to the switch. */
@@ -308,7 +308,7 @@ fun RemindersOff(modifier: Modifier = Modifier) {
     val c = LocalContext.current
     var on by remember { mutableStateOf(Notify.reminds(c)) }
     LifecycleResumeEffect(Unit) { on = Notify.reminds(c); onPauseOrDispose { } }
-    if (!on) Text("Dein Handy zeigt keine Erinnerungen an, weil die Benachrichtigungen aus sind. Tippe hier, um sie einzuschalten.",
+    if (!on) Text("Your phone shows no reminders because the notifications are off. Tap here to switch them on.",
         modifier.clip(RoundedCornerShape(12.dp)).clickable {
             runCatching { c.startActivity(Intent(Settings.ACTION_APP_NOTIFICATION_SETTINGS).putExtra(Settings.EXTRA_APP_PACKAGE, c.packageName)) }
         }.padding(vertical = 8.dp), color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodyMedium)
@@ -343,7 +343,7 @@ fun DateDialog(value: LocalDate, onDismiss: () -> Unit, onPick: (LocalDate) -> U
     val st = rememberDatePickerState(initialSelectedDateMillis = value.atStartOfDay(ZoneOffset.UTC).toInstant().toEpochMilli())
     DatePickerDialog(onDismissRequest = onDismiss,
         confirmButton = { TextButton(onClick = { st.selectedDateMillis?.let { onPick(Instant.ofEpochMilli(it).atZone(ZoneOffset.UTC).toLocalDate()) } ?: onDismiss() }) { Text("OK") } },
-        dismissButton = { TextButton(onClick = onDismiss) { Text("Abbrechen") } }) {
+        dismissButton = { TextButton(onClick = onDismiss) { Text("Cancel") } }) {
         DatePicker(st, showModeToggle = true)
     }
 }
@@ -354,7 +354,7 @@ fun TimeDialog(value: LocalTime, onDismiss: () -> Unit, onPick: (LocalTime) -> U
     val st = rememberTimePickerState(value.hour, value.minute, is24Hour = true)
     AlertDialog(onDismissRequest = onDismiss, text = { Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) { TimePicker(st) } },
         confirmButton = { TextButton(onClick = { onPick(LocalTime.of(st.hour, st.minute)) }) { Text("OK") } },
-        dismissButton = { TextButton(onClick = onDismiss) { Text("Abbrechen") } })
+        dismissButton = { TextButton(onClick = onDismiss) { Text("Cancel") } })
 }
 
 @Composable
@@ -368,7 +368,7 @@ fun ListDialog(title: String, options: List<Pair<String, String>>, selected: Str
                 }
             }
         }
-    }, confirmButton = { TextButton(onClick = onDismiss) { Text("Abbrechen") } })
+    }, confirmButton = { TextButton(onClick = onDismiss) { Text("Cancel") } })
 }
 
 @Composable
@@ -376,17 +376,17 @@ private fun RepeatDialog(start: LocalDate, current: String?, onDismiss: () -> Un
     var custom by remember { mutableStateOf(false) }
     val choices = repeatChoices(start)
     if (custom) { CustomRepeatDialog(start, current, onDismiss, onPick); return }
-    AlertDialog(onDismissRequest = onDismiss, title = { Text("Wiederholen") }, text = {
+    AlertDialog(onDismissRequest = onDismiss, title = { Text("Repeat") }, text = {
         Column {
             for ((r, label) in choices) Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp)).clickable { onPick(r) }, verticalAlignment = Alignment.CenterVertically) {
                 RadioButton(r == current, { onPick(r) }); Text(label)
             }
             Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp)).clickable { custom = true }, verticalAlignment = Alignment.CenterVertically) {
                 RadioButton(current != null && choices.none { it.first == current }, { custom = true })
-                Text("Benutzerdefiniert …")
+                Text("Custom …")
             }
         }
-    }, confirmButton = { TextButton(onClick = onDismiss) { Text("Abbrechen") } })
+    }, confirmButton = { TextButton(onClick = onDismiss) { Text("Cancel") } })
 }
 
 @Composable
@@ -399,15 +399,15 @@ private fun CustomRepeatDialog(start: LocalDate, current: String?, onDismiss: ()
     var count by remember { mutableStateOf((r0.count ?: 10).toString()) }
     var until by remember { mutableStateOf(r0.until ?: start.plusMonths(3)) }
     var pickUntil by remember { mutableStateOf(false) }
-    AlertDialog(onDismissRequest = onDismiss, title = { Text("Benutzerdefiniert") }, text = {
+    AlertDialog(onDismissRequest = onDismiss, title = { Text("Custom") }, text = {
         Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(8.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
-                Text("Alle ")
+                Text("Every ")
                 OutlinedTextField(interval, { interval = it.filter(Char::isDigit).take(3) }, Modifier.width(72.dp), singleLine = true,
                     keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number))
             }
             Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                for ((f, l) in listOf("DAILY" to "Tage", "WEEKLY" to "Wochen", "MONTHLY" to "Monate", "YEARLY" to "Jahre"))
+                for ((f, l) in listOf("DAILY" to "days", "WEEKLY" to "weeks", "MONTHLY" to "months", "YEARLY" to "years"))
                     FilterChip(freq == f, { freq = f }, label = { Text(l) })
             }
             if (freq == "WEEKLY") Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
@@ -419,14 +419,14 @@ private fun CustomRepeatDialog(start: LocalDate, current: String?, onDismiss: ()
                     }
                 }
             }
-            Text("Endet", style = MaterialTheme.typography.titleSmall)
+            Text("Ends", style = MaterialTheme.typography.titleSmall)
             Row(verticalAlignment = Alignment.CenterVertically) { RadioButton(end == "never", { end = "never" }); Text("Nie") }
             Row(verticalAlignment = Alignment.CenterVertically) {
                 RadioButton(end == "until", { end = "until" }); Text("Am ")
                 Text(until.format(Fmt.dayShort), Modifier.clickable { end = "until"; pickUntil = true }.padding(8.dp), color = MaterialTheme.colorScheme.primary)
             }
             Row(verticalAlignment = Alignment.CenterVertically) {
-                RadioButton(end == "count", { end = "count" }); Text("Nach ")
+                RadioButton(end == "count", { end = "count" }); Text("After ")
                 OutlinedTextField(count, { count = it.filter(Char::isDigit).take(4); end = "count" }, Modifier.width(80.dp), singleLine = true,
                     keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number))
                 Text(" Mal")
@@ -440,8 +440,8 @@ private fun CustomRepeatDialog(start: LocalDate, current: String?, onDismiss: ()
                 byDay = if (freq == "WEEKLY") days.sorted().map { 0 to it } else emptyList(),
                 byMonthDay = if (freq == "MONTHLY") listOf(start.dayOfMonth) else emptyList())
             onPick(r.format())
-        }) { Text("Fertig") }
-    }, dismissButton = { TextButton(onClick = onDismiss) { Text("Abbrechen") } })
+        }) { Text("Done") }
+    }, dismissButton = { TextButton(onClick = onDismiss) { Text("Cancel") } })
     if (pickUntil) DateDialog(until, { pickUntil = false }) { until = it; pickUntil = false }
 }
 

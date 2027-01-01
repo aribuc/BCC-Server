@@ -190,28 +190,28 @@ import kotlin.math.roundToInt
 val EDITABLE_MIMES = de.bcc.fotos.data.EDIT_MIMES
 
 private enum class EdTab(val label: String, val icon: ImageVector) {
-    SUGGEST("Vorschläge", Icons.Outlined.AutoAwesome),
-    CROP("Zuschneiden", Icons.Outlined.Crop),
-    ADJUST("Anpassen", Icons.Outlined.Tune),
-    FILTER("Filter", Icons.Outlined.Palette),
-    MARKUP("Markieren", Icons.Outlined.Draw),
+    SUGGEST("Suggestions", Icons.Outlined.AutoAwesome),
+    CROP("Crop", Icons.Outlined.Crop),
+    ADJUST("Adjust", Icons.Outlined.Tune),
+    FILTER("Filters", Icons.Outlined.Palette),
+    MARKUP("Mark up", Icons.Outlined.Draw),
     AI("KI", Icons.Outlined.AutoFixHigh),
 }
 
 /** KI preview: computed on an upright copy with at most this long side (saving computes at full size). */
 private const val AI_PREVIEW = 1536
 private val MODEL_MB = mapOf("modnet" to 26, "sky" to 88, "lama" to 198)
-private val AI_RUNS = mapOf("erase" to "Wird entfernt …", "blur" to "Hintergrund wird unscharf …", "sky" to "Der Himmel wird ausgetauscht …", "light" to "Das Licht wird gesetzt …")
-private val SKY_LOOKS = listOf("blue" to "Blau", "sunset" to "Sonnenuntergang")
+private val AI_RUNS = mapOf("erase" to "Removing …", "blur" to "Blurring the background …", "sky" to "Replacing the sky …", "light" to "Setting the light …")
+private val SKY_LOOKS = listOf("blue" to "Blue", "sunset" to "Sunset")
 /** Pending erase strokes are drawn like this until "Entfernen". */
 private val ERASE_INK = Color(0x80E53935)
 
 /** Markieren: tool key ("pen", "hl", "text"), label, icon */
 private val TOOLS: List<Triple<String, String, ImageVector>> = listOf(
-    Triple("pen", "Stift", Icons.Outlined.Draw), Triple("hl", "Textmarker", Icons.Outlined.BorderColor), Triple("text", "Text", Icons.Outlined.TextFields),
+    Triple("pen", "Pen", Icons.Outlined.Draw), Triple("hl", "Highlighter", Icons.Outlined.BorderColor), Triple("text", "Text", Icons.Outlined.TextFields),
 )
-private val WIDTHS = listOf("Dünn", "Mittel", "Dick")
-private val COLOR_NAMES = listOf("Weiß", "Schwarz", "Rot", "Orange", "Gelb", "Grün", "Blau", "Lila")
+private val WIDTHS = listOf("Thin", "Medium", "Thick")
+private val COLOR_NAMES = listOf("White", "Black", "Red", "Orange", "Yellow", "Green", "Blue", "Purple")
 
 /** Text dialog: i = index of the text being changed, null = new text at (x, y) in the frame. */
 private data class TextDlg(val i: Int?, val x: Double, val y: Double, val text: String)
@@ -219,19 +219,19 @@ private data class TextDlg(val i: Int?, val x: Double, val y: Double, val text: 
 private class EdSlider(val tone: Boolean, val key: String, val label: String, val min: Float)
 
 private val SLIDERS = listOf(
-    EdSlider(true, "bright", "Helligkeit", -100f), EdSlider(true, "contrast", "Kontrast", -100f),
-    EdSlider(true, "white", "Weißpunkt", -100f), EdSlider(true, "highlights", "Lichter", -100f),
-    EdSlider(true, "shadows", "Schatten", -100f), EdSlider(true, "black", "Schwarzpunkt", -100f),
-    EdSlider(false, "sat", "Sättigung", -100f), EdSlider(false, "warmth", "Wärme", -100f),
-    EdSlider(false, "tint", "Farbton", -100f), EdSlider(false, "skin", "Hautton", -100f),
-    EdSlider(false, "blue", "Blautöne", -100f), EdSlider(false, "pop", "Pop", -100f),
-    EdSlider(false, "vignette", "Vignette", -100f), EdSlider(false, "sharpen", "Schärfen", 0f),
-    EdSlider(false, "denoise", "Entrauschen", 0f),
+    EdSlider(true, "bright", "Brightness", -100f), EdSlider(true, "contrast", "Contrast", -100f),
+    EdSlider(true, "white", "White point", -100f), EdSlider(true, "highlights", "Highlights", -100f),
+    EdSlider(true, "shadows", "Shadows", -100f), EdSlider(true, "black", "Black point", -100f),
+    EdSlider(false, "sat", "Saturation", -100f), EdSlider(false, "warmth", "Warmth", -100f),
+    EdSlider(false, "tint", "Tint", -100f), EdSlider(false, "skin", "Skin tone", -100f),
+    EdSlider(false, "blue", "Blues", -100f), EdSlider(false, "pop", "Pop", -100f),
+    EdSlider(false, "vignette", "Vignette", -100f), EdSlider(false, "sharpen", "Sharpen", 0f),
+    EdSlider(false, "denoise", "Denoise", 0f),
 )
 
 /** label to ratio (w/h); null = free, -1 = like the picture */
 private val ASPECTS: List<Pair<String, Double?>> = listOf(
-    "Frei" to null, "Original" to -1.0, "1:1" to 1.0, "4:3" to 4 / 3.0, "3:4" to 3 / 4.0, "16:9" to 16 / 9.0, "9:16" to 9 / 16.0,
+    "Free" to null, "Original" to -1.0, "1:1" to 1.0, "4:3" to 4 / 3.0, "3:4" to 3 / 4.0, "16:9" to 16 / 9.0, "9:16" to 9 / 16.0,
 )
 
 private const val MIN_CROP = 0.05
@@ -267,11 +267,11 @@ private fun scaleCrop(crop: List<Double>, f: Double): List<Double> {
 private fun decodePreview(bytes: ByteArray): Pair<Bitmap, Int> {
     val b = BitmapFactory.Options().apply { inJustDecodeBounds = true }
     BitmapFactory.decodeByteArray(bytes, 0, bytes.size, b)
-    if (b.outWidth <= 0) throw IllegalArgumentException("Bild lässt sich nicht lesen.")
+    if (b.outWidth <= 0) throw IllegalArgumentException("The picture cannot be read.")
     var s = 1
     while (max(b.outWidth, b.outHeight) / s > 2048) s *= 2
     val bmp = BitmapFactory.decodeByteArray(bytes, 0, bytes.size, BitmapFactory.Options().apply { inSampleSize = s })
-        ?: throw IllegalArgumentException("Bild lässt sich nicht lesen.")
+        ?: throw IllegalArgumentException("The picture cannot be read.")
     return bmp to exifOrientation(bytes)
 }
 
@@ -279,7 +279,7 @@ private fun decodePreview(bytes: ByteArray): Pair<Bitmap, Int> {
  * Own photo editor (like Google Fotos): Vorschläge, Zuschneiden, Anpassen, Filter, Markieren. Same recipe and shaders as
  * the website. Hold the picture to see the original; two fingers zoom the crop; Back asks before throwing changes away.
  * `load` gives the bytes the recipe applies to; `save` writes the result (true = saved). Without it Speichern closes.
- * `onCopy` gets tone, colour and filter for "Bearbeitung kopieren" (null = no copy button).
+ * `onCopy` gets tone, colour and filter for "Copy the edit" (null = no copy button).
  */
 @Composable
 fun EditorScreen(
@@ -349,7 +349,7 @@ fun EditorScreen(
             val out = renderThumbs(ctx, small, o, list.map { it.second })
             list.forEachIndexed { i, (key, _) -> thumbs[key] = out[i].asImageBitmap() }
         } catch (e: Exception) {
-            error = e.message ?: "Das Foto lässt sich nicht öffnen."
+            error = e.message ?: "The photo cannot be opened."
         }
     }
     // the KI picture is upright (orientation 1) and smaller; recipe coordinates are the same on both
@@ -366,7 +366,7 @@ fun EditorScreen(
         aiCache[aiKey]?.let { aiSrc = it to 1; return@LaunchedEffect }
         delay(300)
         val store = models
-        if (store == null) { Toast.makeText(ctx, "KI geht nur mit dem NAS.", Toast.LENGTH_SHORT).show(); return@LaunchedEffect }
+        if (store == null) { Toast.makeText(ctx, "AI only works with the server.", Toast.LENGTH_SHORT).show(); return@LaunchedEffect }
         try {
             val base = aiBase ?: withContext(Dispatchers.Default) {
                 val up = uprightBitmap(p.first, p.second)
@@ -390,10 +390,10 @@ fun EditorScreen(
         } catch (e: de.bcc.fotos.editor.NeedModel) {
             askEraser = true
         } catch (e: Exception) {
-            Toast.makeText(ctx, e.message ?: "KI ging nicht.", Toast.LENGTH_LONG).show()
+            Toast.makeText(ctx, e.message ?: "The AI did not work.", Toast.LENGTH_LONG).show()
             if (loadEraser && store.kept("lama") == null) loadEraser = false      // download broke off: ask again
         } catch (e: OutOfMemoryError) {
-            Toast.makeText(ctx, "Zu wenig Speicher für die KI.", Toast.LENGTH_LONG).show()
+            Toast.makeText(ctx, "Not enough memory for the AI.", Toast.LENGTH_LONG).show()
         } finally {
             aiState = null
         }
@@ -433,7 +433,7 @@ fun EditorScreen(
             } catch (e: Exception) { null }
             aspect = null
             if (found == null) {
-                Toast.makeText(ctx, "Kein Dokument gefunden", Toast.LENGTH_SHORT).show()
+                Toast.makeText(ctx, "No document found", Toast.LENGTH_SHORT).show()
                 persp = true
                 r = r.copy(geo = r.geo.copy(aspect = null))   // fix by hand: free shape
             } else {
@@ -450,7 +450,7 @@ fun EditorScreen(
             val m = if (dl.i == null) r.markup + Mark.Text(mColor, mWidth, dl.x, dl.y, text)
             else r.markup.mapIndexed { k, x -> if (k == dl.i && x is Mark.Text) x.copy(text = text) else x }
             if (markupFits(m, eraseOf(r))) r = Recipe.parse(r.copy(markup = m).toJson())
-            else Toast.makeText(ctx, "Zu viele Striche. Lösche erst etwas.", Toast.LENGTH_SHORT).show()
+            else Toast.makeText(ctx, "Too many strokes. Erase something first.", Toast.LENGTH_SHORT).show()
         }
     }
     val frame: () -> Pair<Double, Double> = {
@@ -466,14 +466,14 @@ fun EditorScreen(
                     val onAi: (AiState) -> Unit = { s ->
                         scope.launch {
                             when (s) {
-                                is AiState.Slow -> Toast.makeText(ctx, "Dauert etwas – bitte warten", Toast.LENGTH_SHORT).show()
+                                is AiState.Slow -> Toast.makeText(ctx, "This takes a moment – please wait", Toast.LENGTH_SHORT).show()
                                 is AiState.Missing -> Toast.makeText(ctx, s.text, Toast.LENGTH_SHORT).show()
                                 else -> aiState = s
                             }
                         }
                     }
                     try { if (save(r, bytes, onAi)) onDone(true) }
-                    catch (e: Exception) { Toast.makeText(ctx, e.message ?: "Speichern ging nicht.", Toast.LENGTH_LONG).show() }
+                    catch (e: Exception) { Toast.makeText(ctx, e.message ?: "Saving did not work.", Toast.LENGTH_LONG).show() }
                     finally { busy = false; aiState = null }
                 }
             }
@@ -482,21 +482,21 @@ fun EditorScreen(
 
     Column(Modifier.fillMaxSize().background(Color(0xFF111111))) {
         Row(Modifier.fillMaxWidth().statusBarsPadding().padding(horizontal = 4.dp, vertical = 2.dp), verticalAlignment = Alignment.CenterVertically) {
-            IconButton(onClick = cancel, enabled = !busy) { Icon(Icons.Outlined.Close, "Abbrechen", tint = Color.White) }
-            Text("Bearbeiten", color = Color.White, style = MaterialTheme.typography.titleMedium, modifier = Modifier.weight(1f))
+            IconButton(onClick = cancel, enabled = !busy) { Icon(Icons.Outlined.Close, "Cancel", tint = Color.White) }
+            Text("Edit", color = Color.White, style = MaterialTheme.typography.titleMedium, modifier = Modifier.weight(1f))
             Box {
-                IconButton(onClick = { menu = true }, enabled = !busy) { Icon(Icons.Outlined.MoreVert, "Mehr", tint = Color.White) }
+                IconButton(onClick = { menu = true }, enabled = !busy) { Icon(Icons.Outlined.MoreVert, "More", tint = Color.White) }
                 DropdownMenu(menu, { menu = false }, shape = RoundedCornerShape(16.dp)) {
-                    DropdownMenuItem(text = { Text("Zurücksetzen") }, leadingIcon = { Icon(Icons.Outlined.RestartAlt, null) }, enabled = r != ID,
+                    DropdownMenuItem(text = { Text("Reset") }, leadingIcon = { Icon(Icons.Outlined.RestartAlt, null) }, enabled = r != ID,
                         onClick = { menu = false; r = ID; aspect = null; persp = false; pend = emptyList() })
-                    if (onCopy != null) DropdownMenuItem(text = { Text("Bearbeitung kopieren") }, leadingIcon = { Icon(Icons.Outlined.ContentCopy, null) },
+                    if (onCopy != null) DropdownMenuItem(text = { Text("Copy the edit") }, leadingIcon = { Icon(Icons.Outlined.ContentCopy, null) },
                         enabled = !copyable(r).isIdentity(),
-                        onClick = { menu = false; onCopy(copyable(r)); Toast.makeText(ctx, "Bearbeitung kopiert", Toast.LENGTH_SHORT).show() })
+                        onClick = { menu = false; onCopy(copyable(r)); Toast.makeText(ctx, "Edit copied", Toast.LENGTH_SHORT).show() })
                 }
             }
             Spacer(Modifier.width(4.dp))
             Button(onClick = doSave, enabled = dirty && src != null && !busy) {
-                if (busy) CircularProgressIndicator(Modifier.size(18.dp), strokeWidth = 2.dp) else Text("Speichern")
+                if (busy) CircularProgressIndicator(Modifier.size(18.dp), strokeWidth = 2.dp) else Text("Save")
             }
         }
 
@@ -697,7 +697,7 @@ fun EditorScreen(
                                 if (!pinched && line is Mark.Line) {
                                     val m = r.markup + line.copy(pts = simplifyPts(line.pts))
                                     if (markupFits(m, eraseOf(r))) r = Recipe.parse(r.copy(markup = m).toJson())
-                                    else Toast.makeText(ctx, "Zu viele Striche. Lösche erst etwas.", Toast.LENGTH_SHORT).show()
+                                    else Toast.makeText(ctx, "Too many strokes. Erase something first.", Toast.LENGTH_SHORT).show()
                                 }
                             }
                         })
@@ -734,7 +734,7 @@ fun EditorScreen(
                 EdTab.SUGGEST -> LazyRow(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                     // suggestions change only tone, colour and filter: crop, turn and drawing stay
                     item { Thumb("Original", thumbs["f:none"], copyable(r).isIdentity()) { r = pasteRecipe(r, ID) } }
-                    item { Thumb("Verbessern", thumbs["auto"], false) { renderer?.let { r = pasteRecipe(r, autoEnhance(it.histogram())) } } }
+                    item { Thumb("Enhance", thumbs["auto"], false) { renderer?.let { r = pasteRecipe(r, autoEnhance(it.histogram())) } } }
                     val h = renderer?.histogram()
                     if (h != null) items(suggestions(h)) { (label, rec) -> Thumb(label, thumbs["s:$label"], copyable(r) == copyable(rec)) { r = pasteRecipe(r, rec) } }
                 }
@@ -750,14 +750,14 @@ fun EditorScreen(
                             }, label = { Text(label) })
                         }
                     }
-                    EdSliderRow("Begradigen", "%.1f°".format(r.geo.straighten), r.geo.straighten.toFloat(), -45f..45f, onReset = {
+                    EdSliderRow("Straighten", "%.1f°".format(r.geo.straighten), r.geo.straighten.toFloat(), -45f..45f, onReset = {
                         r = r.copy(geo = r.geo.copy(straighten = 0.0))
                     }) { r = r.copy(geo = r.geo.copy(straighten = (it * 2).roundToInt() / 2.0)) }
                     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceEvenly) {
-                        ToolButton(Icons.AutoMirrored.Outlined.RotateRight, "Drehen", false) { r = turnRecipe(r, "rot") }
-                        ToolButton(Icons.Outlined.Flip, "Spiegeln", false) { r = turnRecipe(r, "flip") }
-                        ToolButton(Icons.Outlined.GridOn, "Perspektive", persp) { persp = !persp }
-                        ToolButton(Icons.Outlined.DocumentScanner, "Dokument", false) { findDoc() }
+                        ToolButton(Icons.AutoMirrored.Outlined.RotateRight, "Rotate", false) { r = turnRecipe(r, "rot") }
+                        ToolButton(Icons.Outlined.Flip, "Mirror", false) { r = turnRecipe(r, "flip") }
+                        ToolButton(Icons.Outlined.GridOn, "Perspective", persp) { persp = !persp }
+                        ToolButton(Icons.Outlined.DocumentScanner, "Document", false) { findDoc() }
                     }
                 }
                 EdTab.ADJUST -> Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
@@ -776,7 +776,7 @@ fun EditorScreen(
                 EdTab.FILTER -> Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
                     val name = r.filter?.name
                     LazyRow(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                        item { Thumb("Keiner", thumbs["f:none"], name == null) { r = r.copy(filter = null) } }
+                        item { Thumb("None", thumbs["f:none"], name == null) { r = r.copy(filter = null) } }
                         items(FILTERS) { f ->
                             Thumb(f.label, thumbs["f:" + f.name], name == f.name) {
                                 r = r.copy(filter = FilterChoice(f.name, if (r.filter?.name == f.name) r.filter!!.amount else 100.0))
@@ -784,7 +784,7 @@ fun EditorScreen(
                         }
                     }
                     r.filter?.let { fc ->
-                        EdSliderRow("Stärke", fc.amount.roundToInt().toString(), fc.amount.toFloat(), 0f..100f, onReset = null) {
+                        EdSliderRow("Strength", fc.amount.roundToInt().toString(), fc.amount.toFloat(), 0f..100f, onReset = null) {
                             r = r.copy(filter = fc.copy(amount = it.roundToInt().toDouble()))
                         }
                     }
@@ -798,26 +798,26 @@ fun EditorScreen(
                         val all = org.json.JSONArray().put(org.json.JSONObject().put("tool", "erase").put("strokes", strokesJson(eraseOf(r) + pend)))
                         val next = (parseAi(all).firstOrNull() as? AiStep.Erase)?.strokes ?: emptyList()
                         if (markupFits(r.markup, next)) { r = withErase(r, next); pend = emptyList() }
-                        else Toast.makeText(ctx, "Zu viele Striche. Lösche erst etwas.", Toast.LENGTH_SHORT).show()
+                        else Toast.makeText(ctx, "Too many strokes. Erase something first.", Toast.LENGTH_SHORT).show()
                     }
                     val msg = when (val s = aiState) {
-                        is AiState.Load -> "KI-Modell wird vom NAS geladen (${MODEL_MB[s.model]} MB) – ${(s.progress * 100).roundToInt()} %"
-                        is AiState.Run -> if (s.phone) "Wird auf dem Handy entfernt, das dauert etwa 20 Sekunden …"
+                        is AiState.Load -> "Loading the AI model from the server (${MODEL_MB[s.model]} MB) – ${(s.progress * 100).roundToInt()} %"
+                        is AiState.Run -> if (s.phone) "Removing it on the phone, this takes about 20 seconds …"
                             else AI_RUNS[s.tool]
                         else -> null
                     }
                     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                         Row(Modifier.fillMaxWidth().height(IntrinsicSize.Min), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                            AiCard(Icons.Outlined.AutoFixNormal, "Wegradieren", "Störendes übermalen", aiMode == "erase", !busy, Modifier.weight(1f).fillMaxHeight()) { aiMode = "erase" }
-                            AiCard(Icons.Outlined.BlurOn, "Hintergrund unscharf", if (blur > 0) "An" else "Person bleibt scharf", blur > 0, !busy, Modifier.weight(1f).fillMaxHeight()) {
+                            AiCard(Icons.Outlined.AutoFixNormal, "Erase", "Paint over what is in the way", aiMode == "erase", !busy, Modifier.weight(1f).fillMaxHeight()) { aiMode = "erase" }
+                            AiCard(Icons.Outlined.BlurOn, "Blur the background", if (blur > 0) "An" else "The person stays sharp", blur > 0, !busy, Modifier.weight(1f).fillMaxHeight()) {
                                 aiMode = "blur"; if (blur == 0) r = withBlur(r, 50)
                             }
                         }
                         Row(Modifier.fillMaxWidth().height(IntrinsicSize.Min), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                            AiCard(Icons.Outlined.WbIncandescent, "Porträtlicht", if (light != null) "An" else "Person aufhellen", light != null, !busy, Modifier.weight(1f).fillMaxHeight()) {
+                            AiCard(Icons.Outlined.WbIncandescent, "Portrait light", if (light != null) "An" else "Brighten the person", light != null, !busy, Modifier.weight(1f).fillMaxHeight()) {
                                 aiMode = "light"; if (light == null) r = withStep(r, AiStep.Light(50))
                             }
-                            AiCard(Icons.Outlined.WbTwilight, "Himmel", if (sky != null) "An" else "Blau oder Sonnenuntergang", sky != null, !busy, Modifier.weight(1f).fillMaxHeight()) {
+                            AiCard(Icons.Outlined.WbTwilight, "Sky", if (sky != null) "An" else "Blue or sunset", sky != null, !busy, Modifier.weight(1f).fillMaxHeight()) {
                                 aiMode = "sky"; if (sky == null) r = withStep(r, AiStep.Sky("blue", 80))
                             }
                         }
@@ -825,19 +825,19 @@ fun EditorScreen(
                             "erase" -> Row(verticalAlignment = Alignment.CenterVertically) {
                                 IconButton(onClick = {
                                     if (pend.isNotEmpty()) pend = pend.dropLast(1) else r = withErase(r, eraseOf(r).dropLast(1))
-                                }, enabled = !aiBusy && (pend.isNotEmpty() || eraseOf(r).isNotEmpty())) { Icon(Icons.AutoMirrored.Outlined.Undo, "Rückgängig", tint = Color.White) }
+                                }, enabled = !aiBusy && (pend.isNotEmpty() || eraseOf(r).isNotEmpty())) { Icon(Icons.AutoMirrored.Outlined.Undo, "Undo", tint = Color.White) }
                                 WidthDots(eraseW) { eraseW = it }
                                 Spacer(Modifier.weight(1f))
-                                FilledTonalButton(onClick = applyErase, enabled = !aiBusy && pend.isNotEmpty()) { Text("Entfernen") }
+                                FilledTonalButton(onClick = applyErase, enabled = !aiBusy && pend.isNotEmpty()) { Text("Remove") }
                             }
                             "blur" -> if (blur > 0) Row(verticalAlignment = Alignment.CenterVertically) {
-                                Box(Modifier.weight(1f)) { EdSliderRow("Stärke", "$blur", blur.toFloat(), 1f..100f, null) { r = withBlur(r, it.roundToInt()) } }
+                                Box(Modifier.weight(1f)) { EdSliderRow("Strength", "$blur", blur.toFloat(), 1f..100f, null) { r = withBlur(r, it.roundToInt()) } }
                                 TextButton(onClick = { r = withBlur(r, 0) }, enabled = !busy) { Text("Aus") }
                             }
                             "light" -> if (light != null) Column {
-                                Text("Tippe dorthin, wo das Licht hinsoll.", color = Color(0xFFAAAAAA), style = MaterialTheme.typography.bodySmall)
+                                Text("Tap where the light should go.", color = Color(0xFFAAAAAA), style = MaterialTheme.typography.bodySmall)
                                 Row(verticalAlignment = Alignment.CenterVertically) {
-                                    Box(Modifier.weight(1f)) { EdSliderRow("Stärke", "${light.amount}", light.amount.toFloat(), 1f..100f, null) { r = withStep(r, light.copy(amount = it.roundToInt())) } }
+                                    Box(Modifier.weight(1f)) { EdSliderRow("Strength", "${light.amount}", light.amount.toFloat(), 1f..100f, null) { r = withStep(r, light.copy(amount = it.roundToInt())) } }
                                     TextButton(onClick = { r = withStep(r, light.copy(amount = 0)) }, enabled = !busy) { Text("Aus") }
                                 }
                             }
@@ -847,11 +847,11 @@ fun EditorScreen(
                                         colors = FilterChipDefaults.filterChipColors(labelColor = Color.White))
                                 }
                                 Row(verticalAlignment = Alignment.CenterVertically) {
-                                    Box(Modifier.weight(1f)) { EdSliderRow("Stärke", "${sky.amount}", sky.amount.toFloat(), 1f..100f, null) { r = withStep(r, sky.copy(amount = it.roundToInt())) } }
+                                    Box(Modifier.weight(1f)) { EdSliderRow("Strength", "${sky.amount}", sky.amount.toFloat(), 1f..100f, null) { r = withStep(r, sky.copy(amount = it.roundToInt())) } }
                                     TextButton(onClick = { r = withStep(r, sky.copy(amount = 0)) }, enabled = !busy) { Text("Aus") }
                                 }
                             }
-                            else -> Text("Wähle ein Werkzeug.", color = Color(0xFFAAAAAA), style = MaterialTheme.typography.bodySmall)
+                            else -> Text("Choose a tool.", color = Color(0xFFAAAAAA), style = MaterialTheme.typography.bodySmall)
                         }
                         if (msg != null) Text(msg, color = Color.White, style = MaterialTheme.typography.bodySmall)
                     }
@@ -861,7 +861,7 @@ fun EditorScreen(
                         for ((t, label, icon) in TOOLS) ToolButton(icon, label, tool == t) { tool = t }
                         Spacer(Modifier.weight(1f))
                         IconButton(onClick = { r = r.copy(markup = r.markup.dropLast(1)) }, enabled = r.markup.isNotEmpty()) {
-                            Icon(Icons.AutoMirrored.Outlined.Undo, "Rückgängig", tint = if (r.markup.isNotEmpty()) Color.White else Color.White.copy(alpha = 0.35f))
+                            Icon(Icons.AutoMirrored.Outlined.Undo, "Undo", tint = if (r.markup.isNotEmpty()) Color.White else Color.White.copy(alpha = 0.35f))
                         }
                     }
                     Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
@@ -897,10 +897,10 @@ fun EditorScreen(
     if (ask) {
         AlertDialog(
             onDismissRequest = { ask = false },
-            title = { Text("Änderungen verwerfen?") },
-            text = { Text("Deine Bearbeitung geht verloren.") },
-            confirmButton = { TextButton(onClick = { ask = false; onDone(false) }) { Text("Verwerfen") } },
-            dismissButton = { TextButton(onClick = { ask = false }) { Text("Weiter bearbeiten") } },
+            title = { Text("Discard the changes?") },
+            text = { Text("Your edit will be lost.") },
+            confirmButton = { TextButton(onClick = { ask = false; onDone(false) }) { Text("Discard") } },
+            dismissButton = { TextButton(onClick = { ask = false }) { Text("Keep editing") } },
         )
     }
     if (askEraser) {
@@ -908,16 +908,16 @@ fun EditorScreen(
         val no = { askEraser = false; pend = eraseOf(r) + pend; r = withErase(r, emptyList()) }
         AlertDialog(
             onDismissRequest = no,
-            title = { Text("Auf dem Handy radieren?") },
-            text = { Text("Dein Server kann gerade nicht radieren. Dein Handy kann es selbst, braucht dafür aber einmal ein KI-Modell (${MODEL_MB["lama"]} MB, am besten im WLAN). Danach dauert jedes Radieren etwa 20 Sekunden.") },
-            confirmButton = { TextButton(onClick = { askEraser = false; loadEraser = true }) { Text("Laden") } },
-            dismissButton = { TextButton(onClick = no) { Text("Abbrechen") } },
+            title = { Text("Erase on the phone?") },
+            text = { Text("Your server cannot erase right now. Your phone can do it itself, but it needs an AI model for that once (${MODEL_MB["lama"]} MB, best over Wi-Fi). After that every erasing takes about 20 seconds.") },
+            confirmButton = { TextButton(onClick = { askEraser = false; loadEraser = true }) { Text("Load") } },
+            dismissButton = { TextButton(onClick = no) { Text("Cancel") } },
         )
     }
     textDlg?.let { dl ->
         AlertDialog(
             onDismissRequest = { textDlg = null },
-            title = { Text(if (dl.i == null) "Text" else "Text ändern") },
+            title = { Text(if (dl.i == null) "Text" else "Change the text") },
             text = { OutlinedTextField(dl.text, { textDlg = dl.copy(text = it.take(200)) }, singleLine = true, label = { Text("Text") }) },
             confirmButton = { TextButton(onClick = { textOk(dl) }, enabled = dl.text.isNotBlank()) { Text("OK") } },
             dismissButton = {
@@ -925,8 +925,8 @@ fun EditorScreen(
                     if (dl.i != null) TextButton(onClick = {
                         textDlg = null
                         r = r.copy(markup = r.markup.filterIndexed { k, _ -> k != dl.i })
-                    }) { Text("Löschen") }
-                    TextButton(onClick = { textDlg = null }) { Text("Abbrechen") }
+                    }) { Text("Delete") }
+                    TextButton(onClick = { textDlg = null }) { Text("Cancel") }
                 }
             },
         )
@@ -1145,13 +1145,13 @@ private fun CropOverlay(r: Recipe, persp: Boolean, aspect: Double?, frame: () ->
 fun SaveEditDialog(onReplace: () -> Unit, onCopy: () -> Unit, onDismiss: () -> Unit, videos: Boolean = false) {
     AlertDialog(
         onDismissRequest = onDismiss,
-        title = { Text("Wie speichern?") },
-        text = { Text("Ersetzen: Das Original bleibt versteckt und lässt sich wiederherstellen. Als Kopie: Beide ${if (videos) "Videos" else "Fotos"} bleiben.") },
-        confirmButton = { TextButton(onClick = onReplace) { Text("Ersetzen") } },
+        title = { Text("How to save it?") },
+        text = { Text("Replace: the original stays hidden and can be restored. As a copy: both ${if (videos) "videos" else "photos"} stay.") },
+        confirmButton = { TextButton(onClick = onReplace) { Text("Replace") } },
         dismissButton = {
             Row {
-                TextButton(onClick = onDismiss) { Text("Abbrechen") }
-                TextButton(onClick = onCopy) { Text("Als Kopie") }
+                TextButton(onClick = onDismiss) { Text("Cancel") }
+                TextButton(onClick = onCopy) { Text("As a copy") }
             }
         },
     )

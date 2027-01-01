@@ -56,7 +56,7 @@ class ModelStoreTest {
     @Test fun badShaDeletes() = runBlocking {
         listSha = "0".repeat(64)
         val store = start()
-        try { store.get("migan") {}; fail("no error") } catch (e: Exception) { assertEquals("Modell fehlerhaft", e.message) }
+        try { store.get("migan") {}; fail("no error") } catch (e: Exception) { assertEquals("The model is damaged", e.message) }
         assertEquals(0, dir.listFiles()?.size ?: 0)
     }
 
@@ -77,37 +77,37 @@ class ModelStoreTest {
 
     @Test fun offlineWithoutFileFails() = runBlocking {
         try { ModelStore(dir, OkHttpClient(), "http://127.0.0.1:9").get("migan") {}; fail("no error") }
-        catch (e: java.io.IOException) { assertEquals("KI-Modell braucht einmal Netz zum NAS.", e.message) }
+        catch (e: java.io.IOException) { assertEquals("The AI model needs a connection to the server once.", e.message) }
     }
 
     @Test fun unknownModelFails() = runBlocking {
         val store = start()
-        try { store.get("modnet") {}; fail("no error") } catch (e: Exception) { assertEquals("KI-Modell fehlt auf dem NAS.", e.message) }
+        try { store.get("modnet") {}; fail("no error") } catch (e: Exception) { assertEquals("The AI model is missing on the server.", e.message) }
     }
 
     /** What the person sees, or the model's file name when the phone erases. */
     private fun whoErases(e: java.io.IOException, store: ModelStore, load: Boolean = false): String = runBlocking {
         try { phoneModel(e, store, load) {}.name } catch (x: NeedModel) { "ask" } catch (x: java.io.IOException) { x.message!! }
     }
-    private val cannot = EraseRefused("Radierer gerade nicht da.", cannot = true)
-    private val busy = EraseRefused("Radierer ist gerade beschäftigt.", cannot = false)
+    private val cannot = EraseRefused("The eraser is not there right now.", cannot = true)
+    private val busy = EraseRefused("The eraser is busy right now.", cannot = false)
     private val offline = java.io.IOException("timeout")
 
     @Test fun phoneErasesWhenTheServerCannot() {
         name = "lama"
         val store = start(); val file = "lama-${sha.take(8)}.onnx"
-        assertEquals("Radierer ist gerade beschäftigt.", whoErases(busy, store))
+        assertEquals("The eraser is busy right now.", whoErases(busy, store))
         assertEquals(NEED_NAS, whoErases(offline, store, load = true))
         assertEquals("ask", whoErases(cannot, store))
         assertEquals("nothing is loaded without a yes", 0, modelCalls)
         assertEquals(file, whoErases(cannot, store, load = true))
         // from now on without a question and without the server
         assertEquals(file, whoErases(cannot, store)); assertEquals(file, whoErases(offline, store))
-        assertEquals("Radierer ist gerade beschäftigt.", whoErases(busy, store))
+        assertEquals("The eraser is busy right now.", whoErases(busy, store))
         assertEquals(1, modelCalls)
         File(dir, file).appendText("x")
         assertEquals("a broken file is not used", NEED_NAS, whoErases(offline, store))
     }
 
-    @Test fun serverWithoutTheModelIsNotOffered() = assertEquals("Radierer gerade nicht da.", whoErases(cannot, start()))
+    @Test fun serverWithoutTheModelIsNotOffered() = assertEquals("The eraser is not there right now.", whoErases(cannot, start()))
 }

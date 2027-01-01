@@ -154,7 +154,7 @@ fun sharedSub(album: Album): String =
     else if (album.members.isEmpty()) stringResource(R.string.shared_nobody_left)
     else stringResource(R.string.shared_with, album.members.joinToString(", "))
 
-/** Choose family members (album: "Personen hinzufügen" / "Person entfernen"). */
+/** Choose family members (album: "Add people" / "Remove the person"). */
 @Composable
 fun PersonPickerDialog(
     title: String,

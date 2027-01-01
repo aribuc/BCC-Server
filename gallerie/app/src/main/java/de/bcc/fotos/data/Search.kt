@@ -6,30 +6,34 @@ import java.time.LocalDate
 import java.time.ZoneId
 import java.util.Locale
 
-/** Words for times of day and seasons that one can search for (also as suggestions). */
-val TIME_WORDS = listOf("Morgens", "Mittags", "Nachmittags", "Abends", "Nachts", "Frühling", "Sommer", "Herbst", "Winter", "Wochenende")
+/** Words for times of day and seasons that one can search for (also as suggestions). English and German both find something. */
+val TIME_WORDS = listOf("Morning", "Noon", "Afternoon", "Evening", "Night", "Spring", "Summer", "Autumn", "Winter", "Weekend")
 
-private val MONTHS = listOf("januar", "februar", "märz", "april", "mai", "juni", "juli", "august", "september", "oktober", "november", "dezember")
-private val WEEKDAYS = listOf("montag", "dienstag", "mittwoch", "donnerstag", "freitag", "samstag", "sonntag")
+private val MONTHS = listOf("january januar", "february februar", "march märz", "april", "may mai", "june juni", "july juli", "august", "september",
+    "october oktober", "november", "december dezember")
+private val WEEKDAYS = listOf("monday montag", "tuesday dienstag", "wednesday mittwoch", "thursday donnerstag", "friday freitag", "saturday samstag", "sunday sonntag")
 
 private fun dayTime(hour: Int) = when (hour) {
-    in 5..10 -> "morgens früh vormittags"
-    in 11..13 -> "mittags"
-    in 14..17 -> "nachmittags"
-    in 18..22 -> "abends"
-    else -> "nachts"
+    in 5..10 -> "morning morgens früh vormittags"
+    in 11..13 -> "noon midday mittags"
+    in 14..17 -> "afternoon nachmittags"
+    in 18..22 -> "evening abends"
+    else -> "night nachts"
 }
 
 private fun season(month: Int) = when (month) {
-    3, 4, 5 -> "frühling"
-    6, 7, 8 -> "sommer"
-    9, 10, 11 -> "herbst"
+    3, 4, 5 -> "spring frühling"
+    6, 7, 8 -> "summer sommer"
+    9, 10, 11 -> "autumn herbst"
     else -> "winter"
 }
 
 private fun two(n: Int) = if (n < 10) "0$n" else n.toString()
 
-/** A day in the ways of writing that one searches for: "21. dezember 2026 21.12.2026 2026-12-21 montag winter". */
+/** "germany" → "deutschland": both words find the photos. */
+private val GERMAN by lazy { Locale.getISOCountries().associate { Locale("", it).run { getDisplayCountry(Locale.ENGLISH) to getDisplayCountry(Locale.GERMAN) } } }
+
+/** A day in the ways of writing that one searches for: "21. december dezember 2026 21.12.2026 2026-12-21 monday montag winter". */
 private fun dayText(d: LocalDate): String = buildString {
     val (day, month, year) = Triple(d.dayOfMonth, d.monthValue, d.year)
     append(day).append(". ").append(MONTHS[month - 1]).append(' ').append(year).append(' ')
@@ -37,14 +41,14 @@ private fun dayText(d: LocalDate): String = buildString {
     append(two(day)).append('.').append(two(month)).append('.').append(year).append(' ')
     append(year).append('-').append(two(month)).append('-').append(two(day)).append(' ')
     append(WEEKDAYS[d.dayOfWeek.value - 1]).append(' ').append(season(month))
-    if (d.dayOfWeek == DayOfWeek.SATURDAY || d.dayOfWeek == DayOfWeek.SUNDAY) append(" wochenende")
+    if (d.dayOfWeek == DayOfWeek.SATURDAY || d.dayOfWeek == DayOfWeek.SUNDAY) append(" weekend wochenende")
 }
 
 private val HOURS = Array(24) { "${dayTime(it)} $it uhr" }
 
 /**
- * Search index of a library: name, folder, camera, place (city, region, country) and date/time in German
- * ways of writing. Many photos share day, hour and place, which are in it only once; so it stays small, is built
+ * Search index of a library: name, folder, camera, place (city, region, country) and date/time in English
+ * and German ways of writing. Many photos share day, hour and place, which are in it only once; so it stays small, is built
  * quickly, and when searching every day is compared only once instead of once per photo.
  */
 class SearchIndex(photos: List<Photo>, placeOf: (Photo) -> Place? = { null }, zone: ZoneId = ZoneId.systemDefault()) {
@@ -76,7 +80,7 @@ class SearchIndex(photos: List<Photo>, placeOf: (Photo) -> Place? = { null }, zo
                 days.lastIndex
             }
             place[i] = placeOf(p)?.let { w ->
-                placeNr.getOrPut(w) { places += "${w.city} ${w.region} ${w.country}".lowercase(Locale.GERMAN); places.lastIndex }
+                placeNr.getOrPut(w) { places += "${w.city} ${w.region} ${w.country} ${GERMAN[w.country] ?: ""}".lowercase(Locale.GERMAN); places.lastIndex }
             } ?: -1
             own[i] = buildString {
                 append(p.name).append(' ')

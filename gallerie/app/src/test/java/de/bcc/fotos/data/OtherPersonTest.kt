@@ -4,7 +4,7 @@ import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
-/** "Fotos sichern" and "Nach dem Sichern löschen" are only switched off when somebody else signs in. */
+/** "Back up photos" and "Delete after the backup" are only switched off when somebody else signs in. */
 class OtherPersonTest {
     @Test fun andererName() = assertTrue(otherPerson("anna", "ben"))
 

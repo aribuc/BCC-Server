@@ -114,8 +114,8 @@ data class Cal(
 
 /** Google Calendar's event colors (Tomate, Flamingo, …) - also used for calendars. */
 val PALETTE: List<Pair<String, Int>> = listOf(
-    "Tomate" to 0xFFD50000.toInt(), "Flamingo" to 0xFFE67C73.toInt(), "Mandarine" to 0xFFF4511E.toInt(),
-    "Banane" to 0xFFF6BF26.toInt(), "Salbei" to 0xFF33B679.toInt(), "Basilikum" to 0xFF0B8043.toInt(),
-    "Pfau" to 0xFF039BE5.toInt(), "Heidelbeere" to 0xFF3F51B5.toInt(), "Lavendel" to 0xFF7986CB.toInt(),
-    "Traube" to 0xFF8E24AA.toInt(), "Graphit" to 0xFF616161.toInt(),
+    "Tomato" to 0xFFD50000.toInt(), "Flamingo" to 0xFFE67C73.toInt(), "Tangerine" to 0xFFF4511E.toInt(),
+    "Banana" to 0xFFF6BF26.toInt(), "Sage" to 0xFF33B679.toInt(), "Basil" to 0xFF0B8043.toInt(),
+    "Peacock" to 0xFF039BE5.toInt(), "Blueberry" to 0xFF3F51B5.toInt(), "Lavender" to 0xFF7986CB.toInt(),
+    "Grape" to 0xFF8E24AA.toInt(), "Graphite" to 0xFF616161.toInt(),
 )

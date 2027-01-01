@@ -68,7 +68,7 @@ object Migration {
     fun reportBridge(c: Context) {
         if (!isOld(c) || p(c).getBoolean("bridge_reported", false)) return
         val s = SyncPrefs(c)
-        Reports.info(c, "MIGRATION Brücke installiert (Nutzer ${s.user ?: "-"}, Gerät ${s.device})") {
+        Reports.info(c, "MIGRATION bridge installed (user ${s.user ?: "-"}, device ${s.device})") {
             p(c).edit().putBoolean("bridge_reported", true).apply()
         }
     }
@@ -129,7 +129,7 @@ object Migration {
         try {
             val cr = c.contentResolver
             val prefs = cr.call(uri(""), "export", null, null)?.getString("prefs")
-                ?: throw IllegalStateException("alte App ohne Umzugs-Funktion")
+                ?: throw IllegalStateException("old app without the function for moving")
             // the photo list first (can be large, comes as a cursor), the login last
             var photos = 0
             cr.query(uri("photos"), null, null, null, null)?.use { cur ->
@@ -149,13 +149,13 @@ object Migration {
             try { cr.call(uri(""), "retire", null, null) } catch (e: Exception) { Reports.send(c, "Migration.retire", e) }
             val s = SyncPrefs(c)
             summary = listOfNotNull(
-                s.user?.let { "Anmeldung als $it" },
-                if (s.photos) "Foto-Sicherung ($photos Fotos bekannt)" else null,
-                s.folders.size.takeIf { it > 0 }?.let { if (it == 1) "1 Backup-Ordner" else "$it Backup-Ordner" },
-                if (Alerts.enabled(c)) "Server-Nachrichten" else null,
+                s.user?.let { "sign-in as $it" },
+                if (s.photos) "Photo backup ($photos photos known)" else null,
+                s.folders.size.takeIf { it > 0 }?.let { if (it == 1) "1 backup folder" else "$it backup folders" },
+                if (Alerts.enabled(c)) "Server messages" else null,
                 if (HomeVpn.configured(c)) "Unterwegs-Zugang (VPN)" else null,
             ).joinToString(", ")
-            Reports.info(c, "MIGRATION übernommen: ${summary.ifEmpty { "nichts (nicht angemeldet)" }}")
+            Reports.info(c, "MIGRATION taken over: ${summary.ifEmpty { "nothing (not signed in)" }}")
         } catch (e: Exception) {
             failed = true
             Reports.send(c, "Migration.import", e)
@@ -198,7 +198,7 @@ class MigrationProvider : ContentProvider() {
         val caller = callingPackage
         val ok = c.packageName == Migration.OLD && caller == Migration.NEW &&
             c.packageManager.checkSignatures(c.packageName, Migration.NEW) == PackageManager.SIGNATURE_MATCH
-        if (!ok) throw SecurityException("Umzug nur für die neue BCC-App")
+        if (!ok) throw SecurityException("Moving is only for the new BCC app")
     }
 
     override fun call(method: String, arg: String?, extras: Bundle?): Bundle? {

@@ -34,7 +34,7 @@ internal class RangeReader(private val http: OkHttpClient, private val url: Stri
         http.newCall(req).execute().use { r ->
             if (!r.isSuccessful) throw java.io.IOException("HTTP ${r.code}")
             // without Range the whole video would come: do not load it into memory
-            if (r.code != 206) throw java.io.IOException("kein Range")
+            if (r.code != 206) throw java.io.IOException("no range")
             r.header("Content-Range")?.substringAfter('/')?.toLongOrNull()?.let { size = it }
             val body = r.body.bytes()
             start = pos

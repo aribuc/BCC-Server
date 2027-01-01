@@ -30,7 +30,7 @@ object HomeVpn {
     private const val PREFS = "homevpn"
     private val HOME_NET: String get() = Server.homeNet
     private const val STALE_MS = 3 * 60_000L          // no handshake for 3 min -> reconnect
-    @Volatile var status: String = "aus"
+    @Volatile var status: String = "off"
         private set
     @Volatile private var upSince = 0L
     @Volatile private var lastRestart = 0L
@@ -55,10 +55,10 @@ object HomeVpn {
     /** QR code text of the FRITZ!Box -> stored (only the home network through the tunnel; DNS is set in up(), see VpnDns). */
     fun import(c: Context, text: String): String? {
         val parsed = try { Config.parse(BufferedReader(StringReader(text))) } catch (e: Exception) {
-            return "Das ist kein WireGuard-QR-Code der FRITZ!Box."
+            return "This is not a WireGuard QR code of the FRITZ!Box."
         }
-        val peer = parsed.peers.firstOrNull() ?: return "Im QR-Code fehlt die Gegenstelle."
-        val ep = peer.endpoint.orElse(null) ?: return "Im QR-Code fehlt die Adresse der FRITZ!Box."
+        val peer = parsed.peers.firstOrNull() ?: return "The other end is missing in the QR code."
+        val ep = peer.endpoint.orElse(null) ?: return "The address of the FRITZ!Box is missing in the QR code."
         val iface = Interface.Builder().setKeyPair(parsed.`interface`.keyPair).addAddresses(parsed.`interface`.addresses)
         parsed.`interface`.mtu.ifPresent { iface.setMtu(it) }
         val pb = Peer.Builder().setPublicKey(peer.publicKey).setEndpoint(ep)
@@ -68,15 +68,15 @@ object HomeVpn {
         p(c).edit().putString("config", clean.toWgQuickString()).putBoolean("auto", true).apply()
         val host = ep.host
         return if (host.isNotEmpty() && host.all { it.isDigit() || it == '.' })
-            "Achtung: Im QR-Code steht eine feste IP ($host) statt der MyFRITZ-Adresse – nach dem nächtlichen IP-Wechsel geht das nicht mehr. " +
-                "Bitte in der FRITZ!Box MyFRITZ einrichten und den QR-Code neu erzeugen."
+            "Careful: the QR code has a fixed IP ($host) instead of the MyFRITZ address – after the nightly change of the IP that stops working. " +
+                "Please set up MyFRITZ in the FRITZ!Box and make the QR code again."
         else null
     }
 
     fun remove(c: Context) {
         try { backend(c).setState(tunnel, Tunnel.State.DOWN, null) } catch (e: Exception) { }
         p(c).edit().clear().apply()
-        status = "aus"
+        status = "off"
     }
 
     /** Android asks once whether the app may run a VPN; null = allowed. */
@@ -150,48 +150,48 @@ object HomeVpn {
     fun toggle(c: Context): Boolean {
         val on = !tileActive(c)
         p(c).edit().putString("manual", if (on) "on" else "off").putString("manual_net", netKey(c) ?: "none").apply()
-        status = if (on) "verbinde …" else "von Hand aus"
+        status = if (on) "connecting …" else "off by hand"
         return on
     }
 
     /** What the tile shows as "on": a hand choice, else whether the tunnel runs or is being set up. */
-    fun tileActive(c: Context): Boolean = manual(c) ?: (status == "verbunden" || status.startsWith("verbinde") || status.startsWith("neu verbunden"))
+    fun tileActive(c: Context): Boolean = manual(c) ?: (status == "connected" || status.startsWith("connecting") || status.startsWith("connected again"))
 
     /** Second line of the tile. */
     fun tileText(c: Context): String {
-        if (!configured(c)) return "Einrichten"
+        if (!configured(c)) return "Set up"
         val m = manual(c)
         return when {
-            m == false -> "Aus (bis Netzwechsel)"
-            status.startsWith("Erlaubnis") -> "Erlaubnis fehlt"
-            status.startsWith("Fehler") -> "Fehler"
-            status == "verbunden" || status.startsWith("neu verbunden") -> if (m == true) "An (bis Netzwechsel)" else "Verbunden"
-            m == true || status.startsWith("verbinde") -> "Verbindet …"
-            !auto(c) -> "Automatik aus"
-            else -> "Automatisch"
+            m == false -> "Off (until the network changes)"
+            status.startsWith("Permission") -> "Permission missing"
+            status.startsWith("Error") -> "Error"
+            status == "connected" || status.startsWith("connected again") -> if (m == true) "On (until the network changes)" else "Connected"
+            m == true || status.startsWith("connecting") -> "Connecting …"
+            !auto(c) -> "Automatic is off"
+            else -> "Automatic"
         }
     }
 
     /** Called by the background service on every network change and once a minute. */
     @Synchronized
     fun tick(c: Context) {
-        if (!configured(c)) { status = "aus"; return }
+        if (!configured(c)) { status = "off"; return }
         when (manual(c)) {
-            false -> { if (isUp(c)) down(c); status = "von Hand aus"; return }
-            true -> if (onMobileData(c) == null) { status = "kein Netz"; return }
+            false -> { if (isUp(c)) down(c); status = "off by hand"; return }
+            true -> if (onMobileData(c) == null) { status = "no network"; return }
             null -> {
-                if (!auto(c)) { if (isUp(c)) down(c); status = "ausgeschaltet"; return }
+                if (!auto(c)) { if (isUp(c)) down(c); status = "switched off"; return }
                 when (onMobileData(c)) {
-                    null -> { status = "kein Netz"; return }
-                    false -> { if (isUp(c)) down(c); status = "WLAN – nicht nötig"; return }
+                    null -> { status = "no network"; return }
+                    false -> { if (isUp(c)) down(c); status = "Wi-Fi – not needed"; return }
                     true -> Unit
                 }
             }
         }
-        if (consentIntent(c) != null) { status = "Erlaubnis fehlt – BCC-App öffnen"; return }
+        if (consentIntent(c) != null) { status = "Permission missing – open the BCC app"; return }
         try {
             if (!isUp(c)) {
-                up(c); status = "verbinde …"; return
+                up(c); status = "connecting …"; return
             }
             val age = handshakeAgeMs(c)
             val now = System.currentTimeMillis()
@@ -199,12 +199,12 @@ object HomeVpn {
             if (stale && now - lastRestart > 60_000) {
                 lastRestart = now
                 down(c); up(c)                                    // looks up the MyFRITZ address again
-                status = "neu verbunden (neue Adresse?)"
+                status = "connected again (new address?)"
             } else if (age != null && age <= STALE_MS) {
-                status = "verbunden"
+                status = "connected"
             }
         } catch (e: Exception) {
-            status = "Fehler: ${e.message ?: e.javaClass.simpleName}"
+            status = "Error: ${e.message ?: e.javaClass.simpleName}"
         }
     }
 }

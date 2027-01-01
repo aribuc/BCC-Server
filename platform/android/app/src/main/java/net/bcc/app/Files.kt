@@ -98,11 +98,11 @@ import coil.compose.SubcomposeAsyncImage
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 
-enum class SortKey(val label: String) { NAME("Name"), MTIME("Zuletzt geändert"), SIZE("Größe") }
+enum class SortKey(val label: String) { NAME("Name"), MTIME("Last changed"), SIZE("Size") }
 
 private val FILTERS = listOf(
-    "Ordner" to setOf(Kind.FOLDER), "Bilder" to setOf(Kind.IMAGE), "Videos" to setOf(Kind.VIDEO),
-    "Dokumente" to setOf(Kind.PDF, Kind.OFFICE, Kind.TABLE, Kind.TEXT), "Audio" to setOf(Kind.AUDIO), "Archive" to setOf(Kind.ARCHIVE),
+    "Folders" to setOf(Kind.FOLDER), "Pictures" to setOf(Kind.IMAGE), "Videos" to setOf(Kind.VIDEO),
+    "Documents" to setOf(Kind.PDF, Kind.OFFICE, Kind.TABLE, Kind.TEXT), "Audio" to setOf(Kind.AUDIO), "Archives" to setOf(Kind.ARCHIVE),
 )
 
 /** View settings that survive app restarts. */
@@ -117,12 +117,12 @@ class UiPrefs(c: Context) {
 suspend fun openItem(c: Context, api: NasApi, item: Item, path: String, url: String = api.fileUrl(path), onImage: (() -> Unit)?) {
     val k = kindOf(item)
     if (opensInApp(k) && onImage != null) { onImage(); return }                 // picture, video, audio, table: inside the app
-    toast(c, "Öffne „${item.name}“ …")
-    try { openWithApp(c, api.toCache(url, item.name), item.mime) } catch (e: Exception) { toastError(c, e, "Öffnen fehlgeschlagen: ") }
+    toast(c, "Opening “${item.name}” …")
+    try { openWithApp(c, api.toCache(url, item.name), item.mime) } catch (e: Exception) { toastError(c, e, "Opening did not work: ") }
 }
 
 /**
- * Drive-like file view for "Meine Dateien" (root "") and "Familie" (root "Familie").
+ * Drive-like file view for "My files" (root "") and "Familie" (root "Familie").
  * Reloads every 3 s while visible, so changes from other devices appear by themselves.
  */
 @Composable
@@ -199,16 +199,16 @@ fun FilesScreen(api: NasApi, me: String, path: String, root: String, onNavigate:
                 if (selectingNow) {
                     Surface(color = MaterialTheme.colorScheme.secondaryContainer, shape = RoundedCornerShape(28.dp), modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp)) {
                         Row(Modifier.fillMaxWidth().padding(4.dp), verticalAlignment = Alignment.CenterVertically) {
-                            IconButton(onClick = { selected = emptySet() }) { Icon(Icons.Filled.Close, "Auswahl aufheben") }
+                            IconButton(onClick = { selected = emptySet() }) { Icon(Icons.Filled.Close, "Clear the selection") }
                             AnimatedContent(selected.size, label = "count", transitionSpec = {
                                 (slideInVertically { if (targetState > initialState) it else -it } + fadeIn()) togetherWith fadeOut()
-                            }, modifier = Modifier.weight(1f)) { n -> Text("$n ausgewählt", fontWeight = FontWeight.SemiBold) }
+                            }, modifier = Modifier.weight(1f)) { n -> Text("$n selected", fontWeight = FontWeight.SemiBold) }
                             val files = shown.filter { !it.dir && it.name in selected }
                             if (files.isNotEmpty()) IconButton(onClick = {
-                                scope.launch { var ok = 0; files.forEach { f -> try { api.download(api.fileUrl(joinPath(path, f.name)), f.name, f.mime); ok++ } catch (_: Exception) {} }; toast(c, if (ok < files.size) "${files.size - ok} von ${files.size} Dateien konnten nicht geladen werden." else "${files.size} Datei(en) in „Downloads“ gespeichert") }
-                            }) { Icon(Icons.Filled.Download, "Herunterladen") }
-                            IconButton(onClick = { moving = selected.toList() }) { Icon(Icons.AutoMirrored.Filled.DriveFileMove, "Verschieben") }
-                            IconButton(onClick = { deleting = selected.toList() }) { Icon(Icons.Filled.Delete, "Löschen", tint = MaterialTheme.colorScheme.error) }
+                                scope.launch { var ok = 0; files.forEach { f -> try { api.download(api.fileUrl(joinPath(path, f.name)), f.name, f.mime); ok++ } catch (_: Exception) {} }; toast(c, if (ok < files.size) "${files.size - ok} of ${files.size} files could not be downloaded." else "${files.size} file(s) saved in “Downloads”") }
+                            }) { Icon(Icons.Filled.Download, "Download") }
+                            IconButton(onClick = { moving = selected.toList() }) { Icon(Icons.AutoMirrored.Filled.DriveFileMove, "Move") }
+                            IconButton(onClick = { deleting = selected.toList() }) { Icon(Icons.Filled.Delete, "Delete", tint = MaterialTheme.colorScheme.error) }
                         }
                     }
                 } else {
@@ -222,7 +222,7 @@ fun FilesScreen(api: NasApi, me: String, path: String, root: String, onNavigate:
                             }
                         }
                         Box {
-                            IconButton(onClick = { sortMenu = true }) { Icon(Icons.AutoMirrored.Filled.Sort, "Sortieren") }
+                            IconButton(onClick = { sortMenu = true }) { Icon(Icons.AutoMirrored.Filled.Sort, "Sort") }
                             DropdownMenu(sortMenu, { sortMenu = false }, shape = RoundedCornerShape(16.dp), containerColor = MaterialTheme.colorScheme.surfaceContainerHigh) {
                                 SortKey.entries.forEach { k ->
                                     DropdownMenuItem(text = { Text(k.label) }, onClick = {
@@ -234,7 +234,7 @@ fun FilesScreen(api: NasApi, me: String, path: String, root: String, onNavigate:
                         }
                         IconButton(onClick = { grid = !grid; ui.grid = grid }) {
                             AnimatedContent(grid, label = "view", transitionSpec = { (scaleIn(spring(dampingRatio = 0.5f, stiffness = 600f)) + fadeIn()) togetherWith (scaleOut() + fadeOut()) }) { g ->
-                                Icon(if (g) Icons.AutoMirrored.Filled.ViewList else Icons.Filled.GridView, if (g) "Liste" else "Kacheln")
+                                Icon(if (g) Icons.AutoMirrored.Filled.ViewList else Icons.Filled.GridView, if (g) "List" else "Tiles")
                             }
                         }
                     }
@@ -257,8 +257,8 @@ fun FilesScreen(api: NasApi, me: String, path: String, root: String, onNavigate:
             when (st) {
                 "error" -> ErrorState(error)
                 "loading" -> Loading()
-                "empty" -> EmptyState(Icons.Filled.FolderOpen, if (filter != null) "Nichts von diesem Typ" else "Dieser Ordner ist leer",
-                    if (filter != null) null else "Mit + Dateien hochladen oder einen Ordner anlegen.")
+                "empty" -> EmptyState(Icons.Filled.FolderOpen, if (filter != null) "Nothing of this kind" else "This folder is empty",
+                    if (filter != null) null else "Upload files or make a folder with +.")
                 "list" -> LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(start = 12.dp, end = 12.dp, top = 4.dp, bottom = 96.dp + LocalBottomSpace.current),
                     verticalArrangement = Arrangement.spacedBy(2.dp)) {
                     itemsIndexed(shown, key = { _, it -> it.name }) { i, it ->
@@ -279,7 +279,7 @@ fun FilesScreen(api: NasApi, me: String, path: String, root: String, onNavigate:
                                 val sub = buildString {
                                     append(relTime(it.mtime))
                                     if (!it.dir) append(" · ${bytes(it.size)}")
-                                    if (family && it.by != null) append(" · von ${if (it.by == me) "mir" else it.by}")
+                                    if (family && it.by != null) append(" · by ${if (it.by == me) "me" else it.by}")
                                 }
                                 Text(sub, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1)
                             }
@@ -291,7 +291,7 @@ fun FilesScreen(api: NasApi, me: String, path: String, root: String, onNavigate:
                     horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     val folders = shown.filter { it.dir }
                     val files = shown.filter { !it.dir }
-                    if (folders.isNotEmpty()) item(span = { GridItemSpan(maxLineSpan) }) { GroupTitle("Ordner") }
+                    if (folders.isNotEmpty()) item(span = { GridItemSpan(maxLineSpan) }) { GroupTitle("Folders") }
                     items(folders, key = { "d" + it.name }) { it ->
                         Tile(it.name in selected, Modifier.animateItem(), onClick = { onTap(it) }, onLongClick = { onLong(it) }) {
                             Row(Modifier.height(56.dp).padding(start = 14.dp), verticalAlignment = Alignment.CenterVertically) {
@@ -302,7 +302,7 @@ fun FilesScreen(api: NasApi, me: String, path: String, root: String, onNavigate:
                             }
                         }
                     }
-                    if (files.isNotEmpty()) item(span = { GridItemSpan(maxLineSpan) }) { GroupTitle("Dateien") }
+                    if (files.isNotEmpty()) item(span = { GridItemSpan(maxLineSpan) }) { GroupTitle("Files") }
                     items(files, key = { "f" + it.name }) { it ->
                         val item = it
                         val sel = it.name in selected
@@ -335,7 +335,7 @@ fun FilesScreen(api: NasApi, me: String, path: String, root: String, onNavigate:
     }
 
     rename?.let { r ->
-        TextDialog("Umbenennen", r.name, "Speichern", { rename = null }) { name ->
+        TextDialog("Rename", r.name, "Save", { rename = null }) { name ->
             api.rename(joinPath(path, r.name), name); toast(c, "Umbenannt."); load()
         }
     }
@@ -346,8 +346,8 @@ fun FilesScreen(api: NasApi, me: String, path: String, root: String, onNavigate:
         }
     }
     deleting?.let { names ->
-        ConfirmDialog("In den Papierkorb?", "${if (names.size == 1) "„${names[0]}“ wird" else "${names.size} Elemente werden"} in den Papierkorb verschoben und nach 30 Tagen endgültig gelöscht.",
-            "Löschen", { deleting = null }) { act("In den Papierkorb verschoben.") { api.delete(names.map { joinPath(path, it) }) } }
+        ConfirmDialog("Move to the trash?", "${if (names.size == 1) "“${names[0]}” is" else "${names.size} items are"} moved to the trash and deleted for good after 30 days.",
+            "Delete", { deleting = null }) { act("Moved to the trash.") { api.delete(names.map { joinPath(path, it) }) } }
     }
 }
 
@@ -370,7 +370,7 @@ private fun Breadcrumbs(path: String, root: String, onNavigate: (String) -> Unit
     LazyRow(Modifier.fillMaxWidth().padding(horizontal = 8.dp), verticalAlignment = Alignment.CenterVertically) {
         item {
             TextButton(onClick = { onNavigate(root) }) {
-                Text(if (root.isEmpty()) "Meine Dateien" else "Familie", style = MaterialTheme.typography.titleLarge,
+                Text(if (root.isEmpty()) "My files" else "Family", style = MaterialTheme.typography.titleLarge,
                     color = if (parts.isEmpty()) MaterialTheme.colorScheme.onSurface else MaterialTheme.colorScheme.onSurfaceVariant)
             }
         }
@@ -392,25 +392,25 @@ private fun ItemMenu(api: NasApi, item: Item, path: String, onOpen: () -> Unit, 
     val c = LocalContext.current
     val scope = rememberCoroutineScope()
     Box {
-        IconButton(onClick = { open = true }) { Icon(Icons.Filled.MoreVert, "Aktionen") }
+        IconButton(onClick = { open = true }) { Icon(Icons.Filled.MoreVert, "Actions") }
         DropdownMenu(open, { open = false }, shape = RoundedCornerShape(16.dp), containerColor = MaterialTheme.colorScheme.surfaceContainerHigh) {
-            DropdownMenuItem(text = { Text(if (item.dir) "Öffnen" else "Öffnen / Vorschau") }, leadingIcon = { Icon(Icons.AutoMirrored.Filled.OpenInNew, null) },
+            DropdownMenuItem(text = { Text(if (item.dir) "Open" else "Open / preview") }, leadingIcon = { Icon(Icons.AutoMirrored.Filled.OpenInNew, null) },
                 onClick = { open = false; onOpen() })
             if (!item.dir) {
-                DropdownMenuItem(text = { Text("Herunterladen") }, leadingIcon = { Icon(Icons.Filled.Download, null) }, onClick = {
+                DropdownMenuItem(text = { Text("Download") }, leadingIcon = { Icon(Icons.Filled.Download, null) }, onClick = {
                     open = false
-                    action(c, "Download fehlgeschlagen: ") { api.download(api.fileUrl(path), item.name, item.mime); toast(c, "„${item.name}“ in „Downloads“ gespeichert") }
+                    action(c, "The download did not work: ") { api.download(api.fileUrl(path), item.name, item.mime); toast(c, "“${item.name}” saved in “Downloads”") }
                 })
-                DropdownMenuItem(text = { Text("Teilen") }, leadingIcon = { Icon(Icons.Filled.Share, null) }, onClick = {
+                DropdownMenuItem(text = { Text("Share") }, leadingIcon = { Icon(Icons.Filled.Share, null) }, onClick = {
                     open = false
                     scope.launch { try { shareFile(c, api.toCache(api.fileUrl(path), item.name), item.mime) } catch (e: Exception) { toastError(c, e) } }
                 })
             }
             HorizontalDivider(Modifier.padding(vertical = 4.dp))
-            DropdownMenuItem(text = { Text("Umbenennen") }, leadingIcon = { Icon(Icons.Filled.DriveFileRenameOutline, null) }, onClick = { open = false; onRename() })
-            DropdownMenuItem(text = { Text("Verschieben") }, leadingIcon = { Icon(Icons.AutoMirrored.Filled.DriveFileMove, null) }, onClick = { open = false; onMove() })
+            DropdownMenuItem(text = { Text("Rename") }, leadingIcon = { Icon(Icons.Filled.DriveFileRenameOutline, null) }, onClick = { open = false; onRename() })
+            DropdownMenuItem(text = { Text("Move") }, leadingIcon = { Icon(Icons.AutoMirrored.Filled.DriveFileMove, null) }, onClick = { open = false; onMove() })
             HorizontalDivider(Modifier.padding(vertical = 4.dp))
-            DropdownMenuItem(text = { Text("In den Papierkorb", color = MaterialTheme.colorScheme.error) },
+            DropdownMenuItem(text = { Text("Move to trash", color = MaterialTheme.colorScheme.error) },
                 leadingIcon = { Icon(Icons.Filled.Delete, null, tint = MaterialTheme.colorScheme.error) }, onClick = { open = false; onDelete() })
         }
     }

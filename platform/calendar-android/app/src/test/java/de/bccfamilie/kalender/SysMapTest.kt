@@ -29,7 +29,7 @@ class SysMapTest {
     }
 
     @Test fun recurringUsesDurationAndUtcUntil() {
-        val ev = Ev("a", "c", "Theorie", start = ms("2026-12-01T18:00"), end = ms("2026-12-01T19:30"), tz = "Europe/Berlin",
+        val ev = Ev("a", "c", "Theory lesson", start = ms("2026-12-01T18:00"), end = ms("2026-12-01T19:30"), tz = "Europe/Berlin",
             rrule = "FREQ=WEEKLY;UNTIL=20261222", exdates = listOf(ms("2026-12-08T18:00")))
         val r = SysMap.toSys(ev)
         assertNull(r.dtend); assertEquals("P5400S", r.duration)

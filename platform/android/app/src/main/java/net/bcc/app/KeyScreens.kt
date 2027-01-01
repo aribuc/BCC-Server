@@ -103,28 +103,28 @@ fun PairThisDeviceDialog(onClose: () -> Unit) {
         } catch (e: kotlinx.coroutines.CancellationException) { throw e
         } catch (e: Exception) { error = errorText(e) }
     }
-    AlertDialog(onDismissRequest = onClose, title = { Text("Dieses Handy koppeln") },
+    AlertDialog(onDismissRequest = onClose, title = { Text("Pair this phone") },
         text = {
             Column(Modifier.verticalScroll(rememberScrollState()), horizontalAlignment = Alignment.CenterHorizontally) {
-                Text("Deine Dateien sind Ende-zu-Ende verschlüsselt. Öffne die BCC-App auf einem Gerät, das schon gekoppelt ist: " +
-                    "Konto › BCC-Schlüssel › „Gerät koppeln“ und scanne diesen Code.", style = MaterialTheme.typography.bodyMedium)
+                Text("Your files are end-to-end encrypted. Open the BCC app on a device that is already paired: " +
+                    "Account › BCC key › “Pair a device” and scan this code.", style = MaterialTheme.typography.bodyMedium)
                 Spacer(Modifier.height(16.dp))
                 val c = code
                 if (c == null) { if (error == null) CircularProgressIndicator() }
                 else {
                     val bmp = remember(c) { qrBitmap("bccpair:$c") }
-                    Image(bmp.asImageBitmap(), "QR-Code", Modifier.size(220.dp))
+                    Image(bmp.asImageBitmap(), "QR code", Modifier.size(220.dp))
                     Spacer(Modifier.height(8.dp))
                     Text(c, fontFamily = FontFamily.Monospace, fontSize = 22.sp, letterSpacing = 3.sp)
-                    Text("gültig 10 Minuten", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    Text("valid for 10 minutes", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 }
                 error?.let { Text(it, color = MaterialTheme.colorScheme.error, modifier = Modifier.padding(top = 8.dp)) }
-                if (km.hasRecovery) TextButton(onClick = { askCode = true }, modifier = Modifier.padding(top = 8.dp)) { Text("Mit Wiederherstellungs-Code entsperren") }
+                if (km.hasRecovery) TextButton(onClick = { askCode = true }, modifier = Modifier.padding(top = 8.dp)) { Text("Unlock with the recovery code") }
             }
         },
-        confirmButton = { TextButton(onClick = onClose) { Text("Später") } })
-    if (askCode) TextDialog("Wiederherstellungs-Code", "", "Entsperren", { askCode = false },
-        note = "Der Code aus 24 Zeichen, den du beim Einrichten bekommen hast.") { input ->
+        confirmButton = { TextButton(onClick = onClose) { Text("Later") } })
+    if (askCode) TextDialog("Recovery code", "", "Unlock", { askCode = false },
+        note = "The code of 24 characters that you got when you set it up.") { input ->
         km.unlockWithCode(input)
         BccKeys.markReady()
         onClose()
@@ -138,13 +138,13 @@ fun RecoveryCodeDialog(onClose: () -> Unit) {
     var code by remember { mutableStateOf<String?>(null) }
     var error by remember { mutableStateOf<String?>(null) }
     val scope = rememberCoroutineScope()
-    AlertDialog(onDismissRequest = { if (code == null) onClose() }, icon = { Icon(Icons.Filled.Key, null) }, title = { Text("Wiederherstellungs-Code") },
+    AlertDialog(onDismissRequest = { if (code == null) onClose() }, icon = { Icon(Icons.Filled.Key, null) }, title = { Text("Recovery code") },
         text = {
             Column(Modifier.verticalScroll(rememberScrollState())) {
-                if (code == null) Text("Für den Notfall: Gehen alle deine Geräte verloren, kommst du nur mit diesem Code wieder an deine " +
-                    "verschlüsselten Dateien. Ein neuer Code ersetzt einen alten.")
+                if (code == null) Text("For an emergency: if all your devices are lost, only this code gets you back to your " +
+                    "encrypted files. A new code replaces an old one.")
                 else {
-                    Text("Ausdrucken oder im Passwort-Manager speichern. Er wird nur jetzt angezeigt.")
+                    Text("Print it or save it in the password manager. It is only shown now.")
                     Spacer(Modifier.height(12.dp))
                     Text(E2e.formatCode(code!!), fontFamily = FontFamily.Monospace, fontSize = 18.sp, textAlign = TextAlign.Center, modifier = Modifier.fillMaxWidth())
                 }
@@ -152,13 +152,13 @@ fun RecoveryCodeDialog(onClose: () -> Unit) {
             }
         },
         confirmButton = {
-            if (code == null) TextButton(onClick = { scope.launch { try { code = km.newRecoveryCode() } catch (e: Exception) { error = e.message } } }) { Text("Code anzeigen") }
-            else TextButton(onClick = onClose) { Text("Gespeichert") }
+            if (code == null) TextButton(onClick = { scope.launch { try { code = km.newRecoveryCode() } catch (e: Exception) { error = e.message } } }) { Text("Show the code") }
+            else TextButton(onClick = onClose) { Text("Saved") }
         },
-        dismissButton = { if (code == null) TextButton(onClick = onClose) { Text("Später") } })
+        dismissButton = { if (code == null) TextButton(onClick = onClose) { Text("Later") } })
 }
 
-/** Account › BCC-Schlüssel: pair another device, devices, recovery code. */
+/** Account › BCC key: pair another device, devices, recovery code. */
 @Composable
 fun KeySheet(onClose: () -> Unit) {
     val c = LocalContext.current
@@ -178,43 +178,43 @@ fun KeySheet(onClose: () -> Unit) {
     var famError by remember { mutableStateOf<String?>(null) }
     LaunchedEffect(state, ver) {
         val k = BccKeys.ready() ?: return@LaunchedEffect
-        try { k.syncSpaces(); famError = null; waiting = k.familyDevices } catch (e: Exception) { famError = e.message ?: "Fehler"; waiting = emptyList() }
+        try { k.syncSpaces(); famError = null; waiting = k.familyDevices } catch (e: Exception) { famError = e.message ?: "Error"; waiting = emptyList() }
     }
     fun ask(code: String) = scope.launch {
         try { pairReq = km?.pairInfo(code) }
-        catch (e: Exception) { toast(c, if (e is ApiException && e.code == 404) "Code unbekannt oder abgelaufen." else e.message ?: "Fehler") }
+        catch (e: Exception) { toast(c, if (e is ApiException && e.code == 404) "The code is unknown or has expired." else e.message ?: "Error") }
     }
     val scanner = androidx.activity.compose.rememberLauncherForActivityResult(ScanQr()) { t ->
         if (t == null) return@rememberLauncherForActivityResult
-        if (t.startsWith("bccpair:")) ask(t) else toast(c, "Das ist kein BCC-Kopplungscode.")
+        if (t.startsWith("bccpair:")) ask(t) else toast(c, "This is not a BCC pairing code.")
     }
     fun scan() = scanner.launch(Unit)
-    AlertDialog(onDismissRequest = onClose, icon = { Icon(Icons.Filled.Key, null) }, title = { Text("BCC-Schlüssel") },
+    AlertDialog(onDismissRequest = onClose, icon = { Icon(Icons.Filled.Key, null) }, title = { Text("BCC key") },
         text = {
             Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 when (state) {
                     BccKeys.State.READY -> {
-                        Text("Deine Dateien werden auf diesem Handy ver- und entschlüsselt. Der Server sieht weder Inhalte noch Namen.",
+                        Text("Your files are encrypted and decrypted on this phone. The server sees neither their content nor their names.",
                             style = MaterialTheme.typography.bodyMedium)
-                        Button(onClick = { scan() }, modifier = Modifier.fillMaxWidth()) { Icon(Icons.Filled.QrCodeScanner, null); Spacer(Modifier.width(8.dp)); Text("Gerät koppeln") }
-                        TextButton(onClick = { typeCode = true }) { Text("Code eintippen statt scannen") }
-                        GroupTitle("Gekoppelte Geräte")
+                        Button(onClick = { scan() }, modifier = Modifier.fillMaxWidth()) { Icon(Icons.Filled.QrCodeScanner, null); Spacer(Modifier.width(8.dp)); Text("Pair a device") }
+                        TextButton(onClick = { typeCode = true }) { Text("Type the code instead of scanning") }
+                        GroupTitle("Paired devices")
                         devices.forEach { d ->
                             Row(verticalAlignment = Alignment.CenterVertically) {
                                 Icon(Icons.Filled.Devices, null)
                                 Spacer(Modifier.width(12.dp))
                                 Column(Modifier.weight(1f)) {
-                                    Text(d.name + if (d.me) " (dieses)" else "")
-                                    d.lastSeen?.let { Text("zuletzt ${relTime(it)}", style = MaterialTheme.typography.bodySmall) }
+                                    Text(d.name + if (d.me) " (this one)" else "")
+                                    d.lastSeen?.let { Text("last seen ${relTime(it)}", style = MaterialTheme.typography.bodySmall) }
                                 }
-                                if (!d.me) TextButton(onClick = { removing = d }) { Text("Entfernen") }
+                                if (!d.me) TextButton(onClick = { removing = d }) { Text("Remove") }
                             }
                         }
-                        GroupTitle("Familiengeräte")
+                        GroupTitle("Family devices")
                         when {
-                            waiting == null -> Text("Wird geprüft …", style = MaterialTheme.typography.bodySmall)
-                            famError != null -> Text("Konnte nicht prüfen: $famError", style = MaterialTheme.typography.bodySmall)
-                            waiting!!.isEmpty() -> Text("Kein Familiengerät wartet auf Freischaltung.", style = MaterialTheme.typography.bodySmall)
+                            waiting == null -> Text("Checking …", style = MaterialTheme.typography.bodySmall)
+                            famError != null -> Text("Could not check: $famError", style = MaterialTheme.typography.bodySmall)
+                            waiting!!.isEmpty() -> Text("No family device is waiting for approval.", style = MaterialTheme.typography.bodySmall)
                         }
                         waiting.orEmpty().forEach { d ->
                             Row(verticalAlignment = Alignment.CenterVertically) {
@@ -222,38 +222,38 @@ fun KeySheet(onClose: () -> Unit) {
                                 Spacer(Modifier.width(12.dp))
                                 Column(Modifier.weight(1f)) {
                                     Text(d.name)
-                                    Text("möchte auf den Familienordner zugreifen", style = MaterialTheme.typography.bodySmall)
+                                    Text("wants to open the family folder", style = MaterialTheme.typography.bodySmall)
                                 }
                                 TextButton(onClick = { scope.launch {
-                                    try { km?.approveFamilyDevice(d); toast(c, "„${d.name}“ freigeschaltet."); BccKeys.version.value++ }
-                                    catch (e: Exception) { toast(c, e.message ?: "Fehler") }
-                                } }) { Text("Freischalten") }
+                                    try { km?.approveFamilyDevice(d); toast(c, "“${d.name}” approved."); BccKeys.version.value++ }
+                                    catch (e: Exception) { toast(c, e.message ?: "Error") }
+                                } }) { Text("Approve") }
                             }
                         }
-                        TextButton(onClick = { recovery = true }) { Text(if (km?.hasRecovery == true) "Neuer Wiederherstellungs-Code" else "Wiederherstellungs-Code einrichten") }
+                        TextButton(onClick = { recovery = true }) { Text(if (km?.hasRecovery == true) "New recovery code" else "Set up a recovery code") }
                     }
                     BccKeys.State.LOCKED -> {
-                        Text("Dieses Handy ist noch nicht gekoppelt.")
-                        Button(onClick = { unlock = true }) { Text("Jetzt koppeln") }
+                        Text("This phone is not paired yet.")
+                        Button(onClick = { unlock = true }) { Text("Pair now") }
                     }
                     BccKeys.State.LOADING -> CircularProgressIndicator()
-                    else -> Text("Der Server kennt die Verschlüsselung noch nicht oder ist nicht erreichbar.")
+                    else -> Text("The server does not know the encryption yet or cannot be reached.")
                 }
             }
         },
-        confirmButton = { TextButton(onClick = onClose) { Text("Fertig") } })
-    if (typeCode) TextDialog("Kopplungscode", "", "Weiter", { typeCode = false }, note = "Der 8-stellige Code unter dem QR-Code.") { ask(it).join() }
+        confirmButton = { TextButton(onClick = onClose) { Text("Done") } })
+    if (typeCode) TextDialog("Pairing code", "", "Next", { typeCode = false }, note = "The code of 8 characters below the QR code.") { ask(it).join() }
     pairReq?.let { r ->
-        AlertDialog(onDismissRequest = { pairReq = null }, title = { Text("Gerät freigeben?") },
-            text = { Text("„${r.name}“ möchte auf deine verschlüsselten Dateien zugreifen. Nur freigeben, wenn das dein Gerät ist und du den Code gerade selbst siehst.") },
+        AlertDialog(onDismissRequest = { pairReq = null }, title = { Text("Approve the device?") },
+            text = { Text("“${r.name}” wants to open your encrypted files. Only approve it if this is your device and you see the code yourself right now.") },
             confirmButton = { TextButton(onClick = {
-                scope.launch { try { km?.approve(r); toast(c, "Freigegeben."); BccKeys.version.value++ } catch (e: Exception) { toast(c, e.message ?: "Fehler") }; pairReq = null }
-            }) { Text("Freigeben") } },
-            dismissButton = { TextButton(onClick = { pairReq = null }) { Text("Abbrechen") } })
+                scope.launch { try { km?.approve(r); toast(c, "Freigegeben."); BccKeys.version.value++ } catch (e: Exception) { toast(c, e.message ?: "Error") }; pairReq = null }
+            }) { Text("Approve") } },
+            dismissButton = { TextButton(onClick = { pairReq = null }) { Text("Cancel") } })
     }
     removing?.let { d ->
-        ConfirmDialog("„${d.name}“ entfernen?", "Das Gerät wird abgemeldet und kann deine Dateien nicht mehr abrufen.", "Entfernen", { removing = null }) {
-            scope.launch { try { km?.removeDevice(d.id); BccKeys.version.value++ } catch (e: Exception) { toast(c, e.message ?: "Fehler") } }
+        ConfirmDialog("Remove “${d.name}”?", "The device is signed out and can no longer get your files.", "Remove", { removing = null }) {
+            scope.launch { try { km?.removeDevice(d.id); BccKeys.version.value++ } catch (e: Exception) { toast(c, e.message ?: "Error") } }
         }
     }
     if (recovery) RecoveryCodeDialog { recovery = false }
@@ -292,9 +292,9 @@ fun KeyPrompts(api: NasApi, me: String) {
     var skipped by remember { mutableStateOf(setOf<String>()) }
     val fam = remember(ver, state, skipped) { (BccKeys.ready()?.familyDevices ?: emptyList()).filter { it.name !in skipped } }
     fam.firstOrNull()?.let { d ->
-        AlertDialog(onDismissRequest = {}, title = { Text("Familiengerät freischalten?") },
-            text = { Text("„${d.name}“ möchte auf den Familienordner zugreifen. Freischalten?") },
-            confirmButton = { TextButton(onClick = { scope.launch { try { BccKeys.ready()?.approveFamilyDevice(d) } catch (e: Exception) { toast(c, e.message ?: "Fehler") }; BccKeys.version.value++ } }) { Text("Freischalten") } },
-            dismissButton = { TextButton(onClick = { skipped = skipped + d.name }) { Text("Später") } })
+        AlertDialog(onDismissRequest = {}, title = { Text("Approve the family device?") },
+            text = { Text("“${d.name}” wants to open the family folder. Approve it?") },
+            confirmButton = { TextButton(onClick = { scope.launch { try { BccKeys.ready()?.approveFamilyDevice(d) } catch (e: Exception) { toast(c, e.message ?: "Error") }; BccKeys.version.value++ } }) { Text("Approve") } },
+            dismissButton = { TextButton(onClick = { skipped = skipped + d.name }) { Text("Later") } })
     }
 }

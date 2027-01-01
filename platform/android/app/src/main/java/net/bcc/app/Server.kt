@@ -33,7 +33,7 @@ object Server {
 
     fun set(c: Context, h: String) {
         val v = h.trim().removePrefix("https://").removePrefix("http://").trimEnd('/').substringBefore(':')
-        require(valid(v)) { "Ungültige Server-Adresse" }
+        require(valid(v)) { "The address of the server is not valid" }
         c.getSharedPreferences("server", Context.MODE_PRIVATE).edit().putString(KEY, v).apply()
         host = v
     }

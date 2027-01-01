@@ -108,9 +108,9 @@ fun DetailSheet(s: State, i: Inst, onDismiss: () -> Unit, onEdit: () -> Unit, on
                 Box(Modifier.padding(top = 10.dp)) { Dot(s.colorOf(i.ev), 16.dp) }
                 Spacer(Modifier.width(20.dp))
                 Column(Modifier.weight(1f)) {
-                    Text(i.ev.title.ifBlank { "(Ohne Titel)" }, style = MaterialTheme.typography.headlineSmall)
+                    Text(i.ev.title.ifBlank { "(No title)" }, style = MaterialTheme.typography.headlineSmall)
                     Text(Fmt.span(i), style = MaterialTheme.typography.bodyLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                    if (!i.allDay && i.ev.zone.id != Fmt.zone.id) Text("Zeitzone: ${i.ev.zone.id}", style = MaterialTheme.typography.bodyMedium,
+                    if (!i.allDay && i.ev.zone.id != Fmt.zone.id) Text("Time zone: ${i.ev.zone.id}", style = MaterialTheme.typography.bodyMedium,
                         color = MaterialTheme.colorScheme.onSurfaceVariant)
                 }
             }
@@ -121,16 +121,16 @@ fun DetailSheet(s: State, i: Inst, onDismiss: () -> Unit, onEdit: () -> Unit, on
             }
             if (i.ev.desc.isNotBlank()) InfoLine(Icons.AutoMirrored.Filled.Notes, i.ev.desc)
             for (m in i.ev.reminders.sorted()) InfoLine(Icons.Filled.Notifications, Reminder.label(m, i.allDay))
-            InfoLine(Icons.Filled.CalendarMonth, (cal?.name ?: "") + if (cal?.local == true) "" else if (i.ev.by.isNotBlank()) " · zuletzt von ${cap(i.ev.by)}" else "")
+            InfoLine(Icons.Filled.CalendarMonth, (cal?.name ?: "") + if (cal?.local == true) "" else if (i.ev.by.isNotBlank()) " · last changed by ${cap(i.ev.by)}" else "")
             Spacer(Modifier.height(16.dp))
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                if (canEdit) FilledTonalButton(onClick = onEdit, shapes = ButtonDefaults.shapes()) { Icon(Icons.Filled.Edit, null); Spacer(Modifier.width(6.dp)); Text("Bearbeiten") }
-                if (cal?.local != true) IconButton(onClick = onDuplicate) { Icon(Icons.Filled.ContentCopy, "Duplizieren") }
+                if (canEdit) FilledTonalButton(onClick = onEdit, shapes = ButtonDefaults.shapes()) { Icon(Icons.Filled.Edit, null); Spacer(Modifier.width(6.dp)); Text("Edit") }
+                if (cal?.local != true) IconButton(onClick = onDuplicate) { Icon(Icons.Filled.ContentCopy, "Duplicate") }
                 IconButton(onClick = {
                     val text = listOf(i.ev.title, Fmt.span(i).replace("\n", ", "), i.ev.loc, i.ev.desc).filter { it.isNotBlank() }.joinToString("\n")
-                    c.startActivity(Intent.createChooser(Intent(Intent.ACTION_SEND).setType("text/plain").putExtra(Intent.EXTRA_TEXT, text), "Termin teilen"))
-                }) { Icon(Icons.Filled.Share, "Teilen") }
-                if (canEdit) IconButton(onClick = onDelete) { Icon(Icons.Filled.Delete, "Löschen") }
+                    c.startActivity(Intent.createChooser(Intent(Intent.ACTION_SEND).setType("text/plain").putExtra(Intent.EXTRA_TEXT, text), "Share the event"))
+                }) { Icon(Icons.Filled.Share, "Share") }
+                if (canEdit) IconButton(onClick = onDelete) { Icon(Icons.Filled.Delete, "Delete") }
             }
         }
     }
@@ -142,14 +142,14 @@ fun ScopeDialog(title: String, allowThis: Boolean = true, onDismiss: () -> Unit,
     var sel by remember { mutableStateOf(if (allowThis) Scope.THIS else Scope.ALL) }
     AlertDialog(onDismissRequest = onDismiss, title = { Text(title) }, text = {
         Column {
-            for ((sc, label) in listOf(Scope.THIS to "Dieser Termin", Scope.FOLLOWING to "Dieser und alle folgenden Termine", Scope.ALL to "Alle Termine")) {
+            for ((sc, label) in listOf(Scope.THIS to "This event", Scope.FOLLOWING to "This and all following events", Scope.ALL to "All events")) {
                 if (sc == Scope.THIS && !allowThis) continue
                 Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp)).clickable { sel = sc }, verticalAlignment = Alignment.CenterVertically) {
                     RadioButton(sel == sc, { sel = sc }); Text(label)
                 }
             }
         }
-    }, confirmButton = { TextButton(onClick = { onPick(sel) }) { Text("OK") } }, dismissButton = { TextButton(onClick = onDismiss) { Text("Abbrechen") } })
+    }, confirmButton = { TextButton(onClick = { onPick(sel) }) { Text("OK") } }, dismissButton = { TextButton(onClick = onDismiss) { Text("Cancel") } })
 }
 
 /** Settings of one calendar: name, color, people, export, delete/leave. */
@@ -165,7 +165,7 @@ fun CalendarSheet(s: State, calId: String, onDismiss: () -> Unit, onExport: (Cal
     var color by remember { mutableStateOf(false) }
     var add by remember { mutableStateOf(false) }
     var del by remember { mutableStateOf(false) }
-    fun act(block: suspend () -> Unit) = scope.launch { try { block() } catch (e: Exception) { toast(c, e.message ?: "Fehler") } }
+    fun act(block: suspend () -> Unit) = scope.launch { try { block() } catch (e: Exception) { toast(c, e.message ?: "Error") } }
     ModalBottomSheet(onDismissRequest = onDismiss, containerColor = MaterialTheme.colorScheme.surfaceContainerLow) {
         Column(Modifier.verticalScroll(rememberScrollState()).padding(horizontal = 16.dp).padding(bottom = 28.dp), verticalArrangement = Arrangement.spacedBy(2.dp)) {
             Row(Modifier.padding(start = 8.dp, bottom = 12.dp), verticalAlignment = Alignment.CenterVertically) {
@@ -174,10 +174,10 @@ fun CalendarSheet(s: State, calId: String, onDismiss: () -> Unit, onExport: (Cal
                 Column {
                     Text(cal.name, style = MaterialTheme.typography.headlineSmall)
                     Text(when {
-                        cal.local -> "Nur auf diesem Handy"
-                        cal.family -> "Für die ganze Familie"
-                        owner -> if (cal.shared) "Dein Kalender, geteilt" else "Dein Kalender"
-                        else -> "Von ${cap(cal.owner)} · du kannst ${if (cal.writable) "eintragen" else "nur lesen"}"
+                        cal.local -> "Only on this phone"
+                        cal.family -> "For the whole family"
+                        owner -> if (cal.shared) "Your calendar, shared" else "Your calendar"
+                        else -> "By ${cap(cal.owner)} · you can ${if (cal.writable) "add events" else "only look"}"
                     }, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 }
             }
@@ -186,56 +186,56 @@ fun CalendarSheet(s: State, calId: String, onDismiss: () -> Unit, onExport: (Cal
                 return@Column
             }
             val rows = buildList<Triple<ImageVector, String, () -> Unit>> {
-                if (owner) add(Triple(Icons.Filled.Edit, "Umbenennen") { rename = true })
-                add(Triple(Icons.Filled.CalendarMonth, "Farbe (nur für dich)") { color = true })
-                add(Triple(Icons.Filled.Download, "Exportieren (.ics)") { onExport(cal) })
-                if (cal.writable) add(Triple(Icons.Filled.Upload, "Termine importieren (.ics)") { onImport(cal) })
+                if (owner) add(Triple(Icons.Filled.Edit, "Rename") { rename = true })
+                add(Triple(Icons.Filled.CalendarMonth, "Colour (only for you)") { color = true })
+                add(Triple(Icons.Filled.Download, "Export (.ics)") { onExport(cal) })
+                if (cal.writable) add(Triple(Icons.Filled.Upload, "Import events (.ics)") { onImport(cal) })
             }
             rows.forEachIndexed { k, (icon, t, f) -> SettingRow(k, rows.size, icon, t, onClick = f) { Icon(Icons.Filled.ChevronRight, null) } }
 
-            GroupTitle("Personen")
+            GroupTitle("People")
             val members = cal.members.sortedWith(compareBy({ it.role != "owner" }, { it.user }))
             members.forEachIndexed { k, m ->
                 Segment(k, members.size + if (owner && !cal.family) 1 else 0) {
                     Avatar(m.user, 36)
                     Spacer(Modifier.width(14.dp))
                     Column(Modifier.weight(1f)) {
-                        Text(cap(m.user) + if (m.user == me) " (du)" else "", style = MaterialTheme.typography.titleMedium)
-                        Text(when (m.role) { "owner" -> "Besitzer"; "editor" -> "Kann eintragen"; else -> "Kann nur lesen" },
+                        Text(cap(m.user) + if (m.user == me) " (you)" else "", style = MaterialTheme.typography.titleMedium)
+                        Text(when (m.role) { "owner" -> "Owner"; "editor" -> "Can add events"; else -> "Can only look" },
                             color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.bodyMedium)
                     }
                     if (owner && m.role != "owner") {
                         TextButton(onClick = { act { Store.share(cal, m.user, if (m.role == "editor") "reader" else "editor")?.let { toast(c, it) } } }) {
-                            Text(if (m.role == "editor") "Nur lesen" else "Eintragen")
+                            Text(if (m.role == "editor") "Only look" else "Add events")
                         }
-                        IconButton(onClick = { act { Store.unshare(cal, m.user) } }) { Icon(Icons.Filled.PersonRemove, "Entfernen") }
+                        IconButton(onClick = { act { Store.unshare(cal, m.user) } }) { Icon(Icons.Filled.PersonRemove, "Remove") }
                     }
                 }
             }
             if (owner && !cal.family) Segment(members.size, members.size + 1, onClick = { add = true }) {
                 Icon(Icons.Filled.PersonAdd, null, tint = MaterialTheme.colorScheme.primary)
                 Spacer(Modifier.width(14.dp))
-                Text("Person hinzufügen", color = MaterialTheme.colorScheme.primary)
+                Text("Add a person", color = MaterialTheme.colorScheme.primary)
             }
-            if (cal.family) Text("Jede Person der Familie bekommt diesen Kalender automatisch, sobald sie den Kalender eingerichtet hat.",
+            if (cal.family) Text("Everybody in the family gets this calendar automatically as soon as they have set up the calendar.",
                 Modifier.padding(8.dp), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-            Text("Alles ist Ende-zu-Ende verschlüsselt: Nur die Personen hier können die Termine lesen, der Server nicht.",
+            Text("Everything is end-to-end encrypted: only the people here can read the events, the server cannot.",
                 Modifier.padding(8.dp), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
             Spacer(Modifier.height(12.dp))
             OutlinedButton(onClick = { del = true }, shapes = ButtonDefaults.shapes(), modifier = Modifier.fillMaxWidth().height(52.dp),
                 colors = ButtonDefaults.outlinedButtonColors(contentColor = MaterialTheme.colorScheme.error)) {
-                Text(if (owner) "Kalender löschen" else "Kalender verlassen")
+                Text(if (owner) "Delete calendar" else "Leave calendar")
             }
         }
     }
-    if (rename) TextDialog("Kalender umbenennen", cal.name, "Speichern", { rename = false }) { Store.renameCalendar(cal, it, cal.color) }
-    if (color) AlertDialog(onDismissRequest = { color = false }, title = { Text("Farbe") }, text = {
+    if (rename) TextDialog("Rename calendar", cal.name, "Save", { rename = false }) { Store.renameCalendar(cal, it, cal.color) }
+    if (color) AlertDialog(onDismissRequest = { color = false }, title = { Text("Colour") }, text = {
         ColorPicker(s.colorOf(cal.id)) { v -> color = false; act { if (owner) Store.renameCalendar(cal, cal.name, v); Store.setLocalColor(cal.id, v) } }
-    }, confirmButton = { TextButton(onClick = { color = false }) { Text("Fertig") } })
+    }, confirmButton = { TextButton(onClick = { color = false }) { Text("Done") } })
     if (add) AddPersonDialog(cal, { add = false })
-    if (del) ConfirmDialog(if (owner) "„${cal.name}“ löschen?" else "„${cal.name}“ verlassen?",
-        if (owner) "Der Kalender und alle Termine darin werden für alle gelöscht." else "Du siehst die Termine dann nicht mehr. ${cap(cal.owner)} kann dich wieder einladen.",
-        if (owner) "Löschen" else "Verlassen", { del = false }) { act { Store.deleteCalendar(cal); onDismiss() } }
+    if (del) ConfirmDialog(if (owner) "Delete “${cal.name}”?" else "Leave “${cal.name}”?",
+        if (owner) "The calendar and all events in it are deleted for everybody." else "You no longer see the events then. ${cap(cal.owner)} can invite you again.",
+        if (owner) "Delete" else "Leave", { del = false }) { act { Store.deleteCalendar(cal); onDismiss() } }
 }
 
 @Composable
@@ -246,12 +246,12 @@ private fun AddPersonDialog(cal: Cal, onDismiss: () -> Unit) {
     var role by remember { mutableStateOf("editor") }
     var error by remember { mutableStateOf<String?>(null) }
     LaunchedEffect(Unit) { people = try { Store.people() } catch (e: Exception) { error = e.message; emptyList() } }
-    AlertDialog(onDismissRequest = onDismiss, title = { Text("Person hinzufügen") }, text = {
+    AlertDialog(onDismissRequest = onDismiss, title = { Text("Add a person") }, text = {
         Column {
             Row(verticalAlignment = Alignment.CenterVertically) {
-                RadioButton(role == "editor", { role = "editor" }); Text("Kann eintragen")
+                RadioButton(role == "editor", { role = "editor" }); Text("Can add events")
                 Spacer(Modifier.width(8.dp))
-                RadioButton(role == "reader", { role = "reader" }); Text("Nur lesen")
+                RadioButton(role == "reader", { role = "reader" }); Text("Only look")
             }
             LazyColumn(Modifier.heightIn(max = 320.dp)) {
                 val list = people.orEmpty().filter { p -> !p.me && cal.members.none { it.user == p.name } }
@@ -264,16 +264,16 @@ private fun AddPersonDialog(cal: Cal, onDismiss: () -> Unit) {
                         Avatar(p.name, 32); Spacer(Modifier.width(12.dp))
                         Column {
                             Text(cap(p.name))
-                            if (p.pub == null) Text("Hat den Kalender noch nicht eingerichtet", style = MaterialTheme.typography.bodySmall,
+                            if (p.pub == null) Text("Has not set up the calendar yet", style = MaterialTheme.typography.bodySmall,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant)
                         }
                     }
                 }
-                if (people != null && list.isEmpty()) item { Text("Niemand weiter da.", color = MaterialTheme.colorScheme.onSurfaceVariant) }
+                if (people != null && list.isEmpty()) item { Text("Nobody else is there.", color = MaterialTheme.colorScheme.onSurfaceVariant) }
             }
             error?.let { Text(it, color = MaterialTheme.colorScheme.error) }
         }
-    }, confirmButton = { TextButton(onClick = onDismiss) { Text("Schließen") } })
+    }, confirmButton = { TextButton(onClick = onDismiss) { Text("Close") } })
 }
 
 @Composable
@@ -281,8 +281,8 @@ private fun HolidayChooser() {
     val scope = rememberCoroutineScope()
     var cur by remember { mutableStateOf(Store.prefs().getString("holidays", "") ?: "") }
     var open by remember { mutableStateOf(false) }
-    SettingRow(0, 1, Icons.Filled.Flag, "Bundesland", if (cur == "off") "Aus" else Holidays.STATES[cur] ?: "Nur bundesweite Feiertage", onClick = { open = true })
-    if (open) ListDialog("Feiertage", listOf("" to "Nur bundesweite") + Holidays.STATES.entries.map { it.key to it.value } + ("off" to "Keine Feiertage"),
+    SettingRow(0, 1, Icons.Filled.Flag, "Federal state", if (cur == "off") "Off" else Holidays.STATES[cur] ?: "Only nationwide holidays", onClick = { open = true })
+    if (open) ListDialog("Public holidays", listOf("" to "Only nationwide") + Holidays.STATES.entries.map { it.key to it.value } + ("off" to "No public holidays"),
         cur, { open = false }) { v -> cur = v; open = false; scope.launch { Store.setHolidays(v) } }
 }
 
@@ -300,33 +300,33 @@ fun SettingsSheet(onDismiss: () -> Unit, onChanged: () -> Unit, onImport: () -> 
     fun set(k: String, v: Boolean) { p.edit().putBoolean(k, v).apply(); onChanged() }
     ModalBottomSheet(onDismissRequest = onDismiss, containerColor = MaterialTheme.colorScheme.surfaceContainerLow) {
         Column(Modifier.verticalScroll(rememberScrollState()).padding(horizontal = 16.dp).padding(bottom = 28.dp), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-            Text("Einstellungen", style = MaterialTheme.typography.headlineSmall, modifier = Modifier.padding(start = 8.dp, bottom = 8.dp))
-            GroupTitle("Ansicht")
-            SettingRow(0, 4, Icons.Filled.DarkMode, "Design", ThemeMode.LABELS.first { it.first == ThemeMode.mode.value }.second, onClick = { pick = "theme" })
-            SettingRow(1, 4, Icons.Filled.Tag, "Kalenderwochen anzeigen", onClick = { weekNo = !weekNo; set("weekNumbers", weekNo) }) {
+            Text("Settings", style = MaterialTheme.typography.headlineSmall, modifier = Modifier.padding(start = 8.dp, bottom = 8.dp))
+            GroupTitle("View")
+            SettingRow(0, 4, Icons.Filled.DarkMode, "Look", ThemeMode.LABELS.first { it.first == ThemeMode.mode.value }.second, onClick = { pick = "theme" })
+            SettingRow(1, 4, Icons.Filled.Tag, "Show calendar weeks", onClick = { weekNo = !weekNo; set("weekNumbers", weekNo) }) {
                 Switch(weekNo, { weekNo = it; set("weekNumbers", it) })
             }
-            SettingRow(2, 4, Icons.Filled.ViewWeek, "Wochenende ausblenden", "In Monat und Woche nur Mo – Fr", onClick = { hideWe = !hideWe; set("hideWeekend", hideWe) }) {
+            SettingRow(2, 4, Icons.Filled.ViewWeek, "Hide the weekend", "Only Mon – Fri in month and week", onClick = { hideWe = !hideWe; set("hideWeekend", hideWe) }) {
                 Switch(hideWe, { hideWe = it; set("hideWeekend", it) })
             }
             Box { HolidayRow(3, 4) }
-            GroupTitle("Erinnerungen")
+            GroupTitle("Reminders")
             RemindersOff(Modifier.padding(horizontal = 16.dp))
-            SettingRow(0, 3, Icons.Filled.Notifications, "Standard für Termine", if (remT == Reminder.NONE) "Keine" else Reminder.label(remT, false), onClick = { pick = "t" })
-            SettingRow(1, 3, Icons.Filled.Event, "Standard für ganztägige", if (remA == Reminder.NONE) "Keine" else Reminder.label(remA, true), onClick = { pick = "a" })
-            SettingRow(2, 3, Icons.Filled.NotificationsActive, "Änderungen von anderen melden", "Wenn jemand in geteilten Kalendern etwas ändert",
+            SettingRow(0, 3, Icons.Filled.Notifications, "Default for events", if (remT == Reminder.NONE) "None" else Reminder.label(remT, false), onClick = { pick = "t" })
+            SettingRow(1, 3, Icons.Filled.Event, "Default for all-day ones", if (remA == Reminder.NONE) "None" else Reminder.label(remA, true), onClick = { pick = "a" })
+            SettingRow(2, 3, Icons.Filled.NotificationsActive, "Report changes by others", "When somebody changes something in shared calendars",
                 onClick = { notify = !notify; set("notifyChanges", notify) }) { Switch(notify, { notify = it; set("notifyChanges", it) }) }
-            GroupTitle("Daten")
-            SettingRow(0, 3, Icons.Filled.Upload, "Importieren", "Aus Google: .ics- oder .zip-Datei", onClick = onImport)
-            SettingRow(1, 3, Icons.Filled.Download, "Alles exportieren", "Alle Kalender als .zip", onClick = onExportAll)
+            GroupTitle("Data")
+            SettingRow(0, 3, Icons.Filled.Upload, "Import", "From Google: .ics or .zip file", onClick = onImport)
+            SettingRow(1, 3, Icons.Filled.Download, "Export everything", "All calendars as .zip", onClick = onExportAll)
             Box { SystemCalRow(2, 3) }
         }
     }
     when (pick) {
-        "theme" -> ListDialog("Design", ThemeMode.LABELS, ThemeMode.mode.value, { pick = null }) { ThemeMode.set(p, it); pick = null }
-        "t" -> ListDialog("Standard-Erinnerung", listOf(Reminder.NONE.toString() to "Keine") + Reminder.TIMED.map { it.toString() to Reminder.label(it, false) },
+        "theme" -> ListDialog("Look", ThemeMode.LABELS, ThemeMode.mode.value, { pick = null }) { ThemeMode.set(p, it); pick = null }
+        "t" -> ListDialog("Default reminder", listOf(Reminder.NONE.toString() to "None") + Reminder.TIMED.map { it.toString() to Reminder.label(it, false) },
             remT.toString(), { pick = null }) { remT = it.toInt(); p.edit().putInt("remTimed", remT).apply(); pick = null }
-        "a" -> ListDialog("Standard-Erinnerung (ganztägig)", listOf(Reminder.NONE.toString() to "Keine") + Reminder.ALLDAY.map { it.toString() to Reminder.label(it, true) },
+        "a" -> ListDialog("Default reminder (all day)", listOf(Reminder.NONE.toString() to "None") + Reminder.ALLDAY.map { it.toString() to Reminder.label(it, true) },
             remA.toString(), { pick = null }) { remA = it.toInt(); p.edit().putInt("remAllDay", remA).apply(); pick = null }
     }
 }
@@ -336,8 +336,8 @@ private fun HolidayRow(index: Int, count: Int) {
     val scope = rememberCoroutineScope()
     var cur by remember { mutableStateOf(Store.prefs().getString("holidays", "") ?: "") }
     var open by remember { mutableStateOf(false) }
-    SettingRow(index, count, Icons.Filled.Flag, "Feiertage", if (cur == "off") "Aus" else Holidays.STATES[cur] ?: "Bundesweit", onClick = { open = true })
-    if (open) ListDialog("Feiertage", listOf("" to "Nur bundesweite") + Holidays.STATES.entries.map { it.key to it.value } + ("off" to "Keine Feiertage"),
+    SettingRow(index, count, Icons.Filled.Flag, "Public holidays", if (cur == "off") "Off" else Holidays.STATES[cur] ?: "Nationwide", onClick = { open = true })
+    if (open) ListDialog("Public holidays", listOf("" to "Only nationwide") + Holidays.STATES.entries.map { it.key to it.value } + ("off" to "No public holidays"),
         cur, { open = false }) { v -> cur = v; open = false; scope.launch { Store.setHolidays(v) } }
 }
 
@@ -350,7 +350,7 @@ private fun SystemCalRow(index: Int, count: Int) {
     var ask by remember { mutableStateOf(false) }
     fun enable() { Store.prefs().edit().putBoolean(SystemCal.PREF, true).apply(); on = true; SystemCal.soon(c) }
     val perm = rememberLauncherForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) { r ->
-        if (r.values.all { it }) enable() else toast(c, "Ohne Zugriff auf den Kalender geht das nicht.")
+        if (r.values.all { it }) enable() else toast(c, "This does not work without access to the calendar.")
     }
     fun toggle(v: Boolean) {
         if (v) ask = true
@@ -360,25 +360,25 @@ private fun SystemCalRow(index: Int, count: Int) {
             scope.launch { SystemCal.remove(c) }
         }
     }
-    SettingRow(index, count, Icons.Filled.CalendarMonth, "Im Android-Kalender anzeigen", "Damit andere Apps Termine eintragen können, z. B. Führerschein.live",
+    SettingRow(index, count, Icons.Filled.CalendarMonth, "Show in the Android calendar", "So that other apps can add events, for example Führerschein.live",
         onClick = { toggle(!on) }) { Switch(on, { toggle(it) }) }
     if (ask) AlertDialog(
         onDismissRequest = { ask = false },
-        title = { Text("Im Android-Kalender anzeigen?") },
+        title = { Text("Show in the Android calendar?") },
         text = {
-            Text("Deine Kalender erscheinen dann auch im Kalender von Android. Andere Apps können dort Termine eintragen – " +
-                "die übernimmt BCC Kalender, verschlüsselt sie und gleicht sie ab.\n\n" +
-                "Achtung: Apps mit Kalender-Berechtigung können deine Termine auf diesem Handy dann lesen. " +
-                "Auf dem Server bleibt alles verschlüsselt.")
+            Text("Your calendars then also appear in the calendar of Android. Other apps can add events there – " +
+                "BCC Calendar takes them over, encrypts and synchronises them.\n\n" +
+                "Careful: apps with permission for the calendar can then read your events on this phone. " +
+                "On the server everything stays encrypted.")
         },
         confirmButton = {
             TextButton({
                 ask = false
                 if (SystemCal.permitted(c)) enable()
                 else perm.launch(arrayOf(android.Manifest.permission.READ_CALENDAR, android.Manifest.permission.WRITE_CALENDAR))
-            }) { Text("Einschalten") }
+            }) { Text("Switch on") }
         },
-        dismissButton = { TextButton({ ask = false }) { Text("Abbrechen") } },
+        dismissButton = { TextButton({ ask = false }) { Text("Cancel") } },
     )
 }
 
@@ -401,36 +401,36 @@ fun AccountSheet(me: String, pending: Int, onDismiss: () -> Unit, onSettings: ()
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         Icon(Icons.Filled.Lock, null, Modifier.size(14.dp), tint = MaterialTheme.colorScheme.onSurfaceVariant)
                         Spacer(Modifier.width(4.dp))
-                        Text("Ende-zu-Ende verschlüsselt", color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        Text("End-to-end encrypted", color = MaterialTheme.colorScheme.onSurfaceVariant)
                     }
                 }
             }
-            SettingRow(0, 2, Icons.Filled.Key, "Neuer Wiederherstellungs-Code", "Für deinen BCC-Schlüssel – der alte Code gilt dann nicht mehr", onClick = { askCode = true }) {
+            SettingRow(0, 2, Icons.Filled.Key, "New recovery code", "For your BCC key – the old code then no longer works", onClick = { askCode = true }) {
                 Icon(Icons.Filled.ChevronRight, null)
             }
-            SettingRow(1, 2, Icons.Filled.Settings, "Einstellungen", onClick = { onDismiss(); onSettings() }) { Icon(Icons.Filled.ChevronRight, null) }
+            SettingRow(1, 2, Icons.Filled.Settings, "Settings", onClick = { onDismiss(); onSettings() }) { Icon(Icons.Filled.ChevronRight, null) }
             Spacer(Modifier.height(16.dp))
             OutlinedButton(onClick = { confirm = true }, shapes = ButtonDefaults.shapes(), modifier = Modifier.fillMaxWidth().height(52.dp)) {
-                Icon(Icons.AutoMirrored.Filled.Logout, null); Spacer(Modifier.width(8.dp)); Text("Abmelden")
+                Icon(Icons.AutoMirrored.Filled.Logout, null); Spacer(Modifier.width(8.dp)); Text("Sign out")
             }
         }
     }
-    if (askCode) ConfirmDialog("Neuen Code erstellen?", "Der bisherige Wiederherstellungs-Code funktioniert danach nicht mehr.", "Neuer Code", { askCode = false }) {
-        scope.launch { try { newCode = Store.newRecoveryCode() } catch (e: Exception) { toast(c, e.message ?: "Fehler") } }
+    if (askCode) ConfirmDialog("Make a new code?", "The recovery code you have now no longer works after that.", "New code", { askCode = false }) {
+        scope.launch { try { newCode = Store.newRecoveryCode() } catch (e: Exception) { toast(c, e.message ?: "Error") } }
     }
     newCode?.let { code ->
-        AlertDialog(onDismissRequest = {}, title = { Text("Neuer Wiederherstellungs-Code") }, text = {
+        AlertDialog(onDismissRequest = {}, title = { Text("New recovery code") }, text = {
             Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                Text("Schreib ihn auf und leg ihn sicher weg.")
+                Text("Write it down and put it in a safe place.")
                 Surface(shape = RoundedCornerShape(20.dp), color = MaterialTheme.colorScheme.surfaceContainerHigh) {
                     Text(code.chunked(15).joinToString("\n"), Modifier.fillMaxWidth().padding(18.dp), fontFamily = FontFamily.Monospace, fontSize = 20.sp,
                         fontWeight = FontWeight.SemiBold, textAlign = TextAlign.Center)
                 }
             }
-        }, confirmButton = { TextButton(onClick = { newCode = null }) { Text("Aufgeschrieben") } })
+        }, confirmButton = { TextButton(onClick = { newCode = null }) { Text("Written down") } })
     }
-    if (confirm) ConfirmDialog("Abmelden?", (if (pending == 0) "" else "Achtung: ${if (pending == 1) "1 Änderung ist" else "$pending Änderungen sind"} " +
-        "noch nicht auf dem Server und ${if (pending == 1) "geht" else "gehen"} verloren.\n\n") + "Auf dem Server bleibt alles. Zum Wiederkommen meldest du dich mit der PIN an und koppelst das Handy wieder (oder es übernimmt den Schlüssel aus der BCC-App).", "Abmelden",
+    if (confirm) ConfirmDialog("Sign out?", (if (pending == 0) "" else "Careful: ${if (pending == 1) "1 change is" else "$pending changes are"} " +
+        "not on the server yet and ${if (pending == 1) "gets" else "get"} lost.\n\n") + "Everything on the server stays. To come back, you sign in with the PIN and pair the phone again (or it takes the key from the BCC app).", "Sign out",
         { confirm = false }) { onDismiss(); onLogout() }
 }
 
@@ -441,21 +441,21 @@ fun TrashSheet(s: State, onDismiss: () -> Unit) {
     val scope = rememberCoroutineScope()
     val list = s.events.filter { it.deleted && s.cal(it.calendar)?.writable == true && it.parent == null }.sortedByDescending { it.updated }
     ModalBottomSheet(onDismissRequest = onDismiss, containerColor = MaterialTheme.colorScheme.surfaceContainerLow) {
-        Text("Papierkorb", style = MaterialTheme.typography.headlineSmall, modifier = Modifier.padding(start = 24.dp))
-        Text("Gelöschte Termine bleiben 30 Tage hier.", style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant,
+        Text("Trash", style = MaterialTheme.typography.headlineSmall, modifier = Modifier.padding(start = 24.dp))
+        Text("Deleted events stay here for 30 days.", style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant,
             modifier = Modifier.padding(start = 24.dp, bottom = 8.dp))
         LazyColumn(Modifier.heightIn(max = 520.dp).padding(horizontal = 16.dp)) {
-            if (list.isEmpty()) item { Text("Leer", Modifier.fillMaxWidth().padding(32.dp), textAlign = TextAlign.Center, color = MaterialTheme.colorScheme.onSurfaceVariant) }
+            if (list.isEmpty()) item { Text("Empty", Modifier.fillMaxWidth().padding(32.dp), textAlign = TextAlign.Center, color = MaterialTheme.colorScheme.onSurfaceVariant) }
             items(list, key = { it.id }) { e ->
                 Row(Modifier.animateItem().fillMaxWidth().padding(vertical = 6.dp), verticalAlignment = Alignment.CenterVertically) {
                     Dot(s.colorOf(e)); Spacer(Modifier.width(12.dp))
                     Column(Modifier.weight(1f)) {
-                        Text(e.title.ifBlank { "(Ohne Titel)" }, style = MaterialTheme.typography.titleMedium)
+                        Text(e.title.ifBlank { "(No title)" }, style = MaterialTheme.typography.titleMedium)
                         Text(Fmt.relDay(if (e.allDay) java.time.LocalDate.ofEpochDay(e.start) else Fmt.day(e.start)) + " · " + (s.cal(e.calendar)?.name ?: ""),
                             style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
                     }
                     TextButton(onClick = { scope.launch { Store.put(e.copy(deleted = false)) } }) {
-                        Icon(Icons.Filled.Restore, null); Spacer(Modifier.width(4.dp)); Text("Zurück")
+                        Icon(Icons.Filled.Restore, null); Spacer(Modifier.width(4.dp)); Text("Back")
                     }
                 }
                 HorizontalDivider()
@@ -469,9 +469,9 @@ fun TrashSheet(s: State, onDismiss: () -> Unit) {
 @Composable
 fun KeyChangeDialog(k: KeyChange, onDismiss: () -> Unit) {
     val scope = rememberCoroutineScope()
-    AlertDialog(onDismissRequest = onDismiss, icon = { Icon(Icons.Filled.Warning, null) }, title = { Text("Neuer Schlüssel von ${cap(k.user)}") }, text = {
-        Text("${cap(k.user)} hat den Kalender neu eingerichtet (Passwort und Code verloren?). Frag kurz nach, ob das stimmt – " +
-            "nur dann wieder teilen.\n\nAlt: ${if (k.old.isBlank()) "–" else Crypto.fingerprint(Crypto.unb64(k.old))}\nNeu: ${Crypto.fingerprint(Crypto.unb64(k.pub))}")
-    }, confirmButton = { TextButton(onClick = { scope.launch { Store.acceptKey(k.user, k.pub) }; onDismiss() }) { Text("Stimmt, wieder teilen") } },
-        dismissButton = { TextButton(onClick = onDismiss) { Text("Später") } })
+    AlertDialog(onDismissRequest = onDismiss, icon = { Icon(Icons.Filled.Warning, null) }, title = { Text("New key of ${cap(k.user)}") }, text = {
+        Text("${cap(k.user)} has set up the calendar again (password and code lost?). Ask briefly whether that is true – " +
+            "only then share again.\n\nOld: ${if (k.old.isBlank()) "–" else Crypto.fingerprint(Crypto.unb64(k.old))}\nNew: ${Crypto.fingerprint(Crypto.unb64(k.pub))}")
+    }, confirmButton = { TextButton(onClick = { scope.launch { Store.acceptKey(k.user, k.pub) }; onDismiss() }) { Text("It is true, share again") } },
+        dismissButton = { TextButton(onClick = onDismiss) { Text("Later") } })
 }

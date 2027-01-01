@@ -31,18 +31,18 @@ class DemoActivity : ComponentActivity() {
             Ev(id = id, calendar = cal, title = t, allDay = true, start = day(from).toEpochDay(), end = day(from).toEpochDay() + days)
         fun timed(id: String, cal: String, t: String, d: Int, h: Int) = Ev(id = id, calendar = cal, title = t, start = ms(day(d), h), end = ms(day(d), h + 1))
         val cals = listOf(
-            Cal("me", "ich", "owner", "Privat", PALETTE[0].second, false, emptyList(), ByteArray(0)),
+            Cal("me", "ich", "owner", "Private", PALETTE[0].second, false, emptyList(), ByteArray(0)),
             Cal("fam", "ich", "owner", "Familie", PALETTE[4].second, true, emptyList(), ByteArray(0)),
         )
         val evs = listOf(
-            allDay("u", "fam", "Urlaub Ostsee", 3, 9), allDay("k", "me", "Konferenz", 17, 3), allDay("g", "fam", "Geburtstag Oma", 10, 1),
-            timed("z", "me", "Zahnarzt", 4, 9), timed("t", "fam", "Turnen", 4, 17), timed("e", "me", "Elternabend", 4, 19),
-            timed("f", "me", "Friseur", 12, 10), timed("s", "fam", "Schwimmen", 20, 15), timed("a", "me", "Arzt", 26, 8),
-            Ev(id = "w", calendar = "fam", title = "Wochenende Oma", start = ms(day(13), 18), end = ms(day(15), 12)),
-            Ev(id = "x", calendar = "me", title = "Skiurlaub", allDay = true, start = m.atEndOfMonth().minusDays(3).toEpochDay(), end = m.atEndOfMonth().plusDays(5).toEpochDay()),
+            allDay("u", "fam", "Holiday at the sea", 3, 9), allDay("k", "me", "Conference", 17, 3), allDay("g", "fam", "Grandma's birthday", 10, 1),
+            timed("z", "me", "Dentist", 4, 9), timed("t", "fam", "Gymnastics", 4, 17), timed("e", "me", "Parents' evening", 4, 19),
+            timed("f", "me", "Hairdresser", 12, 10), timed("s", "fam", "Swimming", 20, 15), timed("a", "me", "Doctor", 26, 8),
+            Ev(id = "w", calendar = "fam", title = "Weekend at Grandma's", start = ms(day(13), 18), end = ms(day(15), 12)),
+            Ev(id = "x", calendar = "me", title = "Skiing holiday", allDay = true, start = m.atEndOfMonth().minusDays(3).toEpochDay(), end = m.atEndOfMonth().plusDays(5).toEpochDay()),
         )
-        val rec = Ev(id = "r", calendar = "me", title = "Theorie", start = ms(day(2), 18), end = ms(day(2), 19), rrule = "FREQ=WEEKLY;COUNT=4")
-        val ovr = rec.copy(id = "r2", title = "Theorie (verlegt)", rrule = null, parent = "r", orig = ms(day(9), 18), start = ms(day(10), 18), end = ms(day(10), 19))
+        val rec = Ev(id = "r", calendar = "me", title = "Theory lesson", start = ms(day(2), 18), end = ms(day(2), 19), rrule = "FREQ=WEEKLY;COUNT=4")
+        val ovr = rec.copy(id = "r2", title = "Theory lesson (moved)", rrule = null, parent = "r", orig = ms(day(9), 18), start = ms(day(10), 18), end = ms(day(10), 19))
         val s = State(loaded = true, cals = cals, events = evs + rec + ovr)
         if (intent.getBooleanExtra("syscal", false)) {
             // try the Android calendar mirror without an account: state lives in memory only

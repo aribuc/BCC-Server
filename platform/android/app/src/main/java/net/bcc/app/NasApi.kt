@@ -35,7 +35,7 @@ data class TrashItem(val id: String, val name: String, val from: String, val del
 
 class ApiException(val code: Int, message: String) : IOException(message)
 
-/** e.g. "BCC-App/1.0.123 (Android 15; Pixel 8)" – shown in the Verwaltung under "Geräte". */
+/** e.g. "BCC-App/1.0.123 (Android 15; Pixel 8)" – shown in the administration under "Devices". */
 fun userAgent(c: Context): String {
     val v = try { c.packageManager.getPackageInfo(c.packageName, 0).versionName } catch (e: Exception) { "?" }
     return "BCC-App/$v (Android ${android.os.Build.VERSION.RELEASE}; ${android.os.Build.MANUFACTURER} ${android.os.Build.MODEL})"
@@ -73,9 +73,9 @@ class NasApi(private val c: Context) {
         return b.build()
     }
 
-    /** The encrypted store (null while the BCC-Schlüssel is not unlocked on this phone). Files only live there. */
+    /** The encrypted store (null while the BCC key is not unlocked on this phone). Files only live there. */
     fun store(): StoreFs? = BccStore.get(c)
-    private fun fs(): StoreFs = store() ?: throw ApiException(423, if (BccKeys.state.value == BccKeys.State.ERROR) NO_CONNECTION else "BCC-Schlüssel ist auf diesem Handy gesperrt. Bitte unter Konto → BCC-Schlüssel entsperren.")
+    private fun fs(): StoreFs = store() ?: throw ApiException(423, if (BccKeys.state.value == BccKeys.State.ERROR) NO_CONNECTION else "The BCC key is locked on this phone. Please unlock it under Account → BCC key.")
 
     fun fileUrl(path: String) = StoreWeb.fileUrl(store()?.find(path)?.id)
     fun thumbUrl(path: String, size: Int) = StoreWeb.thumbUrl(store()?.find(path)?.id, size)
@@ -98,7 +98,7 @@ class NasApi(private val c: Context) {
             val sent = r.request.header("Authorization")?.removePrefix("Bearer ")
             if (r.code == 401 && sent != null && sent == prefs.token) { prefs.token = null; loggedOut.update { it + 1 } }
             val detail = try { JSONObject(text).optString("detail") } catch (e: Exception) { "" }
-            throw ApiException(r.code, detail.ifBlank { "Fehler ${r.code}" })
+            throw ApiException(r.code, detail.ifBlank { "Error ${r.code}" })
         }
         return text
     }
@@ -145,12 +145,12 @@ class NasApi(private val c: Context) {
             o = JSONObject(post("/api/auth/srp/finish", JSONObject().put("sid", start.getString("sid")).put("A", Srp.b64(p.A))
                 .put("M1", E2e.b64(p.m1)).put("device", Vault.deviceId(c))))
             // the server proves it knows the verifier too (protects against a fake server in between)
-            if (!java.security.MessageDigest.isEqual(E2e.unb64(o.getString("M2")), p.expectedM2())) throw ApiException(0, "Server-Antwort ungültig.")
+            if (!java.security.MessageDigest.isEqual(E2e.unb64(o.getString("M2")), p.expectedM2())) throw ApiException(0, "The answer of the server is not valid.")
         } else {
             o = JSONObject(post("/api/nas/login", JSONObject().put("name", name).put("password", pin)))
         }
         val user = o.getString("user")
-        // the login of somebody else had only expired (nobody tapped "Abmelden"): with the list of files and the memory of saved photos
+        // the login of somebody else had only expired (nobody tapped "Sign out"): with the list of files and the memory of saved photos
         // of that person this one would not see their own older files, and their photos would count as saved
         if (otherPerson(prefs.user, user)) forgetPerson(c)
         prefs.token = o.getString("token")
@@ -202,7 +202,7 @@ class NasApi(private val c: Context) {
         runBlocking {
             fs.sync()
             fs.upload(dir, name, System.currentTimeMillis() / 1000, c.contentResolver.getType(uri), "up:$dir:$uri:$size",
-                { c.contentResolver.openInputStream(uri) ?: throw IOException("Datei nicht lesbar.") },
+                { c.contentResolver.openInputStream(uri) ?: throw IOException("The file cannot be read.") },
                 thumbs = UriThumbs(c, uri), progress = progress)
         }
     }
@@ -216,7 +216,7 @@ class NasApi(private val c: Context) {
                 put(MediaStore.Downloads.MIME_TYPE, mime ?: "application/octet-stream")
                 put(MediaStore.Downloads.IS_PENDING, 1)
             }
-            val target = c.contentResolver.insert(MediaStore.Downloads.EXTERNAL_CONTENT_URI, values) ?: throw IOException("Speichern nicht möglich")
+            val target = c.contentResolver.insert(MediaStore.Downloads.EXTERNAL_CONTENT_URI, values) ?: throw IOException("Saving is not possible")
             try {
                 c.contentResolver.openOutputStream(target)!!.use { out -> r.body!!.byteStream().copyTo(out) }
                 values.clear()
@@ -254,7 +254,7 @@ suspend fun forgetPerson(c: Context) {
 
 /** A name from the store as a file name of the phone: no way out of the folder, not longer than 255 bytes. */
 fun safeFileName(name: String): String {
-    val n = name.replace(Regex("[/\\\\\\x00-\\x1f]"), "_").trim('.', ' ').ifBlank { "Datei" }
+    val n = name.replace(Regex("[/\\\\\\x00-\\x1f]"), "_").trim('.', ' ').ifBlank { "File" }
     val dot = n.lastIndexOf('.').takeIf { it > 0 && n.length - it <= 12 } ?: n.length
     var stem = n.substring(0, dot)
     while ((stem + n.substring(dot)).toByteArray().size > 200) stem = stem.dropLast(1)
@@ -265,7 +265,7 @@ private val tidyScope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
 
 /** Uploads started in the app (run one after another, also when the screen changes). */
 object Uploads {
-    data class Job(val id: Long, val name: String, val dir: String, val size: Long, val done: Long = 0, val state: String = "wartet", val error: String? = null)
+    data class Job(val id: Long, val name: String, val dir: String, val size: Long, val done: Long = 0, val state: String = "waiting", val error: String? = null)
 
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
     private val _jobs = MutableStateFlow<List<Job>>(emptyList())
@@ -283,20 +283,20 @@ object Uploads {
             }
             Job(++next, name, dir, size) to uri
         }
-        _jobs.update { old -> old.filter { it.state == "läuft" || it.state == "wartet" } + list.map { it.first } }
+        _jobs.update { old -> old.filter { it.state == "running" || it.state == "waiting" } + list.map { it.first } }
         scope.launch {
             for ((job, uri) in list) {
-                _jobs.update { js -> js.map { if (it.id == job.id) it.copy(state = "läuft") else it } }
+                _jobs.update { js -> js.map { if (it.id == job.id) it.copy(state = "running") else it } }
                 try {
                     api.upload(job.dir, uri, job.name, job.size) { done -> _jobs.update { js -> js.map { if (it.id == job.id) it.copy(done = done) else it } } }
-                    _jobs.update { js -> js.map { if (it.id == job.id) it.copy(state = "fertig", done = job.size) else it } }
+                    _jobs.update { js -> js.map { if (it.id == job.id) it.copy(state = "done", done = job.size) else it } }
                     version.update { it + 1 }
                 } catch (e: Exception) {
-                    _jobs.update { js -> js.map { if (it.id == job.id) it.copy(state = "fehler", error = e.message) else it } }
+                    _jobs.update { js -> js.map { if (it.id == job.id) it.copy(state = "error", error = e.message) else it } }
                 }
             }
         }
     }
 
-    fun clear() = _jobs.update { js -> js.filter { it.state == "läuft" || it.state == "wartet" } }
+    fun clear() = _jobs.update { js -> js.filter { it.state == "running" || it.state == "waiting" } }
 }

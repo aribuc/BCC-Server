@@ -70,7 +70,7 @@ class FileDateTest {
             "IMG_20241332" to null,
             "IMG_20240230" to null,
             "19800512_120000" to null,
-            "Urlaub" to null,
+            "Holiday" to null,
             "" to null,
             "v1.2.3" to null,
             "Scan 0001-0002-0003" to null,

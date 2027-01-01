@@ -59,7 +59,7 @@ object Secure {
     /** The master key held here, for the other BCC apps on this phone (KeyShare) and for unlocking again. */
     fun masterKey(c: Context): ByteArray? = identity(c)?.mk
 
-    /** Random id of this phone in the calendar (listed under "Geräte" of the BCC-Schlüssel); survives logging out. */
+    /** Random id of this phone in the calendar (listed under "Devices" of the BCC key); survives logging out. */
     fun deviceId(c: Context): String {
         val p = c.applicationContext.getSharedPreferences("kalender-device", Context.MODE_PRIVATE)
         p.getString("id", null)?.let { return it }

@@ -34,7 +34,7 @@ import java.util.concurrent.TimeUnit
  */
 object SystemCal {
     const val PREF = "systemCal"
-    private const val ACCOUNT = "BCC Kalender"
+    private const val ACCOUNT = "BCC Calendar"
     private const val TYPE = "LOCAL"   // CalendarContract.ACCOUNT_TYPE_LOCAL
     private const val TAG = "SystemCal"
     private val lock = Mutex()
@@ -108,7 +108,7 @@ object SystemCal {
         val out = mutableMapOf<Long, Cal>()
         for (cal in wanted) {
             val v = ContentValues().apply {
-                put(Calendars.CALENDAR_DISPLAY_NAME, cal.name.ifBlank { "BCC Kalender" })
+                put(Calendars.CALENDAR_DISPLAY_NAME, cal.name.ifBlank { "BCC Calendar" })
                 put(Calendars.CALENDAR_COLOR, s.colorOf(cal.id))
                 put(Calendars.CALENDAR_ACCESS_LEVEL, if (cal.writable) Calendars.CAL_ACCESS_OWNER else Calendars.CAL_ACCESS_READ)
                 put(Calendars.OWNER_ACCOUNT, ACCOUNT)

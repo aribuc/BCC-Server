@@ -57,7 +57,7 @@ class AviExtractorTest {
             while (true) {
                 when (x.read(i, to)) { Extractor.RESULT_SEEK -> { jumps++; i = input(to.position) }; Extractor.RESULT_END_OF_INPUT -> break }
                 if (loud && picture.samples.size > 1 && sound.samples.size > 1 && !picture.samples.last().last && !sound.samples.last().last) apart = max(apart, abs(picture.samples.last().timeUs - sound.samples.last().timeUs) / 1e6)
-                check(++n < 200_000 + b.size) { "hört nicht auf" }
+                check(++n < 200_000 + b.size) { "does not stop" }
             }
             check(ended)
             return this
@@ -145,7 +145,7 @@ class AviExtractorTest {
     }
 
     @Test fun `the sound stops before the picture, and a jump behind it`() {
-        val p = Player(Hand.build(Way.PICTURES, "MJPG", List(60) { Hand.JPEGS[it % 4] }, List(10) { ByteArray(800) { 9 } }, 10)).play(); oneEnd(p.sound, "Ton"); oneEnd(p.picture, "Bild")
+        val p = Player(Hand.build(Way.PICTURES, "MJPG", List(60) { Hand.JPEGS[it % 4] }, List(10) { ByteArray(800) { 9 } }, 10)).play(); oneEnd(p.sound, "sound"); oneEnd(p.picture, "Bild")
         p.play(4_000_000); assertEquals(40, p.picture.samples.first().place); oneEnd(p.sound, "nach dem Sprung"); assertTrue(p.sound.samples.last().timeUs >= 4_000_000)
     }
 

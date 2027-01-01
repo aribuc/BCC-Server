@@ -54,7 +54,7 @@ object Crypto {
     fun open(key: ByteArray, sealed: String, aad: String): ByteArray = openRaw(key, unb64(sealed), aad)
 
     private fun openRaw(key: ByteArray, raw: ByteArray, aad: String): ByteArray {
-        require(raw.size > 28) { "zu kurz" }
+        require(raw.size > 28) { "too short" }
         val c = Cipher.getInstance("AES/GCM/NoPadding")
         c.init(Cipher.DECRYPT_MODE, SecretKeySpec(key, "AES"), GCMParameterSpec(128, raw, 0, 12))
         c.updateAAD(aad.toByteArray())
@@ -64,7 +64,7 @@ object Crypto {
     // ------------------------------------------------------------ KDFs
     /** PBKDF2-HMAC-SHA256 over the UTF-8 bytes (own loop: Android's SecretKeyFactory handles non-ASCII differently). */
     fun pbkdf2(password: String, salt: ByteArray, rounds: Int): ByteArray {
-        require(password.isNotEmpty()) { "leeres Passwort" }     // JCA refuses empty HMAC keys
+        require(password.isNotEmpty()) { "empty password" }     // JCA refuses empty HMAC keys
         val mac = Mac.getInstance("HmacSHA256")
         mac.init(SecretKeySpec(password.toByteArray(Charsets.UTF_8), "HmacSHA256"))
         mac.update(salt)
@@ -111,7 +111,7 @@ object Crypto {
     }
 
     fun publicFromRaw(raw: ByteArray): PublicKey {
-        require(raw.size == 65 && raw[0] == 4.toByte()) { "kein P-256-Schlüssel" }
+        require(raw.size == 65 && raw[0] == 4.toByte()) { "not a P-256 key" }
         val x = BigInteger(1, raw.copyOfRange(1, 33))
         val y = BigInteger(1, raw.copyOfRange(33, 65))
         return KeyFactory.getInstance("EC").generatePublic(ECPublicKeySpec(ECPoint(x, y), params))
@@ -131,7 +131,7 @@ object Crypto {
 
     fun unwrap(priv: PrivateKey, wrapped: String, aad: String, info: ByteArray = WRAP_INFO): ByteArray {
         val raw = unb64(wrapped)
-        require(raw.size > 65 + 28) { "zu kurz" }
+        require(raw.size > 65 + 28) { "too short" }
         val kek = hkdf(ecdh(priv, publicFromRaw(raw.copyOfRange(0, 65))), info)
         return openRaw(kek, raw.copyOfRange(65, raw.size), aad)
     }
@@ -164,7 +164,7 @@ class Identity(val mk: ByteArray, val priv: PrivateKey, val pubRaw: ByteArray) {
 /**
  * What lies on the server (all base64url): public key, private key sealed with MK, MK wrapped with password and code.
  * kdf = JSON {"v":1,"pw":{"salt","rounds"},"rc":{"salt","rounds"}}.
- * Since the "BCC-Schlüssel" (one key for all BCC apps, made by the BCC app or here) there is no password (mkPw null)
+ * Since the "BCC key" (one key for all BCC apps, made by the BCC app or here) there is no password (mkPw null)
  * and the recovery code is optional (mkRc null): the key comes from another BCC app on this phone or by pairing.
  */
 data class KeyBundle(val pub: String, val priv: String, val mkPw: String?, val mkRc: String?, val kdf: String?) {
@@ -179,7 +179,7 @@ data class KeyBundle(val pub: String, val priv: String, val mkPw: String?, val m
 }
 
 object Keys {
-    /** A new BCC-Schlüssel without password: (pub, priv sealed with MK, identity). */
+    /** A new BCC key without password: (pub, priv sealed with MK, identity). */
     fun createKey(): Pair<KeyBundle, Identity> {
         val mk = Crypto.newKey()
         val kp = Crypto.newKeyPair()
@@ -216,19 +216,19 @@ object Keys {
         """{"v":1,"pw":{"salt":"${Crypto.b64(pwSalt)}","rounds":${Crypto.PW_ROUNDS}},"rc":{"salt":"${Crypto.b64(rcSalt)}","rounds":${Crypto.RC_ROUNDS}}}"""
 
     private fun salt(kdf: String?, which: String): Pair<ByteArray, Int> {
-        val o = org.json.JSONObject(kdf ?: throw IllegalStateException("kein $which")).getJSONObject(which)
+        val o = org.json.JSONObject(kdf ?: throw IllegalStateException("no $which")).getJSONObject(which)
         return Crypto.unb64(o.getString("salt")) to o.getInt("rounds")
     }
 
     /** Throws when the password is wrong. */
     fun unlockWithPassword(b: KeyBundle, password: String): Identity {
         val (s, r) = salt(b.kdf, "pw")
-        return identity(b, Crypto.open(Crypto.pbkdf2(password, s, r), b.mkPw ?: throw IllegalStateException("kein Passwort"), "mk"))
+        return identity(b, Crypto.open(Crypto.pbkdf2(password, s, r), b.mkPw ?: throw IllegalStateException("no password"), "mk"))
     }
 
     fun unlockWithCode(b: KeyBundle, code: String): Identity {
         val (s, r) = salt(b.kdf, "rc")
-        return identity(b, Crypto.open(Crypto.pbkdf2(code, s, r), b.mkRc ?: throw IllegalStateException("kein Code"), "mk"))
+        return identity(b, Crypto.open(Crypto.pbkdf2(code, s, r), b.mkRc ?: throw IllegalStateException("no code"), "mk"))
     }
 
     fun identity(b: KeyBundle, mk: ByteArray): Identity =

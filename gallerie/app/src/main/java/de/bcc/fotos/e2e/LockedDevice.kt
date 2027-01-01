@@ -24,8 +24,8 @@ import kotlin.coroutines.resume
 import kotlin.coroutines.resumeWithException
 
 /** The keystore key of the locked folder is no longer valid (screen lock or fingerprints changed). */
-class LockedInvalidated : Exception("Die Displaysperre oder die Fingerabdrücke wurden geändert. Dieses Handy muss für den " +
-    "gesperrten Ordner neu angemeldet werden.")
+class LockedInvalidated : Exception("The screen lock or the fingerprints were changed. This phone has to be registered " +
+    "for the locked folder again.")
 
 /** The person has cancelled the prompt (fingerprint/PIN). */
 class LockedCancelled : Exception("Abgebrochen.")
@@ -39,7 +39,7 @@ class LockedCancelled : Exception("Abgebrochen.")
  *  - API 29: a confirmation is valid for 15 s (the device PIN only works without a CryptoObject there).
  * New device data is only "noted" at first and only taken over after the server's answer ([commit]).
  * Signing out (an expired session too) leaves the device data on the phone – it is often the only way to the
- * locked photos. It is only gone with "Dieses Gerät vergessen" when signing out, when removing the device or when
+ * locked photos. It is only gone with "Forget this device" when signing out, when removing the device or when
  * the keystore key has become invalid. It belongs to the person it was taken over for ([commit]).
  */
 object LockedDevice {
@@ -78,7 +78,7 @@ object LockedDevice {
     /** Discard noted device data (the server has not taken it). */
     fun dropStaged(c: Context) { p(c).edit().remove("new_pub").remove("new_sealed").commit() }
 
-    /** Forget everything: device data and the keystore key ("Dieses Gerät vergessen", or after [LockedInvalidated]). */
+    /** Forget everything: device data and the keystore key ("Forget this device", or after [LockedInvalidated]). */
     fun reset(c: Context) {
         p(c).edit().clear().commit()
         runCatching { KeyStore.getInstance(KEYSTORE).apply { load(null) }.deleteEntry(ALIAS) }
@@ -89,7 +89,7 @@ object LockedDevice {
         var x: Throwable? = e
         while (x != null) {
             if (x is KeyPermanentlyInvalidatedException) return LockedInvalidated()
-            if (x is UserNotAuthenticatedException) return E2eException(0, "Bitte noch einmal bestätigen.")
+            if (x is UserNotAuthenticatedException) return E2eException(0, "Please confirm once more.")
             x = x.cause
         }
         return e
@@ -99,7 +99,7 @@ object LockedDevice {
 
     private fun secure(c: Context) {
         if (!c.getSystemService(KeyguardManager::class.java).isDeviceSecure) {
-            throw E2eException(0, "Bitte zuerst eine Displaysperre (PIN, Muster oder Fingerabdruck) einrichten.")
+            throw E2eException(0, "Please set up a screen lock first (PIN, pattern or fingerprint).")
         }
     }
 
@@ -128,7 +128,7 @@ object LockedDevice {
         val app = activity.applicationContext
         if (person != null && foreign(app, person)) {
             // never overwrite another person's key: it may be their only way to their photos
-            throw E2eException(0, "Auf diesem Handy ist der gesperrte Ordner schon für eine andere Person eingerichtet.")
+            throw E2eException(0, "On this phone the locked folder is already set up for another person.")
         }
         secure(app)
         var secret = withContext(Dispatchers.IO) { stored() ?: newSecret() }
@@ -140,11 +140,11 @@ object LockedDevice {
                     withContext(Dispatchers.IO) { reset(app); secret = newSecret() }
                     cipher().apply { init(Cipher.ENCRYPT_MODE, secret) }
                 }
-                val r = prompt(activity, "Gesperrten Ordner einrichten", BiometricPrompt.CryptoObject(ci))
+                val r = prompt(activity, "Set up the locked folder", BiometricPrompt.CryptoObject(ci))
                 val c2 = r.cryptoObject?.cipher ?: ci
                 keystore { c2.iv + c2.doFinal(d) }
             } else {
-                prompt(activity, "Gesperrten Ordner einrichten", null)
+                prompt(activity, "Set up the locked folder", null)
                 keystore { cipher().apply { init(Cipher.ENCRYPT_MODE, secret) }.let { it.iv + it.doFinal(d) } }
             }
             val pub = E2e.rawPublic(kp.public)
@@ -157,17 +157,17 @@ object LockedDevice {
     suspend fun unlock(activity: ComponentActivity, staged: Boolean = false): PrivateKey {
         val app = activity.applicationContext
         val raw = p(app).getString(if (staged) "new_sealed" else "sealed", null)?.let { E2e.unb64(it) }
-            ?: throw E2eException(0, "Dieses Handy hat noch keinen Schlüssel für den gesperrten Ordner.")
+            ?: throw E2eException(0, "This phone has no key for the locked folder yet.")
         secure(app)
         val secret = withContext(Dispatchers.IO) { keystore { stored() } } ?: throw LockedInvalidated()
         val iv = GCMParameterSpec(128, raw, 0, 12)
         val d = if (Build.VERSION.SDK_INT >= 30) {
             val ci = keystore { cipher().apply { init(Cipher.DECRYPT_MODE, secret, iv) } }
-            val r = prompt(activity, "Gesperrten Ordner öffnen", BiometricPrompt.CryptoObject(ci))
+            val r = prompt(activity, "Open the locked folder", BiometricPrompt.CryptoObject(ci))
             val c2 = r.cryptoObject?.cipher ?: ci
             keystore { c2.doFinal(raw, 12, raw.size - 12) }
         } else {
-            prompt(activity, "Gesperrten Ordner öffnen", null)
+            prompt(activity, "Open the locked folder", null)
             keystore { cipher().apply { init(Cipher.DECRYPT_MODE, secret, iv) }.doFinal(raw, 12, raw.size - 12) }
         }
         try { return E2e.privateFromScalar(d) } finally { d.fill(0) }
@@ -178,7 +178,7 @@ object LockedDevice {
             suspendCancellableCoroutine { cont ->
                 val cancel = CancellationSignal()
                 cont.invokeOnCancellation { cancel.cancel() }
-                val b = BiometricPrompt.Builder(a).setTitle(title).setSubtitle("Mit Fingerabdruck oder Handy-PIN bestätigen")
+                val b = BiometricPrompt.Builder(a).setTitle(title).setSubtitle("Confirm with your fingerprint or phone PIN")
                 if (Build.VERSION.SDK_INT >= 30) {
                     b.setAllowedAuthenticators(BiometricManager.Authenticators.BIOMETRIC_STRONG or BiometricManager.Authenticators.DEVICE_CREDENTIAL)
                 } else {
@@ -193,8 +193,8 @@ object LockedDevice {
                         cont.resumeWithException(when (code) {
                             BiometricPrompt.BIOMETRIC_ERROR_USER_CANCELED, BiometricPrompt.BIOMETRIC_ERROR_CANCELED -> LockedCancelled()
                             BiometricPrompt.BIOMETRIC_ERROR_NO_DEVICE_CREDENTIAL ->
-                                E2eException(0, "Bitte zuerst eine Displaysperre (PIN, Muster oder Fingerabdruck) einrichten.")
-                            else -> E2eException(0, msg.toString().ifBlank { "Bestätigung fehlgeschlagen." })
+                                E2eException(0, "Please set up a screen lock first (PIN, pattern or fingerprint).")
+                            else -> E2eException(0, msg.toString().ifBlank { "Confirming did not work." })
                         })
                     }
                     // onAuthenticationFailed: a wrong finger – the prompt stays open

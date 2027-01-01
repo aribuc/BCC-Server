@@ -18,7 +18,7 @@ object FilePlace {
 
     /**
      * The photos were allowed before this version asked for the place as well. Both belong to the same group of permissions: asking
-     * for it now is answered by Android itself, nobody sees a question. (With "nur ausgewählte Fotos" that is not certain.)
+     * for it now is answered by Android itself, nobody sees a question. (With "only selected photos" that is not certain.)
      */
     fun missing(context: Context): Boolean = !allowed(context) && context.checkSelfPermission(
         if (Build.VERSION.SDK_INT >= 33) Manifest.permission.READ_MEDIA_IMAGES else Manifest.permission.READ_EXTERNAL_STORAGE,

@@ -102,10 +102,10 @@ fun Root(api: NasApi) {
         }
     }
     if (newWaiting && !moved) AlertDialog(onDismissRequest = { newWaiting = false },
-        title = { Text("Neue BCC-App ist installiert") },
-        text = { Text("Öffne sie jetzt einmal: Sie übernimmt Anmeldung, Backup, Server-Nachrichten und VPN von dieser App. Danach kannst du diese alte App entfernen.") },
-        confirmButton = { TextButton(onClick = { newWaiting = false; Migration.openNew(c) }) { Text("Neue App öffnen") } },
-        dismissButton = { TextButton(onClick = { newWaiting = false }) { Text("Später") } })
+        title = { Text("The new BCC app is installed") },
+        text = { Text("Open it once now: it takes over sign-in, backup, server messages and VPN from this app. After that you can remove this old app.") },
+        confirmButton = { TextButton(onClick = { newWaiting = false; Migration.openNew(c) }) { Text("Open the new app") } },
+        dismissButton = { TextButton(onClick = { newWaiting = false }) { Text("Later") } })
 }
 
 // ------------------------------------------------------------------ new app: welcome page
@@ -132,7 +132,7 @@ fun MoveInScreen(onDone: () -> Unit) {
     AnimatedContent(importing, label = "move", transitionSpec = { fadeIn(tween(300)) togetherWith fadeOut(tween(150)) }) { busy ->
         if (busy) Column(Modifier.fillMaxSize().padding(24.dp), verticalArrangement = Arrangement.Center, horizontalAlignment = Alignment.CenterHorizontally) {
             Loading()
-            Text("Übernehme deine Einstellungen aus der alten App …", style = MaterialTheme.typography.titleMedium, textAlign = TextAlign.Center)
+            Text("Taking over your settings from the old app …", style = MaterialTheme.typography.titleMedium, textAlign = TextAlign.Center)
         } else MoveSteps(onDone)
     }
 }
@@ -160,32 +160,32 @@ private fun MoveSteps(onDone: () -> Unit) {
     val tree = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocumentTree()) { uri ->
         val f = picking
         picking = null
-        if (uri != null && f != null && !regrantFolder(c, prefs, f, uri)) toast(c, "Das war ein anderer Ordner – bitte „${f.label}“ wählen.")
+        if (uri != null && f != null && !regrantFolder(c, prefs, f, uri)) toast(c, "That was another folder – please choose “${f.label}”.")
         tick++
     }
 
     val steps = remember(tick) {
         buildList {
-            if (Build.VERSION.SDK_INT >= 33) add(Step(Icons.Filled.Notifications, "Benachrichtigungen", "Für Backup-Fortschritt und Server-Nachrichten",
+            if (Build.VERSION.SDK_INT >= 33) add(Step(Icons.Filled.Notifications, "Notifications", "For the progress of the backup and server messages",
                 Alerts.canNotify(c)) { notify.launch(Manifest.permission.POST_NOTIFICATIONS) })
-            if (prefs.token != null && prefs.photos) add(Step(Icons.Filled.PhotoLibrary, "Fotos & Videos", "Für die Foto-Sicherung – bitte „Alle erlauben“ wählen",
+            if (prefs.token != null && prefs.photos) add(Step(Icons.Filled.PhotoLibrary, "Photos & videos", "For the photo backup – please choose “Allow all”",
                 granted(c, *mediaPerms().take(if (Build.VERSION.SDK_INT >= 33) 2 else 1).toTypedArray())) { media.launch(mediaPerms()) })
             if (prefs.token != null) prefs.folders.forEach { f ->
-                add(Step(Icons.Filled.Folder, "Backup-Ordner „${f.label}“", "Android zeigt den Ordner – unten „Diesen Ordner verwenden“ und „Zulassen“ tippen",
+                add(Step(Icons.Filled.Folder, "Backup folder “${f.label}”", "Android shows the folder – tap “Use this folder” at the bottom and “Allow”",
                     hasFolderAccess(c, f)) { picking = f; tree.launch(Uri.parse(f.uri)) })
             }
-            if (HomeVpn.configured(c)) add(Step(Icons.Filled.VpnKey, "Unterwegs-Zugang (VPN)", "Android fragt, ob die BCC-App ein VPN aufbauen darf",
+            if (HomeVpn.configured(c)) add(Step(Icons.Filled.VpnKey, "Unterwegs-Zugang (VPN)", "Android asks whether the BCC app may build up a VPN",
                 HomeVpn.consentIntent(c) == null) { HomeVpn.consentIntent(c)?.let { vpn.launch(it) } })
             if (Alerts.enabled(c) || HomeVpn.configured(c)) {
                 val pm = c.getSystemService(android.os.PowerManager::class.java)
-                add(Step(Icons.Filled.BatteryFull, "Akku nicht einschränken", "Damit Server-Nachrichten und VPN auch im Standby funktionieren",
+                add(Step(Icons.Filled.BatteryFull, "Do not restrict the battery", "So that server messages and VPN also work in standby",
                     pm.isIgnoringBatteryOptimizations(c.packageName)) {
                     try {
                         c.startActivity(Intent(android.provider.Settings.ACTION_REQUEST_IGNORE_BATTERY_OPTIMIZATIONS, Uri.parse("package:" + c.packageName)))
                     } catch (e: Exception) { }
                 })
             }
-            if (hadOld) add(Step(Icons.Filled.DeleteForever, "Alte App entfernen", "Öffnet die App-Info der alten BCC-App – dort „Deinstallieren“ tippen",
+            if (hadOld) add(Step(Icons.Filled.DeleteForever, "Remove the old app", "Opens the app info of the old BCC app – tap “Uninstall” there",
                 !Migration.installed(c, Migration.OLD)) { Migration.uninstallOld(c) })
         }
     }
@@ -204,20 +204,20 @@ private fun MoveSteps(onDone: () -> Unit) {
                         }
                     }
                     Spacer(Modifier.height(20.dp))
-                    Text("Die BCC-App ist umgezogen", style = MaterialTheme.typography.headlineMedium, textAlign = TextAlign.Center)
+                    Text("The BCC app has moved", style = MaterialTheme.typography.headlineMedium, textAlign = TextAlign.Center)
                     Spacer(Modifier.height(12.dp))
-                    Text("Android verlangt bald, dass jede App bei Google angemeldet ist. Darum hat die BCC-App einen neuen Namen bekommen.\n\n" + when {
-                            summary.isNotEmpty() -> "Übernommen: $summary."
-                            failed -> "Deine Einstellungen konnten nicht übernommen werden – melde dich gleich einfach neu an. Auf dem NAS ist alles noch da."
-                            else -> "Melde dich gleich an – auf dem NAS ist alles noch da."
+                    Text("Android will soon demand that every app is registered with Google. That is why the BCC app got a new name.\n\n" + when {
+                            summary.isNotEmpty() -> "Taken over: $summary."
+                            failed -> "Your settings could not be taken over – simply sign in again in a moment. Everything is still on the server."
+                            else -> "Sign in in a moment – everything is still on the server."
                         },
                         style = MaterialTheme.typography.bodyLarge, color = MaterialTheme.colorScheme.onSurfaceVariant, textAlign = TextAlign.Center)
                 }
             }
             if (steps.isNotEmpty()) {
-                item { GroupTitle("Noch einmal erlauben", Modifier.padding(top = 8.dp)) }
+                item { GroupTitle("Allow once more", Modifier.padding(top = 8.dp)) }
                 item {
-                    Text("Diese Erlaubnisse gibt Android nicht an die neue App weiter:", Modifier.padding(start = 16.dp, end = 16.dp, bottom = 10.dp),
+                    Text("Android does not hand these permissions over to the new app:", Modifier.padding(start = 16.dp, end = 16.dp, bottom = 10.dp),
                         style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 }
                 itemsIndexed(steps, key = { _, s -> s.title }) { i, s ->
@@ -230,27 +230,27 @@ private fun MoveSteps(onDone: () -> Unit) {
                         Spacer(Modifier.width(16.dp))
                         Column(Modifier.weight(1f)) {
                             Text(s.title, style = MaterialTheme.typography.titleMedium)
-                            Text(if (s.done) "Erledigt" else s.sub, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                            Text(if (s.done) "Done" else s.sub, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
                         }
                         Spacer(Modifier.width(8.dp))
                         AnimatedContent(s.done, label = "done") { d ->
-                            if (d) Icon(Icons.Filled.CheckCircle, "Erledigt", Modifier.size(28.dp), tint = MaterialTheme.colorScheme.primary)
-                            else FilledTonalButton(onClick = s.go, shapes = ButtonDefaults.shapes()) { Text(if (s.icon == Icons.Filled.DeleteForever) "Öffnen" else "Erlauben") }
+                            if (d) Icon(Icons.Filled.CheckCircle, "Done", Modifier.size(28.dp), tint = MaterialTheme.colorScheme.primary)
+                            else FilledTonalButton(onClick = s.go, shapes = ButtonDefaults.shapes()) { Text(if (s.icon == Icons.Filled.DeleteForever) "Open" else "Allow") }
                         }
                     }
                 }
             }
             item {
                 Button(onClick = { if (open.isEmpty()) finish() else confirm = true }, shapes = ButtonDefaults.shapes(),
-                    modifier = Modifier.fillMaxWidth().padding(top = 28.dp).height(56.dp)) { Text(if (summary.isEmpty()) "Weiter zur Anmeldung" else "Fertig") }
+                    modifier = Modifier.fillMaxWidth().padding(top = 28.dp).height(56.dp)) { Text(if (summary.isEmpty()) "Go on to sign in" else "Done") }
             }
         }
     }
-    if (confirm) AlertDialog(onDismissRequest = { confirm = false }, title = { Text("Noch nicht alles erledigt") },
-        text = { Text("Offen: ${open.joinToString(", ") { it.title }}.\n\nOhne diese Erlaubnisse funktioniert das nicht vollständig." +
-            (if (open.any { it.icon == Icons.Filled.DeleteForever }) " Solange die alte App da ist, liegen zwei BCC-Symbole auf dem Handy." else "")) },
-        confirmButton = { TextButton(onClick = { confirm = false; finish() }) { Text("Trotzdem weiter") } },
-        dismissButton = { TextButton(onClick = { confirm = false }) { Text("Zurück") } })
+    if (confirm) AlertDialog(onDismissRequest = { confirm = false }, title = { Text("Not everything is done yet") },
+        text = { Text("Open: ${open.joinToString(", ") { it.title }}.\n\nWithout these permissions it does not work completely." +
+            (if (open.any { it.icon == Icons.Filled.DeleteForever }) " As long as the old app is there, there are two BCC symbols on the phone." else "")) },
+        confirmButton = { TextButton(onClick = { confirm = false; finish() }) { Text("Go on anyway") } },
+        dismissButton = { TextButton(onClick = { confirm = false }) { Text("Back") } })
 }
 
 // ------------------------------------------------------------------ old app: "moved" page
@@ -266,17 +266,17 @@ fun MovedScreen() {
                 }
             }
             Spacer(Modifier.height(20.dp))
-            Text("Die BCC-App ist umgezogen", style = MaterialTheme.typography.headlineMedium, textAlign = TextAlign.Center)
+            Text("The BCC app has moved", style = MaterialTheme.typography.headlineMedium, textAlign = TextAlign.Center)
             Spacer(Modifier.height(12.dp))
-            Text("Alles läuft jetzt in der neuen BCC-App – Anmeldung, Backup, Server-Nachrichten und VPN. Diese alte App macht nichts mehr und kann weg.",
+            Text("Everything now runs in the new BCC app – sign-in, backup, server messages and VPN. This old app does nothing any more and can go.",
                 style = MaterialTheme.typography.bodyLarge, color = MaterialTheme.colorScheme.onSurfaceVariant, textAlign = TextAlign.Center)
             Spacer(Modifier.height(32.dp))
-            Button(onClick = { Migration.openNew(c) }, shapes = ButtonDefaults.shapes(), modifier = Modifier.fillMaxWidth().height(56.dp)) { Text("Neue App öffnen") }
+            Button(onClick = { Migration.openNew(c) }, shapes = ButtonDefaults.shapes(), modifier = Modifier.fillMaxWidth().height(56.dp)) { Text("Open the new app") }
             Spacer(Modifier.height(12.dp))
             OutlinedButton(onClick = { Migration.uninstallOld(c) }, shapes = ButtonDefaults.shapes(), modifier = Modifier.fillMaxWidth().height(56.dp)) {
-                Text("Diese alte App entfernen")
+                Text("Remove this old app")
             }
-            Text("Öffnet die App-Info – dort „Deinstallieren“ tippen.", Modifier.padding(top = 8.dp), style = MaterialTheme.typography.bodySmall,
+            Text("Opens the app info – tap “Uninstall” there.", Modifier.padding(top = 8.dp), style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant)
         }
     }

@@ -33,7 +33,7 @@ jobs:
           docker run --rm -v "$PWD:/src" -e GRADLE_USER_HOME=/src/.gradle-home -e BCC_VERSION_CODE=$code -e BCC_VERSION_NAME=1.0.$code builder bash -ec '
             for a in platform/android platform/calendar-android platform/store-android gallerie; do
               cd /src/$a; [ -x gradlew ] && g=./gradlew || g=gradle
-              echo "== $a"; $g --no-daemon -q testReleaseUnitTest assembleRelease
+              echo "== $a"; $g --no-daemon -q testDebugUnitTest assembleRelease
             done'
           sudo chown -R "$USER" . ; mkdir done
           name() { sed -n 's/.*versionName = "\([0-9.]*\)".*/\1/p' "$1/app/build.gradle.kts"; }

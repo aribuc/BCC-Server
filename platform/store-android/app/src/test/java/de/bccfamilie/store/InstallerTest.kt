@@ -8,12 +8,12 @@ import java.io.IOException
 import java.net.ConnectException
 
 class InstallerTest {
-    /** A full phone was called "Server nicht erreichbar": people looked for the fault at the server. */
+    /** A full phone was called "The server cannot be reached": people looked for the fault at the server. */
     @Test fun aFullPhoneIsNoMissingServer() {
         for (e in listOf(IOException("write failed: ENOSPC (No space left on device)"), IOException("Requested internal only, but not enough space"),
             IOException("write failed", IOException("ENOSPC (No space left on device)"))))
-            assertTrue(Installer.errorText(e).startsWith("Nicht genug Speicher"))
-        assertTrue(Installer.errorText(ConnectException("Failed to connect")).startsWith("Server nicht erreichbar"))
+            assertTrue(Installer.errorText(e).startsWith("Not enough space"))
+        assertTrue(Installer.errorText(ConnectException("Failed to connect")).startsWith("The server cannot be reached"))
     }
 
     /** An address copied from the browser was silently ignored, the store kept trying the old one. */

@@ -27,7 +27,7 @@ import java.io.ByteArrayOutputStream
 import java.io.InputStream
 
 /**
- * The encrypted store in the app (all files and photos live there). Available once the BCC-Schlüssel is
+ * The encrypted store in the app (all files and photos live there). Available once the BCC key is
  * unlocked on this phone.
  */
 object BccStore {
@@ -232,7 +232,7 @@ object StoreWeb {
     fun ofVideo(c: Context, url: String) = BccStore.get(c)?.node(url.removePrefix(THUMBS).substringBefore('/'))?.let { AndroidThumbs.isVideo(it.name, it.mime) } != false
 
     private fun res(req: Request, code: Int, body: ResponseBody, vararg h: Pair<String, String>): Response =
-        Response.Builder().request(req).protocol(Protocol.HTTP_1_1).code(code).message(if (code < 300) "OK" else "Fehler")
+        Response.Builder().request(req).protocol(Protocol.HTTP_1_1).code(code).message(if (code < 300) "OK" else "Error")
             .apply { h.forEach { (k, v) -> header(k, v) } }.body(body).build()
 
     private fun missing(req: Request) = res(req, 404, "".toResponseBody(null))

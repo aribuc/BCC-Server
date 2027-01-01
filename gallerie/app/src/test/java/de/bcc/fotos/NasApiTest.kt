@@ -143,20 +143,20 @@ class NasApiTest {
 
     @Test
     fun errorDetailIsShown() {
-        reply { json("""{"detail":"NAS-Platte nicht verbunden"}""", 503) }
+        reply { json("""{"detail":"The disk is not connected"}""", 503) }
         try {
             api().info()
             fail()
         } catch (e: ApiException) {
             assertEquals(503, e.status)
-            assertEquals("NAS-Platte nicht verbunden", e.detail)
+            assertEquals("The disk is not connected", e.detail)
         }
         reply { json("kaputt", 507) }
         try {
             api().info()
             fail()
         } catch (e: ApiException) {
-            assertEquals("Das NAS antwortet mit Fehler 507.", e.detail)
+            assertEquals("The server answers with error 507.", e.detail)
         }
     }
 

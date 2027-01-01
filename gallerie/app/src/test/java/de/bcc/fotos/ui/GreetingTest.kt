@@ -11,16 +11,16 @@ import java.time.ZoneOffset
 
 class GreetingTest {
     @Test fun greetings() {
-        assertEquals("Guten Morgen, Mia", greeting(7, "Mia Muster"))
-        assertEquals("Guten Tag, Mia", greeting(12, "Mia"))
-        assertEquals("Guten Abend", greeting(19, null))
-        assertEquals("Guten Abend", greeting(2, "  "))
-        assertEquals("Guten Morgen, Anna", greeting(10, "Anna"))
-        assertEquals("Guten Tag, Anna", greeting(11, "Anna"))
-        assertEquals("Guten Abend, Anna", greeting(18, "Anna"))
-        assertEquals("Guten Morgen, Anna", greeting(5, "Anna"))
-        assertEquals("Guten Abend, Anna", greeting(4, "Anna"))
-        assertEquals("Guten Tag, Mia", greeting(12, "mia"))
+        assertEquals("Good morning, Mia", greeting(7, "Mia Muster"))
+        assertEquals("Good afternoon, Mia", greeting(12, "Mia"))
+        assertEquals("Good evening", greeting(19, null))
+        assertEquals("Good evening", greeting(2, "  "))
+        assertEquals("Good morning, Anna", greeting(10, "Anna"))
+        assertEquals("Good afternoon, Anna", greeting(11, "Anna"))
+        assertEquals("Good evening, Anna", greeting(18, "Anna"))
+        assertEquals("Good morning, Anna", greeting(5, "Anna"))
+        assertEquals("Good evening, Anna", greeting(4, "Anna"))
+        assertEquals("Good afternoon, Mia", greeting(12, "mia"))
     }
 
     private val zone = ZoneOffset.UTC

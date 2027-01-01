@@ -69,7 +69,7 @@ class LockedMoveTest {
                         val k = path.substringAfterLast('/')
                         // like the server: with "seq" only write if it still is the expected state (0 = does not exist)
                         if (body!!.has("seq") && body.getLong("seq") != (seqs[k] ?: 0L)) {
-                            return json("""{"detail":"Die Einstellung wurde inzwischen geändert."}""", 409)
+                            return json("""{"detail":"The setting was changed in the meantime."}""", 409)
                         }
                         prefs[k] = body.getString("blob"); seqs[k] = (seqs[k] ?: 0L) + 1
                         json(JSONObject().put("ok", true).put("seq", seqs[k]).toString())
@@ -255,15 +255,15 @@ class LockedMoveTest {
     @Test
     fun setUpAnewSaysSoAndPassesOnWhyItIsRefused() = runBlocking {
         val dev = NewLockedDevice("phone-0001", E2e.rawPublic(E2e.newKeyPair().public))
-        api().setup(dev, "Handy")
+        api().setup(dev, "Phone")
         assertTrue("the first folder never replaces one", !posts.last().second.has("replace"))
-        val key = api().setup(dev, "Handy", anew = true)
+        val key = api().setup(dev, "Phone", anew = true)
         val sent = posts.last().second
         assertTrue(sent.getBoolean("replace"))
         assertEquals(E2e.b64(E2e.publicFromScalar(key.d)), sent.getString("pub"))
-        refuse = "Im gesperrten Ordner liegen noch Fotos. Neu einrichten geht nur, wenn er leer ist."
-        assertEquals(refuse, try { api().setup(dev, "Handy", anew = true); "?" } catch (e: E2eException) { e.message })
-        assertTrue(try { api().setup(dev, "Handy"); "?" } catch (e: E2eException) { e.message!! }.contains("gibt es schon"))
+        refuse = "There still are photos in the locked folder. It can only be set up again when it is empty."
+        assertEquals(refuse, try { api().setup(dev, "Phone", anew = true); "?" } catch (e: E2eException) { e.message })
+        assertTrue(try { api().setup(dev, "Phone"); "?" } catch (e: E2eException) { e.message!! }.contains("already exists"))
     }
 
     /** New recovery code while the folder was closed: the emergency copy still opens with the code before it. */
@@ -276,10 +276,10 @@ class LockedMoveTest {
         val info = LockedInfo(true, E2e.b64(E2e.publicFromScalar(lockedD)), emptyList(), wrap, kdf)
         val dev = NewLockedDevice("phone-0002", E2e.rawPublic(E2e.newKeyPair().public))
         val typed = code.lowercase().chunked(4).joinToString("-")
-        assertArrayEquals(lockedD, api().unlockWithRecovery(info, typed, { dev }, "Handy").d)
+        assertArrayEquals(lockedD, api().unlockWithRecovery(info, typed, { dev }, "Phone").d)
         assertEquals(listOf("/api/store/locked/devices", "/api/store/locked/devices/phone-0002/grant"), posts.map { it.first })
         assertEquals(LockedApi.OLDER_CODE,
-            try { api().unlockWithRecovery(info, E2e.newRecoveryCode(), { dev }, "Handy"); "?" } catch (e: E2eException) { e.message })
+            try { api().unlockWithRecovery(info, E2e.newRecoveryCode(), { dev }, "Phone"); "?" } catch (e: E2eException) { e.message })
         assertEquals("a wrong code signs nothing in", 2, posts.size)
     }
 }

@@ -62,7 +62,7 @@ import de.bcc.fotos.data.oldEnough
 
 /**
  * "Speicher freigeben": phone photos that lie on the NAS completely and encrypted (see `freeable`).
- * Only deleted after "Löschen" (from Android 11 on into the phone's trash, on Android 10 for good at once).
+ * Only deleted after "Delete" (from Android 11 on into the phone's trash, on Android 10 for good at once).
  */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable

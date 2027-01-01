@@ -28,7 +28,7 @@ data class FamilyDevice(val name: String, val pub: String)
 data class Device(val id: String, val name: String, val pairedAt: Long, val lastSeen: Long?, val me: Boolean)
 
 /**
- * The "BCC-Schlüssel" of one person on this device, without any password:
+ * The "BCC key" of one person on this device, without any password:
  * the first device creates it, further devices get the master key by pairing (QR + "Freigeben" on a paired device)
  * or with the recovery code. Space keys (own files, family folder) are wrapped for the person's key on the server.
  */
@@ -125,7 +125,7 @@ class KeyManager(private val http: Http, private val secrets: Secrets, private v
     }
 
     private suspend fun ready(mk: ByteArray) {
-        if (!unlock(mk)) throw ApiException(0, "Der Schlüssel passt nicht.")
+        if (!unlock(mk)) throw ApiException(0, "The key does not fit.")
         secrets.put("mk", mk)
         syncSpaces()
     }
@@ -173,7 +173,7 @@ class KeyManager(private val http: Http, private val secrets: Secrets, private v
         if (identity != null && secrets.get("pair_d") == null) { syncSpaces(); return true }
         val r = http.get("/api/keys/pair/$code/result")
         if (r.optBoolean("waiting")) return false
-        val d = secrets.get("pair_d") ?: throw ApiException(0, "Kopplung abgebrochen – bitte neu starten.")
+        val d = secrets.get("pair_d") ?: throw ApiException(0, "Pairing stopped – please start again.")
         val mk = E2e.eciesUnwrap(E2e.privateFromScalar(d), r.getString("wrap"), E2e.INFO_PAIR, "pair:$code")
         secrets.put("pair_d", null); secrets.put("pair_code", null)
         ready(mk)
@@ -183,12 +183,12 @@ class KeyManager(private val http: Http, private val secrets: Secrets, private v
     suspend fun unlockWithCode(input: String) {
         // fresh from the server: the code may be newer than this app's start (e.g. made on the website just now)
         http.get("/api/keys/me").optJSONObject("keys")?.let { keys = it; hasRecovery = !it.isNull("mk_rc") }
-        val k = keys ?: throw ApiException(0, "Kein Schlüssel.")
+        val k = keys ?: throw ApiException(0, "No key.")
         val code = E2e.normalizeCode(input)
-        if (!E2e.validCode(code) || k.isNull("mk_rc")) throw ApiException(0, "Code ungültig.")
+        if (!E2e.validCode(code) || k.isNull("mk_rc")) throw ApiException(0, "The code is not valid.")
         val rc = JSONObject(k.getString("kdf")).getJSONObject("rc")
         val mk = try { E2e.open(E2e.pbkdf2(code, E2e.unb64(rc.getString("salt")), rc.getInt("rounds")), k.getString("mk_rc"), "mk") }
-            catch (e: Exception) { throw ApiException(0, "Code falsch.") }
+            catch (e: Exception) { throw ApiException(0, "Wrong code.") }
         ready(mk)
     }
 
@@ -200,7 +200,7 @@ class KeyManager(private val http: Http, private val secrets: Secrets, private v
     }
 
     suspend fun approve(req: PairRequest) {
-        val id = identity ?: throw ApiException(0, "Schlüssel gesperrt.")
+        val id = identity ?: throw ApiException(0, "The key is locked.")
         val wrap = E2e.eciesWrap(E2e.publicFromRaw(E2e.unb64(req.pub)), id.mk, E2e.INFO_PAIR, "pair:${req.code}")
         http.post("/api/keys/pair/${req.code}/approve", JSONObject().put("wrap", wrap))
     }
@@ -208,7 +208,7 @@ class KeyManager(private val http: Http, private val secrets: Secrets, private v
     // ---------------------------------------------------------------- recovery code, devices
     /** New recovery code (the old one stops working). Returned once for showing; never stored on the device. */
     suspend fun newRecoveryCode(): String {
-        val id = identity ?: throw ApiException(0, "Schlüssel gesperrt.")
+        val id = identity ?: throw ApiException(0, "The key is locked.")
         val code = E2e.newRecoveryCode()
         val salt = E2e.random(16)
         val kdf = keys?.optString("kdf")?.takeIf { it.isNotBlank() && it != "null" }?.let { JSONObject(it) } ?: JSONObject().put("v", 1)
@@ -312,7 +312,7 @@ class KeyManager(private val http: Http, private val secrets: Secrets, private v
     }
 
     suspend fun approveFamilyDevice(d: FamilyDevice) {
-        val sk = spaces["family"] ?: throw ApiException(0, "Kein Zugang zum Familienordner.")
+        val sk = spaces["family"] ?: throw ApiException(0, "No access to the family folder.")
         http.post("/api/store/spaces/family/grant", JSONObject().put("member", "dev:${d.name}").put("wrap", sk.wrapFor(E2e.publicFromRaw(E2e.unb64(d.pub)))))
         familyDevices = familyDevices - d
     }

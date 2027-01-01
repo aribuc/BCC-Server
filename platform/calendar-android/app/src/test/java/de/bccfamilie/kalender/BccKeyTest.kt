@@ -23,7 +23,7 @@ private class FakeServer : KeyApi {
             path == "/api/keys/me" -> JSONObject().put("keys", keys ?: JSONObject.NULL)
                 .put("devices", JSONArray(devices.map { JSONObject().put("id", it) }))
             path.startsWith("/api/keys/pair/") && path.endsWith("/result") -> {
-                val p = pairs[path.split("/")[4]] ?: throw ApiError(404, "Code unbekannt oder abgelaufen.")
+                val p = pairs[path.split("/")[4]] ?: throw ApiError(404, "The code is unknown or has expired.")
                 if (!p.has("wrap")) JSONObject().put("waiting", true)
                 else { pairs.remove(path.split("/")[4]); devices += p.getString("id"); JSONObject().put("wrap", p.getString("wrap")) }
             }
@@ -44,7 +44,7 @@ private class FakeServer : KeyApi {
         calls += "PUT $path"
         require(path == "/api/keys")
         val k = keys
-        if (k != null && k.getString("pub") != body.getString("pub")) throw ApiError(409, "Schon ein BCC-Schlüssel")
+        if (k != null && k.getString("pub") != body.getString("pub")) throw ApiError(409, "There already is a BCC key")
         if (k == null) keys = JSONObject().put("pub", body.getString("pub")).put("priv", body.getString("priv"))
             .put("mk_pw", JSONObject.NULL).put("mk_rc", JSONObject.NULL).put("kdf", JSONObject.NULL)
         val id = body.getJSONObject("device").getString("id")
@@ -77,7 +77,7 @@ class BccKeyTest {
         val r = BccKey(s, "cal", "Pixel (BCC Kalender)", sibling = { bccApp.identity.mk }).load()
         r as BccKey.Result.Ready
         assertTrue(!r.createdNow && r.identity.mk.contentEquals(bccApp.identity.mk))
-        assertEquals(listOf("bcc-app", "cal"), s.devices)       // the calendar shows up under "Geräte"
+        assertEquals(listOf("bcc-app", "cal"), s.devices)       // the calendar shows up under "Devices"
     }
 
     @Test fun otherPhonePairsWithACode() = runBlocking {
@@ -123,7 +123,7 @@ class BccKeyTest {
         BccKey(s, "bcc-app", "Pixel (BCC-App)").load()
         val b = KeyBundle.of(s.keys)!!
         try { BccKey(s, "x", "x").unlockWithCode(b, Crypto.newRecoveryCode()); fail() }
-        catch (e: ApiError) { assertTrue(e.message!!.contains("keinen Wiederherstellungs-Code")) }
+        catch (e: ApiError) { assertTrue(e.message!!.contains("no recovery code")) }
     }
 
     @Test fun storedBundleOfOlderVersionsStillReads() {

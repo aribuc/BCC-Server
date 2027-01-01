@@ -39,10 +39,10 @@ data class StoreApp(
 data class Installed(val pkg: String, val code: Long, val version: String)
 
 private val ABOUT = mapOf(
-    "bcc" to "Handy-Backup, Foto-Sync, deine Dateien auf dem NAS und das VPN für unterwegs.",
-    "fotos" to "Fotos vom NAS und von diesem Handy an einem Ort – mit Suche, Alben und Sicherung im Hintergrund.",
-    "kalender" to "Der Kalender der Familie: Termine eintragen, teilen und sich erinnern lassen.",
-    SELF to "Installiert und aktualisiert die Apps der Familie direkt vom BCC-Server.",
+    "bcc" to "Phone backup, photo sync, your files on the server and the VPN for when you are out.",
+    "fotos" to "Photos from the server and from this phone in one place – with search, albums and backup in the background.",
+    "kalender" to "The calendar of the family: add events, share them and be reminded.",
+    SELF to "Installs and updates the apps of the family directly from the BCC server.",
 )
 
 object Catalog {
@@ -56,7 +56,7 @@ object Catalog {
     private val ID = Regex("^[a-z][a-z0-9]{1,30}$")
 
     private fun json(path: String): JSONObject? {
-        check(Server.host.isNotEmpty()) { "Scanne den QR-Code vom Server oder gib seine Adresse ein." }
+        check(Server.host.isNotEmpty()) { "Scan the QR code of the server or enter its address." }
         val req = Request.Builder().url(BASE + path).header("Cache-Control", "no-cache").build()
         http.newCall(req).execute().use { r ->
             if (r.code == 404) return null

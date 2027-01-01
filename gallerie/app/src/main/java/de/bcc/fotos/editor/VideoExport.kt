@@ -46,7 +46,7 @@ import kotlin.math.roundToLong
  * (StoreWeb, only on the phone), writes H.264/AAC MP4 into a file under cacheDir/video-edit, which is deleted right after
  * uploading or cancelling (any left over are cleaned up by [clearVideoTemp] after an hour).
  */
-const val VIDEO_NOPE = "Dieses Video kann das Handy nicht bearbeiten."
+const val VIDEO_NOPE = "The phone cannot edit this video."
 
 /** Error when computing a video: the message can be shown like this. */
 class VideoEditException(message: String, cause: Throwable? = null) : Exception(message, cause)

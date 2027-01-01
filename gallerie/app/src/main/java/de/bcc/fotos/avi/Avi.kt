@@ -17,7 +17,7 @@ import kotlin.math.min
 class Need(val from: Long, val to: Long)
 
 /** Nobody can show the video format here; [format] is its name for the message. */
-class UnknownFormat(val format: String) : IOException("Videoformat $format")
+class UnknownFormat(val format: String) : IOException("Video format $format")
 
 /** Not an AVI file, or too broken to find anything in it. */
 class BrokenFile(why: String) : IOException("AVI: $why")
@@ -190,14 +190,14 @@ class AviReader(private val size: Long) {
         val to = min(until, size)
         if (from >= to || from < 0) return ByteArray(0)
         if (from >= startAt && to <= startAt + start.size) return start.copyOfRange((from - startAt).toInt(), (to - startAt).toInt())
-        if (to - from > MOST) throw BrokenFile("zu großes Stück")
+        if (to - from > MOST) throw BrokenFile("chunk too big")
         val end = haveAt + have.size
         if (from < haveAt || to > end) {
             // It often has the start already: only get the rest, otherwise the player would have to jump back for a few bytes
             val old = if (from in haveAt until end) have.copyOfRange((from - haveAt).toInt(), have.size) else ByteArray(0)
             val next = from + old.size
             yield(Need(next, to))
-            if (next != haveAt) throw BrokenFile("falsches Stück")
+            if (next != haveAt) throw BrokenFile("wrong chunk")
             if (old.isNotEmpty()) { have = old + have; haveAt = from }
         }
         return have.copyOfRange((from - haveAt).toInt(), min(to - haveAt, have.size.toLong()).toInt())
@@ -210,7 +210,7 @@ class AviReader(private val size: Long) {
     internal fun stepsForPlayer(): Iterator<Need> = iterator {
         val a = open(false); val v = a.video; val s = a.sound
         if (v.kind == VideoKind.H264) {
-            val n = (0 until v.count).firstOrNull { v.len[it] > 0 } ?: throw BrokenFile("keine Bilder")
+            val n = (0 until v.count).firstOrNull { v.len[it] > 0 } ?: throw BrokenFile("no pictures")
             first = read(v.at[n], v.at[n] + v.len[n])
         }
         val c = if (s != null) SoundCutter.of(s) else null
@@ -351,7 +351,7 @@ class AviReader(private val size: Long) {
     }
 
     private suspend fun SequenceScope<Need>.open(still: Boolean): Avi {
-        if (!AviFormat.startsAsAvi(read(0, 12))) throw BrokenFile("keine AVI-Datei")
+        if (!AviFormat.startsAsAvi(read(0, 12))) throw BrokenFile("not an AVI file")
         var heads = emptyList<Head>(); var index: LongArray? = null
         val movies = ArrayList<LongArray>()
         var at = 0L
@@ -388,7 +388,7 @@ class AviReader(private val size: Long) {
             if (h.kind == "vids" && video == null && !t.empty && f.size >= 40) video = videoTrack(h, f, t)
             else if (h.kind == "auds" && sound == null && t.count > 0 && f.size >= 14) sound = soundTrack(h, f, t)
         }
-        return Avi(video ?: throw BrokenFile("keine Bilder"), sound)
+        return Avi(video ?: throw BrokenFile("no pictures"), sound)
     }
 
     private suspend fun SequenceScope<Need>.videoTrack(h: Head, f: ByteArray, t: Pieces): VideoTrack {

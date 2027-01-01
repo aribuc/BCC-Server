@@ -101,14 +101,14 @@ class BccCloudMediaProvider : CloudMediaProvider() {
     }
 
     override fun onOpenPreview(mediaId: String, size: Point, extras: Bundle?, signal: CancellationSignal?): AssetFileDescriptor {
-        val api = app.api() ?: throw FileNotFoundException("BCC-Schlüssel nicht entsperrt")
+        val api = app.api() ?: throw FileNotFoundException("BCC key not unlocked")
         val url = api.thumbUrl(mediaId.toLongOrNull() ?: throw FileNotFoundException(mediaId), maxOf(size.x, size.y))
         val pfd = fetch(url, signal)
         return AssetFileDescriptor(pfd, 0, AssetFileDescriptor.UNKNOWN_LENGTH)
     }
 
     override fun onOpenMedia(mediaId: String, extras: Bundle?, signal: CancellationSignal?): ParcelFileDescriptor {
-        val api = app.api() ?: throw FileNotFoundException("BCC-Schlüssel nicht entsperrt")
+        val api = app.api() ?: throw FileNotFoundException("BCC key not unlocked")
         return fetch(api.fileUrl(mediaId.toLongOrNull() ?: throw FileNotFoundException(mediaId)), signal)
     }
 
@@ -123,14 +123,14 @@ class BccCloudMediaProvider : CloudMediaProvider() {
             val call = app.authed.newCall(Request.Builder().url(url).build())
             signal?.setOnCancelListener { call.cancel() }
             call.execute().use { r ->
-                if (!r.isSuccessful) throw FileNotFoundException("Foto nicht gefunden (${r.code})")
+                if (!r.isSuccessful) throw FileNotFoundException("Photo not found (${r.code})")
                 f.outputStream().use { out -> r.body.byteStream().copyTo(out) }
             }
             return ParcelFileDescriptor.open(f, ParcelFileDescriptor.MODE_READ_ONLY)
         } catch (e: FileNotFoundException) {
             throw e
         } catch (e: Exception) {
-            throw FileNotFoundException(e.message ?: "Foto nicht lesbar")
+            throw FileNotFoundException(e.message ?: "Photo cannot be read")
         } finally {
             f.delete()
         }

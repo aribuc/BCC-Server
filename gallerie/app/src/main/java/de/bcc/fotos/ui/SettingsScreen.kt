@@ -91,7 +91,7 @@ sealed interface BackupStatus {
 }
 
 /**
- * Text below the backup row. "Alles gesichert" only if really nothing is waiting any more, and "sichert neue Fotos" only
+ * Text below the backup row. "Everything is backed up" only if really nothing is waiting any more, and "backs up new photos" only
  * if the backup is [on] (after another person signs in it is off).
  */
 fun backupStatusText(status: BackupStatus, notBackedUp: Int, on: Boolean): Int = when {
@@ -142,7 +142,7 @@ class AccountActions(
     val onAutoDelete: (Boolean) -> Unit,
     val onShowFamily: (Boolean) -> Unit,
     val onAllowAll: () -> Unit,
-    /** true = "Dieses Gerät vergessen": delete the key of the locked folder too. */
+    /** true = "Forget this device": delete the key of the locked folder too. */
     val onLogout: (forgetLocked: Boolean) -> Unit,
     val onKeys: () -> Unit = {},
     val lockedOnPhone: suspend () -> LockedOnPhone = { LockedOnPhone.NONE },
@@ -151,7 +151,7 @@ class AccountActions(
     val onStopAsking: () -> Unit = {},
 )
 
-/** Account as in the BCC app: header with a picture, storage bar, grouped rows, "Abmelden" at the bottom. */
+/** Account as in the BCC app: header with a picture, storage bar, grouped rows, "Sign out" at the bottom. */
 @OptIn(ExperimentalMaterial3Api::class, ExperimentalMaterial3ExpressiveApi::class)
 @Composable
 fun AccountSheet(s: AccountState, a: AccountActions, onDismiss: () -> Unit) {

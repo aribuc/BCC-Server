@@ -12,7 +12,7 @@ class SeriesTest {
     private fun ms(d: LocalDate, h: Int) = d.atTime(LocalTime.of(h, 0)).atZone(z).toInstant().toEpochMilli()
     private val d0 = LocalDate.of(2026, 1, 5)
     // weekly on Monday, 10 times, 9-10 o'clock
-    private val series = Ev(id = "s", calendar = "c", title = "Turnen", start = ms(d0, 9), end = ms(d0, 10), tz = z.id, rrule = "FREQ=WEEKLY;COUNT=10")
+    private val series = Ev(id = "s", calendar = "c", title = "Gymnastics", start = ms(d0, 9), end = ms(d0, 10), tz = z.id, rrule = "FREQ=WEEKLY;COUNT=10")
     private fun inst(events: List<Ev>) = Recurrence.instances(events, ms(d0, 0), ms(d0.plusYears(1), 0), z)
 
     @Test fun thisOnlyMakesOverride() {
@@ -32,7 +32,7 @@ class SeriesTest {
         val evs = ch.filterIsInstance<Change.Put>().map { it.ev }
         val all = inst(evs)
         assertEquals(10, all.size)
-        assertEquals(4, all.count { it.ev.title == "Turnen" })
+        assertEquals(4, all.count { it.ev.title == "Gymnastics" })
         assertEquals(6, all.count { it.ev.title == "Neu" })
     }
 

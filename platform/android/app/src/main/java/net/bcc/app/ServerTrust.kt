@@ -52,7 +52,7 @@ object ServerTrust {
     fun manager(c: Context): X509TrustManager = object : X509TrustManager {
         private val app = c.applicationContext
         override fun checkServerTrusted(chain: Array<X509Certificate>, authType: String) = roots(app).checkServerTrusted(chain, authType)
-        override fun checkClientTrusted(chain: Array<X509Certificate>, authType: String) = throw CertificateException("Diese App ist kein Server.")
+        override fun checkClientTrusted(chain: Array<X509Certificate>, authType: String) = throw CertificateException("This app is not a server.")
         override fun getAcceptedIssuers(): Array<X509Certificate> = roots(app).acceptedIssuers
     }
 

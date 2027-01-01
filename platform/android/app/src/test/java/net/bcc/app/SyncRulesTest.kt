@@ -48,7 +48,7 @@ class SyncRulesTest {
         assertEquals(setOf(4L), leftPhone(known, present = setOf(1L), other = mapOf(2L to 200L, 77L to 300L)).keys)
     }
 
-    /** One broken file used to end the whole backup with "Server nicht erreichbar", again in every run. */
+    /** One broken file used to end the whole backup with "The server cannot be reached", again in every run. */
     @Test fun aBrokenFileIsNoMissingServer() {
         val broken = object : java.io.InputStream() { override fun read(): Int = throw java.io.IOException("read failed: EIO (I/O error)") }
         val e = runCatching { phoneFile { broken }().read(ByteArray(4)) }.exceptionOrNull()

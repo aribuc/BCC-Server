@@ -248,7 +248,7 @@ const val ERASE_OUT = ERASE_SIDE * ERASE_SIDE * 3
 
 fun packErase(px: IntArray, mask: ByteArray): ByteArray {
     val n = ERASE_SIDE * ERASE_SIDE
-    require(px.size == n && mask.size == n) { "Falscher Bildausschnitt" }
+    require(px.size == n && mask.size == n) { "Wrong part of the picture" }
     val b = ByteArray(ERASE_REQ)
     for (i in 0 until n) {
         val p = px[i]
@@ -260,7 +260,7 @@ fun packErase(px: IntArray, mask: ByteArray): ByteArray {
 
 /** The server's answer (RGB) as opaque ARGB pixels. */
 fun unpackErase(rgb: ByteArray): IntArray {
-    require(rgb.size == ERASE_OUT) { "Falsche Antwort des Radierers" }
+    require(rgb.size == ERASE_OUT) { "Wrong answer of the eraser" }
     return IntArray(ERASE_SIDE * ERASE_SIDE) { i ->
         (0xFF shl 24) or ((rgb[3 * i].toInt() and 255) shl 16) or ((rgb[3 * i + 1].toInt() and 255) shl 8) or (rgb[3 * i + 2].toInt() and 255)
     }

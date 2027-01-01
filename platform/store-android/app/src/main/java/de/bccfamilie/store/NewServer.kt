@@ -34,7 +34,7 @@ import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import java.security.cert.X509Certificate
 
-const val WRONG_SERVER_CODE = "Der Code passt nicht zu diesem Server."
+const val WRONG_SERVER_CODE = "The code does not fit this server."
 
 private val SERVER_QR = Regex("bccserver:([a-z0-9.-]{1,253})(?::[0-9]{1,5})?/((?:[0-9a-z]{4}-?){4})", RegexOption.IGNORE_CASE)
 
@@ -48,12 +48,12 @@ fun ScanServerButton(enabled: Boolean = true, onServer: (address: String, code: 
     val c = LocalContext.current
     val scan = rememberLauncherForActivityResult(ScanQr()) { text ->
         val qr = serverQr(text ?: return@rememberLauncherForActivityResult)
-        if (qr == null) Toast.makeText(c, "Das ist kein QR-Code von einem BCC-Server.", Toast.LENGTH_LONG).show()
+        if (qr == null) Toast.makeText(c, "This is not a QR code of a BCC server.", Toast.LENGTH_LONG).show()
         else onServer(qr.first, qr.second)
     }
     FilledTonalButton(onClick = { scan.launch(Unit) }, enabled = enabled) {
         Icon(Icons.Filled.QrCodeScanner, null, Modifier.padding(end = 12.dp))
-        Text("QR-Code vom Server scannen")
+        Text("Scan the QR code of the server")
     }
 }
 
@@ -79,18 +79,18 @@ fun NewServerDialog(ca: X509Certificate, scanned: String, onTrusted: () -> Unit,
         else error = true
     }
     LaunchedEffect(Unit) { focus.requestFocus() }
-    AlertDialog(onDismissRequest = { onDismiss(null) }, title = { Text("Neuer Server") },
+    AlertDialog(onDismissRequest = { onDismiss(null) }, title = { Text("New server") },
         text = {
             Column(verticalArrangement = Arrangement.spacedBy(16.dp)) {
-                Text("Diesen Server kennt die App noch nicht. Gib den Server-Code ein. Er steht in der Verwaltung unter „Geräte verbinden“ und am Ende der Einrichtung.")
+                Text("The app does not know this server yet. Enter the server code. You find it in the administration under “Connect devices” and at the end of the setup.")
                 OutlinedTextField(code, { if (it.length <= 32) { code = it; error = false } }, Modifier.fillMaxWidth().focusRequester(focus), singleLine = true,
-                    label = { Text("Server-Code") }, placeholder = { Text("XXXX-XXXX-XXXX-XXXX", fontFamily = FontFamily.Monospace) },
+                    label = { Text("Server code") }, placeholder = { Text("XXXX-XXXX-XXXX-XXXX", fontFamily = FontFamily.Monospace) },
                     textStyle = androidx.compose.material3.MaterialTheme.typography.bodyLarge.copy(fontFamily = FontFamily.Monospace),
                     isError = error, supportingText = if (error) ({ Text(WRONG_SERVER_CODE) }) else null,
                     keyboardOptions = KeyboardOptions(KeyboardCapitalization.Characters, autoCorrectEnabled = false, KeyboardType.Ascii, ImeAction.Done),
                     keyboardActions = KeyboardActions(onDone = { if (ServerTrust.complete(code)) confirm() }))
             }
         },
-        confirmButton = { TextButton(onClick = confirm, enabled = ServerTrust.complete(code)) { Text("Verbinden") } },
-        dismissButton = { TextButton(onClick = { onDismiss(null) }) { Text("Abbrechen") } })
+        confirmButton = { TextButton(onClick = confirm, enabled = ServerTrust.complete(code)) { Text("Connect") } },
+        dismissButton = { TextButton(onClick = { onDismiss(null) }) { Text("Cancel") } })
 }

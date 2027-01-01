@@ -93,48 +93,48 @@ data class BackupInfo(
 /** The backup row: cloud with a check ([done]), two lines and, while running, how far it is (null = not known yet). */
 data class BackupLine(val done: Boolean, val title: String, val text: String, val fraction: Float?)
 
-/** The progress text of [Syncer]: "Fotos: 3 von 12", "Musik: 1 von 4" (the number is the one being worked on). */
-private val STEP = Regex("(.+): (\\d+) von (\\d+)")
+/** The progress text of [Syncer]: "Photos: 3 of 12", "Music: 1 of 4" (the number is the one being worked on). */
+private val STEP = Regex("(.+): (\\d+) of (\\d+)")
 /** Lines of a finished run that still need the person, although the run itself counts as ok. */
-private val TROUBLE = Regex("voll!|Achtung|nicht lesbar|nicht bereit|kein Zugriff|nicht gefunden")
+private val TROUBLE = Regex("full!|Careful|cannot be read|not ready|no access|not found")
 /** Lines of a run that did not get everything done (time over, a file changed meanwhile): the next one goes on. */
-private val OPEN = Regex("noch offen|fortgesetzt")
+private val OPEN = Regex("still to do|continues")
 
-/** Headline of the page "Backup & Foto-Sync": "Alles gesichert" only when that is true. */
+/** Headline of the page "Backup & photo sync": "Everything is backed up" only when that is true. */
 fun statusTitle(off: Boolean, running: Boolean, lastRun: Long, lastOk: Boolean, lastResult: String): String = when {
-    running -> "Sichert gerade …"
-    off -> "Sicherung ist aus"
-    lastRun == 0L -> "Noch nicht gelaufen"
-    !lastOk || TROUBLE.containsMatchIn(lastResult) -> "Letzte Sicherung hatte Probleme"
-    OPEN.containsMatchIn(lastResult) || "pausiert" in lastResult || "fehlt" in lastResult -> "Noch nicht alles gesichert"
-    else -> "Alles gesichert"
+    running -> "Backing up …"
+    off -> "The backup is off"
+    lastRun == 0L -> "Has not run yet"
+    !lastOk || TROUBLE.containsMatchIn(lastResult) -> "The last backup had problems"
+    OPEN.containsMatchIn(lastResult) || "paused" in lastResult || "missing" in lastResult -> "Not everything is backed up yet"
+    else -> "Everything is backed up"
 }
 
 fun backupLine(i: BackupInfo): BackupLine {
     val trouble = if (!i.lastOk) i.lastResult.lines().last() else i.lastResult.lines().firstOrNull { TROUBLE.containsMatchIn(it) }.orEmpty()
-    val open = i.folders > 0 && i.lastResult.lines().any { !it.startsWith("Fotos:") && OPEN.containsMatchIn(it) }
+    val open = i.folders > 0 && i.lastResult.lines().any { !it.startsWith("Photos:") && OPEN.containsMatchIn(it) }
     val done = if (i.photos) i.access && i.missing == 0 else i.folders > 0 && i.lastRun != 0L && trouble.isEmpty() && !open && !i.locked
     val title = when {
-        i.off -> "Sicherung ist aus"
-        !i.photos -> if (done) "Handy-Ordner sind auf dem NAS" else if (i.lastRun == 0L) "Handy-Ordner noch nicht gesichert" else if (open && trouble.isEmpty()) "Handy-Ordner noch nicht ganz gesichert" else "Letzte Sicherung hatte Probleme"
-        !i.access -> "Kein Zugriff auf die Fotos"
-        i.missing == null -> "Prüfe Fotos …"
-        i.missing == 0 -> "Alle Fotos sind auf dem NAS"
-        i.missing == 1 -> "1 Foto noch nicht gesichert"
-        else -> "${i.missing} Fotos noch nicht gesichert"
+        i.off -> "The backup is off"
+        !i.photos -> if (done) "The folders of the phone are on the server" else if (i.lastRun == 0L) "The folders of the phone are not backed up yet" else if (open && trouble.isEmpty()) "The folders of the phone are not completely backed up yet" else "The last backup had problems"
+        !i.access -> "No access to the photos"
+        i.missing == null -> "Checking photos …"
+        i.missing == 0 -> "All photos are on the server"
+        i.missing == 1 -> "1 photo not backed up yet"
+        else -> "${i.missing} photos not backed up yet"
     }
     val step = if (i.running) STEP.matchEntire(i.progress)?.destructured else null
     val text = when {
-        step != null -> step.let { (what, n, all) -> (if (what == "Fotos") "Wird gesichert" else "„$what“ wird gesichert") + ": $n von $all" }
-        i.running -> i.progress.ifBlank { "Wird gesichert …" }
-        i.off -> "Oben einschalten, dann kommen neue Fotos von selbst auf das NAS."
-        i.photos && !i.access -> "Ohne Erlaubnis kann die App keine Fotos sichern."
-        i.locked -> "Pausiert – erst unten bei „BCC-Schlüssel“ dieses Handy koppeln."
-        i.waiting -> "Startet, sobald WLAN da ist."
+        step != null -> step.let { (what, n, all) -> (if (what == "Photos") "Backing up" else "Backing up “$what”") + ": $n of $all" }
+        i.running -> i.progress.ifBlank { "Backing up …" }
+        i.off -> "Switch it on above, then new photos go to the server by themselves."
+        i.photos && !i.access -> "Without permission the app cannot back up photos."
+        i.locked -> "Paused – first pair this phone below at “BCC key”."
+        i.waiting -> "Starts as soon as there is Wi-Fi."
         trouble.isNotBlank() -> trouble
-        done && open -> "Handy-Ordner noch nicht ganz gesichert – geht von selbst weiter."
-        done -> "Alles gesichert"
-        else -> "Sichert von selbst, sobald WLAN da ist."
+        done && open -> "The folders of the phone are not completely backed up yet – it goes on by itself."
+        done -> "Everything is backed up"
+        else -> "Backs up by itself as soon as there is Wi-Fi."
     }
     val fraction = step?.let { (_, n, all) -> if (all.toInt() > 0) ((n.toInt() - 1f) / all.toInt()).coerceIn(0f, 1f) else null }
     return BackupLine(done, title, text, fraction)
@@ -203,30 +203,30 @@ fun AccountSheet(api: NasApi, me: String, onDismiss: () -> Unit, onLogout: () ->
             Row(Modifier.padding(start = 8.dp, bottom = 18.dp), verticalAlignment = Alignment.CenterVertically) {
                 Avatar(me, 56)
                 Spacer(Modifier.width(16.dp))
-                Column { Text(me, style = MaterialTheme.typography.headlineSmall); Text("Angemeldet", color = MaterialTheme.colorScheme.onSurfaceVariant) }
+                Column { Text(me, style = MaterialTheme.typography.headlineSmall); Text("Signed in", color = MaterialTheme.colorScheme.onSurfaceVariant) }
             }
             // always in place (last value from the previous opening, else empty bars): nothing jumps when the numbers arrive
             Surface(shape = RoundedCornerShape(28.dp), color = MaterialTheme.colorScheme.surfaceContainerHigh, modifier = Modifier.padding(bottom = 14.dp)) {
                 Column(Modifier.fillMaxWidth().padding(20.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) {
-                    Meter("Dein Speicher", usage?.used, usage?.quota)
-                    Meter("Familienordner", usage?.familyUsed, usage?.familyQuota)
+                    Meter("Your storage", usage?.used, usage?.quota)
+                    Meter("Family folder", usage?.familyUsed, usage?.familyQuota)
                 }
             }
             if (info.photos && !info.access) {
                 Surface(onClick = { setPhotos(true) }, shape = RoundedCornerShape(24.dp), color = MaterialTheme.colorScheme.errorContainer,
                     modifier = Modifier.padding(bottom = 14.dp)) {
-                    Text("Die App darf deine Fotos nicht sehen – neue werden nicht gesichert. Tippen, um alle Fotos zu erlauben.",
+                    Text("The app is not allowed to see your photos – new ones are not backed up. Tap to allow all photos.",
                         color = MaterialTheme.colorScheme.onErrorContainer, modifier = Modifier.fillMaxWidth().padding(20.dp))
                 }
             }
 
-            SettingRow(0, 3, Icons.Outlined.Backup, "Fotos sichern", "Neue Fotos und Videos dieses Handys werden im WLAN automatisch auf das NAS kopiert.",
+            SettingRow(0, 3, Icons.Outlined.Backup, "Back up photos", "New photos and videos of this phone are copied to the server automatically over Wi-Fi.",
                 onClick = { setPhotos(!info.photos) }) { Toggle(info.photos, setPhotos) }
-            SettingRow(1, 3, Icons.Outlined.Folder, "Backup & Foto-Sync",
+            SettingRow(1, 3, Icons.Outlined.Folder, "Backup & photo sync",
                 when (info.folders) {
-                    0 -> "Auch Handy-Ordner sichern und mehr einstellen"
-                    1 -> "1 Handy-Ordner wird gesichert – tippen für mehr"
-                    else -> "${info.folders} Handy-Ordner werden gesichert – tippen für mehr"
+                    0 -> "Back up folders of the phone too and more settings"
+                    1 -> "1 folder of the phone is backed up – tap for more"
+                    else -> "${info.folders} folders of the phone are backed up – tap for more"
                 }, onClick = { onDismiss(); c.startActivity(Intent(c, SyncActivity::class.java)) })
             BackupRow(info) {
                 if (info.photos && !info.access) setPhotos(true) else SyncJob.runNow(c)
@@ -234,35 +234,35 @@ fun AccountSheet(api: NasApi, me: String, onDismiss: () -> Unit, onLogout: () ->
             }
             Spacer(Modifier.height(12.dp))
             SettingRow(0, 3, Icons.Outlined.Language, "Unterwegs-Zugang (VPN)",
-                if (vpnOn) "Eingerichtet – unterwegs automatisch an" else "FRITZ!Box-VPN in der App einrichten", onClick = { vpnOpen = true })
-            SettingRow(1, 3, Icons.Outlined.Notifications, "Server-Nachrichten",
-                if (alertsOn) "An – Warnungen vom Server kommen hier an" else "Aus – mit dem Admin-Passwort einschalten",
+                if (vpnOn) "Set up – switches on by itself when you are out" else "Set up the FRITZ!Box VPN in the app", onClick = { vpnOpen = true })
+            SettingRow(1, 3, Icons.Outlined.Notifications, "Server messages",
+                if (alertsOn) "On – warnings from the server arrive here" else "Off – switch them on with the admin password",
                 onClick = { setAlerts(!alertsOn) }) { Toggle(alertsOn, setAlerts) }
-            SettingRow(2, 3, Icons.Outlined.AdminPanelSettings, "Verwaltung", "Server-Status und Einstellungen (nur Admin)",
+            SettingRow(2, 3, Icons.Outlined.AdminPanelSettings, "Administration", "Server status and settings (only for the admin)",
                 onClick = { onDismiss(); c.startActivity(Intent(c, AdminActivity::class.java)) })
             Spacer(Modifier.height(12.dp))
-            SettingRow(0, 1, Icons.Outlined.Key, "BCC-Schlüssel",
+            SettingRow(0, 1, Icons.Outlined.Key, "BCC key",
                 when (keyState) {
-                    BccKeys.State.READY -> "Deine Dateien sind Ende-zu-Ende verschlüsselt – nur deine Geräte können sie sehen. Tippen: Geräte koppeln"
-                    BccKeys.State.LOCKED -> "Dieses Handy ist noch nicht gekoppelt – tippen zum Koppeln"
-                    BccKeys.State.ERROR -> "Gerade nicht erreichbar"
-                    else -> "Wird geladen …"
+                    BccKeys.State.READY -> "Your files are end-to-end encrypted – only your devices can see them. Tap: pair devices"
+                    BccKeys.State.LOCKED -> "This phone is not paired yet – tap to pair it"
+                    BccKeys.State.ERROR -> "Cannot be reached right now"
+                    else -> "Loading …"
                 }, onClick = { keysOpen = true })
             Spacer(Modifier.height(12.dp))
             SettingRow(0, 1, Icons.Outlined.Info, "BCC-App",
-                "Version ${appVersion(c)}\nDeine Dateien, Handy-Backups und der Familienordner auf dem BCC-NAS.")
+                "Version ${appVersion(c)}\nYour files, phone backups and the family folder on your BCC server.")
             Spacer(Modifier.height(16.dp))
             OutlinedButton(onClick = { confirm = true }, shapes = ButtonDefaults.shapes(), modifier = Modifier.fillMaxWidth().height(52.dp)) {
-                Icon(Icons.AutoMirrored.Outlined.Logout, null); Spacer(Modifier.width(8.dp)); Text("Abmelden")
+                Icon(Icons.AutoMirrored.Outlined.Logout, null); Spacer(Modifier.width(8.dp)); Text("Sign out")
             }
         }
     }
 
     if (vpnOpen) VpnDialog { vpnOpen = false; refresh() }
     if (keysOpen) KeySheet { keysOpen = false }
-    if (alertsAsk) TextDialog("Server-Nachrichten einschalten", "", "Einschalten", { alertsAsk = false }, password = true,
-        note = "Der Server meldet sich hier, wenn etwas nicht stimmt (Festplatte, Ausfall, USB-Gerät) und vor dem Nachtmodus. " +
-            "Eine zusätzliche App ist nicht nötig.") { pw ->
+    if (alertsAsk) TextDialog("Switch on server messages", "", "Switch on", { alertsAsk = false }, password = true,
+        note = "The server tells you here when something is wrong (disk, outage, USB device) and before the night mode. " +
+            "You do not need another app for it.") { pw ->
         withContext(Dispatchers.IO) { Alerts.enable(c, pw) }
         alertsOn = true
         val act = c as? android.app.Activity
@@ -272,17 +272,17 @@ fun AccountSheet(api: NasApi, me: String, onDismiss: () -> Unit, onLogout: () ->
         if (!pm.isIgnoringBatteryOptimizations(c.packageName)) try {
             c.startActivity(Intent(android.provider.Settings.ACTION_REQUEST_IGNORE_BATTERY_OPTIMIZATIONS, android.net.Uri.parse("package:" + c.packageName)))
         } catch (e: Exception) { }
-        toast(c, "Server-Nachrichten sind an")
+        toast(c, "Server messages are on")
     }
-    if (alertsOff) ConfirmDialog("Server-Nachrichten ausschalten?", "Dieses Handy bekommt dann keine Warnungen vom Server mehr.", "Ausschalten",
+    if (alertsOff) ConfirmDialog("Switch off server messages?", "This phone then gets no more warnings from the server.", "Switch off",
         { alertsOff = false }) { Alerts.disable(c); alertsOn = false; alertsOff = false }
-    if (confirm) AlertDialog(onDismissRequest = { confirm = false }, shape = RoundedCornerShape(36.dp), icon = { Icon(Icons.AutoMirrored.Outlined.Logout, null) }, title = { Text("Abmelden?") },
-        text = { Text("Auch die automatische Foto- und Ordner-Sicherung stoppt. Auf dem NAS bleibt alles erhalten.") },
+    if (confirm) AlertDialog(onDismissRequest = { confirm = false }, shape = RoundedCornerShape(36.dp), icon = { Icon(Icons.AutoMirrored.Outlined.Logout, null) }, title = { Text("Sign out?") },
+        text = { Text("The automatic backup of photos and folders stops too. Everything on the server stays.") },
         confirmButton = { Button(onClick = {
             lastUsage = null; lastMissing = null            // the next person must not see these numbers
             confirm = false; onDismiss(); onLogout()
-        }) { Text("Abmelden") } },
-        dismissButton = { TextButton(onClick = { confirm = false }) { Text("Abbrechen") } })
+        }) { Text("Sign out") } },
+        dismissButton = { TextButton(onClick = { confirm = false }) { Text("Cancel") } })
 }
 
 private fun appVersion(c: Context) = try { c.packageManager.getPackageInfo(c.packageName, 0).versionName } catch (e: Exception) { "?" }
@@ -312,7 +312,7 @@ private fun BackupRow(info: BackupInfo, onRun: () -> Unit) {
             }
         }
         Spacer(Modifier.width(8.dp))
-        FilledTonalButton(onClick = onRun, enabled = !info.running && !info.off, shapes = ButtonDefaults.shapes()) { Text("Jetzt sichern") }
+        FilledTonalButton(onClick = onRun, enabled = !info.running && !info.off, shapes = ButtonDefaults.shapes()) { Text("Back up now") }
     }
 }
 
@@ -327,11 +327,11 @@ private fun Meter(label: String, used: Long?, quota: Long?) {
     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
         Row(verticalAlignment = Alignment.Bottom) {
             Text(label, Modifier.weight(1f), style = MaterialTheme.typography.titleSmall)
-            Text(if (used == null) "" else if (pct >= 1f) "voll" else if (bad) "fast voll" else "${(pct * 100).toInt()} %", style = MaterialTheme.typography.labelLarge,
+            Text(if (used == null) "" else if (pct >= 1f) "voll" else if (bad) "almost full" else "${(pct * 100).toInt()} %", style = MaterialTheme.typography.labelLarge,
                 color = if (bad) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurfaceVariant)
         }
         LinearProgressIndicator(progress = { fill.value.coerceIn(0f, 1f) }, modifier = Modifier.fillMaxWidth().height(10.dp), color = color,
             trackColor = MaterialTheme.colorScheme.surfaceContainerHighest, strokeCap = StrokeCap.Round)
-        Text(if (used == null || quota == null) "Wird geladen …" else "${bytes(used)} von ${bytes(quota)}", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        Text(if (used == null || quota == null) "Loading …" else "${bytes(used)} of ${bytes(quota)}", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
     }
 }

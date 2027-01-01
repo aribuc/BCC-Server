@@ -58,7 +58,7 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
 /**
- * First start: log in with name + PIN (the PIN is not sent: SRP), then the BCC-Schlüssel: created here when the person
+ * First start: log in with name + PIN (the PIN is not sent: SRP), then the BCC key: created here when the person
  * has none yet, taken from another BCC app on this phone, or brought over by pairing (code/QR approved in the BCC app
  * on a paired device). The recovery code and - for keys of older calendar versions - the calendar password still work.
  */
@@ -108,7 +108,7 @@ fun SetupScreen(onDone: () -> Unit) {
         if (busy) return
         busy = true; error = null
         scope.launch {
-            try { block() } catch (e: Exception) { error = e.message ?: "Fehler" }
+            try { block() } catch (e: Exception) { error = e.message ?: "Error" }
             busy = false
         }
     }
@@ -165,7 +165,7 @@ fun SetupScreen(onDone: () -> Unit) {
                         is Step.Password -> UnlockForm(false, busy, onBack = { step = Step.Locked(s.bundle) }) { pw ->
                             run {
                                 val id = try { withContext(Dispatchers.Default) { Keys.unlockWithPassword(s.bundle, pw) } }
-                                    catch (e: Exception) { throw Exception("Kalender-Passwort falsch.") }
+                                    catch (e: Exception) { throw Exception("Wrong calendar password.") }
                                 runCatching { key.register(s.bundle) }
                                 finish(s.bundle, id)
                             }
@@ -197,47 +197,47 @@ private fun LoginForm(busy: Boolean, onLogin: (name: String, pin: String, code: 
     var server by remember { mutableStateOf(Server.host) }
     var editServer by remember { mutableStateOf(server.isEmpty()) }
     var code by remember { mutableStateOf("") }
-    Title("BCC Kalender", "Melde dich mit deinem Namen und deiner PIN an – wie beim NAS.")
+    Title("BCC Calendar", "Sign in with your name and your PIN – like on the file website.")
     ScanServerButton(!busy) { address, qr -> server = address; code = qr }
     OutlinedTextField(name, { name = it }, label = { Text("Name") }, singleLine = true, shape = RoundedCornerShape(16.dp), modifier = Modifier.fillMaxWidth(),
         keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.None, autoCorrectEnabled = false))
     OutlinedTextField(pin, { pin = it }, label = { Text("PIN") }, singleLine = true, shape = RoundedCornerShape(16.dp), modifier = Modifier.fillMaxWidth(),
         visualTransformation = PasswordVisualTransformation(), keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.NumberPassword))
-    if (editServer) OutlinedTextField(server, { server = it.trim(); code = "" }, label = { Text("Server-Adresse") }, singleLine = true,
+    if (editServer) OutlinedTextField(server, { server = it.trim(); code = "" }, label = { Text("Address of the server") }, singleLine = true,
         shape = RoundedCornerShape(16.dp), modifier = Modifier.fillMaxWidth(),
-        supportingText = { Text("Zeigt der Router in seiner Geräteliste, z. B. 192.168.178.20") },
+        supportingText = { Text("The router shows it in its list of devices, for example 192.168.178.20") },
         keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Uri))
-    else androidx.compose.material3.TextButton({ editServer = true }) { Text("Server: $server · ändern") }
-    BigButton(if (busy) "Anmelden …" else "Anmelden", !busy && name.isNotBlank() && pin.isNotBlank() && Server.valid(server)) {
+    else androidx.compose.material3.TextButton({ editServer = true }) { Text("Server: $server · change") }
+    BigButton(if (busy) "Signing in …" else "Sign in", !busy && name.isNotBlank() && pin.isNotBlank() && Server.valid(server)) {
         Server.set(c, server); onLogin(name.trim(), pin, code)
     }
-    Text("Nur zu Hause im WLAN oder unterwegs mit dem VPN der BCC-App.", style = MaterialTheme.typography.bodySmall,
+    Text("Only at home in the Wi-Fi, or elsewhere with the VPN of the BCC app.", style = MaterialTheme.typography.bodySmall,
         color = MaterialTheme.colorScheme.onSurfaceVariant, textAlign = TextAlign.Center)
 }
 
 @Composable
 private fun CodeScreen(code: String, busy: Boolean, onOk: () -> Unit) {
     var noted by remember { mutableStateOf(false) }
-    Title("Wiederherstellungs-Code", "Schreib diesen Code auf oder druck ihn aus und leg ihn sicher weg. " +
-        "Wenn du kein gekoppeltes Gerät mehr hast, kommst du nur mit diesem Code wieder an deine Termine.")
+    Title("Recovery code", "Write this code down or print it and put it in a safe place. " +
+        "If you have no paired device any more, only this code gets you back to your events.")
     Surface(shape = RoundedCornerShape(24.dp), color = MaterialTheme.colorScheme.surfaceContainerHigh, modifier = Modifier.fillMaxWidth()) {
         Text(Crypto.formatCode(code).chunked(15).joinToString("\n"), Modifier.padding(24.dp), fontFamily = FontFamily.Monospace,
             fontSize = 22.sp, fontWeight = FontWeight.SemiBold, textAlign = TextAlign.Center, letterSpacing = 2.sp)
     }
     Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.fillMaxWidth()) {
         Checkbox(noted, { noted = it })
-        Text("Ich habe den Code aufgeschrieben.")
+        Text("I have written down the code.")
     }
-    BigButton(if (busy) "Einen Moment …" else "Fertig", !busy && noted, onOk)
+    BigButton(if (busy) "One moment …" else "Done", !busy && noted, onOk)
 }
 
 @Composable
 private fun RecoveryOffer(busy: Boolean, onCreate: () -> Unit, onLater: () -> Unit) {
-    Title("Dein BCC-Schlüssel ist bereit", "Deine Termine werden auf dem Handy verschlüsselt. Nicht einmal der Server kann sie lesen. " +
-        "Ein Passwort brauchst du dafür nicht. Weitere Geräte koppelst du mit einem Code.\n\n" +
-        "Damit du auch ohne dieses Handy wieder an deine Termine kommst, kannst du einen Wiederherstellungs-Code aufschreiben.")
-    BigButton(if (busy) "Einen Moment …" else "Wiederherstellungs-Code erstellen", !busy, onCreate)
-    TextButton(onClick = onLater, enabled = !busy) { Text("Später") }
+    Title("Your BCC key is ready", "Your events are encrypted on the phone. Not even the server can read them. " +
+        "You do not need a password for that. You pair more devices with a code.\n\n" +
+        "To get back to your events without this phone too, you can write down a recovery code.")
+    BigButton(if (busy) "One moment …" else "Make a recovery code", !busy, onCreate)
+    TextButton(onClick = onLater, enabled = !busy) { Text("Later") }
 }
 
 fun qrBitmap(text: String, size: Int = 640): android.graphics.Bitmap {
@@ -247,7 +247,7 @@ fun qrBitmap(text: String, size: Int = 640): android.graphics.Bitmap {
 }
 
 /**
- * The person has a BCC-Schlüssel, but not on this phone: show a pairing code (QR + text) for the BCC app on a paired
+ * The person has a BCC key, but not on this phone: show a pairing code (QR + text) for the BCC app on a paired
  * device and wait. Meanwhile also asks the other BCC apps on this phone again (BCC app unlocked in between).
  */
 @Composable
@@ -269,47 +269,47 @@ private fun PairScreen(key: BccKey, bundle: KeyBundle, onReady: (Identity) -> Un
                 if (id != null) { onReady(id); return@LaunchedEffect }
             }
             pairing = null
-            problem = "Der Code ist abgelaufen."
+            problem = "The code has expired."
         } catch (e: Exception) {
             pairing = null
-            problem = e.message ?: "Fehler"
+            problem = e.message ?: "Error"
         }
     }
-    Title("Dieses Handy koppeln", "Öffne auf einem Gerät, auf dem du schon angemeldet bist, die BCC-App: " +
-        "Konto › BCC-Schlüssel › Gerät koppeln. Scanne den QR-Code oder tippe den Code ein.")
+    Title("Pair this phone", "On a device where you are already signed in, open the BCC app: " +
+        "Account › BCC key › Pair a device. Scan the QR code or type the code.")
     val p = pairing
     if (p != null) {
         val bmp = remember(p.code) { qrBitmap("bccpair:${p.code}") }
         Surface(shape = RoundedCornerShape(24.dp), color = androidx.compose.ui.graphics.Color.White, modifier = Modifier.size(232.dp)) {
-            androidx.compose.foundation.Image(bmp.asImageBitmap(), "QR-Code zum Koppeln", Modifier.padding(16.dp).fillMaxSize())
+            androidx.compose.foundation.Image(bmp.asImageBitmap(), "QR code for pairing", Modifier.padding(16.dp).fillMaxSize())
         }
         Text(p.code.chunked(4).joinToString("-"), fontFamily = FontFamily.Monospace, fontSize = 28.sp, fontWeight = FontWeight.SemiBold, letterSpacing = 3.sp)
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
             androidx.compose.material3.CircularProgressIndicator(Modifier.size(18.dp), strokeWidth = 2.dp)
-            Text("Warte auf Freigabe …", color = MaterialTheme.colorScheme.onSurfaceVariant)
+            Text("Waiting for approval …", color = MaterialTheme.colorScheme.onSurfaceVariant)
         }
     } else if (problem != null) {
         Text(problem!!, color = MaterialTheme.colorScheme.error, textAlign = TextAlign.Center)
-        BigButton("Neuen Code holen", true) { round++ }
+        BigButton("Get a new code", true) { round++ }
     } else LoadingIndicator(Modifier.size(64.dp))
-    if (onCode != null) TextButton(onClick = onCode) { Text("Mit Wiederherstellungs-Code") }
-    if (onPassword != null) TextButton(onClick = onPassword) { Text("Mit altem Kalender-Passwort") }
+    if (onCode != null) TextButton(onClick = onCode) { Text("With the recovery code") }
+    if (onPassword != null) TextButton(onClick = onPassword) { Text("With the old calendar password") }
 }
 
 @Composable
 private fun UnlockForm(code: Boolean, busy: Boolean, onBack: () -> Unit, onUnlock: (String) -> Unit) {
     var v by remember { mutableStateOf("") }
     if (!code) {
-        Title("Kalender-Passwort", "Gib das Kalender-Passwort ein, das du früher in der Kalender-App festgelegt hast.")
-        OutlinedTextField(v, { v = it }, label = { Text("Kalender-Passwort") }, singleLine = true, shape = RoundedCornerShape(16.dp), modifier = Modifier.fillMaxWidth(),
+        Title("Calendar password", "Enter the calendar password that you once chose in the calendar app.")
+        OutlinedTextField(v, { v = it }, label = { Text("Calendar password") }, singleLine = true, shape = RoundedCornerShape(16.dp), modifier = Modifier.fillMaxWidth(),
             visualTransformation = PasswordVisualTransformation(), keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password))
-        BigButton(if (busy) "Wird entsperrt …" else "Entsperren", !busy && v.isNotEmpty()) { onUnlock(v) }
+        BigButton(if (busy) "Unlocking …" else "Unlock", !busy && v.isNotEmpty()) { onUnlock(v) }
     } else {
-        Title("Wiederherstellungs-Code", "Gib den Code ein, den du beim Einrichten aufgeschrieben hast.")
+        Title("Recovery code", "Enter the code that you wrote down when you set it up.")
         OutlinedTextField(v, { v = it }, label = { Text("Code") }, singleLine = true, shape = RoundedCornerShape(16.dp), modifier = Modifier.fillMaxWidth(),
             keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Characters, autoCorrectEnabled = false),
             textStyle = MaterialTheme.typography.bodyLarge.copy(fontFamily = FontFamily.Monospace))
-        BigButton(if (busy) "Wird geprüft …" else "Weiter", !busy && v.isNotBlank()) { onUnlock(v) }
+        BigButton(if (busy) "Checking …" else "Next", !busy && v.isNotBlank()) { onUnlock(v) }
     }
-    TextButton(onClick = onBack) { Text("Zurück zum Koppeln") }
+    TextButton(onClick = onBack) { Text("Back to pairing") }
 }

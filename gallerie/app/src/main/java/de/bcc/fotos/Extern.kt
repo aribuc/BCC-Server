@@ -148,7 +148,7 @@ object Extern {
 
     /**
      * Messengers and file managers hand over files of the library under an address of their own: found by name, size and content.
-     * If the same file lies in two folders, nobody knows which one is meant, and "Löschen" could hit the other: then it is only lent.
+     * If the same file lies in two folders, nobody knows which one is meant, and "Delete" could hit the other: then it is only lent.
      */
     private fun same(context: Context, uri: Uri, name: String, size: Long): LocalMedia? = runCatching {
         val resolver = context.contentResolver

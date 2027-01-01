@@ -290,7 +290,7 @@ class StoreTest {
     @Test fun aSlashInANameIsNoDeadEnd() = runBlocking {
         fs.upload("", "1.txt", 1, null, "1", { ByteArrayInputStream("eins".toByteArray()) })
         for (block in listOf<suspend () -> Unit>({ fs.rename("1.txt", "Anna/Ben.txt") }, { fs.mkdir("", "Anna/Ben") }))
-            assertTrue(runCatching { block() }.exceptionOrNull()?.message.orEmpty().contains("Schrägstrich"))
+            assertTrue(runCatching { block() }.exceptionOrNull()?.message.orEmpty().contains("slash"))
         serverNode(own, null, "Anna/Ben.txt", "zwei".toByteArray()); fs.sync()      // from a device that allows it
         assertEquals(setOf("1.txt", "Anna-Ben.txt"), fs.list("").filter { !it.dir }.map { it.name }.toSet())
         fs.rename("Anna-Ben.txt", "gut.txt")

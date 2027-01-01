@@ -145,7 +145,7 @@ import androidx.compose.animation.core.animateDecay
 import androidx.compose.ui.input.pointer.util.VelocityTracker
 import androidx.compose.ui.input.pointer.util.addPointerInputChange
 
-private val FULL_DATE = DateTimeFormatter.ofPattern("EEEE, d. MMMM yyyy, HH:mm", Locale.GERMAN)
+private val FULL_DATE = DateTimeFormatter.ofPattern("EEEE, d MMMM yyyy, HH:mm", Locale.ENGLISH)
 private const val SLIDE_MS = 4000L
 
 /**
@@ -433,7 +433,7 @@ private fun undated(p: Photo) = p.time <= 0 && p.local?.link != null
 
 /** What can be done with a picture in the trash. */
 class TrashActions(
-    /** "noch 30 Tage · Handy und NAS" */
+    /** "30 days left · phone and server" */
     val state: @Composable (Photo) -> String,
     /** Something is being restored or deleted right now. */
     val busy: Boolean,
@@ -756,7 +756,7 @@ private fun VideoPage(
                     var at = 0; val from = start?.at ?: 0L
                     addListener(object : Player.Listener {
                         override fun onPlayerError(error: PlaybackException) {
-                            Log.w("BccVideo", "Quelle ${at + 1} von ${sources.size}: ${error.errorCodeName}", error)
+                            Log.w("BccVideo", "Source ${at + 1} of ${sources.size}: ${error.errorCodeName}", error)
                             if (at < sources.lastIndex) { setMediaItem(MediaItem.fromUri(sources[++at]), from); prepare() }
                         }
                     })

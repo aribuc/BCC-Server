@@ -84,12 +84,12 @@ import java.util.Locale
 import kotlin.math.roundToInt
 import kotlin.math.sign
 
-val DE: Locale = Locale.GERMAN
+val DE: Locale = Locale.ENGLISH
 
 object Fmt {
     val time: DateTimeFormatter = DateTimeFormatter.ofPattern("HH:mm", DE)
-    val dayLong: DateTimeFormatter = DateTimeFormatter.ofPattern("EEEE, d. MMMM yyyy", DE)
-    val dayShort: DateTimeFormatter = DateTimeFormatter.ofPattern("EEE, d. MMM", DE)
+    val dayLong: DateTimeFormatter = DateTimeFormatter.ofPattern("EEEE, d MMMM yyyy", DE)
+    val dayShort: DateTimeFormatter = DateTimeFormatter.ofPattern("EEE d MMM", DE)
     val month: DateTimeFormatter = DateTimeFormatter.ofPattern("MMMM yyyy", DE)
     val zone: ZoneId get() = ZoneId.systemDefault()
 
@@ -100,13 +100,13 @@ object Fmt {
     private val weekdays = DayOfWeek.entries.map { it.getDisplayName(TextStyle.SHORT, DE).trimEnd('.') }
     fun weekday(d: DayOfWeek) = weekdays[d.ordinal]
 
-    private val dayYear = DateTimeFormatter.ofPattern("EEE, d. MMM yyyy", DE)
+    private val dayYear = DateTimeFormatter.ofPattern("EEE d MMM yyyy", DE)
 
     /** "Heute", "Morgen", "Mo., 24. Nov." */
     fun relDay(d: LocalDate, today: LocalDate = LocalDate.now()): String = when (d) {
-        today -> "Heute"
-        today.plusDays(1) -> "Morgen"
-        today.minusDays(1) -> "Gestern"
+        today -> "Today"
+        today.plusDays(1) -> "Tomorrow"
+        today.minusDays(1) -> "Yesterday"
         else -> d.format(if (d.year == today.year) dayShort else dayYear)
     }
 
@@ -115,7 +115,7 @@ object Fmt {
         val sd = i.startDay()
         val ed = i.endDay()
         return if (i.allDay) {
-            if (sd == ed) sd.format(dayLong) + " · ganztägig" else sd.format(dayShort) + " – " + ed.format(dayShort) + " · ganztägig"
+            if (sd == ed) sd.format(dayLong) + " · all day" else sd.format(dayShort) + " – " + ed.format(dayShort) + " · all day"
         } else if (sd == ed) sd.format(dayLong) + "\n" + t(i.start) + " – " + t(i.end)
         else sd.format(dayShort) + ", " + t(i.start) + " – " + ed.format(dayShort) + ", " + t(i.end)
     }
@@ -132,7 +132,7 @@ object Fmt {
 }
 
 private fun weekNo(d: LocalDate) = d.get(IsoFields.WEEK_OF_WEEK_BASED_YEAR)
-private val Ev.name get() = title.ifBlank { "(Ohne Titel)" }
+private val Ev.name get() = title.ifBlank { "(No title)" }
 
 // The month, week and day pages are drawn in one go instead of being built from hundreds of small elements: a page has to be
 // there within a few milliseconds while a finger is swiping. Only what can be tapped is an element of its own.
@@ -369,7 +369,7 @@ private fun DayNames(days: List<DayData>, today: LocalDate, weekNumbers: Boolean
         val round = 30.dp.roundToPx()
         val names = days.mapIndexed { k, x -> texts.get(Fmt.weekday(x.day.dayOfWeek), Font.WEEKDAY, colW[k]) }
         val dates = days.map { texts.get("${it.day.dayOfMonth}", Font.DATE, round, round) }
-        val week = if (weekNumbers) texts.get("KW ${weekNo(days.first().day)}", Font.SMALL, gutter) else null
+        val week = if (weekNumbers) texts.get("Week ${weekNo(days.first().day)}", Font.SMALL, gutter) else null
         onDrawWithContent {
             week?.let { drawText(it, cs.outline, Offset(centered(gutter, it.size.width).toFloat(), 0f)) }
             days.forEachIndexed { k, x ->
@@ -480,7 +480,7 @@ private fun InstRow(d: Shown, i: Inst, texts: Texts, modifier: Modifier = Modifi
     val col = Color(d.colorOf(i.ev))
     val ink = LocalContentColor.current
     val soft = MaterialTheme.colorScheme.onSurfaceVariant
-    val sub = remember(i) { listOf(if (i.allDay) "Ganztägig" else Fmt.t(i.start) + " – " + Fmt.t(i.end), i.ev.loc).filter { it.isNotBlank() }.joinToString(" · ") }
+    val sub = remember(i) { listOf(if (i.allDay) "All day" else Fmt.t(i.start) + " – " + Fmt.t(i.end), i.ev.loc).filter { it.isNotBlank() }.joinToString(" · ") }
     fun title(width: Int) = texts.get(i.ev.name, Font.ROW, width, lines = 1, dots = true)
     fun time(width: Int) = texts.get(sub, Font.ROW_TIME, width, lines = 1, dots = true)
     Layout(modifier.fillMaxWidth().clip(ROW).semantics { text = AnnotatedString("${i.ev.name}, $sub") }.clickable(onClick = onClick)
@@ -507,11 +507,11 @@ internal fun AgendaView(d: Shown, from: LocalDate, today: LocalDate, texts: Text
     val scope = rememberCoroutineScope()
     LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(start = 8.dp, end = 8.dp, bottom = 96.dp)) {
         if (list.isEmpty()) item {
-            Text("Keine Termine", Modifier.fillMaxWidth().padding(48.dp), textAlign = TextAlign.Center, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            Text("No events", Modifier.fillMaxWidth().padding(48.dp), textAlign = TextAlign.Center, color = MaterialTheme.colorScheme.onSurfaceVariant)
         }
         for (x in list) {
             item(key = "h${x.day}", contentType = "day") {
-                Text(Fmt.relDay(x.day, today).let { if (it == "Heute" || it == "Morgen") it + " · " + x.day.format(Fmt.dayShort) else it },
+                Text(Fmt.relDay(x.day, today).let { if (it == "Today" || it == "Tomorrow") it + " · " + x.day.format(Fmt.dayShort) else it },
                     Modifier.padding(start = 12.dp, top = 16.dp, bottom = 4.dp), style = MaterialTheme.typography.titleSmall,
                     color = if (x.day == today) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant)
             }
@@ -522,7 +522,7 @@ internal fun AgendaView(d: Shown, from: LocalDate, today: LocalDate, texts: Text
                 TextButton(onClick = {
                     val more = days + 180
                     scope.launch { withContext(Dispatchers.Default) { d.list(from, more) }; days = more }
-                }) { Text("Weitere ${if (days < 365) "Monate" else "Termine"} laden") }
+                }) { Text("Load more ${if (days < 365) "months" else "events"}") }
             }
         }
     }
@@ -542,7 +542,7 @@ internal fun SearchResults(d: Shown, query: () -> String, today: LocalDate, text
     val (words, list) = found
     LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(8.dp)) {
         if (words.isNotEmpty() && list.isEmpty()) item {
-            Text("Nichts gefunden", Modifier.fillMaxWidth().padding(48.dp), textAlign = TextAlign.Center, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            Text("Nothing found", Modifier.fillMaxWidth().padding(48.dp), textAlign = TextAlign.Center, color = MaterialTheme.colorScheme.onSurfaceVariant)
         }
         items(list, key = { it.key }) { i ->
             Column(Modifier.animateItem()) {

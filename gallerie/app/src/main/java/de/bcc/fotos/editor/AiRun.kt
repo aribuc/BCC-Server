@@ -144,7 +144,7 @@ private fun phoneEraser(model: java.io.File) = InpaintApi { req ->
                 }
             }
         }
-    } catch (e: OrtException) { throw java.io.IOException("Dieses Handy schafft das Radieren nicht.", e) }
+    } catch (e: OrtException) { throw java.io.IOException("This phone cannot manage the erasing.", e) }
 }
 
 /** The model needs so much memory that only one eraser may run (a dropped preview still runs to its end). */
@@ -228,13 +228,13 @@ private fun sky(bmp: Bitmap, s: AiStep.Sky, model: java.io.File): Boolean {
     return true
 }
 
-const val NEED_NAS = "Radieren braucht Verbindung zum NAS."
+const val NEED_NAS = "Erasing needs a connection to the server."
 
 /** The NAS said no. [cannot] = it has no eraser (or it is broken), else its own message is shown (busy, too many jobs). */
 class EraseRefused(msg: String, val cannot: Boolean) : java.io.IOException(msg)
 
 /** The phone has to erase and the model for it is not here yet: the editor asks before it loads 198 MB. */
-class NeedModel : java.io.IOException("Der Server kann gerade nicht radieren.")
+class NeedModel : java.io.IOException("The server cannot erase right now.")
 
 /** After the NAS failed with [e]: the model to erase on this phone. Throws what the person should see if that does not work either. */
 internal suspend fun phoneModel(e: java.io.IOException, store: ModelStore, load: Boolean, onState: (AiState) -> Unit): java.io.File {
@@ -260,7 +260,7 @@ suspend fun applyAi(bmp: Bitmap, ai: List<AiStep>, store: ModelStore, loadEraser
                 val f = store.get("modnet") { onState(AiState.Load("modnet", it)) }
                 person = withContext(Dispatchers.Default) { findPerson(bmp, f) }
                 searched = true
-                if (person == null) onState(AiState.Missing("Keine Person gefunden"))
+                if (person == null) onState(AiState.Missing("No person found"))
             }
             return person
         }
@@ -281,7 +281,7 @@ suspend fun applyAi(bmp: Bitmap, ai: List<AiStep>, store: ModelStore, loadEraser
                 is AiStep.Sky -> {
                     val f = store.get("sky") { onState(AiState.Load("sky", it)) }
                     onState(AiState.Run("sky"))
-                    if (!withContext(Dispatchers.Default) { sky(bmp, s, f) }) onState(AiState.Missing("Kein Himmel gefunden"))
+                    if (!withContext(Dispatchers.Default) { sky(bmp, s, f) }) onState(AiState.Missing("No sky found"))
                 }
                 is AiStep.Blur -> { onState(AiState.Run("blur")); person()?.let { withContext(Dispatchers.Default) { blur(bmp, s.amount, it) } } }
                 is AiStep.Light -> { onState(AiState.Run("light")); person()?.let { withContext(Dispatchers.Default) { light(bmp, s, it) } } }

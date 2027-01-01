@@ -99,9 +99,9 @@ import kotlin.math.roundToInt
 /** Is there a NAS at all? Without an account every photo is only on the phone, a sign on each tile would say nothing. */
 val LocalNas = androidx.compose.runtime.staticCompositionLocalOf { true }
 
-private val DAY_FORMAT = DateTimeFormatter.ofPattern("EEE, d. MMM", Locale.GERMAN)
-private val DAY_YEAR_FORMAT = DateTimeFormatter.ofPattern("EEE, d. MMM yyyy", Locale.GERMAN)
-private val MONTH_FORMAT = DateTimeFormatter.ofPattern("MMMM yyyy", Locale.GERMAN)
+private val DAY_FORMAT = DateTimeFormatter.ofPattern("EEE, d MMM", Locale.ENGLISH)
+private val DAY_YEAR_FORMAT = DateTimeFormatter.ofPattern("EEE, d MMM yyyy", Locale.ENGLISH)
+private val MONTH_FORMAT = DateTimeFormatter.ofPattern("MMMM yyyy", Locale.ENGLISH)
 
 /** Spreading this far (or pinching, 1/x) changes to the next step. */
 private const val PINCH_STEP = 1.3f

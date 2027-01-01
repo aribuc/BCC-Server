@@ -80,7 +80,7 @@ class JsonHttp(base: String, private val client: OkHttpClient, @Volatile var tok
     private fun check(r: Response) {
         if (r.isSuccessful) return
         val detail = runCatching { JSONObject(r.peekBody(64 * 1024).string()).optString("detail") }.getOrNull()
-            ?.takeIf { it.isNotBlank() } ?: "Das NAS antwortet mit Fehler ${r.code}."
+            ?.takeIf { it.isNotBlank() } ?: "The server answers with error ${r.code}."
         throw E2eException(r.code, detail)
     }
 
@@ -152,9 +152,9 @@ class JsonHttp(base: String, private val client: OkHttpClient, @Volatile var tok
         internal fun parseThumbs(b: ByteArray, count: Int): List<ByteArray?> {
             val buf = java.nio.ByteBuffer.wrap(b)
             return List(count) {
-                if (buf.remaining() < 4) throw IOException("Die Antwort des NAS ist unvollständig.")
+                if (buf.remaining() < 4) throw IOException("The answer of the server is not complete.")
                 val len = buf.int
-                if (len < 0 || len > buf.remaining()) throw IOException("Die Antwort des NAS ist unvollständig.")
+                if (len < 0 || len > buf.remaining()) throw IOException("The answer of the server is not complete.")
                 if (len == 0) null else ByteArray(len).also { buf.get(it) }
             }
         }

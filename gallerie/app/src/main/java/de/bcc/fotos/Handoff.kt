@@ -48,14 +48,14 @@ object Handoff {
             open(app, l.link).use { input -> file.outputStream().use { input.copyTo(it) } }
             return@withContext FileProvider.getUriForFile(app, "${app.packageName}.files", file)
         }
-        val nas = photo.nas ?: throw IOException("kein Foto")
+        val nas = photo.nas ?: throw IOException("no photo")
         val dir = File(app.cacheDir, "$SHARE_DIR/${nas.id}").apply { mkdirs() }
         val file = File(dir, safeName(nas.name.ifEmpty { nas.path }).ifEmpty { "foto" })
         if (!(file.isFile && (nas.size <= 0 || file.length() == nas.size))) {
-            val api = app.api() ?: throw IOException("nicht angemeldet")
+            val api = app.api() ?: throw IOException("not signed in")
             val part = File(dir, file.name + ".part")
             part.outputStream().use { api.download(nas.id, it) }
-            if (!part.renameTo(file)) throw IOException("Datei konnte nicht gespeichert werden")
+            if (!part.renameTo(file)) throw IOException("The file could not be saved")
         }
         FileProvider.getUriForFile(app, "${app.packageName}.files", file)
     }
@@ -121,7 +121,7 @@ object Handoff {
         app.contentResolver.openInputStream(uri)
     } catch (e: RuntimeException) {
         throw IOException(e)      // permission withdrawn, or the other app fails
-    } ?: throw IOException("Datei nicht lesbar")
+    } ?: throw IOException("The file cannot be read")
 
     /** Saves a photo (from the NAS or from another app) in "Pictures/BCC Gallerie" (videos: "Movies/BCC Gallerie") on the phone. */
     suspend fun saveToDevice(app: App, photo: Photo): Uri = withContext(Dispatchers.IO) {
@@ -130,7 +130,7 @@ object Handoff {
         val taken = nas?.taken?.let { it * 1000 } ?: photo.local?.dateTaken
         store(app, safeName(nas?.name?.ifEmpty { nas.path } ?: photo.name), mime(photo), photo.video, taken) { out ->
             if (link != null) open(app, link).use { it.copyTo(out) }
-            else (app.api() ?: throw IOException("nicht angemeldet")).download((nas ?: throw IOException("kein NAS-Foto")).id, out)
+            else (app.api() ?: throw IOException("not signed in")).download((nas ?: throw IOException("not a photo of the server")).id, out)
         }
     }
 
@@ -157,9 +157,9 @@ object Handoff {
             put(MediaStore.MediaColumns.IS_PENDING, 1)
         }
         val resolver = app.contentResolver
-        val uri = resolver.insert(collection, values) ?: throw IOException("Speichern nicht möglich")
+        val uri = resolver.insert(collection, values) ?: throw IOException("Saving is not possible")
         try {
-            resolver.openOutputStream(uri)?.use(write) ?: throw IOException("Speichern nicht möglich")
+            resolver.openOutputStream(uri)?.use(write) ?: throw IOException("Saving is not possible")
             resolver.update(uri, ContentValues().apply { put(MediaStore.MediaColumns.IS_PENDING, 0) }, null, null)
         } catch (e: Exception) {
             resolver.delete(uri, null, null)
@@ -177,7 +177,7 @@ object Handoff {
         val h = maxOf(dm.widthPixels, dm.heightPixels)
         val request = ImageRequest.Builder(app).data(uriFor(app, photo)).size(w, h).scale(Scale.FILL).allowHardware(false)
             .memoryCachePolicy(CachePolicy.DISABLED).build()
-        val bitmap = (SingletonImageLoader.get(app).execute(request) as? SuccessResult)?.image?.toBitmap() ?: throw IOException("Datei nicht lesbar")
+        val bitmap = (SingletonImageLoader.get(app).execute(request) as? SuccessResult)?.image?.toBitmap() ?: throw IOException("The file cannot be read")
         manager.setBitmap(bitmap, wallpaperCrop(bitmap.width, bitmap.height, w, h).let { Rect(it[0], it[1], it[2], it[3]) }, true, which)
     }
 

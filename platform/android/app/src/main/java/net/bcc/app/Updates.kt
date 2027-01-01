@@ -39,7 +39,7 @@ import java.security.MessageDigest
 
 /**
  * App updates from the own server: https://192.168.178.89/updates/android.json
- * {"versionCode": 123, "versionName": "1.0.123", "sha256": "...", "url": "/bcc.apk", "notes": "Was ist neu", "popupFrom": 120}
+ * {"versionCode": 123, "versionName": "1.0.123", "sha256": "...", "url": "/bcc.apk", "notes": "What is new", "popupFrom": 120}
  * The popup only comes when popupFrom is newer than the installed app: small changes ("minor") wait for the next real update.
  * The APK is downloaded over the trusted connection, its SHA-256 is checked, then Android's installer is opened.
  * Downloaded files are removed on the next start (no leftovers).
@@ -84,7 +84,7 @@ object AppUpdate {
         val f = File(d, "bcc-${info.code}.apk")
         val md = MessageDigest.getInstance("SHA-256")
         api.client.newCall(Request.Builder().url(BASE + info.url).build()).execute().use { r ->
-            if (!r.isSuccessful) throw IllegalStateException("Download fehlgeschlagen (${r.code})")
+            if (!r.isSuccessful) throw IllegalStateException("The download did not work (${r.code})")
             val total = r.body!!.contentLength().coerceAtLeast(1)
             var done = 0L
             r.body!!.byteStream().use { input ->
@@ -100,7 +100,7 @@ object AppUpdate {
             }
         }
         val hash = md.digest().joinToString("") { "%02x".format(it) }
-        if (!hash.equals(info.sha256, ignoreCase = true)) { f.delete(); throw IllegalStateException("Prüfsumme falsch – Update verworfen") }
+        if (!hash.equals(info.sha256, ignoreCase = true)) { f.delete(); throw IllegalStateException("Wrong checksum – update discarded") }
         f
     }
 
@@ -139,17 +139,17 @@ fun UpdateDialog(api: NasApi) {
     val moving = remember(file) { file?.let { AppUpdate.packageOf(c, it).let { p -> p != null && p != c.packageName } } ?: false }
     AlertDialog(
         onDismissRequest = { if (progress < 0) info = null },
-        title = { Text(if (moving) "Die BCC-App zieht um" else "Update verfügbar") },
+        title = { Text(if (moving) "The BCC app is moving" else "Update available") },
         text = {
             Column(Modifier.verticalScroll(rememberScrollState())) {
                 Text(when {
-                    moving -> "Heruntergeladen und geprüft. Die neue BCC-App wird als eigene App installiert. Tippe danach auf „Öffnen“ – " +
-                        "sie übernimmt Anmeldung, Backup, Server-Nachrichten und VPN von selbst. Diese alte App kannst du danach entfernen."
-                    file != null -> "Heruntergeladen und geprüft. Jetzt installieren – die App startet danach neu."
-                    else -> "Version ${i.name} ist da. Jetzt herunterladen und installieren? Deine Daten und Einstellungen bleiben erhalten."
+                    moving -> "Downloaded and checked. The new BCC app is installed as an app of its own. Tap “Open” after that – " +
+                        "it takes over sign-in, backup, server messages and VPN by itself. You can remove this old app afterwards."
+                    file != null -> "Downloaded and checked. Install it now – the app restarts after that."
+                    else -> "Version ${i.name} is here. Download and install it now? Your data and settings stay."
                 })
                 if (file == null && i.notes.isNotBlank()) {
-                    Text("Was ist neu", style = MaterialTheme.typography.titleSmall, modifier = Modifier.padding(top = 12.dp))
+                    Text("What is new", style = MaterialTheme.typography.titleSmall, modifier = Modifier.padding(top = 12.dp))
                     Text(i.notes, style = MaterialTheme.typography.bodyMedium)
                 }
                 if (progress >= 0 && file == null) LinearWavyProgressIndicator(progress = { progress }, modifier = Modifier.fillMaxWidth().padding(top = 12.dp))
@@ -168,8 +168,8 @@ fun UpdateDialog(api: NasApi) {
                         AppUpdate.install(c, dl)
                     } catch (e: Exception) { error = e.message; progress = -1f }
                 }
-            }) { Text(if (moving) "Neue App installieren" else if (file != null) "Installieren" else "Aktualisieren") }
+            }) { Text(if (moving) "Install the new app" else if (file != null) "Install" else "Update") }
         },
-        dismissButton = { if (progress < 0) TextButton(onClick = { info = null }) { Text("Später") } },
+        dismissButton = { if (progress < 0) TextButton(onClick = { info = null }) { Text("Later") } },
     )
 }

@@ -87,7 +87,7 @@ internal class FilmOrder(private val v: VideoTrack) : AutoCloseable {
 
 /** Decodes AC-3 to stereo with 16 bits. */
 internal class Ac3Sound : AutoCloseable {
-    private var sound = synchronized(Native) { Native.soundOpen() }.also { if (it == 0L) throw OutOfMemoryError("Ton") }
+    private var sound = synchronized(Native) { Native.soundOpen() }.also { if (it == 0L) throw OutOfMemoryError("sound") }
 
     fun restart() = Native.soundRestart(sound)
     /** One frame -> [BYTES] from `at`; false = it was broken. */

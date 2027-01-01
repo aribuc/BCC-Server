@@ -37,7 +37,7 @@ class Geo(private val b: ByteBuffer) {
 
     init {
         val magic = ByteArray(8).also { b.duplicate().get(it) }
-        require(magic.contentEquals(MAGIC) && strings + stringsLen == b.capacity()) { "Ortsdaten beschädigt" }
+        require(magic.contentEquals(MAGIC) && strings + stringsLen == b.capacity()) { "The place data is damaged" }
     }
 
     fun lookup(lat: Double, lon: Double): Place? {
@@ -140,7 +140,7 @@ class Geo(private val b: ByteBuffer) {
         private fun cellRow(lat: Double) = floor(lat + 90).toInt().coerceIn(0, ROWS - 1)
 
         @Suppress("DEPRECATION")
-        private fun countryName(code: String): String = Locale("", code).getDisplayCountry(Locale.GERMAN).ifEmpty { code }
+        private fun countryName(code: String): String = Locale("", code).getDisplayCountry(Locale.ENGLISH).ifEmpty { code }
 
         private fun haversineKm(lat1: Double, lon1: Double, lat2: Double, lon2: Double): Double {
             val p1 = Math.toRadians(lat1)

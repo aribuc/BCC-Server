@@ -90,7 +90,7 @@ class MemSecrets : Secrets {
 class KeysTest {
     private val srv = FakeServer().apply { persons += listOf("anna", "ben") }
 
-    private fun km(user: String, dev: String, s: MemSecrets = MemSecrets()) = KeyManager(srv.client(user, dev), s, dev, "Gerät $dev", user)
+    private fun km(user: String, dev: String, s: MemSecrets = MemSecrets()) = KeyManager(srv.client(user, dev), s, dev, "Device $dev", user)
 
     @Test fun firstDeviceCreatesKeyAndSpaces() = runBlocking {
         val a = km("anna", "d1")
@@ -119,7 +119,7 @@ class KeysTest {
             override suspend fun post(path: String, body: JSONObject): JSONObject = throw java.io.IOException("offline")
             override suspend fun put(path: String, body: JSONObject): JSONObject = throw java.io.IOException("offline")
             override suspend fun delete(path: String): JSONObject = throw java.io.IOException("offline")
-        }, s, "d1", "Gerät d1", "anna")
+        }, s, "d1", "Device d1", "anna")
         assertEquals(KeyManager.Status.READY, offline.loadOffline())
         assertArrayEquals(online.own()!!.d, offline.own()!!.d)
         assertArrayEquals(online.spaces["family"]!!.d, offline.spaces["family"]!!.d)
@@ -136,7 +136,7 @@ class KeysTest {
         val code = b.startPairing()
         assertFalse(b.pollPairing(code))
         val req = a.pairInfo("bccpair:$code")
-        assertEquals("Gerät d2", req.name)
+        assertEquals("Device d2", req.name)
         a.approve(req)
         assertTrue(b.pollPairing(code))
         assertArrayEquals(a.identity!!.mk, b.identity!!.mk)

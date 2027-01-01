@@ -57,7 +57,7 @@ class StoreApi(
     private fun <T> io(block: suspend () -> T): T = try {
         runBlocking { block() }
     } catch (e: E2eException) {
-        throw ApiException(e.code, e.message ?: "Das NAS antwortet mit Fehler ${e.code}.")
+        throw ApiException(e.code, e.message ?: "The server answers with error ${e.code}.")
     }
 
     private fun spaceOf(n: Node, path: String) = when {
@@ -126,8 +126,8 @@ class StoreApi(
      */
     fun saveEdit(photo: NasMedia, jpeg: ByteArray, recipe: JSONObject, replace: Boolean): Long = io {
         fs.sync()
-        val n = nodeOf(photo.id) ?: throw E2eException(404, "Foto nicht gefunden.")
-        if (n.space != own) throw E2eException(403, "Familienfotos lassen sich hier nicht bearbeiten.")
+        val n = nodeOf(photo.id) ?: throw E2eException(404, "Photo not found.")
+        if (n.space != own) throw E2eException(403, "Photos of the family cannot be edited here.")
         val plan = editPlan(photo, replace)
         val base = nid(plan.orig)?.let { fs.node(it) } ?: n
         val dir = fs.pathOf(n).substringBeforeLast('/', "")
@@ -137,7 +137,7 @@ class StoreApi(
         for (k in listOf("taken", "tz", "lat", "lon", "cam", "place", "desc")) if (!x.has(k) && oldX?.has(k) == true) x.put(k, oldX.get(k))
         photo.taken?.let { x.put("taken", it) }
         if (replace) x.put("orig", base.id)
-        x.put("edit", recipe)          // a copy keeps its recipe too ("Bearbeitung kopieren")
+        x.put("edit", recipe)          // a copy keeps its recipe too ("Copy the edit")
         val sha = java.security.MessageDigest.getInstance("SHA-256").digest(jpeg)
         val id = fs.upload(dir, editedName(photo.name, taken), System.currentTimeMillis() / 1000, "image/jpeg", "edit:${E2e.hex(sha)}",
             { jpeg.inputStream() }, photo.taken, replace = false, thumbs = AndroidThumbs(), hashed = sha to jpeg.size.toLong(),
@@ -156,8 +156,8 @@ class StoreApi(
     data class VideoSource(val url: String, val w: Int, val h: Int, val dur: Double)
 
     fun videoSource(video: NasMedia): VideoSource = io {
-        val v = nodeOf(video.id) ?: throw E2eException(404, "Video nicht gefunden.")
-        if (v.space != own) throw E2eException(403, "Familienvideos lassen sich hier nicht bearbeiten.")
+        val v = nodeOf(video.id) ?: throw E2eException(404, "Video not found.")
+        if (v.space != own) throw E2eException(403, "Videos of the family cannot be edited here.")
         val n = video.orig?.takeIf { video.canRevert }?.let(::nodeOf) ?: v
         val x = n.meta.optJSONObject("x")?.takeIf { it.optInt("w") > 0 && it.optInt("h") > 0 && it.has("dur") }
             ?: PhotoData.video(fs, n) ?: throw E2eException(0, de.bcc.fotos.editor.VIDEO_NOPE)
@@ -180,8 +180,8 @@ class StoreApi(
     fun saveVideoEdit(video: NasMedia, file: java.io.File, recipe: JSONObject, replace: Boolean, w: Int, h: Int, dur: Double,
                       thumbs: Map<Int, ByteArray>, progress: (Float) -> Unit = {}, stop: () -> Boolean = { false }): Long = io {
         fs.sync()
-        val n = nodeOf(video.id) ?: throw E2eException(404, "Video nicht gefunden.")
-        if (n.space != own) throw E2eException(403, "Familienvideos lassen sich hier nicht bearbeiten.")
+        val n = nodeOf(video.id) ?: throw E2eException(404, "Video not found.")
+        if (n.space != own) throw E2eException(403, "Videos of the family cannot be edited here.")
         val plan = editPlan(video, replace)
         val base = nid(plan.orig)?.let { fs.node(it) } ?: n
         val dir = fs.pathOf(n).substringBeforeLast('/', "")
@@ -210,8 +210,8 @@ class StoreApi(
     /** Still `jpeg` of an own video as a new photo next to it ("name_standbild.jpg"), time taken `taken`. */
     fun saveFrame(video: NasMedia, jpeg: ByteArray, taken: Long?): Long = io {
         fs.sync()
-        val n = nodeOf(video.id) ?: throw E2eException(404, "Video nicht gefunden.")
-        if (n.space != own) throw E2eException(403, "Familienvideos lassen sich hier nicht bearbeiten.")
+        val n = nodeOf(video.id) ?: throw E2eException(404, "Video not found.")
+        if (n.space != own) throw E2eException(403, "Videos of the family cannot be edited here.")
         val dir = fs.pathOf(n).substringBeforeLast('/', "")
         val used = fs.place(dir)?.let { p -> fs.children(p.space, p.dir).mapTo(HashSet()) { it.name.lowercase() } } ?: emptySet()
         val x = PhotoData.image { jpeg.inputStream() } ?: JSONObject()
@@ -249,8 +249,8 @@ class StoreApi(
 
     /** Show the original again and put the edited version into the trash. */
     fun revertEdit(version: NasMedia) = io {
-        val o = version.orig?.takeIf { version.canRevert }?.let(::nodeOf) ?: throw E2eException(404, "Das Original ist nicht mehr da.")
-        if (o.space != own) throw E2eException(403, "Familienfotos lassen sich hier nicht bearbeiten.")
+        val o = version.orig?.takeIf { version.canRevert }?.let(::nodeOf) ?: throw E2eException(404, "The original is no longer there.")
+        if (o.space != own) throw E2eException(403, "Photos of the family cannot be edited here.")
         updateX(o, mapOf("hiddenBy" to null))
         nid(version.id)?.let { fs.deleteIds(listOf(it)) }
         fs.sync()
@@ -267,7 +267,7 @@ class StoreApi(
 
     override fun syncLibrary(cache: LibraryCache): LibraryCache {
         io { refreshSpaces(); fs.sync() }
-        try { io { partner() } } catch (e: Exception) { android.util.Log.w("BccPartner", "Partnerfreigabe: ${e.message}") }
+        try { io { partner() } } catch (e: Exception) { android.util.Log.w("BccPartner", "Partner sharing: ${e.message}") }
         return LibraryCache(JsonPrimitive(0), fs.files().filter(::visible).map(::media))
     }
 
@@ -318,7 +318,7 @@ class StoreApi(
     override fun info(): Usage = legacy.info()
 
     // ---------------------------------------------------------------- albums
-    private fun albumInfo(l: Long): AlbumInfo = fs.albums().firstOrNull { lid(it.id) == l } ?: throw ApiException(404, "Album nicht gefunden.")
+    private fun albumInfo(l: Long): AlbumInfo = fs.albums().firstOrNull { lid(it.id) == l } ?: throw ApiException(404, "Album not found.")
 
     private fun album(a: AlbumInfo): Album {
         if (a.space.startsWith("album:")) {
@@ -340,7 +340,7 @@ class StoreApi(
     override fun albumItems(album: Long): List<Long> = albumInfo(album).items.map { lid(it).also { l -> ids.putIfAbsent(l, it) } }
 
     // ---------------------------------------------------------------- sharing (only with single family members)
-    private fun km() = keys() ?: throw E2eException(0, "Verschlüsselung noch nicht bereit.")
+    private fun km() = keys() ?: throw E2eException(0, "The encryption is not ready yet.")
 
     /** Get new albums, people and keys of other devices (like the website when opening). */
     private suspend fun refreshSpaces() {
@@ -350,7 +350,7 @@ class StoreApi(
 
     /** Store id of a shared album (number id of the app). */
     private fun sharedId(l: Long): String = albumInfo(l).takeIf { it.space.startsWith("album:") }?.id
-        ?: throw ApiException(404, "Album nicht gefunden.")
+        ?: throw ApiException(404, "Album not found.")
 
     /** Photos of a shared album, newest first (never in the timeline). */
     fun sharedMedia(album: Long): List<NasMedia> =
@@ -369,7 +369,7 @@ class StoreApi(
 
     /** Partner sharing: shared album with one person; all own photos from [since] on come into it by themselves. */
     fun createPartner(name: String, pub: String, since: Long): Long = io {
-        lid(fs.createShared(km(), "Partnerfreigabe mit $name", listOf(name to pub), emptyList(), since))
+        lid(fs.createShared(km(), "Partner sharing with $name", listOf(name to pub), emptyList(), since))
     }
 
     /** Own new photos into one's own partner sharings (errors here do not disturb loading the library). */
@@ -469,8 +469,8 @@ class StoreApi(
     // ---------------------------------------------------------------- favourites, archive
     override fun setFavorite(ids: List<Long>, favorite: Boolean) = io { fs.setFlags(ids.mapNotNull(::nid), favorite = favorite) }
     override fun setInfo(id: Long, taken: Long?, place: String, desc: String) = io {
-        val n = nid(id)?.let { fs.node(it) } ?: throw E2eException(404, "Foto nicht gefunden.")
-        if (n.space.startsWith("album:")) throw E2eException(403, "Die Infos eines geteilten Fotos ändert nur, wer es geteilt hat.")
+        val n = nid(id)?.let { fs.node(it) } ?: throw E2eException(404, "Photo not found.")
+        if (n.space.startsWith("album:")) throw E2eException(403, "Only the person who shared a photo can change its details.")
         fs.updateMeta(n, JSONObject().put("x", PhotoInfo.withInfo(n.meta.optJSONObject("x"), taken, place, desc)))
     }
 
@@ -493,7 +493,7 @@ class StoreApi(
 
     // ---------------------------------------------------------------- files
     override fun download(id: Long, out: OutputStream) {
-        val n = nodeOf(id) ?: throw ApiException(404, "Foto nicht gefunden.")
+        val n = nodeOf(id) ?: throw ApiException(404, "Photo not found.")
         fs.openStream(n).use { it.copyTo(out) }
     }
 
@@ -549,11 +549,11 @@ class StoreApi(
 
     // ---------------------------------------------------------------- locked folder
     // The key is in the [LockedSession] – only the ViewModel holds it; here it is only passed through.
-    private fun ownSpaceKey() = ownKey() ?: throw E2eException(0, "Verschlüsselung noch nicht bereit.")
-    private fun lockedStore() = LockedStore(http() ?: throw E2eException(0, "Verschlüsselung noch nicht bereit."), me)
+    private fun ownSpaceKey() = ownKey() ?: throw E2eException(0, "The encryption is not ready yet.")
+    private fun lockedStore() = LockedStore(http() ?: throw E2eException(0, "The encryption is not ready yet."), me)
 
     /** Setting up, devices, emergency copy (/api/store/locked). */
-    fun lockedApi() = LockedApi(http() ?: throw E2eException(0, "Verschlüsselung noch nicht bereit."), me)
+    fun lockedApi() = LockedApi(http() ?: throw E2eException(0, "The encryption is not ready yet."), me)
 
     /** Encrypted setting (sealed with one's own space, shared with the website). `null` = not set; errors are thrown. */
     fun prefGet(key: String): String? = io { lockedApi().prefGet(ownSpaceKey(), key) }
@@ -585,7 +585,7 @@ class StoreApi(
      * trash stays "deleted" in there: nobody sees it any more, and the NAS removes it after its 30 days.
      */
     fun moveToLocked(s: LockedSession, ids: List<Long>) {
-        val list = fs.wholePhotos(ids.map { nodeOf(it) ?: throw ApiException(404, "Foto nicht gefunden.") })
+        val list = fs.wholePhotos(ids.map { nodeOf(it) ?: throw ApiException(404, "Photo not found.") })
         io {
             lockedStore().moveIn(s, ownSpaceKey(), list)
             fs.sync(tidy = false)
@@ -616,7 +616,7 @@ class StoreApi(
     fun moveFromLocked(s: LockedSession, keys: List<String>) = io { lockedStore().moveOut(s, ownSpaceKey(), keys.map { it.removePrefix("k") }, fs) }
 
     fun lockedThumb(n: Node, size: Int): ByteArray? = try { lockedStore().thumb(n, size)?.takeUnless { Still.none(n, it) } } catch (e: E2eException) {
-        throw ApiException(e.code, e.message ?: "Das NAS antwortet mit Fehler ${e.code}.")
+        throw ApiException(e.code, e.message ?: "The server answers with error ${e.code}.")
     }
 
     fun lockedStream(n: Node): InputStream = lockedStore().openStream(n)

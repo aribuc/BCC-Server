@@ -182,7 +182,7 @@ class NasApi(base: String, private val http: OkHttpClient, @Volatile var token: 
     val base: String = base.trim().trimEnd('/')
 
     init {
-        require(isAllowedBase(this.base)) { "Die NAS-Adresse muss mit https:// beginnen." }
+        require(isAllowedBase(this.base)) { "The address of the server must start with https://." }
     }
 
     fun url(path: String, vararg query: Pair<String, String>): HttpUrl =
@@ -216,12 +216,12 @@ class NasApi(base: String, private val http: OkHttpClient, @Volatile var token: 
     fun login(name: String, pin: String, device: String? = null): String {
         val j = de.bcc.fotos.e2e.JsonHttp(base, http, null)
         fun <T> api(block: () -> T): T = try { block() } catch (e: de.bcc.fotos.e2e.E2eException) {
-            throw ApiException(e.code, e.message ?: "Das NAS antwortet mit Fehler ${e.code}.")
+            throw ApiException(e.code, e.message ?: "The server answers with error ${e.code}.")
         }
         val start = try { j.postSync("/api/auth/srp/start", org.json.JSONObject().put("name", name).put("app", "photos")) }
             catch (e: de.bcc.fotos.e2e.E2eException) {
                 if (e.code == 404) org.json.JSONObject().put("mode", "legacy")      // Server still without SRP
-                else throw ApiException(e.code, e.message ?: "Das NAS antwortet mit Fehler ${e.code}.")
+                else throw ApiException(e.code, e.message ?: "The server answers with error ${e.code}.")
             }
         if (start.optString("mode") == "srp") {
             val p = de.bcc.fotos.e2e.Srp.proof(name.trim().lowercase(), pin, de.bcc.fotos.e2e.E2e.unb64(start.getString("salt")), start.getInt("iter"),
@@ -232,13 +232,13 @@ class NasApi(base: String, private val http: OkHttpClient, @Volatile var token: 
             }
             // the server proves too that it knows the data for checking the PIN (protects from a wrong server in between)
             if (!java.security.MessageDigest.isEqual(de.bcc.fotos.e2e.E2e.unb64(o.getString("M2")), p.expectedM2()))
-                throw ApiException(0, "Die Antwort des NAS ist ungültig.")
+                throw ApiException(0, "The answer of the server is not valid.")
             token = o.getString("token")
             return o.getString("user")
         }
         val body = buildJsonObject { put("name", name); put("password", pin) }
         val reply = NasJson.decodeFromString<LoginReply>(post("login", body))
-        if (reply.token.isEmpty()) throw ApiException(500, "Unerwartete Antwort vom NAS")
+        if (reply.token.isEmpty()) throw ApiException(500, "Unexpected answer from the server")
         token = reply.token
         val user = reply.user
         val who = when {
@@ -272,7 +272,7 @@ class NasApi(base: String, private val http: OkHttpClient, @Volatile var token: 
             val detail = runCatching {
                 NasJson.parseToJsonElement(response.peekBody(64 * 1024).string())
                     .jsonObject["detail"]?.jsonPrimitive?.contentOrNull
-            }.getOrNull() ?: "Das NAS antwortet mit Fehler ${response.code}."
+            }.getOrNull() ?: "The server answers with error ${response.code}."
             throw ApiException(response.code, detail)
         }
     }

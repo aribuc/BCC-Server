@@ -204,7 +204,7 @@ private fun WithState(content: @Composable (State) -> Unit) {
     content(s)
 }
 
-private val VIEWS = listOf("agenda" to "Terminübersicht", "day" to "Tag", "week" to "Woche", "month" to "Monat")
+private val VIEWS = listOf("agenda" to "Agenda", "day" to "Day", "week" to "Week", "month" to "Month")
 @OptIn(ExperimentalMaterial3Api::class, ExperimentalMaterial3ExpressiveApi::class)
 @Composable
 internal fun CalendarScreen(askFlow: MutableStateFlow<Ask?>, onLoggedOut: () -> Unit) {
@@ -278,7 +278,7 @@ internal fun CalendarScreen(askFlow: MutableStateFlow<Ask?>, onLoggedOut: () -> 
     fun newEvent(day: LocalDate, hour: Int? = null) {
         val s = Store.state.value
         val cal = s.writable.firstOrNull { it.owner == me && !it.family } ?: s.writable.firstOrNull()
-        if (cal == null) { scope.launch { snack.showSnackbar("Kein Kalender zum Eintragen da.") }; return }
+        if (cal == null) { scope.launch { snack.showSnackbar("There is no calendar to add it to.") }; return }
         val lastCal = p.getString("lastCal", null)?.takeIf { id -> s.writable.any { it.id == id } } ?: cal.id
         val now = LocalTime.now()
         val h = hour ?: if (day == LocalDate.now()) (now.hour + 1).coerceAtMost(23) else 9
@@ -289,7 +289,7 @@ internal fun CalendarScreen(askFlow: MutableStateFlow<Ask?>, onLoggedOut: () -> 
 
     fun afterChange(text: String) {
         scope.launch {
-            if (snack.showSnackbar(text, actionLabel = "Rückgängig", duration = SnackbarDuration.Short) == SnackbarResult.ActionPerformed) Store.undo()
+            if (snack.showSnackbar(text, actionLabel = "Undo", duration = SnackbarDuration.Short) == SnackbarResult.ActionPerformed) Store.undo()
         }
     }
 
@@ -299,16 +299,16 @@ internal fun CalendarScreen(askFlow: MutableStateFlow<Ask?>, onLoggedOut: () -> 
         if (inst == null || Series.seriesOf(inst, s.events) == null) {
             scope.launch { Store.put(draft) }
             editing = null
-            afterChange(if (isNew) "Termin gespeichert" else "Termin geändert")
+            afterChange(if (isNew) "Event saved" else "Event changed")
             return
         }
         val series = Series.seriesOf(inst, s.events)!!
         val calChanged = draft.calendar != series.calendar
         scopeAllowThis = !calChanged
-        scopeAsk = "Serientermin speichern" to { sc ->
+        scopeAsk = "Save the repeating event" to { sc ->
             scope.launch { Store.apply(Series.save(inst, draft, if (calChanged) Scope.ALL else sc, s.events)) }
             editing = null; scopeAsk = null
-            afterChange("Termin geändert")
+            afterChange("Event changed")
         }
     }
 
@@ -317,14 +317,14 @@ internal fun CalendarScreen(askFlow: MutableStateFlow<Ask?>, onLoggedOut: () -> 
         detail = null
         if (Series.seriesOf(i, s.events) == null) {
             scope.launch { Store.delete(i.ev) }
-            afterChange("Termin gelöscht")
+            afterChange("Event deleted")
             return
         }
         scopeAllowThis = true
-        scopeAsk = "Serientermin löschen" to { sc ->
+        scopeAsk = "Delete the repeating event" to { sc ->
             scope.launch { Store.apply(Series.delete(i, sc, s.events)) }
             scopeAsk = null
-            afterChange("Gelöscht")
+            afterChange("Deleted")
         }
     }
 
@@ -353,7 +353,7 @@ internal fun CalendarScreen(askFlow: MutableStateFlow<Ask?>, onLoggedOut: () -> 
             val id = existing?.id ?: Store.createCalendar(name, PALETTE[(n / 7 + files.indexOf(text to fname)) % PALETTE.size].second)
             n += Store.importIcs(text, id)
         }
-        snack.showSnackbar("$n Termine importiert – sie werden jetzt verschlüsselt hochgeladen.")
+        snack.showSnackbar("$n events imported – they are now encrypted and uploaded.")
     }
 
     val openFile = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
@@ -363,9 +363,9 @@ internal fun CalendarScreen(askFlow: MutableStateFlow<Ask?>, onLoggedOut: () -> 
         scope.launch {
             try {
                 val files = readText(uri)
-                if (files.isEmpty()) { snack.showSnackbar("Keine .ics-Datei gefunden."); return@launch }
+                if (files.isEmpty()) { snack.showSnackbar("No .ics file found."); return@launch }
                 if (files.size == 1 && target == null) importInto = files[0] else importFiles(files, target)
-            } catch (e: Exception) { snack.showSnackbar("Import fehlgeschlagen: ${e.message}") }
+            } catch (e: Exception) { snack.showSnackbar("The import did not work: ${e.message}") }
         }
     }
     /** Writes the file the person has chosen a place for. If that fails (no space left, drive gone) it says so and leaves no half file. */
@@ -374,11 +374,11 @@ internal fun CalendarScreen(askFlow: MutableStateFlow<Ask?>, onLoggedOut: () -> 
             val text = withContext(Dispatchers.IO) {
                 try {
                     val bytes = data()
-                    (c.contentResolver.openOutputStream(uri, "wt") ?: throw IOException("Der Ordner nimmt keine Datei an.")).use { it.write(bytes) }
+                    (c.contentResolver.openOutputStream(uri, "wt") ?: throw IOException("The folder does not take a file.")).use { it.write(bytes) }
                     done
                 } catch (e: Exception) {
                     runCatching { DocumentsContract.deleteDocument(c.contentResolver, uri) }
-                    if (noSpace(e)) "Nicht exportiert: Der Speicher ist voll." else "Nicht exportiert: ${e.message ?: "Die Datei ließ sich nicht schreiben."}"
+                    if (noSpace(e)) "Not exported: the storage is full." else "Not exported: ${e.message ?: "The file could not be written."}"
                 }
             }
             snack.showSnackbar(text)
@@ -387,16 +387,16 @@ internal fun CalendarScreen(askFlow: MutableStateFlow<Ask?>, onLoggedOut: () -> 
     val saveIcs = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("text/calendar")) { uri ->
         val cal = exportCal; exportCal = null
         if (uri == null || cal == null) return@rememberLauncherForActivityResult
-        save(uri, "„${cal.name}“ exportiert") { Store.exportIcs(cal).toByteArray() }
+        save(uri, "“${cal.name}” exported") { Store.exportIcs(cal).toByteArray() }
     }
     val saveZip = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("application/zip")) { uri ->
         uri ?: return@rememberLauncherForActivityResult
-        save(uri, "Alle Kalender exportiert") {
+        save(uri, "All calendars exported") {
             val buf = ByteArrayOutputStream()
             ZipOutputStream(buf).use { z ->
                 val used = HashSet<String>()
                 for (cal in Store.state.value.cals.filter { !it.local }) {
-                    var n = cal.name.replace(Regex("[\\\\/:*?\"<>|]"), "_").ifBlank { "Kalender" }
+                    var n = cal.name.replace(Regex("[\\\\/:*?\"<>|]"), "_").ifBlank { "Calendar" }
                     while (!used.add(n)) n += "_"
                     z.putNextEntry(ZipEntry("$n.ics")); z.write(Store.exportIcs(cal).toByteArray()); z.closeEntry()
                 }
@@ -414,7 +414,7 @@ internal fun CalendarScreen(askFlow: MutableStateFlow<Ask?>, onLoggedOut: () -> 
                 askFlow.value = null       // restarts this effect, so the reading must not run inside it
                 scope.launch {
                     try { val files = readText(a.uri); if (files.size == 1) importInto = files[0] else importFiles(files, null) }
-                    catch (e: Exception) { snack.showSnackbar("Import fehlgeschlagen: ${e.message}") }
+                    catch (e: Exception) { snack.showSnackbar("The import did not work: ${e.message}") }
                 }
             }
             is Ask.Open -> {
@@ -443,13 +443,13 @@ internal fun CalendarScreen(askFlow: MutableStateFlow<Ask?>, onLoggedOut: () -> 
     ModalNavigationDrawer(drawerState = drawer, drawerContent = {
         ModalDrawerSheet {
             Column(Modifier.verticalScroll(rememberScrollState()).padding(horizontal = 12.dp)) {
-                Text("BCC Kalender", Modifier.padding(16.dp), style = MaterialTheme.typography.titleLarge)
+                Text("BCC Calendar", Modifier.padding(16.dp), style = MaterialTheme.typography.titleLarge)
                 for ((k, label) in VIEWS) NavigationDrawerItem(
                     icon = { Icon(when (k) { "agenda" -> Icons.Filled.ViewAgenda; "day" -> Icons.Filled.CalendarViewDay
                         "week" -> Icons.Filled.CalendarViewWeek; else -> Icons.Filled.CalendarMonth }, null) },
                     label = { Text(label) }, selected = view == k, onClick = { go(selected, k); scope.launch { drawer.close() } })
                 HorizontalDivider(Modifier.padding(vertical = 8.dp))
-                Text("Kalender", Modifier.padding(start = 16.dp, top = 4.dp, bottom = 4.dp), style = MaterialTheme.typography.titleSmall,
+                Text("Calendar", Modifier.padding(start = 16.dp, top = 4.dp, bottom = 4.dp), style = MaterialTheme.typography.titleSmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant)
                 for (cal in d.cals) Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(28.dp)).clickable {
                     scope.launch { Store.setHidden(cal.id, cal.id !in d.hidden) }
@@ -458,13 +458,13 @@ internal fun CalendarScreen(askFlow: MutableStateFlow<Ask?>, onLoggedOut: () -> 
                         colors = CheckboxDefaults.colors(checkedColor = Color(d.colorOf(cal.id)), uncheckedColor = Color(d.colorOf(cal.id)),
                             checkmarkColor = onColor(Color(d.colorOf(cal.id)))))
                     Text(cal.name, Modifier.weight(1f), maxLines = 1, overflow = TextOverflow.Ellipsis)
-                    IconButton(onClick = { calSheet = cal.id }) { Icon(Icons.Filled.MoreVert, "Einstellungen von ${cal.name}") }
+                    IconButton(onClick = { calSheet = cal.id }) { Icon(Icons.Filled.MoreVert, "Settings of ${cal.name}") }
                 }
-                NavigationDrawerItem(icon = { Icon(Icons.Filled.Add, null) }, label = { Text("Neuer Kalender") }, selected = false, onClick = { newCal = true })
+                NavigationDrawerItem(icon = { Icon(Icons.Filled.Add, null) }, label = { Text("New calendar") }, selected = false, onClick = { newCal = true })
                 HorizontalDivider(Modifier.padding(vertical = 8.dp))
-                NavigationDrawerItem(icon = { Icon(Icons.Filled.Delete, null) }, label = { Text("Papierkorb") }, selected = false,
+                NavigationDrawerItem(icon = { Icon(Icons.Filled.Delete, null) }, label = { Text("Trash") }, selected = false,
                     onClick = { trash = true; scope.launch { drawer.close() } })
-                NavigationDrawerItem(icon = { Icon(Icons.Filled.Settings, null) }, label = { Text("Einstellungen") }, selected = false,
+                NavigationDrawerItem(icon = { Icon(Icons.Filled.Settings, null) }, label = { Text("Settings") }, selected = false,
                     onClick = { settings = true; scope.launch { drawer.close() } })
                 Spacer(Modifier.height(24.dp))
             }
@@ -474,7 +474,7 @@ internal fun CalendarScreen(askFlow: MutableStateFlow<Ask?>, onLoggedOut: () -> 
             snackbarHost = { SnackbarHost(snack) },
             floatingActionButton = {
                 if (!searching) FloatingActionButton(onClick = { newEvent(selected) }, shape = RoundedCornerShape(20.dp),
-                    containerColor = MaterialTheme.colorScheme.primaryContainer) { Icon(Icons.Filled.Add, "Neuer Termin") }
+                    containerColor = MaterialTheme.colorScheme.primaryContainer) { Icon(Icons.Filled.Add, "New event") }
             },
             containerColor = MaterialTheme.colorScheme.surface,
         ) { pad ->
@@ -512,7 +512,7 @@ internal fun CalendarScreen(askFlow: MutableStateFlow<Ask?>, onLoggedOut: () -> 
                 val d = Series.draftOf(i, s.events)
                 val cal = if (s.cal(d.calendar)?.writable == true) d.calendar else s.writable.firstOrNull()?.id ?: d.calendar
                 editing = d.copy(id = Ev.newId(), calendar = cal, parent = null, orig = null, created = 0, exdates = emptyList(),
-                    title = d.title + " (Kopie)") to null
+                    title = d.title + " (copy)") to null
             },
             onDelete = { delete(i) })
     } }
@@ -527,17 +527,17 @@ internal fun CalendarScreen(askFlow: MutableStateFlow<Ask?>, onLoggedOut: () -> 
         onImport = { settings = false; importTarget = null; openFile.launch(arrayOf("text/calendar", "application/zip", "application/octet-stream", "*/*")) },
         onExportAll = { settings = false; saveZip.launch("BCC-Kalender-${LocalDate.now()}.zip") })
     if (trash) WithState { s -> TrashSheet(s) { trash = false } }
-    if (newCal) TextDialog("Neuer Kalender", "", "Erstellen", { newCal = false }, label = "Name") { name ->
+    if (newCal) TextDialog("New calendar", "", "Create", { newCal = false }, label = "Name") { name ->
         Store.createCalendar(name, PALETTE[(d.cals.size * 3) % PALETTE.size].second)
     }
     importInto?.let { (text, name) ->
-        val opts = Store.state.value.writable.map { it.id to it.name } + ("new" to "Neuer Kalender „${Ics.parse(text).name ?: name}“")
-        ListDialog("In welchen Kalender importieren?", opts, null, { importInto = null }) { id ->
+        val opts = Store.state.value.writable.map { it.id to it.name } + ("new" to "New calendar “${Ics.parse(text).name ?: name}”")
+        ListDialog("Import into which calendar?", opts, null, { importInto = null }) { id ->
             importInto = null
             scope.launch {
                 try {
                     if (id == "new") importFiles(listOf(text to name), null) else importFiles(listOf(text to name), Store.state.value.cal(id))
-                } catch (e: Exception) { snack.showSnackbar("Import fehlgeschlagen: ${e.message}") }
+                } catch (e: Exception) { snack.showSnackbar("The import did not work: ${e.message}") }
             }
         }
     }
@@ -558,14 +558,14 @@ private fun StatusLine(onKey: (KeyChange?) -> Unit) {
             .padding(horizontal = 14.dp, vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
             Icon(if (signedOut || keys.isNotEmpty()) Icons.Filled.Warning else Icons.Filled.CloudOff, null, Modifier.size(18.dp))
             Spacer(Modifier.width(10.dp))
-            Text(if (signedOut) "Deine Anmeldung ist abgelaufen – tippe hier und melde dich wieder an"
-                else if (keys.isNotEmpty()) "Neuer Schlüssel von ${cap(keys.first().user)} – bitte prüfen"
-                else "Offline – ${if (pending > 0) "$pending Änderung(en) werden später gesendet" else "zeigt den letzten Stand"}",
+            Text(if (signedOut) "Your sign-in has expired – tap here and sign in again"
+                else if (keys.isNotEmpty()) "New key of ${cap(keys.first().user)} – please check"
+                else "Offline – ${if (pending > 0) "$pending change(s) will be sent later" else "shows how it was last"}",
                 style = MaterialTheme.typography.bodyMedium)
         }
     }
-    if (signIn) TextDialog("Wieder anmelden", "", "Anmelden", { signIn = false }, password = true, label = "PIN",
-        note = "Bis dahin wird nichts abgeglichen. Deine Termine auf diesem Handy bleiben da.") { Store.signInAgain(it) }
+    if (signIn) TextDialog("Sign in again", "", "Sign in", { signIn = false }, password = true, label = "PIN",
+        note = "Until then nothing is synchronised. Your events on this phone stay.") { Store.signInAgain(it) }
 }
 
 /** Google-style bar: menu, month (tap = jump to a date), today, search, account. */
@@ -582,14 +582,14 @@ private fun TopBar(searching: Boolean, query: () -> String, me: String, title: (
             AnimatedContent(searching, label = "bar", transitionSpec = { fadeIn() togetherWith fadeOut() }) { sMode ->
                 Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.fillMaxSize().padding(horizontal = 4.dp)) {
                     if (sMode) {
-                        IconButton(onClick = onClose) { Icon(Icons.AutoMirrored.Filled.ArrowBack, "Zurück") }
-                        TextField(query(), onQuery, placeholder = { Text("Termine suchen") }, singleLine = true, modifier = Modifier.weight(1f).focusRequester(focus),
+                        IconButton(onClick = onClose) { Icon(Icons.AutoMirrored.Filled.ArrowBack, "Back") }
+                        TextField(query(), onQuery, placeholder = { Text("Search events") }, singleLine = true, modifier = Modifier.weight(1f).focusRequester(focus),
                             colors = TextFieldDefaults.colors(focusedContainerColor = Color.Transparent, unfocusedContainerColor = Color.Transparent,
                                 focusedIndicatorColor = Color.Transparent, unfocusedIndicatorColor = Color.Transparent))
-                        if (query().isNotEmpty()) IconButton(onClick = { onQuery("") }) { Icon(Icons.Filled.Close, "Leeren") }
+                        if (query().isNotEmpty()) IconButton(onClick = { onQuery("") }) { Icon(Icons.Filled.Close, "Empty") }
                         LaunchedEffect(Unit) { focus.requestFocus() }
                     } else {
-                        IconButton(onClick = onMenu) { Icon(Icons.Filled.Menu, "Menü") }
+                        IconButton(onClick = onMenu) { Icon(Icons.Filled.Menu, "Menu") }
                         Text(title(), Modifier.weight(1f).clip(RoundedCornerShape(12.dp)).clickable(interactionSource = source, indication = null) { pick = true }
                             .padding(horizontal = 4.dp, vertical = 8.dp), style = MaterialTheme.typography.titleLarge, maxLines = 1, overflow = TextOverflow.Ellipsis)
                         // today: a little calendar with today's date
@@ -598,7 +598,7 @@ private fun TopBar(searching: Boolean, query: () -> String, me: String, title: (
                                 Text("${today.dayOfMonth}", color = MaterialTheme.colorScheme.surfaceContainerHigh, fontSize = 12.sp, fontWeight = FontWeight.Bold)
                             }
                         }
-                        IconButton(onClick = onSearch) { Icon(Icons.Filled.Search, "Suchen") }
+                        IconButton(onClick = onSearch) { Icon(Icons.Filled.Search, "Search") }
                         Box(Modifier.padding(end = 6.dp).clip(CircleShape).clickable { onAccount() }) { Avatar(me.ifBlank { "?" }, 36) }
                     }
                 }

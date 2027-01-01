@@ -20,7 +20,7 @@ val BASE: String get() = "$ROOT/api/calendar"
 class ApiError(val code: Int, message: String, val body: JSONObject? = null) : IOException(message)
 
 /** Thrown when the server can't be reached (away from home without VPN, server asleep). */
-class Offline(cause: Throwable) : IOException("Server nicht erreichbar – nur zu Hause oder mit VPN.", cause)
+class Offline(cause: Throwable) : IOException("The server cannot be reached – only at home or with the VPN.", cause)
 
 object Api {
     @Volatile private var client: OkHttpClient? = null
@@ -33,9 +33,9 @@ object Api {
 
     private suspend fun call(c: Context, method: String, path: String, body: JSONObject? = null, auth: Boolean = true): JSONObject =
         withContext(Dispatchers.IO) {
-            // "/api/..." = other parts of the BCC server (SRP login, BCC-Schlüssel), everything else = /api/calendar
+            // "/api/..." = other parts of the BCC server (SRP login, BCC key), everything else = /api/calendar
             val b = Request.Builder().url((if (path.startsWith("/api/")) ROOT else BASE) + path).header("X-BCC-Request", "1").header("User-Agent", UA)
-            val token = if (auth) Secure.token(c) ?: throw ApiError(401, "Nicht angemeldet.") else null
+            val token = if (auth) Secure.token(c) ?: throw ApiError(401, "Not signed in.") else null
             if (token != null) b.header("Authorization", "Bearer $token")
             b.method(method, body?.toString()?.toRequestBody(JSON) ?: if (method == "GET" || method == "DELETE") null else "{}".toRequestBody(JSON))
             val resp = try { http(c).newCall(b.build()).execute() } catch (e: IOException) { throw Offline(e) }
@@ -46,8 +46,8 @@ object Api {
                     val d = o?.opt("detail")
                     val msg = when (d) {
                         is String -> d
-                        is JSONObject -> d.optString("message", "Fehler ${r.code}")
-                        else -> "Fehler ${r.code}"
+                        is JSONObject -> d.optString("message", "Error ${r.code}")
+                        else -> "Error ${r.code}"
                     }
                     if (r.code == 401 && token != null && token == Secure.token(c)) Secure.onLoggedOut(c)      // not the sign-in that came meanwhile
                     throw ApiError(r.code, msg, d as? JSONObject)
@@ -72,7 +72,7 @@ object Api {
             val o = call(c, "POST", "/api/auth/srp/finish", JSONObject().put("sid", start.getString("sid")).put("A", Srp.b64(p.A))
                 .put("M1", Crypto.b64(p.m1)).put("device", Secure.deviceId(c)), auth = false)
             // the server proves it knows the verifier too (protects against a fake server in between)
-            if (!java.security.MessageDigest.isEqual(Crypto.unb64(o.getString("M2")), p.expectedM2())) throw ApiError(0, "Server-Antwort ungültig.")
+            if (!java.security.MessageDigest.isEqual(Crypto.unb64(o.getString("M2")), p.expectedM2())) throw ApiError(0, "The answer of the server is not valid.")
             return o
         }
         val o = call(c, "POST", "/login", JSONObject().put("name", name).put("password", pin), auth = false)
@@ -84,7 +84,7 @@ object Api {
         return o
     }
 
-    /** The BCC-Schlüssel endpoints (/api/keys/...), for [BccKey]. */
+    /** The BCC key endpoints (/api/keys/...), for [BccKey]. */
     fun keyApi(c: Context) = object : KeyApi {
         override suspend fun get(path: String) = call(c, "GET", path)
         override suspend fun post(path: String, body: JSONObject) = call(c, "POST", path, body)

@@ -69,7 +69,7 @@ class RecipeTest {
         assertTrue(autoEnhance(hist(0, 90)).tone.bright > 0)
         assertTrue(autoEnhance(hist(20, 200, 60, 250)).color.warmth > 0)
         val s = suggestions(hist(0, 200))
-        assertEquals(listOf("Dynamisch", "Warm", "Kühl"), s.map { it.first })
+        assertEquals(listOf("Dynamic", "Warm", "Cool"), s.map { it.first })
         assertTrue(s[1].second.color.warmth > s[2].second.color.warmth)
     }
 

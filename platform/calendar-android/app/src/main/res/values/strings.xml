@@ -1,5 +1,5 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="app_name">BCC Kalender</string>
-    <string name="shortcut_new">Neuer Termin</string>
+    <string name="app_name">BCC Calendar</string>
+    <string name="shortcut_new">New event</string>
 </resources>

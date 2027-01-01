@@ -7,10 +7,10 @@ import java.time.temporal.TemporalAdjusters
 /** German public holidays, computed on the phone (no internet, nothing to sync). */
 object Holidays {
     val STATES = linkedMapOf(
-        "BW" to "Baden-Württemberg", "BY" to "Bayern", "BE" to "Berlin", "BB" to "Brandenburg", "HB" to "Bremen",
-        "HH" to "Hamburg", "HE" to "Hessen", "MV" to "Mecklenburg-Vorpommern", "NI" to "Niedersachsen",
-        "NW" to "Nordrhein-Westfalen", "RP" to "Rheinland-Pfalz", "SL" to "Saarland", "SN" to "Sachsen",
-        "ST" to "Sachsen-Anhalt", "SH" to "Schleswig-Holstein", "TH" to "Thüringen",
+        "BW" to "Baden-Württemberg", "BY" to "Bavaria", "BE" to "Berlin", "BB" to "Brandenburg", "HB" to "Bremen",
+        "HH" to "Hamburg", "HE" to "Hesse", "MV" to "Mecklenburg-Vorpommern", "NI" to "Lower Saxony",
+        "NW" to "North Rhine-Westphalia", "RP" to "Rhineland-Palatinate", "SL" to "Saarland", "SN" to "Saxony",
+        "ST" to "Saxony-Anhalt", "SH" to "Schleswig-Holstein", "TH" to "Thuringia",
     )
 
     /** Easter Sunday (Gauss / anonymous Gregorian algorithm). */
@@ -35,30 +35,30 @@ object Holidays {
     fun of(year: Int, state: String): List<Pair<LocalDate, String>> {
         val e = easter(year)
         val all = mutableListOf(
-            LocalDate.of(year, 1, 1) to "Neujahr",
-            e.minusDays(2) to "Karfreitag",
-            e to "Ostersonntag",
-            e.plusDays(1) to "Ostermontag",
-            LocalDate.of(year, 5, 1) to "Tag der Arbeit",
-            e.plusDays(39) to "Christi Himmelfahrt",
-            e.plusDays(49) to "Pfingstsonntag",
-            e.plusDays(50) to "Pfingstmontag",
-            LocalDate.of(year, 10, 3) to "Tag der Deutschen Einheit",
-            LocalDate.of(year, 12, 25) to "1. Weihnachtstag",
-            LocalDate.of(year, 12, 26) to "2. Weihnachtstag",
+            LocalDate.of(year, 1, 1) to "New Year's Day",
+            e.minusDays(2) to "Good Friday",
+            e to "Easter Sunday",
+            e.plusDays(1) to "Easter Monday",
+            LocalDate.of(year, 5, 1) to "Labour Day",
+            e.plusDays(39) to "Ascension Day",
+            e.plusDays(49) to "Whit Sunday",
+            e.plusDays(50) to "Whit Monday",
+            LocalDate.of(year, 10, 3) to "Day of German Unity",
+            LocalDate.of(year, 12, 25) to "Christmas Day",
+            LocalDate.of(year, 12, 26) to "Second Day of Christmas",
         )
         fun add(states: String, d: LocalDate, name: String) { if (state in states.split(",")) all += d to name }
-        add("BW,BY,ST", LocalDate.of(year, 1, 6), "Heilige Drei Könige")
-        if (year >= 2019) add("BE", LocalDate.of(year, 3, 8), "Internationaler Frauentag")
-        if (year >= 2023) add("MV", LocalDate.of(year, 3, 8), "Internationaler Frauentag")
-        add("BW,BY,HE,NW,RP,SL", e.plusDays(60), "Fronleichnam")
-        add("SL", LocalDate.of(year, 8, 15), "Mariä Himmelfahrt")
-        if (year >= 2019) add("TH", LocalDate.of(year, 9, 20), "Weltkindertag")
-        if (year >= 2018) add("HB,HH,NI,SH", LocalDate.of(year, 10, 31), "Reformationstag")
-        add("BB,MV,SN,ST,TH", LocalDate.of(year, 10, 31), "Reformationstag")
-        add("BW,BY,NW,RP,SL", LocalDate.of(year, 11, 1), "Allerheiligen")
+        add("BW,BY,ST", LocalDate.of(year, 1, 6), "Epiphany")
+        if (year >= 2019) add("BE", LocalDate.of(year, 3, 8), "International Women's Day")
+        if (year >= 2023) add("MV", LocalDate.of(year, 3, 8), "International Women's Day")
+        add("BW,BY,HE,NW,RP,SL", e.plusDays(60), "Corpus Christi")
+        add("SL", LocalDate.of(year, 8, 15), "Assumption Day")
+        if (year >= 2019) add("TH", LocalDate.of(year, 9, 20), "World Children's Day")
+        if (year >= 2018) add("HB,HH,NI,SH", LocalDate.of(year, 10, 31), "Reformation Day")
+        add("BB,MV,SN,ST,TH", LocalDate.of(year, 10, 31), "Reformation Day")
+        add("BW,BY,NW,RP,SL", LocalDate.of(year, 11, 1), "All Saints' Day")
         // Wednesday before 23 November
-        add("SN", LocalDate.of(year, 11, 23).with(TemporalAdjusters.previous(DayOfWeek.WEDNESDAY)), "Buß- und Bettag")
+        add("SN", LocalDate.of(year, 11, 23).with(TemporalAdjusters.previous(DayOfWeek.WEDNESDAY)), "Day of Repentance and Prayer")
         return all.sortedBy { it.first }
     }
 }

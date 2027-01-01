@@ -160,7 +160,7 @@ private class AviVideoRenderer(joining: Long, handler: Handler, listener: VideoR
         val to = mine ?: return
         val c: Canvas = try { if (misses > 2) to.lockCanvas(null) else to.lockHardwareCanvas() } catch (e: RuntimeException) {
             // the surface is gone at the moment; if it fails again and again, the graphics chip no longer paints from now on
-            Log.w("BccVideo", "Malen", e)
+            Log.w("BccVideo", "Drawing", e)
             letGo(); misses++
             return
         }
@@ -278,7 +278,7 @@ private class AviVideoDecoder(private val v: VideoTrack) : Decoder<DecoderInputB
         val b = paint(p.bitmap)
         if (b == null) {                                    // left out or broken: the frame before stays
             giveBack(p)
-            if (made == 0 && ++lost > 24) throw AviDecoderException("Videoformat ${AviFormat.codecName(v.codec)}")
+            if (made == 0 && ++lost > 24) throw AviDecoderException("Video format ${AviFormat.codecName(v.codec)}")
             return
         }
         made++

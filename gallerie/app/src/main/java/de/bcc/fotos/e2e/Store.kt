@@ -28,7 +28,7 @@ import java.io.ByteArrayOutputStream
 import java.io.InputStream
 
 /**
- * The encrypted store in the app (all files and photos live there). Available once the BCC-Schlüssel is
+ * The encrypted store in the app (all files and photos live there). Available once the BCC key is
  * unlocked on this phone.
  */
 object BccStore {
@@ -241,13 +241,13 @@ object StoreWeb {
     fun thumbUrl(id: String?, size: Int) = "https://$HOST/t/${id ?: "-"}/" + when { size <= 256 -> "256"; size <= 1024 -> "1024"; else -> "full" }
 
     private fun res(req: Request, code: Int, body: ResponseBody, vararg h: Pair<String, String>): Response =
-        Response.Builder().request(req).protocol(Protocol.HTTP_1_1).code(code).message(if (code < 300) "OK" else "Fehler")
+        Response.Builder().request(req).protocol(Protocol.HTTP_1_1).code(code).message(if (code < 300) "OK" else "Error")
             .apply { h.forEach { (k, v) -> header(k, v) } }.body(body).build()
 
     private fun missing(req: Request) = res(req, 404, "".toResponseBody(null))
 
     fun serve(c: Context, req: Request): Response {
-        val fs = BccStore.get(c) ?: throw java.io.IOException("Der BCC-Schlüssel ist noch nicht bereit.")
+        val fs = BccStore.get(c) ?: throw java.io.IOException("The BCC key is not ready yet.")
         val seg = req.url.pathSegments
         val n = seg.getOrNull(1)?.let { fs.node(it) } ?: return missing(req)
         if (seg[0] == "t") {

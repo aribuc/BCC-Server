@@ -205,10 +205,10 @@ class MainActivity : ComponentActivity() {
 }
 
 enum class Tab(val label: String, val on: ImageVector, val off: ImageVector) {
-    FILES("Meine Dateien", Icons.Filled.Folder, Icons.Outlined.Folder),
-    FAMILY("Familie", Icons.Filled.Groups, Icons.Outlined.Groups),
+    FILES("My files", Icons.Filled.Folder, Icons.Outlined.Folder),
+    FAMILY("Family", Icons.Filled.Groups, Icons.Outlined.Groups),
     BACKUP("Handy-Backup", Icons.Filled.PhoneAndroid, Icons.Outlined.PhoneAndroid),
-    TRASH("Papierkorb", Icons.Filled.Delete, Icons.Outlined.Delete),
+    TRASH("Trash", Icons.Filled.Delete, Icons.Outlined.Delete),
 }
 
 @Composable
@@ -288,14 +288,14 @@ fun LoginScreen(api: NasApi, onDone: (String) -> Unit) {
                 } catch (e: ApiException) {
                     error = e.message
                 } catch (e: IllegalArgumentException) {
-                    error = if (server.isBlank()) "Scanne zuerst den QR-Code vom Server oder gib seine Adresse ein." else "Die Server-Adresse stimmt nicht (z. B. 192.168.178.20)."; editServer = true
+                    error = if (server.isBlank()) "First scan the QR code of the server or enter its address." else "The address of the server is not right (example: 192.168.178.20)."; editServer = true
                 } catch (e: java.io.IOException) {
                     if (e is javax.net.ssl.SSLException) newServer = withContext(Dispatchers.IO) { ServerTrust.unknown(c, Server.host) }
-                    if (newServer == null) error = "Server ${Server.host} nicht erreichbar. Bist du im Heim-WLAN oder ist das VPN an? " +
-                        "Die Adresse zeigt der Router in seiner Geräteliste."
+                    if (newServer == null) error = "Server ${Server.host} cannot be reached. Are you in the Wi-Fi at home, or is the VPN on? " +
+                        "The router shows the address in its list of devices."
                     editServer = true
                 } catch (e: Exception) {
-                    error = "Fehler in der App: ${e.javaClass.simpleName} – ${e.message}"
+                    error = "Error in the app: ${e.javaClass.simpleName} – ${e.message}"
                     Reports.send(c, "login", e)
                 }
                 busy = false
@@ -315,19 +315,19 @@ fun LoginScreen(api: NasApi, onDone: (String) -> Unit) {
                 }
             }
             Spacer(Modifier.height(4.dp))
-            Text("Willkommen", style = MaterialTheme.typography.displaySmall)
-            Text("Melde dich mit deinem Namen und deiner PIN an.", style = MaterialTheme.typography.bodyLarge,
+            Text("Welcome", style = MaterialTheme.typography.displaySmall)
+            Text("Sign in with your name and your PIN.", style = MaterialTheme.typography.bodyLarge,
                 color = MaterialTheme.colorScheme.onSurfaceVariant)
             Spacer(Modifier.height(6.dp))
             ScanServerButton(!busy) { address, qr -> server = address; code = qr; error = null }
-            NativeField("Benutzername", false, { name = it })
-            NativeField("PIN oder Passwort", true, { pin = it }) { submit() }
+            NativeField("Name", false, { name = it })
+            NativeField("PIN or password", true, { pin = it }) { submit() }
             AnimatedVisibility(editServer, enter = fadeIn() + expandVertically(), exit = fadeOut() + shrinkVertically()) {
                 OutlinedTextField(server, { server = it.trim(); code = "" }, Modifier.fillMaxWidth(), singleLine = true,
-                    label = { Text("Server-Adresse") }, supportingText = { Text("Zeigt der Router in seiner Geräteliste, z. B. 192.168.178.20") },
+                    label = { Text("Address of the server") }, supportingText = { Text("The router shows it in its list of devices, for example 192.168.178.20") },
                     keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Uri, imeAction = ImeAction.Done))
             }
-            if (!editServer) TextButton({ editServer = true }) { Text("Server: $server · ändern") }
+            if (!editServer) TextButton({ editServer = true }) { Text("Server: $server · change") }
             AnimatedVisibility(error != null, enter = fadeIn() + expandVertically(), exit = fadeOut() + shrinkVertically()) {
                 Text(error ?: "", color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodyMedium)
             }
@@ -336,7 +336,7 @@ fun LoginScreen(api: NasApi, onDone: (String) -> Unit) {
                 modifier = Modifier.fillMaxWidth().height(56.dp)) {
                 AnimatedContent(busy, label = "login") { b ->
                     if (b) LoadingIndicator(Modifier.size(32.dp), color = LocalContentColor.current)
-                    else Text("Anmelden", style = MaterialTheme.typography.titleMedium)
+                    else Text("Sign in", style = MaterialTheme.typography.titleMedium)
                 }
             }
         }
@@ -373,7 +373,7 @@ fun MainScreen(api: NasApi, me: String, onLogout: () -> Unit) {
     fun rootOf(t: Tab) = if (t == Tab.FAMILY) "Familie" else ""
     LaunchedEffect(tab, searching) { fabOpen = false }
 
-    // back: close the menu / search, go up one folder, then back to "Meine Dateien"
+    // back: close the menu / search, go up one folder, then back to "My files"
     val canGoBack = fabOpen || searching || current != rootOf(tab) || tab != Tab.FILES
     fun goBack() {
         when {
@@ -419,12 +419,12 @@ fun MainScreen(api: NasApi, me: String, onLogout: () -> Unit) {
                 ToggleFloatingActionButton(checked = fabOpen, onCheckedChange = { fabOpen = it },
                     modifier = Modifier.animateFloatingActionButton(visible = showFab || fabOpen, alignment = Alignment.BottomEnd)) {
                     val icon by remember { derivedStateOf { if (checkedProgress > 0.5f) Icons.Filled.Close else Icons.Filled.Add } }
-                    Icon(rememberVectorPainter(icon), if (fabOpen) "Schließen" else "Neu", Modifier.animateIcon({ checkedProgress }))
+                    Icon(rememberVectorPainter(icon), if (fabOpen) "Close" else "Neu", Modifier.animateIcon({ checkedProgress }))
                 }
             }) {
-                FloatingActionButtonMenuItem(onClick = { fabOpen = false; mkdir = true }, text = { Text("Neuer Ordner") },
+                FloatingActionButtonMenuItem(onClick = { fabOpen = false; mkdir = true }, text = { Text("New folder") },
                     icon = { Icon(Icons.Filled.CreateNewFolder, null) })
-                FloatingActionButtonMenuItem(onClick = { fabOpen = false; pick.launch("*/*") }, text = { Text("Dateien hochladen") },
+                FloatingActionButtonMenuItem(onClick = { fabOpen = false; pick.launch("*/*") }, text = { Text("Upload files") },
                     icon = { Icon(Icons.Filled.UploadFile, null) })
             }
         },
@@ -483,8 +483,8 @@ fun MainScreen(api: NasApi, me: String, onLogout: () -> Unit) {
 
     KeyPrompts(api, me)
     if (account) AccountSheet(api, me, { account = false }) { action(c) { api.logout(); forgetPerson(c); onLogout() } }
-    if (mkdir) TextDialog("Neuer Ordner", "", "Erstellen", { mkdir = false }) { name ->
-        api.mkdir(current, name); toast(c, "Ordner „$name“ erstellt."); Uploads.version.value++
+    if (mkdir) TextDialog("New folder", "", "Create", { mkdir = false }) { name ->
+        api.mkdir(current, name); toast(c, "Folder “$name” created."); Uploads.version.value++
     }
     UpdateDialog(api)
     preview?.let { (item, p) ->
@@ -507,20 +507,20 @@ private fun TopBar(searching: Boolean, query: String, me: String, onQuery: (Stri
             AnimatedContent(searching, label = "searchbar", transitionSpec = { fadeIn(tween(200)) togetherWith fadeOut(tween(120)) }) { s ->
                 Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.fillMaxSize().padding(horizontal = 4.dp)) {
                     if (s) {
-                        IconButton(onClick = onClose) { Icon(Icons.AutoMirrored.Filled.ArrowBack, "Zurück") }
-                        TextField(query, onQuery, placeholder = { Text("In NAS suchen") }, singleLine = true,
+                        IconButton(onClick = onClose) { Icon(Icons.AutoMirrored.Filled.ArrowBack, "Back") }
+                        TextField(query, onQuery, placeholder = { Text("Search your files") }, singleLine = true,
                             modifier = Modifier.weight(1f).focusRequester(focus),
                             colors = TextFieldDefaults.colors(focusedContainerColor = Color.Transparent, unfocusedContainerColor = Color.Transparent,
                                 focusedIndicatorColor = Color.Transparent, unfocusedIndicatorColor = Color.Transparent))
                         AnimatedVisibility(query.isNotEmpty(), enter = scaleIn() + fadeIn(), exit = fadeOut()) {
-                            IconButton(onClick = { onQuery("") }) { Icon(Icons.Filled.Close, "Leeren") }
+                            IconButton(onClick = { onQuery("") }) { Icon(Icons.Filled.Close, "Empty") }
                         }
                         LaunchedEffect(Unit) { focus.requestFocus() }
                     } else {
                         Spacer(Modifier.width(14.dp))
                         Icon(Icons.Filled.Search, null, tint = MaterialTheme.colorScheme.onSurfaceVariant)
                         Spacer(Modifier.width(14.dp))
-                        Text("In NAS suchen", Modifier.weight(1f), color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.bodyLarge)
+                        Text("Search your files", Modifier.weight(1f), color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.bodyLarge)
                         IconButton(onClick = onAccount) { Avatar(me) }
                     }
                 }
@@ -531,18 +531,18 @@ private fun TopBar(searching: Boolean, query: String, me: String, onQuery: (Stri
 
 @Composable
 private fun UploadPanel(jobs: List<Uploads.Job>, modifier: Modifier) {
-    val active = jobs.count { it.state == "läuft" || it.state == "wartet" }
-    val failed = jobs.count { it.state == "fehler" }
+    val active = jobs.count { it.state == "running" || it.state == "waiting" }
+    val failed = jobs.count { it.state == "error" }
     val total = jobs.sumOf { it.size }.coerceAtLeast(1)
-    val done = jobs.sumOf { if (it.state == "fertig") it.size else it.done }
+    val done = jobs.sumOf { if (it.state == "done") it.size else it.done }
     val progress by animateFloatAsState(done.toFloat() / total, spring(dampingRatio = 1f, stiffness = Spring.StiffnessLow), label = "upload")
     Surface(shape = RoundedCornerShape(24.dp), shadowElevation = 8.dp, color = MaterialTheme.colorScheme.surfaceContainerHigh,
         modifier = modifier.fillMaxWidth().clip(RoundedCornerShape(24.dp)).clickable(enabled = active == 0) { Uploads.clear() }) {
         Column(Modifier.padding(horizontal = 20.dp, vertical = 16.dp)) {
             Text(when {
                 active > 0 -> "$active Upload${if (active > 1) "s" else ""} · ${done * 100 / total} %"
-                failed > 0 -> "$failed fehlgeschlagen: ${jobs.first { it.state == "fehler" }.error} (tippen zum Schließen)"
-                else -> "Uploads fertig (tippen zum Schließen)"
+                failed > 0 -> "$failed did not work: ${jobs.first { it.state == "error" }.error} (tap to close)"
+                else -> "Uploads done (tap to close)"
             }, style = MaterialTheme.typography.titleSmall)
             if (active > 0) LinearWavyProgressIndicator(progress = { progress }, modifier = Modifier.fillMaxWidth().padding(top = 10.dp))
         }
@@ -570,10 +570,10 @@ private fun SearchScreen(api: NasApi, query: String, onOpen: (Item, String) -> U
     }
     AnimatedContent(targetState = screen, label = "search", transitionSpec = { fadeIn(tween(180)) togetherWith fadeOut(tween(120)) }) { st ->
         when (st) {
-            "hint" -> EmptyState(Icons.Filled.Search, "Wonach suchst du?", "Durchsucht deine Dateien und den Familienordner nach Namen.")
+            "hint" -> EmptyState(Icons.Filled.Search, "What are you looking for?", "Searches your files and the family folder by name.")
             "loading" -> Loading()
             "error" -> ErrorState(error)
-            "empty" -> EmptyState(Icons.Filled.Search, "Nichts gefunden", "Keine Datei enthält „$query“.")
+            "empty" -> EmptyState(Icons.Filled.Search, "Nothing found", "No file contains “$query”.")
             else -> {
                 val xs = list.orEmpty()
                 LazyColumn(contentPadding = PaddingValues(start = 12.dp, end = 12.dp, top = 4.dp, bottom = 16.dp + LocalBottomSpace.current), verticalArrangement = Arrangement.spacedBy(2.dp)) {
@@ -584,7 +584,7 @@ private fun SearchScreen(api: NasApi, query: String, onOpen: (Item, String) -> U
                             Spacer(Modifier.width(16.dp))
                             Column(Modifier.weight(1f)) {
                                 Text(it.name, maxLines = 1, overflow = TextOverflow.Ellipsis, style = MaterialTheme.typography.bodyLarge)
-                                Text(parentPath(p).ifEmpty { "Meine Dateien" }, maxLines = 1, overflow = TextOverflow.Ellipsis,
+                                Text(parentPath(p).ifEmpty { "My files" }, maxLines = 1, overflow = TextOverflow.Ellipsis,
                                     style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                             }
                         }
@@ -633,16 +633,16 @@ private fun TrashScreen(api: NasApi) {
     }
     val d = data
     Column {
-        PageTitle("Papierkorb", "Gelöschtes bleibt ${d?.second ?: 30} Tage hier.") {
+        PageTitle("Trash", "What you delete stays here for ${d?.second ?: 30} days.") {
             AnimatedVisibility(!d?.first.isNullOrEmpty(), enter = scaleIn() + fadeIn(), exit = fadeOut()) {
-                TextButton(onClick = { emptyAll = true }, enabled = !busy) { Text("Leeren", color = if (busy) Color.Unspecified else MaterialTheme.colorScheme.error) }
+                TextButton(onClick = { emptyAll = true }, enabled = !busy) { Text("Empty", color = if (busy) Color.Unspecified else MaterialTheme.colorScheme.error) }
             }
         }
         if (busy) LinearProgressIndicator(Modifier.fillMaxWidth().padding(start = 20.dp, end = 20.dp, bottom = 8.dp))
         when {
             d == null && error != null -> ErrorState(error)
             d == null -> Loading()
-            d.first.isEmpty() -> EmptyState(Icons.Filled.Delete, "Der Papierkorb ist leer")
+            d.first.isEmpty() -> EmptyState(Icons.Filled.Delete, "The trash is empty")
             else -> LazyColumn(contentPadding = PaddingValues(start = 12.dp, end = 12.dp, bottom = 16.dp + LocalBottomSpace.current), verticalArrangement = Arrangement.spacedBy(2.dp)) {
                 itemsIndexed(d.first, key = { _, it -> it.id }) { i, t ->
                     Segment(i, d.first.size, Modifier.animateItem(), padding = PaddingValues(start = 16.dp, end = 4.dp, top = 8.dp, bottom = 8.dp)) {
@@ -650,20 +650,20 @@ private fun TrashScreen(api: NasApi) {
                         Spacer(Modifier.width(16.dp))
                         Column(Modifier.weight(1f)) {
                             Text(t.name, maxLines = 1, overflow = TextOverflow.Ellipsis, style = MaterialTheme.typography.bodyLarge)
-                            Text("aus „${t.from.ifEmpty { "Meine Dateien" }}“ · ${relTime(t.deletedAt)}" + if (!t.dir) " · ${bytes(t.size)}" else "",
+                            Text("from “${t.from.ifEmpty { "My files" }}” · ${relTime(t.deletedAt)}" + if (!t.dir) " · ${bytes(t.size)}" else "",
                                 style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 2)
                         }
-                        IconButton(onClick = { act("„${t.name}“ wiederhergestellt.") { api.restore(t.id) } }, enabled = !busy) { Icon(Icons.Filled.Restore, "Wiederherstellen") }
-                        IconButton(onClick = { confirm = t }, enabled = !busy) { Icon(Icons.Filled.DeleteForever, "Endgültig löschen") }
+                        IconButton(onClick = { act("“${t.name}” restored.") { api.restore(t.id) } }, enabled = !busy) { Icon(Icons.Filled.Restore, "Restore") }
+                        IconButton(onClick = { confirm = t }, enabled = !busy) { Icon(Icons.Filled.DeleteForever, "Delete for good") }
                     }
                 }
             }
         }
     }
-    confirm?.let { t -> ConfirmDialog("Endgültig löschen?", "„${t.name}“ wird endgültig gelöscht. Das kann nicht rückgängig gemacht werden.", "Endgültig löschen",
-        { confirm = null }) { act("Endgültig gelöscht.") { api.purge(t.id) } } }
-    if (emptyAll) ConfirmDialog("Papierkorb leeren?", "Alle ${d?.first?.size ?: 0} Elemente werden endgültig gelöscht.", "Endgültig löschen",
-        { emptyAll = false }) { act("Papierkorb geleert.") { api.emptyTrash() } }
+    confirm?.let { t -> ConfirmDialog("Delete for good?", "“${t.name}” is deleted for good. This cannot be undone.", "Delete for good",
+        { confirm = null }) { act("Deleted for good.") { api.purge(t.id) } } }
+    if (emptyAll) ConfirmDialog("Empty the trash?", "All ${d?.first?.size ?: 0} items are deleted for good.", "Delete for good",
+        { emptyAll = false }) { act("Trash emptied.") { api.emptyTrash() } }
 }
 
 @Composable
@@ -679,13 +679,13 @@ private fun BackupsScreen(api: NasApi, path: String, onPreview: (Item, String) -
         try { items = api.backups(path); error = null } catch (e: Exception) { if (e is kotlinx.coroutines.CancellationException) throw e; error = errorText(e) }
     }
     Column {
-        PageTitle("Handy-Backup", if (path.isEmpty()) "Fotos und Ordner, die die App von deinen Handys sichert." else path)
+        PageTitle("Handy-Backup", if (path.isEmpty()) "Photos and folders that the app backs up from your phones." else path)
         val list = items
         when {
             list == null && error != null -> ErrorState(error)
             list == null -> Loading()
-            list.isEmpty() -> EmptyState(Icons.Filled.PhoneAndroid, if (path.isEmpty()) "Noch kein Handy-Backup" else "Dieser Ordner ist leer",
-                if (path.isEmpty()) "Oben rechts auf dein Bild tippen › Backup & Foto-Sync." else null)
+            list.isEmpty() -> EmptyState(Icons.Filled.PhoneAndroid, if (path.isEmpty()) "No phone backup yet" else "This folder is empty",
+                if (path.isEmpty()) "Tap your picture at the top right › Backup & photo sync." else null)
             else -> LazyColumn(contentPadding = PaddingValues(start = 12.dp, end = 12.dp, bottom = 16.dp + LocalBottomSpace.current), verticalArrangement = Arrangement.spacedBy(2.dp)) {
                 itemsIndexed(list, key = { _, it -> it.name }) { i, it ->
                     val p = joinPath(path, it.name)
@@ -702,7 +702,7 @@ private fun BackupsScreen(api: NasApi, path: String, onPreview: (Item, String) -
                                 color = MaterialTheme.colorScheme.onSurfaceVariant)
                         }
                         BackupMenu(it, onOpen = open, onDownload = {
-                            action(c, "Download fehlgeschlagen: ") { api.download(api.backupFileUrl(p), it.name, it.mime); toast(c, "In „Downloads“ gespeichert") }
+                            action(c, "The download did not work: ") { api.download(api.backupFileUrl(p), it.name, it.mime); toast(c, "Saved in “Downloads”") }
                         }, onDelete = { deleting = it })
                     }
                 }
@@ -711,12 +711,12 @@ private fun BackupsScreen(api: NasApi, path: String, onPreview: (Item, String) -
     }
     deleting?.let { d ->
         val whole = path.isEmpty() && d.dir
-        ConfirmDialog("In den Papierkorb?",
-            (if (whole) "Das ganze Backup von „${d.name}“ wird" else "„${d.name}“ wird") + " in den Papierkorb verschoben und nach 30 Tagen endgültig gelöscht." +
-                (if (d.dir) " Schon gesicherte Fotos lädt das Handy nicht noch einmal hoch." else ""),
-            "Löschen", { deleting = null }) {
+        ConfirmDialog("Move to the trash?",
+            (if (whole) "The whole backup of “${d.name}” is" else "“${d.name}” is") + " moved to the trash and deleted for good after 30 days." +
+                (if (d.dir) " The phone does not upload photos again that were already backed up." else ""),
+            "Delete", { deleting = null }) {
             deleting = null
-            action(c) { api.delete(listOf("Handy-Backup/" + joinPath(path, d.name))); toast(c, "In den Papierkorb verschoben."); reload++ }
+            action(c) { api.delete(listOf("Handy-Backup/" + joinPath(path, d.name))); toast(c, "Moved to the trash."); reload++ }
         }
     }
 }
@@ -726,14 +726,14 @@ private fun BackupsScreen(api: NasApi, path: String, onPreview: (Item, String) -
 private fun BackupMenu(item: Item, onOpen: () -> Unit, onDownload: () -> Unit, onDelete: () -> Unit) {
     var open by remember { mutableStateOf(false) }
     Box {
-        IconButton(onClick = { open = true }) { Icon(Icons.Filled.MoreVert, "Aktionen") }
+        IconButton(onClick = { open = true }) { Icon(Icons.Filled.MoreVert, "Actions") }
         DropdownMenu(open, { open = false }, shape = RoundedCornerShape(16.dp), containerColor = MaterialTheme.colorScheme.surfaceContainerHigh) {
-            DropdownMenuItem(text = { Text(if (item.dir) "Öffnen" else "Öffnen / Vorschau") }, leadingIcon = { Icon(Icons.Filled.ChevronRight, null) },
+            DropdownMenuItem(text = { Text(if (item.dir) "Open" else "Open / preview") }, leadingIcon = { Icon(Icons.Filled.ChevronRight, null) },
                 onClick = { open = false; onOpen() })
-            if (!item.dir) DropdownMenuItem(text = { Text("Herunterladen") }, leadingIcon = { Icon(Icons.Filled.Download, null) },
+            if (!item.dir) DropdownMenuItem(text = { Text("Download") }, leadingIcon = { Icon(Icons.Filled.Download, null) },
                 onClick = { open = false; onDownload() })
             HorizontalDivider(Modifier.padding(vertical = 4.dp))
-            DropdownMenuItem(text = { Text("In den Papierkorb", color = MaterialTheme.colorScheme.error) },
+            DropdownMenuItem(text = { Text("Move to trash", color = MaterialTheme.colorScheme.error) },
                 leadingIcon = { Icon(Icons.Filled.Delete, null, tint = MaterialTheme.colorScheme.error) }, onClick = { open = false; onDelete() })
         }
     }
@@ -782,19 +782,19 @@ private fun ImageViewer(api: NasApi, item: Item, path: String, onClose: () -> Un
                 is AsyncImagePainter.State.Loading -> CircularProgressIndicator(Modifier.align(Alignment.Center), color = Color.White)
                 is AsyncImagePainter.State.Error -> Column(Modifier.align(Alignment.Center).padding(24.dp), horizontalAlignment = Alignment.CenterHorizontally) {
                     val why = s.result.throwable
-                    Text(if (why is java.io.IOException) errorText(why) else "Dieses Bild kann das Handy hier nicht zeigen.", color = Color.White, textAlign = TextAlign.Center)
-                    TextButton(onClick = { attempt++ }, colors = ButtonDefaults.textButtonColors(contentColor = Color.White)) { Text("Erneut versuchen") }
+                    Text(if (why is java.io.IOException) errorText(why) else "The phone cannot show this picture here.", color = Color.White, textAlign = TextAlign.Center)
+                    TextButton(onClick = { attempt++ }, colors = ButtonDefaults.textButtonColors(contentColor = Color.White)) { Text("Try again") }
                 }
                 else -> {}
             }
             AnimatedVisibility(bars, enter = fadeIn() + slideInVertically { -it }, exit = fadeOut() + slideOutVertically { -it }) {
                 Row(Modifier.fillMaxWidth().background(Brush.verticalGradient(listOf(Color(0xAA000000), Color.Transparent))).statusBarsPadding().padding(4.dp),
                     verticalAlignment = Alignment.CenterVertically) {
-                    IconButton(onClick = onClose) { Icon(Icons.Filled.Close, "Schließen", tint = Color.White) }
+                    IconButton(onClick = onClose) { Icon(Icons.Filled.Close, "Close", tint = Color.White) }
                     Text(item.name, Modifier.weight(1f), color = Color.White, maxLines = 1, overflow = TextOverflow.Ellipsis)
                     IconButton(onClick = {
-                        action(c, "Download fehlgeschlagen: ") { api.download(api.fileUrl(path), item.name, item.mime); toast(c, "Original in „Downloads“ gespeichert") }
-                    }) { Icon(Icons.Filled.Download, "Original herunterladen", tint = Color.White) }
+                        action(c, "The download did not work: ") { api.download(api.fileUrl(path), item.name, item.mime); toast(c, "Original saved in “Downloads”") }
+                    }) { Icon(Icons.Filled.Download, "Download the original", tint = Color.White) }
                 }
             }
         }
@@ -814,7 +814,7 @@ fun VpnDialog(onClose: () -> Unit) {
     LaunchedEffect(configured) { while (true) { status = HomeVpn.status; kotlinx.coroutines.delay(1500) } }
     val consent = androidx.activity.compose.rememberLauncherForActivityResult(
         androidx.activity.result.contract.ActivityResultContracts.StartActivityForResult()) {
-        if (HomeVpn.consentIntent(c) == null) Alerts.start(c) else note = "Ohne diese Erlaubnis kann die App kein VPN aufbauen."
+        if (HomeVpn.consentIntent(c) == null) Alerts.start(c) else note = "Without this permission the app cannot build up a VPN."
     }
     fun afterSetup() {
         configured = true; auto = true
@@ -828,7 +828,7 @@ fun VpnDialog(onClose: () -> Unit) {
     val scanner = rememberLauncherForActivityResult(ScanQr()) { text ->
         if (text == null) return@rememberLauncherForActivityResult
         val warn = HomeVpn.import(c, text)
-        if (HomeVpn.configured(c)) { note = warn ?: "Eingerichtet. Unterwegs verbindet sich die App jetzt von selbst."; afterSetup() }
+        if (HomeVpn.configured(c)) { note = warn ?: "Set up. When you are out, the app now connects by itself."; afterSetup() }
         else note = warn
     }
     fun scan() = scanner.launch(Unit)
@@ -836,20 +836,20 @@ fun VpnDialog(onClose: () -> Unit) {
         text = {
             Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(10.dp)) {
                 if (!configured) {
-                    Text("Damit erreichst du NAS, Verwaltung und Smart Home auch unterwegs – über das VPN deiner FRITZ!Box. " +
-                        "Eine eigene VPN-App ist nicht nötig; das VPN läuft nur mit mobilen Daten, im WLAN bleibt es aus.")
-                    Text("So geht's: FRITZ!Box › Internet › Freigaben › VPN (WireGuard) › „WireGuard-Verbindung hinzufügen“ › „Einzelgerät verbinden“. " +
-                        "Den angezeigten QR-Code hier scannen. Oder der Admin hinterlegt den Zugang in der Verwaltung (Verbundene Geräte) – dann richtet sich die App zu Hause von selbst ein.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    Text("With it you reach your files, the administration and Smart Home when you are out too – over the VPN of your FRITZ!Box. " +
+                        "You do not need another VPN app; the VPN only runs with mobile data, in a Wi-Fi it stays off.")
+                    Text("This is how: FRITZ!Box › Internet › Permit Access › VPN (WireGuard) › “Add WireGuard Connection” › “Connect a single device”. " +
+                        "Scan the QR code shown there here. Or the admin stores the access in the administration (Connected devices) – then the app sets itself up at home.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 } else {
                     Text("Status: $status", fontWeight = FontWeight.SemiBold)
                     HomeVpn.endpoint(c)?.let { Text("FRITZ!Box: $it", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant) }
                     Row(verticalAlignment = Alignment.CenterVertically) {
-                        Text("Automatisch (mobile Daten an, WLAN aus)", Modifier.weight(1f))
+                        Text("Automatic (on with mobile data, off in Wi-Fi)", Modifier.weight(1f))
                         Switch(checked = auto, onCheckedChange = { auto = it; HomeVpn.setAuto(c, it); Alerts.start(c) },
                             thumbContent = if (auto) ({ Icon(Icons.Filled.Check, null, Modifier.size(SwitchDefaults.IconSize)) }) else null)
                     }
-                    Text("Nur der Zugriff aufs Heimnetz läuft über das VPN, das übrige Internet direkt. Nach dem nächtlichen IP-Wechsel verbindet die App von selbst neu. " +
-                        "Von Hand: Kachel „BCC VPN“ in den Schnelleinstellungen (oben herunterwischen, Stift-Symbol zum Hinzufügen) – an oder aus bis zum nächsten Netzwechsel, auch im fremden WLAN.",
+                    Text("Only the access to the home network runs over the VPN, the rest of the Internet directly. After the nightly change of the IP the app connects again by itself. " +
+                        "By hand: tile “BCC VPN” in the quick settings (swipe down from the top, pen symbol to add it) – on or off until the network changes, also in a stranger's Wi-Fi.",
                         style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 }
                 note?.let { Text(it, color = MaterialTheme.colorScheme.primary, style = MaterialTheme.typography.bodySmall) }
@@ -857,17 +857,17 @@ fun VpnDialog(onClose: () -> Unit) {
         },
         confirmButton = {
             val ask = if (configured) HomeVpn.consentIntent(c) else null
-            if (ask != null) TextButton(onClick = { consent.launch(ask) }) { Text("VPN erlauben") }
-            else TextButton(onClick = { scan() }) { Text(if (configured) "Neu einrichten (QR)" else "QR-Code scannen") }
+            if (ask != null) TextButton(onClick = { consent.launch(ask) }) { Text("Allow the VPN") }
+            else TextButton(onClick = { scan() }) { Text(if (configured) "Set up again (QR)" else "Scan the QR code") }
         },
         dismissButton = {
             Row {
-                if (configured) TextButton(onClick = { confirmRemove = true }) { Text("Entfernen") }
-                TextButton(onClick = onClose) { Text("Schließen") }
+                if (configured) TextButton(onClick = { confirmRemove = true }) { Text("Remove") }
+                TextButton(onClick = onClose) { Text("Close") }
             }
         })
-    if (confirmRemove) ConfirmDialog("Unterwegs-Zugang entfernen?", "Das VPN wird getrennt und die Einrichtung gelöscht. In der FRITZ!Box kannst du das Gerät danach auch entfernen.",
-        "Entfernen", { confirmRemove = false }) { HomeVpn.remove(c); configured = false; Alerts.start(c) }
+    if (confirmRemove) ConfirmDialog("Unterwegs-Zugang entfernen?", "The VPN is disconnected and its setup deleted. After that you can remove the device in the FRITZ!Box too.",
+        "Remove", { confirmRemove = false }) { HomeVpn.remove(c); configured = false; Alerts.start(c) }
 }
 
 
@@ -882,8 +882,8 @@ private fun VpnAutoSetup(api: NasApi) {
             if (HomeVpn.configured(c)) return@repeatOnLifecycle
             val conf = try { api.vpnClaim() } catch (e: Exception) { null } ?: return@repeatOnLifecycle
             val warn = HomeVpn.import(c, conf)
-            if (HomeVpn.configured(c)) ask = "Der Unterwegs-Zugang (VPN) wurde vom Server eingerichtet. Unterwegs erreichst du NAS und Smart Home " +
-                "jetzt automatisch über mobile Daten, im WLAN bleibt das VPN aus.\n\nAndroid fragt gleich, ob die BCC-App ein VPN aufbauen darf – bitte erlauben." +
+            if (HomeVpn.configured(c)) ask = "The access for when you are out (VPN) was set up by the server. When you are out, you now reach your files and Smart Home " +
+                "automatically over mobile data, in a Wi-Fi the VPN stays off.\n\nAndroid asks in a moment whether the BCC app may build up a VPN – please allow it." +
                 (warn?.let { "\n\n$it" } ?: "")
         }
     }
@@ -899,7 +899,7 @@ private fun VpnAutoSetup(api: NasApi) {
                     if (!pm.isIgnoringBatteryOptimizations(c.packageName)) try {
                         c.startActivity(Intent(android.provider.Settings.ACTION_REQUEST_IGNORE_BATTERY_OPTIMIZATIONS, android.net.Uri.parse("package:" + c.packageName)))
                     } catch (e: Exception) { }
-                }) { Text("Weiter") }
+                }) { Text("Next") }
             })
     }
 }

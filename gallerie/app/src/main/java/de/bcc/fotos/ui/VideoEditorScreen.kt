@@ -125,7 +125,7 @@ fun VideoEditorScreen(
     val dirty = r != start
 
     LaunchedEffect(photo.key) {
-        try { src = load() } catch (e: Exception) { error = e.message ?: "Das Video lässt sich nicht öffnen." }
+        try { src = load() } catch (e: Exception) { error = e.message ?: "The video cannot be opened." }
     }
     val s = src
     val dur = s?.dur ?: 0.0
@@ -171,12 +171,12 @@ fun VideoEditorScreen(
 
     Column(Modifier.fillMaxSize().background(Color.Black).statusBarsPadding().navigationBarsPadding()) {
         Row(Modifier.fillMaxWidth().padding(4.dp), verticalAlignment = Alignment.CenterVertically) {
-            IconButton(onClick = cancel, enabled = !busy) { Icon(Icons.Outlined.Close, "Schließen", tint = Color.White) }
-            Text(if (stillOnly) "Standbild" else "Video bearbeiten", color = Color.White, style = MaterialTheme.typography.titleMedium,
+            IconButton(onClick = cancel, enabled = !busy) { Icon(Icons.Outlined.Close, "Close", tint = Color.White) }
+            Text(if (stillOnly) "Still picture" else "Edit the video", color = Color.White, style = MaterialTheme.typography.titleMedium,
                 modifier = Modifier.weight(1f))
             if (!stillOnly) {
-                TextButton(onClick = { r = VideoRecipe(); lockAspect = false }, enabled = !busy && r != VideoRecipe()) { Text("Zurücksetzen") }
-                Button(onClick = { onSave(r) }, enabled = !busy && s != null && !r.isIdentity()) { Text("Speichern") }
+                TextButton(onClick = { r = VideoRecipe(); lockAspect = false }, enabled = !busy && r != VideoRecipe()) { Text("Reset") }
+                Button(onClick = { onSave(r) }, enabled = !busy && s != null && !r.isIdentity()) { Text("Save") }
             }
         }
 
@@ -205,7 +205,7 @@ fun VideoEditorScreen(
             // play/pause and the play head (inside the trimmed part): choose the still, look at one spot
             Row(verticalAlignment = Alignment.CenterVertically) {
                 IconButton(onClick = { playing = !playing }, enabled = !busy) {
-                    Icon(if (playing) Icons.Outlined.Pause else Icons.Outlined.PlayArrow, if (playing) "Anhalten" else "Abspielen", tint = Color.White)
+                    Icon(if (playing) Icons.Outlined.Pause else Icons.Outlined.PlayArrow, if (playing) "Pause" else "Play", tint = Color.White)
                 }
                 Slider(
                     value = pos.toFloat().coerceIn(trim[0].toFloat(), trim[1].toFloat()),
@@ -240,14 +240,14 @@ fun VideoEditorScreen(
                 verticalAlignment = Alignment.CenterVertically) {
                 if (!stillOnly) {
                     TextButton(onClick = { r = turnVideo(r) }, enabled = !busy) {
-                        Icon(Icons.AutoMirrored.Outlined.RotateRight, null); Text(" Drehen")
+                        Icon(Icons.AutoMirrored.Outlined.RotateRight, null); Text(" Rotate")
                     }
                     TextButton(onClick = { r = r.copy(mute = !r.mute) }, enabled = !busy && r.speed == 1.0) {
                         Icon(if (r.mute) Icons.AutoMirrored.Outlined.VolumeOff else Icons.AutoMirrored.Outlined.VolumeUp, null)
-                        Text(if (r.mute) " Ton aus" else " Ton an")
+                        Text(if (r.mute) " Sound off" else " Sound on")
                     }
-                    FilterChip(r.stab, { r = r.copy(stab = !r.stab) }, { Text("Stabilisieren") }, enabled = !busy)
-                    FilterChip(!lockAspect, { lockAspect = false }, { Text("Frei") }, enabled = !busy)
+                    FilterChip(r.stab, { r = r.copy(stab = !r.stab) }, { Text("Stabilise") }, enabled = !busy)
+                    FilterChip(!lockAspect, { lockAspect = false }, { Text("Free") }, enabled = !busy)
                     FilterChip(lockAspect, {
                         lockAspect = true
                         val c = r.crop
@@ -260,10 +260,10 @@ fun VideoEditorScreen(
                         framing = true
                         val ok = onFrame(r, pos)
                         framing = false
-                        if (ok) Toast.makeText(ctx, "Standbild gespeichert", Toast.LENGTH_SHORT).show()
+                        if (ok) Toast.makeText(ctx, "Still picture saved", Toast.LENGTH_SHORT).show()
                     }
                 }, enabled = !busy && !framing) {
-                    Icon(Icons.Outlined.CameraAlt, null); Text(" Standbild speichern")
+                    Icon(Icons.Outlined.CameraAlt, null); Text(" Save a still picture")
                 }
             }
             if (!stillOnly) {
@@ -271,8 +271,8 @@ fun VideoEditorScreen(
                     verticalAlignment = Alignment.CenterVertically) {
                     for (sp in VIDEO_SPEEDS) FilterChip(r.speed == sp, { r = r.copy(speed = sp) }, { Text(speedLabel(sp)) }, enabled = !busy)
                 }
-                if (r.speed != 1.0) Text("Bei anderem Tempo ohne Ton", color = Color(0xFFAAAAAA), style = MaterialTheme.typography.labelSmall)
-                if (r.stab) Text("Stabilisieren wirkt beim Speichern (Bild etwas größer)", color = Color(0xFFAAAAAA),
+                if (r.speed != 1.0) Text("No sound at another speed", color = Color(0xFFAAAAAA), style = MaterialTheme.typography.labelSmall)
+                if (r.stab) Text("Stabilising happens when you save (the picture gets a little bigger)", color = Color(0xFFAAAAAA),
                     style = MaterialTheme.typography.labelSmall)
             }
         }
@@ -281,18 +281,18 @@ fun VideoEditorScreen(
     if (busy) {
         AlertDialog(
             onDismissRequest = {},
-            title = { Text("Video wird gespeichert") },
+            title = { Text("Saving the video") },
             text = { LinearProgressIndicator(progress = { progress }, modifier = Modifier.fillMaxWidth()) },
-            confirmButton = { TextButton(onClick = onCancelSave) { Text("Abbrechen") } },
+            confirmButton = { TextButton(onClick = onCancelSave) { Text("Cancel") } },
         )
     }
     if (ask) {
         AlertDialog(
             onDismissRequest = { ask = false },
-            title = { Text("Änderungen verwerfen?") },
-            text = { Text("Deine Bearbeitung geht verloren.") },
-            confirmButton = { TextButton(onClick = { ask = false; onDone(false) }) { Text("Verwerfen") } },
-            dismissButton = { TextButton(onClick = { ask = false }) { Text("Weiter bearbeiten") } },
+            title = { Text("Discard the changes?") },
+            text = { Text("Your edit will be lost.") },
+            confirmButton = { TextButton(onClick = { ask = false; onDone(false) }) { Text("Discard") } },
+            dismissButton = { TextButton(onClick = { ask = false }) { Text("Keep editing") } },
         )
     }
 }

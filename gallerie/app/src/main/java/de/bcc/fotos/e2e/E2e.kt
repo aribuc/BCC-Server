@@ -27,7 +27,7 @@ import javax.crypto.spec.SecretKeySpec
 
 /**
  * End-to-end encryption of the BCC store. Same building blocks and format as the calendar (so one person has one
- * "BCC-Schlüssel" for all apps): P-256 ECDH, AES-256-GCM, HKDF-SHA256, PBKDF2-HMAC-SHA256, base64url without padding,
+ * "BCC key" for all apps): P-256 ECDH, AES-256-GCM, HKDF-SHA256, PBKDF2-HMAC-SHA256, base64url without padding,
  * AES-GCM = nonce(12) || ct+tag, ECIES = ephemeral public key (65) || nonce || ct+tag.
  * Formats: platform/docs/encryption.md; reference vectors: server/tests/vectors/store.json.
  * Pure JVM code (no Android classes) so unit tests cover it.
@@ -66,7 +66,7 @@ object E2e {
     fun open(key: ByteArray, sealed: String, aad: String): ByteArray = openRaw(key, unb64(sealed), aad)
 
     fun openRaw(key: ByteArray, raw: ByteArray, aad: String): ByteArray {
-        require(raw.size > 28) { "zu kurz" }
+        require(raw.size > 28) { "too short" }
         val c = Cipher.getInstance("AES/GCM/NoPadding")
         c.init(Cipher.DECRYPT_MODE, SecretKeySpec(key, "AES"), GCMParameterSpec(128, raw, 0, 12))
         c.updateAAD(aad.toByteArray())
@@ -89,7 +89,7 @@ object E2e {
 
     /** PBKDF2-HMAC-SHA256 over the UTF-8 bytes (own loop: Android's SecretKeyFactory handles non-ASCII differently). */
     fun pbkdf2(password: String, salt: ByteArray, rounds: Int): ByteArray {
-        require(password.isNotEmpty()) { "leeres Passwort" }
+        require(password.isNotEmpty()) { "empty password" }
         val mac = Mac.getInstance("HmacSHA256")
         mac.init(SecretKeySpec(password.toByteArray(Charsets.UTF_8), "HmacSHA256"))
         mac.update(salt)
@@ -124,7 +124,7 @@ object E2e {
     fun rawPublic(k: PublicKey): ByteArray = (k as ECPublicKey).w.let { byteArrayOf(4) + fixed32(it.affineX) + fixed32(it.affineY) }
 
     fun publicFromRaw(raw: ByteArray): PublicKey {
-        require(raw.size == 65 && raw[0] == 4.toByte()) { "kein P-256-Schlüssel" }
+        require(raw.size == 65 && raw[0] == 4.toByte()) { "not a P-256 key" }
         val x = BigInteger(1, raw.copyOfRange(1, 33))
         val y = BigInteger(1, raw.copyOfRange(33, 65))
         return KeyFactory.getInstance("EC").generatePublic(ECPublicKeySpec(ECPoint(x, y), params))
@@ -181,7 +181,7 @@ object E2e {
 
     fun eciesUnwrap(priv: PrivateKey, wrapped: String, info: String, aad: String): ByteArray {
         val raw = unb64(wrapped)
-        require(raw.size > 65 + 28) { "zu kurz" }
+        require(raw.size > 65 + 28) { "too short" }
         val kek = hkdf(ecdh(priv, publicFromRaw(raw.copyOfRange(0, 65))), info)
         return openRaw(kek, raw.copyOfRange(65, raw.size), aad)
     }

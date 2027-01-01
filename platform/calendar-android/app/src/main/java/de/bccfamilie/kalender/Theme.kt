@@ -52,7 +52,7 @@ fun BccTheme(content: @Composable () -> Unit) {
 /** Light / dark / follow the system, chosen in the settings (prefs "theme"). */
 object ThemeMode {
     val mode = androidx.compose.runtime.mutableStateOf("system")
-    val LABELS = listOf("system" to "Wie das System", "light" to "Hell", "dark" to "Dunkel")
+    val LABELS = listOf("system" to "Like the system", "light" to "Light", "dark" to "Dark")
     fun load(p: android.content.SharedPreferences) { mode.value = p.getString("theme", "system") ?: "system" }
     fun set(p: android.content.SharedPreferences, v: String) { p.edit().putString("theme", v).apply(); mode.value = v }
     @Composable fun isDark(): Boolean = when (mode.value) { "light" -> false; "dark" -> true; else -> isSystemInDarkTheme() }

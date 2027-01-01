@@ -133,6 +133,6 @@ class LockedTest {
 
     private fun assertFails(block: () -> Unit) {
         try { block() } catch (e: Exception) { return }
-        throw AssertionError("hätte scheitern müssen")
+        throw AssertionError("should have failed")
     }
 }

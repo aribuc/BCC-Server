@@ -164,7 +164,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
     /** It is a folder of the phone: there the file itself is the entry, also when it is on the NAS. */
     private var viewerFiles = false
 
-    /** Counts the lists shown one after the other: "Rückgängig" only touches the one it belongs to. */
+    /** Counts the lists shown one after the other: "Undo" only touches the one it belongs to. */
     private var viewerRun = 0
     /** The large view goes to this photo as soon as it has it: it was just brought back. */
     var reveal by mutableStateOf<Photo?>(null)
@@ -178,9 +178,9 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
 
     /** Photo in the own editor (route "bearbeiten"). */
     var editing by mutableStateOf<Photo?>(null)
-    /** "Bearbeitung kopieren": tone, colour and filter to paste onto other photos (only while the app runs, like on the website). */
+    /** "Copy the edit": tone, colour and filter to paste onto other photos (only while the app runs, like on the website). */
     var copiedEdit by mutableStateOf<Recipe?>(null)
-    /** Something longer is running ("Bearbeitung einfügen", checking locked copies): text for the snackbar, otherwise null. */
+    /** Something longer is running ("Paste the edit", checking locked copies): text for the snackbar, otherwise null. */
     var pasteStep by mutableStateOf<String?>(null)
     /** Photos for the collage (route "collage"). */
     var collagePhotos by mutableStateOf<List<Photo>?>(null)
@@ -432,7 +432,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
 
     fun forgetNewServer() { newServer = null }
 
-    /** Only the photos of this phone, without a server. "Anmelden" in the account sheet leads back to the sign-in screen. */
+    /** Only the photos of this phone, without a server. "Sign in" in the account sheet leads back to the sign-in screen. */
     fun usePhoneOnly(on: Boolean) {
         prefs.phoneOnly = on
         phoneOnly = on
@@ -441,7 +441,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
     }
 
     /**
-     * Signing out. [forgetLocked] = "Dieses Gerät vergessen": the slot at the server is removed first (as well as possible),
+     * Signing out. [forgetLocked] = "Forget this device": the slot at the server is removed first (as well as possible),
      * then the device key of the locked folder on the phone. Otherwise it stays (see [LockedDevice]).
      */
     fun logout(forgetLocked: Boolean = false) {
@@ -583,7 +583,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         remerge()
     }
 
-    /** NAS photos from "Meine Dateien" and the phone backup: visible in the BCC app/NAS website, not in the gallery yet. */
+    /** NAS photos from "My files" and the phone backup: visible in the BCC app/NAS website, not in the gallery yet. */
     fun importable(): List<Photo> =
         withEdits(library.items).filter { it.space == SPACE_OWN || it.space == SPACE_PHONE }.map { it.toPhoto() }.sortedByDescending { it.time }
 
@@ -631,7 +631,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
     class DeleteAsk(val list: List<Photo>, val done: () -> Unit)
     var deleteAsk by mutableStateOf<DeleteAsk?>(null)
 
-    /** The last deletion, as long as its message offers "Rückgängig". [list]: what the large view number [run] showed before. */
+    /** The last deletion, as long as its message offers "Undo". [list]: what the large view number [run] showed before. */
     class Undo(val text: String, internal val items: List<Doomed>, internal val list: List<Photo> = emptyList(), internal val run: Int = -1)
     var undo by mutableStateOf<Undo?>(null)
 
@@ -733,7 +733,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
 
     private fun dropFiles(ids: Set<Long>) { if (ids.isNotEmpty()) local = local.filter { it.id !in ids } }
 
-    /** Into the trash on both sides (before Android 11 the phone has none: gone for good there), with "Rückgängig". */
+    /** Into the trash on both sides (before Android 11 the phone has none: gone for good there), with "Undo". */
     fun delete(list: List<Photo>, done: () -> Unit = {}, text: ((Int) -> String)? = null) = filesAction {
         // Family folder: only look at it in the Gallerie, do not delete
         val own = list.filter { it.nas?.space != SPACE_FAMILY }
@@ -794,7 +794,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         }.joinToString(" ")
     }
 
-    /** Photos that "Nach dem Sichern vom Handy löschen" has already dealt with in this run: do not ask again. */
+    /** Photos that "Delete from the phone after the backup" has already dealt with in this run: do not ask again. */
     private val autoAsked = HashSet<Long>()
 
     fun autoRemove() {
@@ -1072,7 +1072,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
     /** Something is being restored or deleted for good right now. */
     var trashBusy by mutableStateOf(false)
         private set
-    /** "Auswählen" is on: keys of the chosen entries. null = tapping opens the picture. */
+    /** "Select" is on: keys of the chosen entries. null = tapping opens the picture. */
     var trashPicked by mutableStateOf<Set<String>?>(null)
 
     private var trashJob: Job? = null
@@ -1278,7 +1278,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         private set
 
     /**
-     * Takes [chosen] off the phone, with "Rückgängig". The proof is computed afresh right before: only what still passes goes.
+     * Takes [chosen] off the phone, with "Undo". The proof is computed afresh right before: only what still passes goes.
      * [done] is called if something was deleted.
      */
     fun freeUp(chosen: List<LocalMedia>, done: () -> Unit) {
@@ -1385,7 +1385,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         }
         val id = if (nas != null && nas.canRevert) nas.orig!! else nas?.id
         if (id == null) return@withContext app.contentResolver.openInputStream(Handoff.uriFor(app, photo))!!.use { it.readBytes() }
-        val api = app.api() ?: throw java.io.IOException("nicht angemeldet")
+        val api = app.api() ?: throw java.io.IOException("not signed in")
         java.io.ByteArrayOutputStream().also { api.download(id, it) }.toByteArray()
     }
 
@@ -1406,7 +1406,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         if (onNas) problem = app.getString(R.string.edit_saved)
         else {
             Handoff.saveJpeg(app, photo.name, jpeg, photo.nas?.taken ?: photo.time)
-            problem = if (nas == null) app.getString(R.string.edit_saved_phone) else "Ohne Netz: als Kopie auf dem Handy gespeichert. Die Sicherung bringt sie später aufs NAS."
+            problem = if (nas == null) app.getString(R.string.edit_saved_phone) else "No network: saved as a copy on the phone. The backup takes it to the server later."
         }
         refreshAfter()
         true
@@ -1414,7 +1414,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         fail(e)
         false
     } catch (e: OutOfMemoryError) {
-        problem = "Zu wenig Speicher für dieses große Foto. Andere Apps schließen und nochmal versuchen."
+        problem = "Not enough memory for this big photo. Close other apps and try again."
         false
     }
 
@@ -1430,7 +1430,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
             videoProgress = 0f
             var file: java.io.File? = null
             val ok = try {
-                val nas = photo.nas ?: throw IllegalArgumentException("Nur Videos auf dem NAS.")
+                val nas = photo.nas ?: throw IllegalArgumentException("Only videos on the server.")
                 val api = storeApi()
                 val src = withContext(Dispatchers.IO) { api.videoSource(nas) }
                 val f = de.bcc.fotos.editor.exportVideo(app, app.authed, src.url, src.w, src.h, r) { videoProgress = it * 0.9f }
@@ -1469,21 +1469,21 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
     fun cancelVideoSave() { videoJob?.cancel() }
 
     suspend fun videoSource(photo: Photo): StoreApi.VideoSource {
-        val nas = photo.nas ?: throw IllegalArgumentException("Nur Videos auf dem NAS.")
+        val nas = photo.nas ?: throw IllegalArgumentException("Only videos on the server.")
         val api = storeApi()
         return withContext(Dispatchers.IO) { api.videoSource(nas) }
     }
 
     /** Still: frame at `tSec` (source time) turned/cropped by the recipe as a new photo. true = saved. */
     suspend fun saveFrame(photo: Photo, r: de.bcc.fotos.editor.VideoRecipe, tSec: Double): Boolean = try {
-        val nas = photo.nas ?: throw IllegalArgumentException("Nur Videos auf dem NAS.")
+        val nas = photo.nas ?: throw IllegalArgumentException("Only videos on the server.")
         val api = storeApi()
         withContext(Dispatchers.IO) {
             val b = api.videoFrame(nas, tSec) ?: throw de.bcc.fotos.editor.VideoEditException(de.bcc.fotos.editor.VIDEO_NOPE)
             val jpeg = de.bcc.fotos.editor.jpegOf(de.bcc.fotos.editor.applyToFrame(b, r))
             api.saveFrame(nas, jpeg, nas.taken?.let { it + tSec.toLong() })
         }
-        problem = "Standbild gespeichert."
+        problem = "Still picture saved."
         refreshAfter()
         true
     } catch (e: de.bcc.fotos.editor.VideoEditException) {
@@ -1501,9 +1501,9 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
             var ok = 0
             val bad = ArrayList<String>()
             for ((i, p) in list.withIndex()) {
-                pasteStep = "Bearbeitung einfügen … ${i + 1} von ${list.size}"
+                pasteStep = "Pasting the edit … ${i + 1} of ${list.size}"
                 try {
-                    val nas = p.nas ?: throw IllegalArgumentException("Nur Fotos auf dem NAS.")
+                    val nas = p.nas ?: throw IllegalArgumentException("Only photos on the server.")
                     val start = nas.takeIf { it.canRevert }?.edit
                         ?.let { runCatching { Recipe.parse(org.json.JSONObject(it)) }.getOrNull() } ?: Recipe()
                     val r = de.bcc.fotos.editor.pasteRecipe(start, clip)
@@ -1517,7 +1517,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
                 }
             }
             pasteStep = null
-            problem = "$ok von ${list.size} gespeichert" +
+            problem = "$ok of ${list.size} saved" +
                 (if (bad.isEmpty()) "" else ". Nicht: " + bad.take(3).joinToString(", ") + (if (bad.size > 3) " …" else ""))
             done()
             refreshAfter()
@@ -1527,7 +1527,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
     /** Bytes of the photo the way it is seen (for a version, the version itself). */
     suspend fun photoBytes(photo: Photo): ByteArray = withContext(Dispatchers.IO) {
         val id = photo.nas?.id ?: return@withContext app.contentResolver.openInputStream(Handoff.uriFor(app, photo))!!.use { it.readBytes() }
-        val api = app.api() ?: throw java.io.IOException("nicht angemeldet")
+        val api = app.api() ?: throw java.io.IOException("not signed in")
         java.io.ByteArrayOutputStream().also { api.download(id, it) }.toByteArray()
     }
 

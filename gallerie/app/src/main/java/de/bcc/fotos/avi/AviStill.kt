@@ -198,7 +198,7 @@ object AviStill {
 /** Coil: the picture of an AVI file on the phone (large view, before the video runs). */
 class AviStillDecoder private constructor(private val resolver: ContentResolver, private val uri: Uri) : Decoder {
     override suspend fun decode(): DecodeResult = runInterruptible {
-        val b = AviStill.picture(resolver, uri, 1600) ?: throw IOException("Kein Bild in der AVI-Datei.")
+        val b = AviStill.picture(resolver, uri, 1600) ?: throw IOException("No picture in the AVI file.")
         DecodeResult(b.asImage(), true)
     }
 

@@ -52,7 +52,7 @@ class FakeStore(private val feedLimit: Int = 3) : StoreHttp {
     override suspend fun post(path: String, body: JSONObject): JSONObject {
         val ids = body.optJSONArray("ids")?.let { a -> (0 until a.length()).map { a.getString(it) } } ?: emptyList()
         posts += path to ids.size
-        if (refuse) throw E2eException(409, "Geht nicht.")
+        if (refuse) throw E2eException(409, "Does not work.")
         // like the real server: refused as a whole
         if (path == "/api/store/restore" && ids.any { it !in nodes }) throw E2eException(404, "Nicht gefunden.")
         if (path == "/api/store/purge" && ids.any { it in nodes && nodes[it]!!.isNull("deleted_at") }) throw E2eException(409, "Nur Dateien im Papierkorb.")

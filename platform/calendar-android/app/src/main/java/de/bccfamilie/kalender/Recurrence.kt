@@ -227,43 +227,43 @@ object Recurrence {
         if (ev.allDay) LocalDate.ofEpochDay(orig - 1)
         else Instant.ofEpochMilli(orig).atZone(ev.zone).toLocalDate().minusDays(1)
 
-    /** Human description in German, e.g. "Jede Woche am Montag und Mittwoch, 10 Mal". */
+    /** In words, e.g. "Weekly on Monday and Wednesday, 10 times" (the same as on the website, cal/recurrence.ts). */
     fun describe(rrule: String?, start: LocalDate): String {
-        val r = Rule.parse(rrule) ?: return "Einmalig"
+        val r = Rule.parse(rrule) ?: return "Once"
         val every = r.interval > 1
         val base = when (r.freq) {
-            "DAILY" -> if (every) "Alle ${r.interval} Tage" else "Täglich"
+            "DAILY" -> if (every) "Every ${r.interval} days" else "Daily"
             "WEEKLY" -> {
                 val days = r.byDay.map { it.second }.ifEmpty { listOf(start.dayOfWeek) }.sorted()
                 val workdays = days == listOf(DayOfWeek.MONDAY, DayOfWeek.TUESDAY, DayOfWeek.WEDNESDAY, DayOfWeek.THURSDAY, DayOfWeek.FRIDAY)
-                val names = if (workdays) "Montag bis Freitag" else joinDe(days.map { dayName(it) })
-                (if (every) "Alle ${r.interval} Wochen" else "Wöchentlich") + " am " + names
+                val names = if (workdays) "Monday to Friday" else "on " + joinAnd(days.map { dayName(it) })
+                (if (every) "Every ${r.interval} weeks" else "Weekly") + " " + names
             }
-            "MONTHLY" -> (if (every) "Alle ${r.interval} Monate" else "Monatlich") + " " + monthPart(r, start)
-            else -> (if (every) "Alle ${r.interval} Jahre" else "Jährlich") + " am " +
-                start.format(DateTimeFormatter.ofPattern("d. MMMM", java.util.Locale.GERMAN))
+            "MONTHLY" -> (if (every) "Every ${r.interval} months" else "Monthly") + " " + monthPart(r, start)
+            else -> (if (every) "Every ${r.interval} years" else "Yearly") + " on " +
+                start.format(DateTimeFormatter.ofPattern("d MMMM", DE))
         }
         return base + when {
-            r.count != null -> ", ${r.count} Mal"
-            r.until != null -> ", bis " + r.until.format(DateTimeFormatter.ofPattern("d. MMM yyyy", java.util.Locale.GERMAN))
+            r.count != null -> ", ${r.count} times"
+            r.until != null -> ", until " + r.until.format(DateTimeFormatter.ofPattern("d MMM yyyy", DE))
             else -> ""
         }
     }
 
     private fun monthPart(r: Rule, start: LocalDate): String = when {
-        r.byDay.isNotEmpty() -> r.byDay.joinToString(" und ") { (n, d) -> "am " + ordinal(n) + " " + dayName(d) }
-        r.byMonthDay.isNotEmpty() -> "am " + r.byMonthDay.joinToString(", ") { if (it == -1) "letzten Tag" else "$it." }
-        else -> "am ${start.dayOfMonth}."
+        r.byDay.isNotEmpty() -> r.byDay.joinToString(" and ") { (n, d) -> "on the " + ordinal(n) + " " + dayName(d) }
+        r.byMonthDay.isNotEmpty() -> "on " + r.byMonthDay.joinToString(", ") { if (it == -1) "the last day" else "day $it" }
+        else -> "on day ${start.dayOfMonth}"
     }
 
-    fun ordinal(n: Int) = when (n) { 1 -> "ersten"; 2 -> "zweiten"; 3 -> "dritten"; 4 -> "vierten"; 5 -> "fünften"; -1 -> "letzten"; else -> "$n." }
+    fun ordinal(n: Int) = when (n) { 1 -> "first"; 2 -> "second"; 3 -> "third"; 4 -> "fourth"; 5 -> "fifth"; -1 -> "last"; else -> "${n}th" }
 
     fun dayName(d: DayOfWeek) = when (d) {
-        DayOfWeek.MONDAY -> "Montag"; DayOfWeek.TUESDAY -> "Dienstag"; DayOfWeek.WEDNESDAY -> "Mittwoch"; DayOfWeek.THURSDAY -> "Donnerstag"
-        DayOfWeek.FRIDAY -> "Freitag"; DayOfWeek.SATURDAY -> "Samstag"; DayOfWeek.SUNDAY -> "Sonntag"
+        DayOfWeek.MONDAY -> "Monday"; DayOfWeek.TUESDAY -> "Tuesday"; DayOfWeek.WEDNESDAY -> "Wednesday"; DayOfWeek.THURSDAY -> "Thursday"
+        DayOfWeek.FRIDAY -> "Friday"; DayOfWeek.SATURDAY -> "Saturday"; DayOfWeek.SUNDAY -> "Sunday"
     }
 
-    private fun joinDe(l: List<String>) = if (l.size <= 1) l.joinToString("") else l.dropLast(1).joinToString(", ") + " und " + l.last()
+    private fun joinAnd(l: List<String>) = if (l.size <= 1) l.joinToString("") else l.dropLast(1).joinToString(", ") + " and " + l.last()
 
     /** UTC "UNTIL" for ICS export of a timed series. */
     fun untilUtc(d: LocalDate, zone: ZoneId): String = LocalDateTime.of(d, LocalTime.of(23, 59, 59)).atZone(zone)

@@ -85,8 +85,8 @@ object SyncNotify {
     private fun nm(c: Context): android.app.NotificationManager {
         val nm = c.getSystemService(android.app.NotificationManager::class.java)
         if (nm.getNotificationChannel(CHANNEL) == null) {
-            nm.createNotificationChannel(android.app.NotificationChannel(CHANNEL, "Sicherung", android.app.NotificationManager.IMPORTANCE_LOW)
-                .apply { description = "Fortschritt von Foto-Sync und Handy-Backup" })
+            nm.createNotificationChannel(android.app.NotificationChannel(CHANNEL, "Backup", android.app.NotificationManager.IMPORTANCE_LOW)
+                .apply { description = "Progress of photo sync and phone backup" })
         }
         return nm
     }
@@ -101,13 +101,13 @@ object SyncNotify {
         val now = System.currentTimeMillis()
         if (now - lastUpdate < 700 && done in 1 until total) return     // not more often than needed
         lastUpdate = now
-        nm(c).notify(ID, builder(c).setSmallIcon(android.R.drawable.stat_sys_upload).setContentTitle("BCC-Sicherung läuft")
-            .setContentText("$title: ${done + 1} von $total").setProgress(total, done, false).setOngoing(true).setOnlyAlertOnce(true).build())
+        nm(c).notify(ID, builder(c).setSmallIcon(android.R.drawable.stat_sys_upload).setContentTitle("The BCC backup is running")
+            .setContentText("$title: ${done + 1} of $total").setProgress(total, done, false).setOngoing(true).setOnlyAlertOnce(true).build())
     }
 
     fun finished(c: Context, text: String) {
         if (!allowed(c)) return
-        nm(c).notify(ID, builder(c).setSmallIcon(android.R.drawable.stat_sys_upload_done).setContentTitle("BCC-Sicherung fertig")
+        nm(c).notify(ID, builder(c).setSmallIcon(android.R.drawable.stat_sys_upload_done).setContentTitle("BCC backup done")
             .setContentText(text).setAutoCancel(true).setTimeoutAfter(15 * 60 * 1000L).build())
     }
 
@@ -145,39 +145,39 @@ class Syncer(private val c: Context) {
         val notes = mutableListOf<String>()
         var ok = true
         try {
-            prefs.progress = "Verbinde …"
+            prefs.progress = "Connecting …"
             api.getJson("/api/sync/info")
             // encrypted on the phone before upload
             val fs = openStore()
-            if (fs == null) notes += "Sicherung pausiert: BCC-Schlüssel auf diesem Handy freischalten (App öffnen → Konto → BCC-Schlüssel)."
+            if (fs == null) notes += "Backup paused: approve the BCC key on this phone (open the app → Account → BCC key)."
             else {
                 if (prefs.photos) notes += storePhotos(fs)
                 if (!timeUp()) prefs.folders.forEach { if (!timeUp()) notes += storeBackup(fs, it) }
             }
-            if (timeUp()) notes += "wird beim nächsten Mal fortgesetzt"
+            if (timeUp()) notes += "continues the next time"
         } catch (e: ApiException) {
             ok = false
             if (e.code == 401) {
                 if (prefs.token == token) prefs.token = null
-                notes += "Anmeldung abgelaufen – bitte neu anmelden."
-            } else notes += e.message ?: "Fehler ${e.code}"
+                notes += "Your sign-in has expired – please sign in again."
+            } else notes += e.message ?: "Error ${e.code}"
         } catch (e: Api.HttpError) {
             ok = false
             if (e.code == 401) {
                 if (prefs.token == token) prefs.token = null   // not a newer login made meanwhile
-                notes += "Anmeldung abgelaufen – bitte neu anmelden."
-            } else notes += e.message ?: "Fehler ${e.code}"
+                notes += "Your sign-in has expired – please sign in again."
+            } else notes += e.message ?: "Error ${e.code}"
         } catch (e: IOException) {
             ok = false
-            notes += "Server nicht erreichbar – im Heim-WLAN oder mit VPN wird es erneut versucht."
+            notes += "The server cannot be reached – it tries again in the Wi-Fi at home or with the VPN."
         } catch (e: Exception) {
             ok = false
-            notes += "Fehler: ${e.message}"
+            notes += "Error: ${e.message}"
         } finally {
             prefs.lastRun = System.currentTimeMillis()
             prefs.lastOk = ok
-            prefs.lastResult = notes.filter { it.isNotBlank() }.joinToString("\n").ifBlank { "Alles aktuell." }
-            if (uploaded > 0) SyncNotify.finished(c, "$uploaded ${if (uploaded == 1) "Datei" else "Dateien"} gesichert" + if (!ok) " – mit Fehlern" else "")
+            prefs.lastResult = notes.filter { it.isNotBlank() }.joinToString("\n").ifBlank { "Everything is up to date." }
+            if (uploaded > 0) SyncNotify.finished(c, "$uploaded ${if (uploaded == 1) "file" else "files"} backed up" + if (!ok) " – with errors" else "")
             else SyncNotify.cancel(c)
             prefs.progress = ""
             running.set(false)
@@ -247,15 +247,15 @@ class Syncer(private val c: Context) {
      * cannot be read, nothing is uploaded this run (fail closed).
      */
     private fun storePhotos(fs: StoreFs): String {
-        if (!hasPhotoAccess(c)) return "Fotos: Zugriff auf Fotos fehlt (in der App erlauben)."
+        if (!hasPhotoAccess(c)) return "Photos: the access to the photos is missing (allow it in the app)."
         val db = PhotoDb(c)
         var known = db.all()
         if (known.values.any { e -> listOf(STORE, SKIPPED, ELSEWHERE).none { e.first.startsWith(it) } }) { db.clear(); known = emptyMap() }   // from the old way: checked by content now
-        val space = fs.place("")?.space ?: return "Fotos: Verschlüsselung noch nicht bereit."
+        val space = fs.place("")?.space ?: return "Photos: the encryption is not ready yet."
         val skip = try { runBlocking { fs.backupSkip() } }
             catch (e: ApiException) { if (e.code == 401) throw e; null }
             catch (e: Exception) { if (e is kotlinx.coroutines.CancellationException) throw e; null }
-            ?: return "Fotos: Die Liste der gesperrten Fotos war nicht lesbar – zur Sicherheit wurde nichts hochgeladen."
+            ?: return "Photos: the list of the locked photos cannot be read – to be safe, nothing was uploaded."
         val media = cameraMedia()
         val todo = media.filter { photoTodo(known[it.id], it.size, skip) }
         var skipped = 0
@@ -264,8 +264,8 @@ class Syncer(private val c: Context) {
         var unreadable = 0
         for (m in todo) {
             if (timeUp()) break
-            prefs.progress = "Fotos: ${done + 1} von ${todo.size}"
-            SyncNotify.progress(c, "Fotos", done, todo.size)
+            prefs.progress = "Photos: ${done + 1} of ${todo.size}"
+            SyncNotify.progress(c, "Photos", done, todo.size)
             try {
                 val open = phoneFile { c.contentResolver.openInputStream(m.uri) ?: throw java.io.FileNotFoundException() }
                 val hashed = fs.hash(open)
@@ -310,10 +310,10 @@ class Syncer(private val c: Context) {
             val (gone, dropped) = all.entries.partition { mirrorable(it.value.first, here) { id -> fs.node(id) != null } }
             if (dropped.isNotEmpty()) db.remove(dropped.map { it.key })
             if (gone.isNotEmpty() && !volumes.containsAll(prefs.volumes)) {
-                warn = " Achtung: Die Speicherkarte fehlt – zur Sicherheit wurde auf dem NAS nichts gelöscht. " +
-                    "Kommt sie nicht wieder: „Gelöschte Fotos mitlöschen“ einmal aus- und einschalten."
+                warn = " Careful: the memory card is missing – to be safe, nothing was deleted on the server. " +
+                    "If it does not come back: switch “Delete deleted photos too” off and on once."
             } else if (gone.size > MAX_MIRROR_DELETES) {
-                warn = " Achtung: ${gone.size} Fotos fehlen am Handy – zur Sicherheit wurde auf dem NAS nichts gelöscht."
+                warn = " Careful: ${gone.size} photos are missing on the phone – to be safe, nothing was deleted on the server."
             } else if (gone.isNotEmpty()) {
                 try {
                     runBlocking { fs.deleteIds(gone.map { it.value.first.removePrefix(STORE) }) }    // to the trash (30 days)
@@ -321,20 +321,20 @@ class Syncer(private val c: Context) {
                     deleted = gone.size
                 } catch (e: ApiException) {
                     if (e.code != 409) throw e
-                    warn = " Achtung: ${e.message}"         // e.g. a photo went into the locked folder meanwhile
+                    warn = " Careful: ${e.message}"         // e.g. a photo went into the locked folder meanwhile
                 }
             }
         }
         prefs.volumes = prefs.volumes + volumes
         val left = todo.size - done
         return buildString {
-            append("Fotos: ")
-            append(if (done == 0 && left == 0) "alle ${media.size} gesichert" else "$done gesichert")
-            if (left > 0) append(", $left noch offen")
-            if (unreadable > 0) append(" ($unreadable auf dem Handy nicht lesbar)")
-            if (skipped > 0) append(", $skipped im gesperrten Ordner (nicht hochgeladen)")
-            if (deleted > 0) append(", $deleted auf dem NAS in den Papierkorb")
-            if (full) append(" – dein Speicher auf dem NAS ist voll!")
+            append("Photos: ")
+            append(if (done == 0 && left == 0) "all ${media.size} backed up" else "$done gesichert")
+            if (left > 0) append(", $left still to do")
+            if (unreadable > 0) append(" ($unreadable cannot be read on the phone)")
+            if (skipped > 0) append(", $skipped in the locked folder (not uploaded)")
+            if (deleted > 0) append(", $deleted moved to the trash on the server")
+            if (full) append(" – your storage on the server is full!")
             append(warn)
         }
     }
@@ -346,9 +346,9 @@ class Syncer(private val c: Context) {
         try {
             walk(tree, DocumentsContract.getTreeDocumentId(tree), "", docs)
         } catch (e: SecurityException) {
-            return "${f.label}: kein Zugriff mehr – Ordner in der App neu hinzufügen."
+            return "${f.label}: no access any more – add the folder again in the app."
         } catch (e: Exception) {          // deleted, or on a memory card that was taken out: the other folders go on
-            return "${f.label}: Ordner auf dem Handy nicht gefunden – gelöscht oder Speicherkarte entfernt?"
+            return "${f.label}: folder not found on the phone – deleted, or memory card removed?"
         }
         val base = "${StoreFs.BACKUP}/${prefs.device}/${f.label}"
         val todo = docs.filter { d ->
@@ -359,7 +359,7 @@ class Syncer(private val c: Context) {
         var unreadable = 0
         for (d in todo) {
             if (timeUp()) break
-            prefs.progress = "${f.label}: ${done + 1} von ${todo.size}"
+            prefs.progress = "${f.label}: ${done + 1} of ${todo.size}"
             SyncNotify.progress(c, f.label, done, todo.size)
             try {
                 val sub = d.rel.substringBeforeLast('/', "")
@@ -371,7 +371,7 @@ class Syncer(private val c: Context) {
                 done++
                 uploaded++
             } catch (e: ApiException) {
-                if (e.code == 507) return "${f.label}: $done gesichert – dein Speicher auf dem NAS ist voll!"
+                if (e.code == 507) return "${f.label}: $done backed up – your storage on the server is full!"
                 if (e.code == 401) throw e
             } catch (e: java.io.FileNotFoundException) {
                 continue
@@ -380,8 +380,8 @@ class Syncer(private val c: Context) {
             }
         }
         val left = todo.size - done
-        return "${f.label}: " + (if (todo.isEmpty()) "aktuell (${docs.size} Dateien)" else "$done gesichert") + (if (left > 0) ", $left noch offen" else "") +
-            (if (unreadable > 0) " ($unreadable auf dem Handy nicht lesbar)" else "")
+        return "${f.label}: " + (if (todo.isEmpty()) "up to date (${docs.size} files)" else "$done gesichert") + (if (left > 0) ", $left still to do" else "") +
+            (if (unreadable > 0) " ($unreadable cannot be read on the phone)" else "")
     }
 
     // ------------------------------------------------------------------ backup folders

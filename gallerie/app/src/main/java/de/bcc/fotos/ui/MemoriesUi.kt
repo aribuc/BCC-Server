@@ -123,7 +123,7 @@ fun MemorySlideshow(card: MemoryCard, thumbUrl: (Long, Int) -> String, onClose: 
         }
         if (i < last) i++ else playing = false
     }
-    val day = remember { DateTimeFormatter.ofPattern("d. MMMM yyyy", Locale.GERMAN) }
+    val day = remember { DateTimeFormatter.ofPattern("d MMMM yyyy", Locale.ENGLISH) }
     Dialog(onDismissRequest = onClose, properties = DialogProperties(usePlatformDefaultWidth = false, decorFitsSystemWindows = false)) {
         Box(
             Modifier.fillMaxSize().background(Color.Black)

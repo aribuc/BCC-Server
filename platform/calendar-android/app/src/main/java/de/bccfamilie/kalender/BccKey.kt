@@ -11,7 +11,7 @@ interface KeyApi {
 }
 
 /**
- * The person's "BCC-Schlüssel" in the calendar: one key for all BCC apps, no own calendar password.
+ * The person's "BCC key" in the calendar: one key for all BCC apps, no own calendar password.
  * - no key yet: the calendar creates it (like the BCC app does on its first device),
  * - the key is on this phone in another BCC app (same person): taken from there ([sibling], KeyShare),
  * - otherwise: pairing with an 8-character code (approved in the BCC app on a paired device), the recovery code,
@@ -54,7 +54,7 @@ class BccKey(private val api: KeyApi, private val deviceId: String, private val 
 
     private fun identity(b: KeyBundle, mk: ByteArray): Identity? = runCatching { Keys.identity(b, mk) }.getOrNull()
 
-    /** Lists this phone under "Geräte" (BCC app › BCC-Schlüssel) when it is not there yet. */
+    /** Lists this phone under "Devices" (BCC app › BCC key) when it is not there yet. */
     suspend fun register(b: KeyBundle) {
         try {
             val devs = api.get("/api/keys/me").optJSONArray("devices") ?: JSONArray()
@@ -77,15 +77,15 @@ class BccKey(private val api: KeyApi, private val deviceId: String, private val 
         val r = api.get("/api/keys/pair/${p.code}/result")
         if (r.optBoolean("waiting")) return null
         val mk = Crypto.unwrap(p.priv, r.getString("wrap"), "pair:${p.code}", Crypto.PAIR_INFO)
-        return identity(b, mk) ?: throw ApiError(0, "Der Schlüssel passt nicht – bitte neu koppeln.")
+        return identity(b, mk) ?: throw ApiError(0, "The key does not fit – please pair again.")
     }
 
     // ---------------------------------------------------------------- recovery code
     fun unlockWithCode(b: KeyBundle, input: String): Identity {
         val code = Crypto.normalizeCode(input)
-        if (!Crypto.validCode(code)) throw ApiError(0, "Der Code hat 24 Zeichen (Buchstaben und Ziffern).")
-        if (b.mkRc == null) throw ApiError(0, "Für deinen BCC-Schlüssel gibt es keinen Wiederherstellungs-Code.")
-        return try { Keys.unlockWithCode(b, code) } catch (e: Exception) { throw ApiError(0, "Wiederherstellungs-Code falsch.") }
+        if (!Crypto.validCode(code)) throw ApiError(0, "The code has 24 characters (letters and digits).")
+        if (b.mkRc == null) throw ApiError(0, "There is no recovery code for your BCC key.")
+        return try { Keys.unlockWithCode(b, code) } catch (e: Exception) { throw ApiError(0, "Wrong recovery code.") }
     }
 
     /** New recovery code (the old one stops working). Returns (code, updated bundle); the code is never stored. */

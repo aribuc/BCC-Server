@@ -23,7 +23,7 @@ class ShownTest {
     private val z = ZoneId.of("Europe/Berlin")
     private fun ms(d: LocalDate, minutes: Int = 0) = d.atStartOfDay(z).plusMinutes(minutes.toLong()).toInstant().toEpochMilli()
     private fun cal(id: String, color: Int = 1) = Cal(id, "me", "owner", id, color, false, emptyList(), ByteArray(0))
-    private val cals = listOf(cal("a"), cal("b", 2), cal("c", 3), Cal(Store.HOLIDAYS, "", "reader", "Feiertage", 4, false, emptyList(), ByteArray(0), local = true))
+    private val cals = listOf(cal("a"), cal("b", 2), cal("c", 3), Cal(Store.HOLIDAYS, "", "reader", "Public holidays", 4, false, emptyList(), ByteArray(0), local = true))
 
     /** Single, all-day and long events, series with all kinds of ends, moved and skipped days; 2024 to 2027. */
     private fun events(seed: Long, n: Int = 700): List<Ev> {
@@ -34,7 +34,7 @@ class ShownTest {
         repeat(n) { k ->
             val d = LocalDate.of(2024, 1, 1).plusDays(r.nextInt(4 * 365).toLong())
             val c = "abc"[r.nextInt(3)].toString()
-            val title = listOf("Zahnarzt", "Turnen", "Oma", "", "Straße kehren")[r.nextInt(5)]
+            val title = listOf("Dentist", "Gymnastics", "Oma", "", "Straße kehren")[r.nextInt(5)]
             val loc = if (r.nextInt(3) == 0) "Hauptstraße ${r.nextInt(9)}" else ""
             out += when (r.nextInt(12)) {
                 0, 1 -> Ev(id = "e$k", calendar = c, title = title, allDay = true, start = d.toEpochDay(), end = d.toEpochDay() + 1 + r.nextInt(9), tz = z.id)
@@ -219,9 +219,9 @@ class ShownTest {
     @Test fun timesAndDaysReadAsBefore() {
         val f = DateTimeFormatter.ofPattern("HH:mm", Locale.GERMAN)
         for (m in 0 until 1440 step 7) ms(LocalDate.of(2026, 10, 25), m).let { assertEquals(Instant.ofEpochMilli(it).atZone(Fmt.zone).format(f), Fmt.t(it)) }
-        assertEquals(listOf("Mo", "Di", "Mi", "Do", "Fr", "Sa", "So"), DayOfWeek.entries.map { Fmt.weekday(it) })
+        assertEquals(listOf("Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"), DayOfWeek.entries.map { Fmt.weekday(it) })
         val d = LocalDate.of(2026, 12, 31)
-        assertEquals(listOf("Gestern", "Heute", "Morgen", "Sa., 2. Jan. 2027", "Di., 29. Dez."), listOf(-1L, 0L, 1L, 2L, -2L).map { Fmt.relDay(d.plusDays(it), d) })
+        assertEquals(listOf("Yesterday", "Today", "Tomorrow", "Sat 2 Jan 2027", "Tue 29 Dec"), listOf(-1L, 0L, 1L, 2L, -2L).map { Fmt.relDay(d.plusDays(it), d) })
     }
 
     @Test fun sharesLikeRowAndColumn() {

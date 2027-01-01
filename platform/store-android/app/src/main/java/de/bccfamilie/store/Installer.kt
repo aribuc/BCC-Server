@@ -122,8 +122,8 @@ object Installer {
         val f = File(dir(c), "${app.id}-${app.code}.apk")
         val md = MessageDigest.getInstance("SHA-256")
         Catalog.http.newCall(Request.Builder().url(BASE + app.url).build()).execute().use { r ->
-            if (r.code == 404) throw IllegalStateException("Diese Version gibt es nicht mehr. Bitte oben auf Aktualisieren tippen und noch einmal versuchen.")
-            if (!r.isSuccessful) throw IllegalStateException("Der Server ist gerade beschäftigt. Bitte gleich noch einmal versuchen.")
+            if (r.code == 404) throw IllegalStateException("This version no longer exists. Please tap Refresh at the top and try once more.")
+            if (!r.isSuccessful) throw IllegalStateException("The server is busy right now. Please try again in a moment.")
             val total = r.body.contentLength().takeIf { it > 0 } ?: app.size.coerceAtLeast(1)
             var done = 0L
             var last = 0f
@@ -145,12 +145,12 @@ object Installer {
         val hash = md.digest().joinToString("") { "%02x".format(it) }
         if (!hash.equals(app.sha256, ignoreCase = true)) {
             f.delete()
-            throw IllegalStateException("Die heruntergeladene Datei ist beschädigt. Bitte noch einmal versuchen.")
+            throw IllegalStateException("The downloaded file is damaged. Please try once more.")
         }
         val pkg = c.packageManager.getPackageArchiveInfo(f.path, 0)?.packageName
         if (pkg != app.pkg) {
             f.delete()
-            throw IllegalStateException("Diese Datei passt nicht zu „${app.name}“ – nicht installiert.")
+            throw IllegalStateException("This file does not fit “${app.name}” – not installed.")
         }
         f
     }
@@ -202,11 +202,11 @@ object Installer {
     }
 
     fun errorText(e: Throwable): String = when (e) {
-        is IOException if phoneFull(e) -> "Nicht genug Speicher auf dem Handy. Bitte etwas Platz machen und noch einmal versuchen."
-        is SSLException -> "Der Server konnte nicht als BCC-Server bestätigt werden."
-        is IOException -> "Server nicht erreichbar – zuhause im WLAN oder mit eingeschaltetem VPN in der BCC-App versuchen."
-        is IllegalStateException -> e.message ?: "Etwas ist schiefgelaufen. Bitte noch einmal versuchen."
-        else -> "Etwas ist schiefgelaufen. Bitte noch einmal versuchen."
+        is IOException if phoneFull(e) -> "Not enough space on the phone. Please make some room and try once more."
+        is SSLException -> "The server could not be confirmed as a BCC server."
+        is IOException -> "The server cannot be reached – try it at home in the Wi-Fi or with the VPN of the BCC app switched on."
+        is IllegalStateException -> e.message ?: "Something went wrong. Please try once more."
+        else -> "Something went wrong. Please try once more."
     }
 }
 
@@ -233,12 +233,12 @@ class InstallReceiver : BroadcastReceiver() {
         if (status != PackageInstaller.STATUS_SUCCESS)
             Installer.report("install $id: status $status – ${i.getStringExtra(PackageInstaller.EXTRA_STATUS_MESSAGE)}")
         when (status) {
-            PackageInstaller.STATUS_SUCCESS -> Installer.events.tryEmit("„$name“ ist installiert.")
-            PackageInstaller.STATUS_FAILURE_ABORTED -> Installer.events.tryEmit("Abgebrochen.")
-            PackageInstaller.STATUS_FAILURE_STORAGE -> Installer.events.tryEmit("Nicht genug Speicher auf dem Handy für „$name“.")
+            PackageInstaller.STATUS_SUCCESS -> Installer.events.tryEmit("“$name” is installed.")
+            PackageInstaller.STATUS_FAILURE_ABORTED -> Installer.events.tryEmit("Cancelled.")
+            PackageInstaller.STATUS_FAILURE_STORAGE -> Installer.events.tryEmit("Not enough space on the phone for “$name”.")
             PackageInstaller.STATUS_FAILURE_CONFLICT, PackageInstaller.STATUS_FAILURE_INCOMPATIBLE ->
-                Installer.events.tryEmit("„$name“ passt nicht zur installierten Version. Bitte die alte App zuerst deinstallieren.")
-            else -> Installer.events.tryEmit("„$name“ konnte nicht installiert werden.")
+                Installer.events.tryEmit("“$name” does not fit the installed version. Please uninstall the old app first.")
+            else -> Installer.events.tryEmit("“$name” could not be installed.")
         }
     }
 }

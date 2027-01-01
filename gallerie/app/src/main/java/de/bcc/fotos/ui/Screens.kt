@@ -220,7 +220,7 @@ fun CollectionsScreen(
     thumbUrl: (Long, Int) -> String,
     onOpen: (Collection) -> Unit,
     onNewAlbum: (String) -> Unit,
-    /** Show "Gesperrt" (only with the encrypted store). */
+    /** Show "Locked" (only with the encrypted store). */
     locked: Boolean = false,
     /** Start partner sharing (null = does not exist here). */
     onPartner: (() -> Unit)? = null,
@@ -511,7 +511,7 @@ fun AlbumScreen(
 @Composable
 private fun CollectionsPreview() {
     BccTheme {
-        CollectionsScreen(listOf(Album(id = 1, name = "Urlaub", count = 42)), emptyList(), emptyList(), emptyList(), offline = false, thumbUrl = { _, _ -> "" }, onOpen = {}, onNewAlbum = {})
+        CollectionsScreen(listOf(Album(id = 1, name = "Holiday", count = 42)), emptyList(), emptyList(), emptyList(), offline = false, thumbUrl = { _, _ -> "" }, onOpen = {}, onNewAlbum = {})
     }
 }
 

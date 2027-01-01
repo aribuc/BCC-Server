@@ -147,7 +147,7 @@ class AdminActivity : Activity() {
                         handler.proceed()
                     } else {
                         handler.cancel()
-                        showMessage("Sicherheitswarnung", "Der Server hat sich nicht mit dem BCC-Zertifikat ausgewiesen. Verbindung abgebrochen.")
+                        showMessage("Security warning", "The server did not prove itself with the BCC certificate. Connection stopped.")
                     }
                 }
             }
@@ -155,8 +155,8 @@ class AdminActivity : Activity() {
 
         override fun onReceivedError(view: WebView, request: WebResourceRequest, error: WebResourceError) {
             if (request.isForMainFrame) {
-                showMessage("Server nicht erreichbar",
-                    "Bist du im Heim-WLAN oder ist das FRITZ!Box-VPN eingeschaltet?")
+                showMessage("The server cannot be reached",
+                    "Are you in the Wi-Fi at home, or is the FRITZ!Box VPN switched on?")
             }
         }
     }
@@ -201,7 +201,7 @@ class AdminActivity : Activity() {
             }
             return try {
                 @Suppress("DEPRECATION")
-                startActivityForResult(Intent.createChooser(intent, "Dateien auswählen"), FILE_REQUEST)
+                startActivityForResult(Intent.createChooser(intent, "Choose files"), FILE_REQUEST)
                 true
             } catch (e: Exception) {
                 fileCallback = null
@@ -230,11 +230,11 @@ class AdminActivity : Activity() {
     // ------------------------------------------------------------------ downloads
     private fun download(url: String, contentDisposition: String?, mimeType: String?) {
         if (!url.startsWith("https://$HOST")) {
-            Toast.makeText(this, "Dieser Download ist in der App nicht möglich.", Toast.LENGTH_LONG).show()
+            Toast.makeText(this, "This download is not possible in the app.", Toast.LENGTH_LONG).show()
             return
         }
         val name = URLUtil.guessFileName(url, contentDisposition, mimeType)
-        Toast.makeText(this, "Lade „$name“ herunter …", Toast.LENGTH_SHORT).show()
+        Toast.makeText(this, "Downloading “$name” …", Toast.LENGTH_SHORT).show()
         val cookie = CookieManager.getInstance().getCookie(url)
         thread {
             val result = try {
@@ -250,16 +250,16 @@ class AdminActivity : Activity() {
                     put(MediaStore.Downloads.IS_PENDING, 1)
                 }
                 val target = contentResolver.insert(MediaStore.Downloads.EXTERNAL_CONTENT_URI, values)
-                    ?: throw IllegalStateException("Speichern nicht möglich")
+                    ?: throw IllegalStateException("Saving is not possible")
                 conn.inputStream.use { input ->
                     contentResolver.openOutputStream(target)!!.use { out -> input.copyTo(out) }
                 }
                 values.clear()
                 values.put(MediaStore.Downloads.IS_PENDING, 0)
                 contentResolver.update(target, values, null, null)
-                "„$name“ gespeichert (Downloads)"
+                "“$name” saved (Downloads)"
             } catch (e: Exception) {
-                "Download fehlgeschlagen: ${e.message}"
+                "The download did not work: ${e.message}"
             }
             runOnUiThread { Toast.makeText(this, result, Toast.LENGTH_LONG).show() }
         }

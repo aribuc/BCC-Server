@@ -41,10 +41,10 @@ object Srp {
 
     /** Client side of one login. `a` only for tests. */
     fun proof(name: String, pin: String, salt: ByteArray, iter: Int, B: BigInteger, a: BigInteger = BigInteger(256, rnd)): Proof {
-        require(B.mod(N) != BigInteger.ZERO) { "Ungültige Server-Antwort" }
+        require(B.mod(N) != BigInteger.ZERO) { "The answer of the server is not valid" }
         val A = G.modPow(a, N)
         val u = int(h(pad(A), pad(B)))
-        require(u != BigInteger.ZERO) { "Ungültige Server-Antwort" }
+        require(u != BigInteger.ZERO) { "The answer of the server is not valid" }
         val x = x(name, pin, salt, iter)
         val base = (B - k.multiply(G.modPow(x, N))).mod(N)
         val S = base.modPow(a + u.multiply(x), N)

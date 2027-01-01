@@ -100,7 +100,7 @@ object Backup {
 
     /**
      * When signing out: cancel every backup (scheduled and running) and wait until none is running any more (at most
-     * [maxMs]). Otherwise a running backup goes on uploading with the old keys after "Dieses Gerät vergessen".
+     * [maxMs]). Otherwise a running backup goes on uploading with the old keys after "Forget this device".
      */
     fun stopAndWait(context: Context, maxMs: Long = 15_000) {
         val wm = WorkManager.getInstance(context)
@@ -236,7 +236,7 @@ class BackupWorker(context: Context, params: WorkerParameters) : CoroutineWorker
             val onNas = api.exists(hashes.values.toSet())
             val locked = if (api is StoreApi) lockedBefore + api.backupSkip() else emptySet()
             val todo = backupTodo(media, hashes, onNas, app.prefs.noBackup, locked)
-            Log.i(TAG, "Handy: ${media.size}, Prüfsummen: ${hashes.size}, schon auf dem NAS: ${onNas.size}, zu sichern: ${todo.size}")
+            Log.i(TAG, "Phone: ${media.size}, checksums: ${hashes.size}, already on the server: ${onNas.size}, to back up: ${todo.size}")
             var open: Set<LocalMedia> = emptySet()
             todo.forEachIndexed { i, m ->
                 if (isStopped) return@withContext Result.retry()
@@ -256,9 +256,9 @@ class BackupWorker(context: Context, params: WorkerParameters) : CoroutineWorker
                     sha256 = hashes.getValue(m.hashKey),
                     size = m.size,
                     uri = m.uri,
-                ) { app.contentResolver.openInputStream(m.uri) ?: throw IOException("Datei nicht lesbar") }
+                ) { app.contentResolver.openInputStream(m.uri) ?: throw IOException("The file cannot be read") }
                 } catch (e: ApiException) {
-                    Log.w(TAG, "Datei abgelehnt (${e.status}): ${e.detail}")
+                    Log.w(TAG, "File refused (${e.status}): ${e.detail}")
                     // A single refused file (e.g. 400/409/413) should not stop the whole backup.
                     if (e.status == 401 || e.status == 429 || e.status == 503 || e.status == 507) throw e
                 }
@@ -266,11 +266,11 @@ class BackupWorker(context: Context, params: WorkerParameters) : CoroutineWorker
             if (api is StoreApi) addPlaces(app, api, media + trashed, cached + hashes)
             Result.success(workDataOf(Backup.DONE to todo.size, Backup.TOTAL to todo.size))
         } catch (e: ApiException) {
-            Log.w(TAG, "Sicherung: NAS-Fehler ${e.status}: ${e.detail}")
+            Log.w(TAG, "Backup: server error ${e.status}: ${e.detail}")
             // 429/503: again later; 401 & co.: do not repeat endlessly.
             if (e.status == 429 || e.status == 503) Result.retry() else Result.failure()
         } catch (e: IOException) {
-            Log.w(TAG, "Sicherung: Verbindung/Datei: ${e.message}")
+            Log.w(TAG, "Backup: connection/file: ${e.message}")
             Result.retry()
         }
     }
@@ -319,7 +319,7 @@ class BackupWorker(context: Context, params: WorkerParameters) : CoroutineWorker
             n++
             delay(PACE_MS)
         }
-        if (n > 0) Log.i(TAG, "Orte ergänzt: $n")
+        if (n > 0) Log.i(TAG, "Places added: $n")
         app.prefs.placesAdded = true
     }
 }

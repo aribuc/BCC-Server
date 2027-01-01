@@ -86,7 +86,7 @@ private fun ViewerFrame(title: String, onClose: () -> Unit, actions: @Composable
         Box(Modifier.fillMaxSize().background(Color.Black)) {
             Box(Modifier.fillMaxSize().systemBarsPadding()) { content() }
             Row(Modifier.fillMaxWidth().background(Color(0x88000000)).statusBarsPadding().padding(4.dp), verticalAlignment = Alignment.CenterVertically) {
-                IconButton(onClick = onClose) { Icon(Icons.Filled.Close, "Schließen", tint = Color.White) }
+                IconButton(onClick = onClose) { Icon(Icons.Filled.Close, "Close", tint = Color.White) }
                 Text(title, Modifier.weight(1f), color = Color.White, maxLines = 1, overflow = TextOverflow.Ellipsis)
                 actions()
             }
@@ -110,14 +110,14 @@ fun MediaViewer(api: NasApi, item: Item, path: String, onClose: () -> Unit) {
     }
     DisposableEffect(player) {
         val l = object : Player.Listener {
-            override fun onPlayerError(e: PlaybackException) { error = "Dieses Format kann das Handy hier nicht abspielen." }
+            override fun onPlayerError(e: PlaybackException) { error = "The phone cannot play this format here." }
         }
         player.addListener(l)
         onDispose { player.removeListener(l); player.release() }
     }
     ViewerFrame(item.name, onClose, actions = {
         IconButton(onClick = { scope.launch { try { openWithApp(c, api.toCache(api.fileUrl(path), item.name), item.mime) } catch (_: Exception) {} } }) {
-            Icon(Icons.AutoMirrored.Filled.OpenInNew, "Mit anderer App öffnen", tint = Color.White)
+            Icon(Icons.AutoMirrored.Filled.OpenInNew, "Open with another app", tint = Color.White)
         }
     }) {
         if (error == null) {
@@ -128,7 +128,7 @@ fun MediaViewer(api: NasApi, item: Item, path: String, onClose: () -> Unit) {
                 horizontalAlignment = Alignment.CenterHorizontally) {
                 Text(error!!, color = Color.White)
                 TextButton(onClick = { scope.launch { try { openWithApp(c, api.toCache(api.fileUrl(path), item.name), item.mime) } catch (_: Exception) {} } }) {
-                    Text("Mit anderer App öffnen")
+                    Text("Open with another app")
                 }
             }
         }
@@ -144,13 +144,13 @@ fun TableViewer(api: NasApi, item: Item, path: String, onClose: () -> Unit) {
         Surface(Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
             Column(Modifier.statusBarsPadding()) {
                 Row(Modifier.fillMaxWidth().padding(4.dp), verticalAlignment = Alignment.CenterVertically) {
-                    IconButton(onClick = onClose) { Icon(Icons.Filled.Close, "Schließen") }
+                    IconButton(onClick = onClose) { Icon(Icons.Filled.Close, "Close") }
                     Text(item.name, Modifier.weight(1f), maxLines = 1, overflow = TextOverflow.Ellipsis, fontWeight = FontWeight.SemiBold)
                 }
                 val r = rows
                 when {
                     r == null -> Loading()
-                    r.isEmpty() -> Text("Keine Vorschau möglich.", Modifier.padding(16.dp))
+                    r.isEmpty() -> Text("No preview possible.", Modifier.padding(16.dp))
                     else -> Box(Modifier.fillMaxSize().horizontalScroll(rememberScrollState())) {
                         LazyColumn(contentPadding = WindowInsets.navigationBars.asPaddingValues()) {
                             itemsIndexed(r) { i, row ->

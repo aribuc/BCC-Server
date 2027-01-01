@@ -46,9 +46,9 @@ class ShareTest {
     }
 
     @Test fun albumMetaWithPartnerDate() {
-        assertEquals("Urlaub" to null, Share.parseAlbumMeta("""{"n":"Urlaub"}"""))
-        assertEquals("Partnerfreigabe mit ben" to 1700000000L, Share.parseAlbumMeta("""{"n":"Partnerfreigabe mit ben","a":1700000000}"""))
-        assertEquals("Alter Name" to null, Share.parseAlbumMeta("Alter Name"))
+        assertEquals("Holiday" to null, Share.parseAlbumMeta("""{"n":"Holiday"}"""))
+        assertEquals("Partner sharing with ben" to 1700000000L, Share.parseAlbumMeta("""{"n":"Partner sharing with ben","a":1700000000}"""))
+        assertEquals("Old name" to null, Share.parseAlbumMeta("Old name"))
         assertEquals("x" to null, Share.parseAlbumMeta("""{"n":"x","a":"bad"}"""))
     }
 }

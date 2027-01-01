@@ -167,14 +167,14 @@ private val GREY = doubleArrayOf(
     LUMA[0], LUMA[1], LUMA[2], 0.0, 0.0, 0.0, 0.0, 0.0, 1.0, 0.0,
 )
 private val FILTER_DEFS = listOf(
-    FilterDef("vivid", "Lebhaft", I5, mapOf("contrast" to 20.0), sat = 40.0),
+    FilterDef("vivid", "Vivid", I5, mapOf("contrast" to 20.0), sat = 40.0),
     FilterDef("warm", "Warm", doubleArrayOf(1.08, 0.0, 0.0, 0.0, 0.02, 0.0, 1.02, 0.0, 0.0, 0.0, 0.0, 0.0, 0.88, 0.0, 0.0, 0.0, 0.0, 0.0, 1.0, 0.0), mapOf("bright" to 5.0)),
-    FilterDef("cool", "Kühl", doubleArrayOf(0.9, 0.0, 0.0, 0.0, 0.0, 0.0, 1.0, 0.0, 0.0, 0.01, 0.0, 0.0, 1.1, 0.0, 0.03, 0.0, 0.0, 0.0, 1.0, 0.0), emptyMap()),
+    FilterDef("cool", "Cool", doubleArrayOf(0.9, 0.0, 0.0, 0.0, 0.0, 0.0, 1.0, 0.0, 0.0, 0.01, 0.0, 0.0, 1.1, 0.0, 0.03, 0.0, 0.0, 0.0, 1.0, 0.0), emptyMap()),
     FilterDef("film", "Film", doubleArrayOf(0.95, 0.05, 0.0, 0.0, 0.03, 0.0, 0.95, 0.05, 0.0, 0.02, 0.05, 0.0, 0.9, 0.0, 0.04, 0.0, 0.0, 0.0, 1.0, 0.0), mapOf("black" to -40.0, "contrast" to -15.0), sat = -25.0),
-    FilterDef("bw", "Schwarzweiß", GREY, mapOf("contrast" to 15.0)),
+    FilterDef("bw", "Black and white", GREY, mapOf("contrast" to 15.0)),
     FilterDef("sepia", "Sepia", doubleArrayOf(0.393, 0.769, 0.189, 0.0, 0.0, 0.349, 0.686, 0.168, 0.0, 0.0, 0.272, 0.534, 0.131, 0.0, 0.0, 0.0, 0.0, 0.0, 1.0, 0.0), emptyMap()),
-    FilterDef("drama", "Dramatisch", I5, mapOf("contrast" to 45.0, "black" to 20.0, "bright" to -10.0), sat = -15.0),
-    FilterDef("fade", "Verblasst", I5, mapOf("black" to -60.0, "white" to -20.0), sat = -35.0),
+    FilterDef("drama", "Dramatic", I5, mapOf("contrast" to 45.0, "black" to 20.0, "bright" to -10.0), sat = -15.0),
+    FilterDef("fade", "Faded", I5, mapOf("black" to -60.0, "white" to -20.0), sat = -35.0),
 )
 val FILTERS: List<Filter> = FILTER_DEFS.map { Filter(it.name, it.label) }
 
@@ -183,10 +183,10 @@ private fun num(x: Any?, d: Double = 0.0): Double = if (x is Number && x.toDoubl
 /** JavaScript's Math.round (halves go up), so both platforms round alike. */
 private fun jsRound(x: Double) = Math.floor(x + 0.5)
 
-/** Only tone, colour and filter: what "Bearbeitung auf andere Fotos übertragen" carries over. */
+/** Only tone, colour and filter: what "Use the edit on other photos" carries over. */
 fun copyable(r: Recipe): Recipe = Recipe(tone = r.tone, color = r.color, filter = r.filter)
 
-/** "Bearbeitung einfügen": the target keeps its own crop, turn and drawing; tone, colour and filter come from the clip. */
+/** "Paste the edit": the target keeps its own crop, turn and drawing; tone, colour and filter come from the clip. */
 fun pasteRecipe(target: Recipe, clip: Recipe): Recipe = target.copy(tone = clip.tone, color = clip.color, filter = clip.filter)
 
 // ---------------------------------------------------------------- markup
@@ -458,8 +458,8 @@ fun suggestions(h: Hist): List<Pair<String, Recipe>> {
     val base = autoEnhance(h)
     fun tweak(f: (Recipe) -> Recipe) = Recipe.parse(f(base).toJson())   // parse again = clamp
     return listOf(
-        "Dynamisch" to tweak { it.copy(tone = it.tone.copy(contrast = it.tone.contrast + 25), color = it.color.copy(sat = it.color.sat + 25, pop = it.color.pop + 20)) },
+        "Dynamic" to tweak { it.copy(tone = it.tone.copy(contrast = it.tone.contrast + 25), color = it.color.copy(sat = it.color.sat + 25, pop = it.color.pop + 20)) },
         "Warm" to tweak { it.copy(color = it.color.copy(warmth = it.color.warmth + 35)) },
-        "Kühl" to tweak { it.copy(color = it.color.copy(warmth = it.color.warmth - 35)) },
+        "Cool" to tweak { it.copy(color = it.color.copy(warmth = it.color.warmth - 35)) },
     )
 }

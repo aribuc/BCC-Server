@@ -122,7 +122,7 @@ fun GroupTitle(text: String, modifier: Modifier = Modifier) {
 fun ConfirmDialog(title: String, text: String, confirm: String, onDismiss: () -> Unit, onConfirm: () -> Unit) {
     AlertDialog(onDismissRequest = onDismiss, title = { Text(title) }, text = { Text(text) },
         confirmButton = { TextButton(onClick = { onDismiss(); onConfirm() }) { Text(confirm, color = MaterialTheme.colorScheme.error) } },
-        dismissButton = { TextButton(onClick = onDismiss) { Text("Abbrechen") } })
+        dismissButton = { TextButton(onClick = onDismiss) { Text("Cancel") } })
 }
 
 /** Text input dialog; onConfirm may throw - its message is shown. */
@@ -136,7 +136,7 @@ fun TextDialog(title: String, initial: String, confirm: String, onDismiss: () ->
     LaunchedEffect(submit) {
         if (!submit) return@LaunchedEffect
         busy = true
-        try { onConfirm(value.trim()); onDismiss() } catch (e: Exception) { error = e.message ?: "Fehler" }
+        try { onConfirm(value.trim()); onDismiss() } catch (e: Exception) { error = e.message ?: "Error" }
         busy = false; submit = false
     }
     AlertDialog(onDismissRequest = { if (!busy) onDismiss() }, title = { Text(title) },
@@ -151,7 +151,7 @@ fun TextDialog(title: String, initial: String, confirm: String, onDismiss: () ->
             }
         },
         confirmButton = { TextButton(onClick = { submit = true }, enabled = !busy && value.isNotBlank()) { Text(confirm) } },
-        dismissButton = { TextButton(onClick = onDismiss, enabled = !busy) { Text("Abbrechen") } })
+        dismissButton = { TextButton(onClick = onDismiss, enabled = !busy) { Text("Cancel") } })
 }
 
 /** The 11 Google colors as round dots; the chosen one has a check mark. */

@@ -122,7 +122,7 @@ object GalleryKeys {
 
     /**
      * Signing out: forget key and library of this person on the phone. The device key of the locked
-     * folder only with [forgetLocked] (explicitly "Dieses Gerät vergessen") – never with an expired session (401).
+     * folder only with [forgetLocked] (explicitly "Forget this device") – never with an expired session (401).
      */
     fun logout(c: Context, forgetLocked: Boolean = false) {
         km = null
@@ -158,28 +158,28 @@ fun PairThisDeviceDialog(onClose: () -> Unit) {
                 delay(3000)
                 if (km.pollPairing(c)) { GalleryKeys.markReady(); onClose(); break }
             }
-        } catch (e: Exception) { error = e.message ?: "Fehler" }
+        } catch (e: Exception) { error = e.message ?: "Error" }
     }
-    AlertDialog(onDismissRequest = onClose, icon = { Icon(Icons.Outlined.Key, null) }, title = { Text("Dieses Handy koppeln") },
+    AlertDialog(onDismissRequest = onClose, icon = { Icon(Icons.Outlined.Key, null) }, title = { Text("Pair this phone") },
         text = {
             Column(Modifier.verticalScroll(rememberScrollState()), horizontalAlignment = Alignment.CenterHorizontally) {
-                Text("Deine Fotos sind Ende-zu-Ende verschlüsselt. Öffne die BCC-App auf einem Gerät, das schon gekoppelt ist: " +
-                    "Konto › BCC-Schlüssel › „Gerät koppeln“ und scanne diesen Code.", style = MaterialTheme.typography.bodyMedium)
+                Text("Your photos are end-to-end encrypted. Open the BCC app on a device that is already paired: " +
+                    "Account › BCC key › “Pair a device” and scan this code.", style = MaterialTheme.typography.bodyMedium)
                 Spacer(Modifier.height(16.dp))
                 val c = code
                 if (c == null) { if (error == null) CircularProgressIndicator() }
                 else {
                     val bmp = remember(c) { qrBitmap("bccpair:$c") }
-                    Image(bmp.asImageBitmap(), "QR-Code", Modifier.size(220.dp))
+                    Image(bmp.asImageBitmap(), "QR code", Modifier.size(220.dp))
                     Spacer(Modifier.height(8.dp))
                     Text(c, fontFamily = FontFamily.Monospace, fontSize = 22.sp, letterSpacing = 3.sp)
-                    Text("gültig 10 Minuten", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    Text("valid for 10 minutes", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 }
                 error?.let { Text(it, color = MaterialTheme.colorScheme.error, modifier = Modifier.padding(top = 8.dp)) }
-                if (km.hasRecovery) TextButton(onClick = { askCode = true }, modifier = Modifier.padding(top = 8.dp)) { Text("Mit Wiederherstellungs-Code entsperren") }
+                if (km.hasRecovery) TextButton(onClick = { askCode = true }, modifier = Modifier.padding(top = 8.dp)) { Text("Unlock with the recovery code") }
             }
         },
-        confirmButton = { TextButton(onClick = onClose) { Text("Später") } })
+        confirmButton = { TextButton(onClick = onClose) { Text("Later") } })
     if (askCode) RecoveryInputDialog(onClose = { askCode = false }) { input ->
         km.unlockWithCode(input)
         GalleryKeys.markReady()
@@ -193,10 +193,10 @@ private fun RecoveryInputDialog(onClose: () -> Unit, onCode: suspend (String) ->
     var error by remember { mutableStateOf<String?>(null) }
     var busy by remember { mutableStateOf(false) }
     val scope = rememberCoroutineScope()
-    AlertDialog(onDismissRequest = onClose, title = { Text("Wiederherstellungs-Code") },
+    AlertDialog(onDismissRequest = onClose, title = { Text("Recovery code") },
         text = {
             Column {
-                Text("Der Code aus 24 Zeichen, den du beim Einrichten bekommen hast.", style = MaterialTheme.typography.bodyMedium)
+                Text("The code of 24 characters that you got when you set it up.", style = MaterialTheme.typography.bodyMedium)
                 Spacer(Modifier.height(12.dp))
                 OutlinedTextField(text, { text = it; error = null }, singleLine = true, modifier = Modifier.fillMaxWidth())
                 error?.let { Text(it, color = MaterialTheme.colorScheme.error, modifier = Modifier.padding(top = 8.dp)) }
@@ -205,10 +205,10 @@ private fun RecoveryInputDialog(onClose: () -> Unit, onCode: suspend (String) ->
         confirmButton = {
             TextButton(enabled = !busy && text.isNotBlank(), onClick = {
                 busy = true
-                scope.launch { try { onCode(text.trim()) } catch (e: Exception) { error = e.message ?: "Fehler" }; busy = false }
-            }) { Text("Entsperren") }
+                scope.launch { try { onCode(text.trim()) } catch (e: Exception) { error = e.message ?: "Error" }; busy = false }
+            }) { Text("Unlock") }
         },
-        dismissButton = { TextButton(onClick = onClose) { Text("Abbrechen") } })
+        dismissButton = { TextButton(onClick = onClose) { Text("Cancel") } })
 }
 
 /** Shows a new recovery code once. */
@@ -218,13 +218,13 @@ fun RecoveryCodeDialog(onClose: () -> Unit) {
     var code by remember { mutableStateOf<String?>(null) }
     var error by remember { mutableStateOf<String?>(null) }
     val scope = rememberCoroutineScope()
-    AlertDialog(onDismissRequest = { if (code == null) onClose() }, icon = { Icon(Icons.Outlined.Key, null) }, title = { Text("Wiederherstellungs-Code") },
+    AlertDialog(onDismissRequest = { if (code == null) onClose() }, icon = { Icon(Icons.Outlined.Key, null) }, title = { Text("Recovery code") },
         text = {
             Column {
-                if (code == null) Text("Für den Notfall: Gehen alle deine Geräte verloren, kommst du nur mit diesem Code wieder an deine " +
-                    "verschlüsselten Fotos und Dateien. Ein neuer Code ersetzt einen alten.")
+                if (code == null) Text("For an emergency: if all your devices are lost, only this code gets you back to your " +
+                    "encrypted photos and files. A new code replaces an old one.")
                 else {
-                    Text("Ausdrucken oder im Passwort-Manager speichern. Er wird nur jetzt angezeigt.")
+                    Text("Print it or save it in the password manager. It is only shown now.")
                     Spacer(Modifier.height(12.dp))
                     Text(E2e.formatCode(code!!), fontFamily = FontFamily.Monospace, fontSize = 18.sp, textAlign = TextAlign.Center, modifier = Modifier.fillMaxWidth())
                 }
@@ -232,10 +232,10 @@ fun RecoveryCodeDialog(onClose: () -> Unit) {
             }
         },
         confirmButton = {
-            if (code == null) TextButton(onClick = { scope.launch { try { code = km.newRecoveryCode() } catch (e: Exception) { error = e.message } } }) { Text("Code anzeigen") }
-            else TextButton(onClick = onClose) { Text("Gespeichert") }
+            if (code == null) TextButton(onClick = { scope.launch { try { code = km.newRecoveryCode() } catch (e: Exception) { error = e.message } } }) { Text("Show the code") }
+            else TextButton(onClick = onClose) { Text("Saved") }
         },
-        dismissButton = { if (code == null) TextButton(onClick = onClose) { Text("Später") } })
+        dismissButton = { if (code == null) TextButton(onClick = onClose) { Text("Later") } })
 }
 
 /**

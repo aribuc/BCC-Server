@@ -85,7 +85,7 @@ object AppUpdate {
             val f = File(dir(c).apply { mkdirs() }, "gallerie-${info.code}.apk")
             val md = MessageDigest.getInstance("SHA-256")
             http.newCall(Request.Builder().url(site(base) + info.url).build()).execute().use { r ->
-                if (!r.isSuccessful) throw IllegalStateException("Download fehlgeschlagen (${r.code})")
+                if (!r.isSuccessful) throw IllegalStateException("Download did not work (${r.code})")
                 val total = r.body.contentLength().coerceAtLeast(1)
                 var done = 0L
                 r.body.byteStream().use { input ->
@@ -105,7 +105,7 @@ object AppUpdate {
             val hash = md.digest().joinToString("") { "%02x".format(it) }
             if (!hash.equals(info.sha256, ignoreCase = true)) {
                 f.delete()
-                throw IllegalStateException("Prüfsumme falsch – Update verworfen")
+                throw IllegalStateException("Wrong checksum – update discarded")
             }
             f
         }

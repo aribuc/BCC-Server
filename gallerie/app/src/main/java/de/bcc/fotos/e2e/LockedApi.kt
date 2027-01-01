@@ -74,7 +74,7 @@ class LockedApi(private val http: Http, val me: String) {
                 .put("device", device(dev, name).put("wrap", wrap)).apply { if (anew) put("replace", true) })
         } catch (e: E2eException) {
             d.fill(0)
-            if (e.code == 409 && !anew) throw E2eException(409, "Den gesperrten Ordner gibt es schon – bitte neu öffnen.")
+            if (e.code == 409 && !anew) throw E2eException(409, "The locked folder already exists – please open it again.")
             throw e
         } catch (e: Exception) { d.fill(0); throw e }
         return SpaceKey(space, d)
@@ -100,10 +100,10 @@ class LockedApi(private val http: Http, val me: String) {
 
     /** Unwraps the space key with the private device key (after the fingerprint) and checks it against the server. */
     fun open(info: LockedInfo, deviceId: String, devicePriv: PrivateKey): SpaceKey {
-        val dev = info.devices.firstOrNull { it.id == deviceId } ?: throw E2eException(0, "Dieses Handy ist für den gesperrten Ordner nicht angemeldet.")
-        val wrap = dev.wrap ?: throw E2eException(0, "Dieses Handy wartet noch auf die Freigabe.")
+        val dev = info.devices.firstOrNull { it.id == deviceId } ?: throw E2eException(0, "This phone is not registered for the locked folder.")
+        val wrap = dev.wrap ?: throw E2eException(0, "This phone is still waiting for approval.")
         val d = try { unwrapForDevice(me, deviceId, devicePriv, wrap) }
-            catch (e: Exception) { throw E2eException(0, "Der Schlüssel dieses Handys passt nicht – bitte neu anmelden.") }
+            catch (e: Exception) { throw E2eException(0, "The key of this phone does not fit – please register it again.") }
         check(d, info.pub)
         return SpaceKey(space, d)
     }
@@ -113,8 +113,8 @@ class LockedApi(private val http: Http, val me: String) {
      * check characters the person has compared; if the server has another one by now, nothing is approved.
      */
     suspend fun approve(key: SpaceKey, id: String, pub: String) {
-        val dev = info().devices.firstOrNull { it.id == id } ?: throw E2eException(404, "Dieses Gerät gibt es nicht mehr.")
-        if (dev.pub != pub) throw E2eException(409, "Der Schlüssel dieses Geräts hat sich geändert – bitte das Prüfzeichen neu vergleichen.")
+        val dev = info().devices.firstOrNull { it.id == id } ?: throw E2eException(404, "This device no longer exists.")
+        if (dev.pub != pub) throw E2eException(409, "The key of this device has changed – please compare the check code again.")
         http.post("/api/store/locked/devices/$id/grant", JSONObject().put("wrap", wrapForDevice(me, id, E2e.unb64(dev.pub), key.d)))
     }
 
@@ -127,17 +127,17 @@ class LockedApi(private val http: Http, val me: String) {
     suspend fun recoveryKey(input: String): ByteArray {
         val code = E2e.normalizeCode(input)
         val k = http.get("/api/keys/me").optJSONObject("keys")
-        if (k == null || !E2e.validCode(code) || k.isNull("mk_rc") || k.isNull("kdf")) throw E2eException(0, "Code ungültig.")
+        if (k == null || !E2e.validCode(code) || k.isNull("mk_rc") || k.isNull("kdf")) throw E2eException(0, "The code is not valid.")
         val rcKey = codeKey(code, k.getString("kdf"))
         try { E2e.open(rcKey, k.getString("mk_rc"), "mk").fill(0) }
-        catch (e: Exception) { rcKey.fill(0); throw E2eException(0, "Code falsch.") }
+        catch (e: Exception) { rcKey.fill(0); throw E2eException(0, "Wrong code.") }
         return rcKey
     }
 
     /** The key of an older code. Nothing here can check it any more – whether it fits is shown by the emergency copy itself. */
     private fun olderCodeKey(input: String, kdf: String): ByteArray {
         val code = E2e.normalizeCode(input)
-        if (!E2e.validCode(code)) throw E2eException(0, "Code ungültig.")
+        if (!E2e.validCode(code)) throw E2eException(0, "The code is not valid.")
         return codeKey(code, kdf)
     }
 
@@ -158,7 +158,7 @@ class LockedApi(private val http: Http, val me: String) {
      * if both have worked; every error forgets it.
      */
     suspend fun unlockWithRecovery(info: LockedInfo, code: String, dev: suspend () -> NewLockedDevice, name: String): SpaceKey {
-        val rcWrap = info.rcWrap ?: throw E2eException(0, "Es gibt keine Notfallkopie des gesperrten Ordners.")
+        val rcWrap = info.rcWrap ?: throw E2eException(0, "There is no emergency copy of the locked folder.")
         val rcKey = info.rcKdf?.let { olderCodeKey(code, it) } ?: recoveryKey(code)
         val d = try { unwrapRecovery(me, rcKey, rcWrap) }
             catch (e: Exception) { throw E2eException(0, if (info.rcKdf != null) OLDER_CODE else OTHER_CODE) }
@@ -208,24 +208,24 @@ class LockedApi(private val http: Http, val me: String) {
     }
 
     private fun device(dev: NewLockedDevice, name: String) =
-        JSONObject().put("id", dev.id).put("name", name.trim().take(60).ifEmpty { "Handy" }).put("pub", E2e.b64(dev.pubRaw))
+        JSONObject().put("id", dev.id).put("name", name.trim().take(60).ifEmpty { "Phone" }).put("pub", E2e.b64(dev.pubRaw))
 
     private fun check(d: ByteArray, pub: String?) {
         if (pub == null || E2e.b64(E2e.publicFromScalar(d)) != pub) {
             d.fill(0)
-            throw E2eException(0, "Der Schlüssel passt nicht zum gesperrten Ordner.")
+            throw E2eException(0, "The key does not fit the locked folder.")
         }
     }
 
     companion object {
         const val INFO_LOCKED = "bcc-locked-wrap-v1"
         const val BACKUP_SKIP = StorePrefs.BACKUP_SKIP
-        const val STALE = "Dieses Handy ist beim Server noch mit einem alten Schlüssel freigegeben. Entferne es auf einem " +
-            "freigeschalteten Gerät unter „Geräte“ und melde es dann neu an."
-        const val OLDER_CODE = "Dieser Code passt nicht. Der Ordner geht noch mit dem Code auf, der vor deinem neuen galt."
-        const val OTHER_CODE = "Der Code stimmt, aber die Notfallkopie des Ordners stammt noch von einem älteren Code."
-        const val NO_SHA = "Mindestens ein Foto hat keine Prüfsumme und lässt sich deshalb nicht sperren (die Handys würden " +
-            "es sonst wieder hochladen)."
+        const val STALE = "The server still has an old key for this phone. Remove it on an " +
+            "approved device under “Devices” and then register it again."
+        const val OLDER_CODE = "This code does not fit. The folder still opens with the code from before your new one."
+        const val OTHER_CODE = "The code is right, but the emergency copy of the folder is still from an older code."
+        const val NO_SHA = "At least one photo has no checksum and therefore cannot be locked (the phones would " +
+            "otherwise upload it again)."
 
         /**
          * Short check characters of a device key, to compare before "Freigeben": the first 6 bytes of sha256(pub)

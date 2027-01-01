@@ -70,8 +70,8 @@ class LockedStore(private val http: StoreHttp, private val me: String) {
      * again), only then are they moved (same content, key and name wrapped again).
      */
     suspend fun moveIn(s: LockedSession, own: SpaceKey, list: List<Node>) {
-        if (s.closed) throw E2eException(0, "Bitte zuerst den gesperrten Ordner öffnen.")
-        if (list.any { it.dir || it.space != own.id }) throw E2eException(400, "Nur eigene Fotos lassen sich sperren.")
+        if (s.closed) throw E2eException(0, "Please open the locked folder first.")
+        if (list.any { it.dir || it.space != own.id }) throw E2eException(400, "Only your own photos can be locked.")
         val pub = s.pub
         val shas = LockedApi.lockShas(list)          // without a checksum the backup would not find the photo in "backup-skip"
         if (shas.isNotEmpty()) api.updateBackupSkip(own, add = shas)
@@ -84,7 +84,7 @@ class LockedStore(private val http: StoreHttp, private val me: String) {
      * other locked photo has the same content. [fs] = the normal library (target folder).
      */
     suspend fun moveOut(s: LockedSession, own: SpaceKey, ids: List<String>, fs: StoreFs) {
-        if (s.closed) throw E2eException(0, "Bitte zuerst den gesperrten Ordner öffnen.")
+        if (s.closed) throw E2eException(0, "Please open the locked folder first.")
         // the hidden original of an edited photo last: until then its edited version is there
         val list = ids.mapNotNull { s.node(it) }.let { it + hiddenOriginals(it, s.files()) }
         val used = HashMap<Place, MutableSet<String>>()
@@ -118,7 +118,7 @@ class LockedStore(private val http: StoreHttp, private val me: String) {
             if (l == 0) return 0
             while (off >= buf.size) {
                 if (next >= n.chunks) return -1
-                val prefix = n.prefix ?: throw IOException("Datei ohne Schlüssel-Angaben.")
+                val prefix = n.prefix ?: throw IOException("File without details about its key.")
                 buf.fill(0)
                 buf = E2e.chunkOpen(n.fk, prefix, n.id, next, next == n.chunks - 1, http.getBytes("/api/store/nodes/${n.id}/chunks/$next"))
                 next++; off = 0

@@ -52,7 +52,7 @@ import kotlin.coroutines.resumeWithException
  */
 
 /** There is no picture and none can be made (not a network error): do not try again. */
-class NoPicture : Exception("Kein Bild vorhanden.")
+class NoPicture : Exception("There is no picture.")
 
 /** Runs [block] blocking on the IO dispatcher; if the coroutine is cancelled, the request stops at once too. */
 suspend fun <T> cancellable(block: () -> T): T = suspendCancellableCoroutine { cont ->
@@ -178,7 +178,7 @@ class StoreFetcher(private val app: App, private val uri: coil3.Uri, private val
             old = blank(disk, s, id, px) ?: return result(disk, key, s, DataSource.DISK)
             s.close()
         }
-        val fs = BccStore.get(app) ?: throw IOException("Der BCC-Schlüssel ist noch nicht bereit.")
+        val fs = BccStore.get(app) ?: throw IOException("The BCC key is not ready yet.")
         val n = fs.node(id) ?: throw NoPicture()
         val write = disk?.takeIf { options.diskCachePolicy.writeEnabled }
         // very large originals stay at the 1024 preview
@@ -216,7 +216,7 @@ class StoreFetcher(private val app: App, private val uri: coil3.Uri, private val
             cancellable { disk.fileSystem.write(e.data) { for (i in 0 until n.chunks) write(fs.chunk(n, i)) } }
             e.commitAndOpenSnapshot()
         } catch (x: Throwable) { runCatching { e.abort() }; throw x }
-        return result(disk, key, snap ?: throw IOException("Kein Platz für das Bild."), DataSource.NETWORK)
+        return result(disk, key, snap ?: throw IOException("No space for the picture."), DataSource.NETWORK)
     }
 
     private fun result(disk: DiskCache, key: String, s: DiskCache.Snapshot, from: DataSource) =

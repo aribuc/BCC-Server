@@ -246,17 +246,17 @@ fun bytes(n: Long): String {
     var v = n / 1024.0
     var i = 0
     while (v >= 1024 && i < units.size - 1) { v /= 1024; i++ }
-    return String.format(java.util.Locale.GERMANY, "%.1f %s", v, units[i])
+    return String.format(java.util.Locale.UK, "%.1f %s", v, units[i])
 }
 
 fun relTime(sec: Long): String {
     val d = System.currentTimeMillis() / 1000 - sec
     return when {
-        d < 60 -> "gerade eben"
-        d < 3600 -> "vor ${d / 60} Min"
-        d < 86400 -> "vor ${d / 3600} Std"
-        d < 86400 * 7 -> "vor ${d / 86400} ${if (d / 86400 == 1L) "Tag" else "Tagen"}"
-        else -> DateFormat.getDateInstance(DateFormat.MEDIUM, java.util.Locale.GERMANY).format(Date(sec * 1000))
+        d < 60 -> "just now"
+        d < 3600 -> "${d / 60} min ago"
+        d < 86400 -> "${d / 3600} h ago"
+        d < 86400 * 7 -> "${d / 86400} ${if (d / 86400 == 1L) "day" else "days"} ago"
+        else -> DateFormat.getDateInstance(DateFormat.MEDIUM, java.util.Locale.UK).format(Date(sec * 1000))
     }
 }
 
@@ -345,12 +345,12 @@ fun TextDialog(title: String, initial: String, confirm: String, onDismiss: () ->
                     visualTransformation = if (password) androidx.compose.ui.text.input.PasswordVisualTransformation() else androidx.compose.ui.text.input.VisualTransformation.None,
                     keyboardOptions = if (password) androidx.compose.foundation.text.KeyboardOptions(keyboardType = androidx.compose.ui.text.input.KeyboardType.Password)
                         else androidx.compose.foundation.text.KeyboardOptions.Default,
-                    label = if (password) ({ Text("Admin-Passwort") }) else null)
+                    label = if (password) ({ Text("Admin password") }) else null)
                 error?.let { Text(it, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall, modifier = Modifier.padding(top = 6.dp)) }
             }
         },
         confirmButton = { TextButton(onClick = { submit = true }, enabled = !busy && value.isNotBlank()) { Text(confirm) } },
-        dismissButton = { TextButton(onClick = onDismiss, enabled = !busy) { Text("Abbrechen") } })
+        dismissButton = { TextButton(onClick = onDismiss, enabled = !busy) { Text("Cancel") } })
 }
 
 /** Folder picker for "Verschieben". */
@@ -371,13 +371,13 @@ fun MoveDialog(api: NasApi, count: Int, exclude: List<String>, onDismiss: () -> 
         text = {
             Column {
                 Row(verticalAlignment = Alignment.CenterVertically) {
-                    if (dir.isNotEmpty()) IconButton(onClick = { dir = parentPath(dir) }) { Icon(Icons.AutoMirrored.Filled.ArrowBack, "Zurück") }
-                    Text(if (dir.isEmpty()) "Meine Dateien" else dir, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                    if (dir.isNotEmpty()) IconButton(onClick = { dir = parentPath(dir) }) { Icon(Icons.AutoMirrored.Filled.ArrowBack, "Back") }
+                    Text(if (dir.isEmpty()) "My files" else dir, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
                 }
                 LazyColumn(Modifier.heightIn(max = 320.dp)) {
                     val list = dirs
                     if (list == null) item { Loading() }
-                    else if (list.isEmpty()) item { Text("Keine Unterordner.", Modifier.padding(12.dp), color = MaterialTheme.colorScheme.onSurfaceVariant) }
+                    else if (list.isEmpty()) item { Text("No folders in here.", Modifier.padding(12.dp), color = MaterialTheme.colorScheme.onSurfaceVariant) }
                     else items(list, key = { it.name }) { d ->
                         val p = joinPath(dir, d.name)
                         val disabled = p in exclude
@@ -391,15 +391,15 @@ fun MoveDialog(api: NasApi, count: Int, exclude: List<String>, onDismiss: () -> 
                 }
             }
         },
-        confirmButton = { TextButton(onClick = { go = true }, enabled = !busy) { Text("Hierher verschieben") } },
-        dismissButton = { TextButton(onClick = onDismiss) { Text("Abbrechen") } })
+        confirmButton = { TextButton(onClick = { go = true }, enabled = !busy) { Text("Move here") } },
+        dismissButton = { TextButton(onClick = onDismiss) { Text("Cancel") } })
 }
 
 @Composable
 fun ConfirmDialog(title: String, text: String, confirm: String, onDismiss: () -> Unit, onConfirm: () -> Unit) {
     AlertDialog(onDismissRequest = onDismiss, title = { Text(title) }, text = { Text(text) },
         confirmButton = { TextButton(onClick = { onDismiss(); onConfirm() }) { Text(confirm, color = MaterialTheme.colorScheme.error) } },
-        dismissButton = { TextButton(onClick = onDismiss) { Text("Abbrechen") } })
+        dismissButton = { TextButton(onClick = onDismiss) { Text("Cancel") } })
 }
 
 /** Empty state: icon in a slowly turning "cookie" shape (Material 3 Expressive), pops in. */
@@ -435,23 +435,23 @@ fun action(c: Context, failed: String = "", block: suspend () -> Unit): Job = ac
 /** Shows what went wrong; a cancelled job (page left) is no error. */
 fun toastError(c: Context, e: Exception, before: String = "") { if (e !is CancellationException) toast(c.applicationContext, before + errorText(e)) }
 
-const val NO_CONNECTION = "Keine Verbindung zum NAS. Bist du im Heim-WLAN oder ist das VPN an?"
+const val NO_CONNECTION = "No connection to the server. Are you in the Wi-Fi at home, or is the VPN on?"
 
-/** Words a person understands instead of "unexpected end of stream" or "Fehler 502". */
+/** Words a person understands instead of "unexpected end of stream" or "Error 502". */
 fun errorText(e: Exception): String = when {
-    e is ApiException && e.code >= 500 && e.message == "Fehler ${e.code}" -> "Der Server ist gerade beschäftigt oder startet neu. Bitte gleich noch einmal versuchen."
-    e is ApiException -> e.message ?: "Fehler ${e.code}"
+    e is ApiException && e.code >= 500 && e.message == "Error ${e.code}" -> "The server is busy or restarting right now. Please try again in a moment."
+    e is ApiException -> e.message ?: "Error ${e.code}"
     e is SocketException || e is SocketTimeoutException || e is UnknownHostException || e is SSLException || e is EOFException || e is StreamResetException ||
         e is ConnectionShutdownException || e.message?.startsWith("unexpected end of stream") == true ->
         NO_CONNECTION
-    else -> e.message ?: "Fehler"
+    else -> e.message ?: "Error"
 }
 
 /** Why a page is empty: no connection, or something else the server or the key has to say. */
 @Composable
-fun ErrorState(error: String?) = if (error == null || error.startsWith("Keine Verbindung zum NAS."))
-    EmptyState(Icons.Filled.CloudOff, "Keine Verbindung zum NAS", error?.removePrefix("Keine Verbindung zum NAS. "))
-    else EmptyState(Icons.Filled.CloudOff, "Gerade nicht möglich", error)
+fun ErrorState(error: String?) = if (error == null || error.startsWith("No connection to the server."))
+    EmptyState(Icons.Filled.CloudOff, "No connection to the server", error?.removePrefix("No connection to the server. "))
+    else EmptyState(Icons.Filled.CloudOff, "Not possible right now", error)
 
 // ------------------------------------------------------------------ open files in other apps
 fun toast(c: Context, text: String) = Toast.makeText(c, text, if (text.length > 40) Toast.LENGTH_LONG else Toast.LENGTH_SHORT).show()
@@ -459,13 +459,13 @@ fun toast(c: Context, text: String) = Toast.makeText(c, text, if (text.length > 
 fun openWithApp(c: Context, file: java.io.File, mime: String?) {
     val uri = FileProvider.getUriForFile(c, "${c.packageName}.files", file)
     val i = Intent(Intent.ACTION_VIEW).setDataAndType(uri, mime ?: "*/*").addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
-    try { c.startActivity(i) } catch (e: ActivityNotFoundException) { toast(c, "Keine App zum Öffnen gefunden – Datei über „Herunterladen“ speichern.") }
+    try { c.startActivity(i) } catch (e: ActivityNotFoundException) { toast(c, "No app to open it found – save the file with “Download”.") }
 }
 
 fun shareFile(c: Context, file: java.io.File, mime: String?) {
     val uri = FileProvider.getUriForFile(c, "${c.packageName}.files", file)
     val i = Intent(Intent.ACTION_SEND).setType(mime ?: "*/*").putExtra(Intent.EXTRA_STREAM, uri).addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
-    c.startActivity(Intent.createChooser(i, "Teilen"))
+    c.startActivity(Intent.createChooser(i, "Share"))
 }
 
 @Suppress("unused")

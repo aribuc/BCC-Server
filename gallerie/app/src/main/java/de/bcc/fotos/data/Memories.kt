@@ -14,7 +14,7 @@ import kotlin.math.sqrt
 data class MemPhoto(val id: String, val day: LocalDate, val lat: Double?, val lon: Double?, val fav: Boolean)
 data class Memory(val kind: String, val title: String, val ids: List<String>, val cover: String)
 
-private val MONTHS = listOf("Januar", "Februar", "März", "April", "Mai", "Juni", "Juli", "August", "September", "Oktober", "November", "Dezember")
+private val MONTHS = listOf("January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December")
 private const val MIN_DAY = 3
 private const val MIN_TRIP_DAYS = 2
 private const val MIN_TRIP_PHOTOS = 10
@@ -72,7 +72,7 @@ private fun trips(list: List<MemPhoto>, today: LocalDate): List<Memory> {
         val anniversary = start.monthValue == today.monthValue && start.dayOfMonth == today.dayOfMonth && start.year < today.year
         if (!anniversary && (end < today.minusDays(TRIP_RECENT) || end > today)) continue
         val set = run.toSet()
-        out += card("trip", "Reise · ${MONTHS[start.monthValue - 1]} ${start.year}", list.filter { it.day in set })
+        out += card("trip", "Trip · ${MONTHS[start.monthValue - 1]} ${start.year}", list.filter { it.day in set })
     }
     return out
 }
@@ -80,7 +80,7 @@ private fun trips(list: List<MemPhoto>, today: LocalDate): List<Memory> {
 private fun onThisDay(list: List<MemPhoto>, today: LocalDate): List<Memory> =
     list.filter { it.day.monthValue == today.monthValue && it.day.dayOfMonth == today.dayOfMonth && it.day.year < today.year }
         .groupBy { today.year - it.day.year }.filter { it.value.size >= MIN_DAY }.toSortedMap()
-        .map { (n, l) -> card("day", if (n == 1) "Vor 1 Jahr" else "Vor $n Jahren", l) }
+        .map { (n, l) -> card("day", if (n == 1) "1 year ago" else "$n years ago", l) }
 
 private fun year(list: List<MemPhoto>, today: LocalDate): List<Memory> {
     val j = when {
@@ -101,14 +101,14 @@ private fun year(list: List<MemPhoto>, today: LocalDate): List<Memory> {
         else -> (0 until k).map { i -> rest[(i * (n - 1) * 2 + (k - 1)) / (2 * (k - 1))] }
     }
     val order = all.withIndex().associate { it.value.id to it.index }
-    return listOf(card("year", "Dein Jahr $j", (favs + pick).sortedBy { order.getValue(it.id) }))
+    return listOf(card("year", "Your year $j", (favs + pick).sortedBy { order.getValue(it.id) }))
 }
 
 /** Name suggestion for a new shared album from the photos' days (same as the website's shareName). */
 fun shareName(days: List<LocalDate>): String {
-    if (days.isEmpty()) return "Geteiltes Album"
+    if (days.isEmpty()) return "Shared album"
     val a = days.min(); val b = days.max()
-    fun day(d: LocalDate) = "${d.dayOfMonth}."
+    fun day(d: LocalDate) = "${d.dayOfMonth}"
     fun month(d: LocalDate) = MONTHS[d.monthValue - 1]
     return when {
         a.year != b.year -> "${day(a)} ${month(a)} ${a.year} – ${day(b)} ${month(b)} ${b.year}"

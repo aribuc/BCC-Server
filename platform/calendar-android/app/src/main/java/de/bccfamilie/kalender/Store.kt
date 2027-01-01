@@ -111,13 +111,13 @@ object Store {
                     val wrapped = c.getString(4)
                     val k = wrapCache.getOrPut(wrapped) { Crypto.unwrap(id.priv, wrapped, "ck:$cid") }
                     val meta = JSONObject(String(Crypto.open(k, c.getString(3), "cal:$cid")))
-                    cals += Cal(cid, c.getString(1), c.getString(2), meta.optString("name", "Kalender"),
+                    cals += Cal(cid, c.getString(1), c.getString(2), meta.optString("name", "Calendar"),
                         meta.optInt("color", PALETTE[6].second), meta.optBoolean("family"), members(c.getString(5)), k)
                 }
             }
         }
         val holidays = prefs().getString("holidays", "") ?: ""
-        if (holidays != "off") cals += Cal(HOLIDAYS, "", "reader", "Feiertage", PALETTE[5].second, false, emptyList(), NO_KEY, local = true)
+        if (holidays != "off") cals += Cal(HOLIDAYS, "", "reader", "Public holidays", PALETTE[5].second, false, emptyList(), NO_KEY, local = true)
         cals.sortWith(compareBy({ !it.family }, { it.local }, { it.owner != me }, { it.name.lowercase() }))
         val keyOf = cals.associate { it.id to it.key }
         val events = mutableListOf<Ev>()
@@ -174,7 +174,7 @@ object Store {
 
     // ---------------------------------------------------------------- local changes (work offline)
     private fun calKey(calId: String): ByteArray =
-        state.value.cal(calId)?.takeIf { !it.local }?.key ?: throw IllegalStateException("Kalender nicht gefunden.")
+        state.value.cal(calId)?.takeIf { !it.local }?.key ?: throw IllegalStateException("Calendar not found.")
 
     private fun seal(ev: Ev): String = Crypto.seal(calKey(ev.calendar), ev.toJson().toByteArray(), "ev:${ev.calendar}:${ev.id}")
 
@@ -186,7 +186,7 @@ object Store {
         })
     }
 
-    /** Apply changes locally, queue them for the server, remember the opposite for "Rückgängig". */
+    /** Apply changes locally, queue them for the server, remember the opposite for "Undo". */
     suspend fun apply(changes: List<Change>, undoable: Boolean = true) {
         if (changes.isEmpty()) return
         withContext(Dispatchers.IO) {
@@ -275,14 +275,14 @@ object Store {
                                 put("id", r.id); put("calendar", o.getString("calendar")); put("blob", o.getString("blob")); put("seq", o.getLong("seq"))
                                 put("by", o.getString("by")); put("deleted", if (o.getBoolean("deleted")) 1 else 0)
                             }, SQLiteDatabase.CONFLICT_REPLACE)
-                            messages.tryEmit(e.message ?: "Termin wurde inzwischen geändert.")
+                            messages.tryEmit(e.message ?: "The event was changed in the meantime.")
                         }
                         400, 403, 404, 413 -> locked(mine) {
                             // can't be saved (calendar gone, no rights, too big): drop it and fetch the server's state again
                             val d = db()
                             d.delete("outbox", "id = ?", arrayOf(r.id))
                             if (r.op == "put") { d.delete("ev", "id = ?", arrayOf(r.id)); setKv("cursor", "0") }
-                            if (!(r.op == "del" && e.code == 404)) messages.tryEmit(e.message ?: "Änderung nicht gespeichert.")
+                            if (!(r.op == "del" && e.code == 404)) messages.tryEmit(e.message ?: "Change not saved.")
                         }
                         else -> throw e
                     }
@@ -337,9 +337,9 @@ object Store {
                     }, SQLiteDatabase.CONFLICT_REPLACE)
                     if (since > 0 && e.getString("by") != me) {
                         val kind = when {
-                            deleted -> if (existed == true) "gelöscht" else null
-                            existed == true -> "geändert"
-                            else -> "neu"
+                            deleted -> if (existed == true) "deleted" else null
+                            existed == true -> "changed"
+                            else -> "new"
                         }
                         kind?.let { notes += Note(eid, e.getString("by"), it) }
                     }
@@ -369,7 +369,7 @@ object Store {
                     val s = state.value
                     Notify.changes(app, notes.mapNotNull { n ->
                         val ev = s.event(n.id) ?: return@mapNotNull null
-                        if (s.cal(ev.calendar)?.id in s.hidden) null else "${n.by.replaceFirstChar { it.uppercase() }}: ${ev.title.ifBlank { "(Ohne Titel)" }} – ${n.kind}"
+                        if (s.cal(ev.calendar)?.id in s.hidden) null else "${n.by.replaceFirstChar { it.uppercase() }}: ${ev.title.ifBlank { "(No title)" }} – ${n.kind}"
                     })
                 }
                 true
@@ -380,7 +380,7 @@ object Store {
                 false
             } catch (e: ApiError) {
                 if (mine != account) Unit
-                else if (e.code == 401) state.update { it.copy(signedOut = true) } else messages.tryEmit(e.message ?: "Fehler beim Abgleich.")
+                else if (e.code == 401) state.update { it.copy(signedOut = true) } else messages.tryEmit(e.message ?: "Error while synchronising.")
                 false
             } finally {
                 state.update { it.copy(syncing = false) }
@@ -390,7 +390,7 @@ object Store {
 
     // ---------------------------------------------------------------- calendars (need the server)
     private suspend fun createCalendarRaw(id: String, name: String, color: Int, family: Boolean) {
-        val me = Secure.identity(app) ?: throw IllegalStateException("Kalender ist gesperrt.")
+        val me = Secure.identity(app) ?: throw IllegalStateException("The calendar is locked.")
         val key = Crypto.newKey()
         val meta = JSONObject().put("v", 1).put("name", name).put("color", color).put("family", family).toString()
         Api.createCalendar(app, id, Crypto.seal(key, meta.toByteArray(), "cal:$id"), Crypto.wrapFor(me.pub, key, "ck:$id"))
@@ -398,7 +398,7 @@ object Store {
 
     suspend fun createCalendar(name: String, color: Int): String {
         val id = Ev.newId()
-        createCalendarRaw(id, name.trim().ifBlank { "Kalender" }, color, false)
+        createCalendarRaw(id, name.trim().ifBlank { "Calendar" }, color, false)
         sync()
         return id
     }
@@ -439,11 +439,11 @@ object Store {
 
     /** Share with someone (owner only). Returns null or the reason it didn't happen. */
     suspend fun share(cal: Cal, user: String, role: String): String? {
-        val p = people().firstOrNull { it.name == user } ?: return "Diese Person gibt es nicht."
-        val pub = p.pub ?: return "${user.replaceFirstChar { it.uppercase() }} hat den Kalender noch nicht eingerichtet."
+        val p = people().firstOrNull { it.name == user } ?: return "This person does not exist."
+        val pub = p.pub ?: return "${user.replaceFirstChar { it.uppercase() }} has not set up the calendar yet."
         if (!pinOk(user, pub)) {
             state.update { s -> s.copy(keyChanges = (s.keyChanges.filter { it.user != user } + KeyChange(user, pub, pinned(user) ?: ""))) }
-            return "Der Schlüssel von ${user.replaceFirstChar { it.uppercase() }} hat sich geändert – bitte erst prüfen."
+            return "The key of ${user.replaceFirstChar { it.uppercase() }} has changed – please check it first."
         }
         Api.share(app, cal.id, user, role, Crypto.wrapFor(Crypto.publicFromRaw(Crypto.unb64(pub)), cal.key, "ck:${cal.id}"))
         sync()
@@ -517,9 +517,9 @@ object Store {
     fun exportIcs(cal: Cal): String = Ics.export(cal.name, state.value.events.filter { it.calendar == cal.id && !it.deleted })
 
     // ---------------------------------------------------------------- account
-    /** A new recovery code of the BCC-Schlüssel (the old one stops working, also in the BCC app). Returns it formatted. */
+    /** A new recovery code of the BCC key (the old one stops working, also in the BCC app). Returns it formatted. */
     suspend fun newRecoveryCode(): String {
-        val id = Secure.identity(app) ?: throw IllegalStateException("Kalender ist gesperrt.")
+        val id = Secure.identity(app) ?: throw IllegalStateException("The calendar is locked.")
         val b = Secure.bundle(app)!!
         val (code, nb) = withContext(Dispatchers.Default) {
             BccKey(Api.keyApi(app), Secure.deviceId(app), Secure.deviceName()).newRecoveryCode(b, id)
@@ -530,7 +530,7 @@ object Store {
 
     /** The sign-in ran out (changed PIN, device removed in the Verwaltung): the same person signs in again, everything on the phone stays. */
     suspend fun signInAgain(pin: String) {
-        val me = Secure.user(app) ?: throw IllegalStateException("Bitte melde dich ab und neu an.")
+        val me = Secure.user(app) ?: throw IllegalStateException("Please sign out and sign in again.")
         val r = Api.login(app, me, pin)
         Secure.saveLogin(app, r.getString("user"), r.getString("token"))
         sync()

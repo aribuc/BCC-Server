@@ -100,7 +100,7 @@ class PhotoActions(
     val revert: ((Photo) -> Unit)? = null,
     /** Editing info (date in UTC seconds or null, place, description). */
     val editInfo: ((Photo, Long?, String, String) -> Unit)? = null,
-    /** Edited version: remember tone, colour and filter for "Bearbeitung einfügen". */
+    /** Edited version: remember tone, colour and filter for "Paste the edit". */
     val copyEdit: ((Photo) -> Unit)? = null,
     /** Selection: apply the remembered edit (tone, colour, filter) to these photos (asks replace/copy). */
     val pasteEdit: ((List<Photo>, () -> Unit) -> Unit)? = null,
@@ -135,7 +135,7 @@ fun rememberSelection(photos: List<Photo>): androidx.compose.runtime.MutableStat
 }
 
 /**
- * Top bar during the selection: "3 ausgewählt", share, to an album, delete and ⋮ (favourite, archive).
+ * Top bar during the selection: "3 selected", share, to an album, delete and ⋮ (favourite, archive).
  * [onRemove] = "Aus Album entfernen" (only in albums). [archiveMode] = the list is the archive.
  */
 @OptIn(ExperimentalMaterial3Api::class)
@@ -239,7 +239,7 @@ fun SelectionTopBar(
     )
 }
 
-/** "Hinzufügen zu …": a new album or an existing one (as in Google Photos). */
+/** "Add to …": a new album or an existing one (as in Google Photos). */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun AddToAlbumSheet(

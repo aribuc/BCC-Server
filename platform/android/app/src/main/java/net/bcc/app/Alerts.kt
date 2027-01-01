@@ -64,12 +64,12 @@ object Alerts {
     fun channels(c: Context): NotificationManager {
         val nm = c.getSystemService(NotificationManager::class.java)
         if (nm.getNotificationChannel(CH_HIGH) == null) {
-            nm.createNotificationChannel(NotificationChannel(CH_HIGH, "Server: wichtig", NotificationManager.IMPORTANCE_HIGH)
-                .apply { description = "Warnungen vom BCC-Server (Festplatte, Ausfälle, USB-Geräte)" })
-            nm.createNotificationChannel(NotificationChannel(CH_NORMAL, "Server: Hinweise", NotificationManager.IMPORTANCE_DEFAULT)
-                .apply { description = "Hinweise vom BCC-Server (Nachtmodus, Updates, alles wieder ok)" })
-            nm.createNotificationChannel(NotificationChannel(CH_SERVICE, "Verbindung zum Server", NotificationManager.IMPORTANCE_MIN)
-                .apply { description = "Dauerhafte Anzeige, solange die App auf Nachrichten wartet. Kann ausgeblendet werden."; setShowBadge(false) })
+            nm.createNotificationChannel(NotificationChannel(CH_HIGH, "Server: important", NotificationManager.IMPORTANCE_HIGH)
+                .apply { description = "Warnings from the BCC server (disk, outages, USB devices)" })
+            nm.createNotificationChannel(NotificationChannel(CH_NORMAL, "Server: notes", NotificationManager.IMPORTANCE_DEFAULT)
+                .apply { description = "Notes from the BCC server (night mode, updates, everything all right again)" })
+            nm.createNotificationChannel(NotificationChannel(CH_SERVICE, "Connection to the server", NotificationManager.IMPORTANCE_MIN)
+                .apply { description = "Shown as long as the app waits for messages. Can be hidden."; setShowBadge(false) })
         }
         return nm
     }
@@ -145,16 +145,16 @@ class AlertService : Service() {
     private fun showStatus() {
         held?.let { (id, n) -> foreground(id, n); return }      // a message is showing: it stays instead of the status
         // one short line; the normal state ("waiting for messages", VPN off on Wi-Fi) says nothing extra
-        val msg = if (alertText.startsWith("Server nicht")) "Server offline" else null
+        val msg = if (alertText.startsWith("Server not")) "Server offline" else null
         val vpn = when {
             vpnText.isEmpty() -> null
-            vpnText.contains("verbunden") -> "VPN an"
-            vpnText.startsWith("verbinde") -> "VPN verbindet …"
-            vpnText.startsWith("Erlaubnis") -> "VPN: Erlaubnis fehlt"
-            vpnText.startsWith("Fehler") -> "VPN-Fehler"
+            vpnText.startsWith("connected") -> "VPN on"
+            vpnText.startsWith("connecting") -> "VPN is connecting …"
+            vpnText.startsWith("Permission") -> "VPN: permission missing"
+            vpnText.startsWith("Error") -> "VPN error"
             else -> null
         }
-        val text = listOfNotNull(msg, vpn).joinToString(" · ").ifEmpty { "BCC läuft" }
+        val text = listOfNotNull(msg, vpn).joinToString(" · ").ifEmpty { "BCC is running" }
         val n = Notification.Builder(this, Alerts.CH_SERVICE)
             .setSmallIcon(android.R.drawable.ic_popup_sync).setContentTitle(text)
             .setContentIntent(Alerts.openApp(this)).setOngoing(true).build()
@@ -264,12 +264,12 @@ class AlertService : Service() {
                 val code = conn.responseCode
                 if (code == 401) {                              // admin password changed or ended in the Verwaltung
                     Alerts.disable(this)
-                    Alerts.show(this, JSONObject().put("id", "bcc-off").put("priority", 3).put("title", "Server-Nachrichten aus")
-                        .put("message", "Die Anmeldung ist abgelaufen. In der BCC-App unter Konto › Server-Nachrichten wieder einschalten."))
+                    Alerts.show(this, JSONObject().put("id", "bcc-off").put("priority", 3).put("title", "Server messages off")
+                        .put("message", "Your sign-in has expired. Switch them on again in the BCC app under Account › Server messages."))
                     break
                 }
-                if (code != 200) throw java.io.IOException("Fehler $code")
-                status("Verbunden – wartet auf Nachrichten")
+                if (code != 200) throw java.io.IOException("Error $code")
+                status("Connected – waiting for messages")
                 backoff = 5_000L
                 conn.inputStream.bufferedReader().use { r ->
                     while (running) {
@@ -283,7 +283,7 @@ class AlertService : Service() {
                 }
             } catch (e: Exception) {
                 if (!running) break
-                status("Server nicht erreichbar – neuer Versuch gleich")
+                status("The server cannot be reached – trying again in a moment")
                 pause(backoff)
                 backoff = (backoff * 2).coerceAtMost(5 * 60_000L)
                 continue

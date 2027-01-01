@@ -15,8 +15,8 @@ import java.time.ZoneId
 class CryptoTest {
     @Test fun sealOpenAndTamper() {
         val k = Crypto.newKey()
-        val s = Crypto.seal(k, "Zahnarzt".toByteArray(), "ev:c:1")
-        assertEquals("Zahnarzt", String(Crypto.open(k, s, "ev:c:1")))
+        val s = Crypto.seal(k, "Dentist".toByteArray(), "ev:c:1")
+        assertEquals("Dentist", String(Crypto.open(k, s, "ev:c:1")))
         try { Crypto.open(k, s, "ev:c:2"); fail("aad must bind") } catch (_: Exception) {}
         try { Crypto.open(Crypto.newKey(), s, "ev:c:1"); fail("wrong key") } catch (_: Exception) {}
     }
@@ -108,10 +108,10 @@ class RecurrenceTest {
         assertEquals(2, Recurrence.countBefore(e, ms(2027, 1, 1, 0, 30)))
     }
 
-    @Test fun describesInGerman() {
-        assertEquals("Wöchentlich am Montag und Mittwoch, 5 Mal", Recurrence.describe("FREQ=WEEKLY;BYDAY=MO,WE;COUNT=5", LocalDate.of(2026, 11, 2)))
-        assertEquals("Monatlich am zweiten Dienstag", Recurrence.describe("FREQ=MONTHLY;BYDAY=2TU", LocalDate.of(2026, 1, 13)))
-        assertEquals("Wöchentlich am Montag bis Freitag", Recurrence.describe("FREQ=WEEKLY;BYDAY=MO,TU,WE,TH,FR", LocalDate.of(2026, 1, 13)))
+    @Test fun describesInWords() {
+        assertEquals("Weekly on Monday and Wednesday, 5 times", Recurrence.describe("FREQ=WEEKLY;BYDAY=MO,WE;COUNT=5", LocalDate.of(2026, 11, 2)))
+        assertEquals("Monthly on the second Tuesday", Recurrence.describe("FREQ=MONTHLY;BYDAY=2TU", LocalDate.of(2026, 1, 13)))
+        assertEquals("Weekly Monday to Friday", Recurrence.describe("FREQ=WEEKLY;BYDAY=MO,TU,WE,TH,FR", LocalDate.of(2026, 1, 13)))
     }
 }
 
@@ -120,27 +120,32 @@ class HolidayQuickIcsTest {
         assertEquals(LocalDate.of(2026, 4, 5), Holidays.easter(2026))
         assertEquals(LocalDate.of(2027, 3, 28), Holidays.easter(2027))
         val nw = Holidays.of(2026, "NW").map { it.second }
-        assertTrue("Fronleichnam" in nw && "Allerheiligen" in nw && "Reformationstag" !in nw)
-        assertTrue(Holidays.of(2026, "SN").any { it.second == "Buß- und Bettag" && it.first == LocalDate.of(2026, 11, 18) })
+        assertTrue("Corpus Christi" in nw && "All Saints' Day" in nw && "Reformation Day" !in nw)
+        assertTrue(Holidays.of(2026, "SN").any { it.second == "Day of Repentance and Prayer" && it.first == LocalDate.of(2026, 11, 18) })
     }
 
     private val today = LocalDate.of(2026, 11, 23)   // a Monday
 
     @Test fun quickParse() {
-        val a = QuickParse.parse("Morgen 15 Uhr Zahnarzt", today)
-        assertEquals(QuickParse.Result("Zahnarzt", LocalDate.of(2026, 11, 24), LocalTime.of(15, 0), LocalTime.of(16, 0)), a)
-        val b = QuickParse.parse("Fr 18:30-20 Uhr Kino mit Ben", today)
-        assertEquals(QuickParse.Result("Kino mit Ben", LocalDate.of(2026, 11, 27), LocalTime.of(18, 30), LocalTime.of(20, 0)), b)
-        val c = QuickParse.parse("12.12. Weihnachtsfeier", today)
-        assertEquals(LocalDate.of(2026, 12, 12), c.date); assertNull(c.start); assertEquals("Weihnachtsfeier", c.title)
-        val d = QuickParse.parse("nächsten Montag um 9 Elternabend 2 Stunden", today)
-        assertEquals(LocalDate.of(2026, 11, 30), d.date); assertEquals(LocalTime.of(11, 0), d.end); assertEquals("Elternabend", d.title)
-        val e = QuickParse.parse("jeden Dienstag 17 Uhr Turnen", today)
-        assertEquals(DayOfWeek.TUESDAY, e.weekly); assertEquals(LocalDate.of(2026, 11, 24), e.date)
-        val f = QuickParse.parse("3. Mai Oma Geburtstag", today)
-        assertEquals(LocalDate.of(2027, 5, 3), f.date); assertEquals("Oma Geburtstag", f.title)
-        val g = QuickParse.parse("Mittagessen mit 2 Kollegen", today)
-        assertEquals("Mittagessen mit 2 Kollegen", g.title); assertEquals(today, g.date)
+        fun q(t: String) = QuickParse.parse(t, today)
+        fun r(t: String, d: LocalDate, a: LocalTime?, b: LocalTime?, days: Int = 1, weekly: DayOfWeek? = null) = QuickParse.Result(t, d, a, b, days, weekly)
+        val tomorrow = LocalDate.of(2026, 11, 24)
+        for (t in listOf("Dentist tomorrow 3 pm", "Tomorrow 3pm dentist", "tomorrow at 15 dentist", "Dentist morgen 15 Uhr"))
+            assertEquals(t, r("Dentist", tomorrow, LocalTime.of(15, 0), LocalTime.of(16, 0)), q(t))
+        assertEquals(r("Cinema with Ben", LocalDate.of(2026, 11, 27), LocalTime.of(18, 30), LocalTime.of(20, 0)), q("Fri 18:30-20:00 cinema with Ben"))
+        assertEquals(r("Kino mit Ben", LocalDate.of(2026, 11, 27), LocalTime.of(18, 30), LocalTime.of(20, 0)), q("Fr 18:30-20 Uhr Kino mit Ben"))
+        assertEquals(r("Christmas party", LocalDate.of(2026, 12, 12), null, null), q("12.12. Christmas party"))
+        assertEquals(r("Parents' evening", LocalDate.of(2026, 11, 30), LocalTime.of(9, 0), LocalTime.of(11, 0)), q("next Monday 9 am parents' evening 2 hours"))
+        assertEquals(r("Elternabend", LocalDate.of(2026, 11, 30), LocalTime.of(9, 0), LocalTime.of(11, 0)), q("nächsten Montag um 9 Elternabend 2 Stunden"))
+        for (t in listOf("every Tuesday 17:00 Gymnastics", "jeden Dienstag 17 Uhr Gymnastics"))
+            assertEquals(t, r("Gymnastics", tomorrow, LocalTime.of(17, 0), LocalTime.of(18, 0), weekly = DayOfWeek.TUESDAY), q(t))
+        for (t in listOf("3. Mai Grandma's birthday", "3 May Grandma's birthday", "May 3rd Grandma's birthday"))
+            assertEquals(t, r("Grandma's birthday", LocalDate.of(2027, 5, 3), null, null), q(t))
+        assertEquals(r("Trip", LocalDate.of(2026, 11, 28), null, null, days = 2), q("Trip on Saturday all day 2 days"))
+        assertEquals(r("Call from 9 to 11", today, null, null).copy(title = "Call", start = LocalTime.of(9, 0), end = LocalTime.of(11, 0)), q("Call from 9 to 11"))
+        assertEquals(r("Lunch with 2 friends", today, null, null), q("Lunch with 2 friends"))
+        assertEquals(r("Buy sun cream", today, null, null), q("Buy sun cream"))
+        assertEquals(r("I am at home", today, null, null), q("I am at home"))
     }
 
     @Test fun icsRoundTripGoogleStyle() {

@@ -834,7 +834,7 @@ private fun MainApp(vm: MainViewModel, onExit: (() -> Unit)? = null) {
     val allowPhotos = rememberPhotoAccess { vm.refresh() }
     val placeAccess = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { }
     LaunchedEffect(Unit) { if (vm.askForPlaces()) placeAccess.launch(android.Manifest.permission.ACCESS_MEDIA_LOCATION) }
-    // After a backup load the NAS list again, so that "noch nicht gesichert" is right.
+    // After a backup load the NAS list again, so that "not backed up yet" is right.
     val backup = backupStatus()
     LaunchedEffect(backup) { if (backup == BackupStatus.Done && vm.loggedIn) vm.refresh() }
     // "Medienverwaltung" is allowed on a page of Android: look again when the person comes back
@@ -885,7 +885,7 @@ private fun MainApp(vm: MainViewModel, onExit: (() -> Unit)? = null) {
     }
 }
 
-/** Deleting on every page: our own question, the one of Android, the message with "Rückgängig". */
+/** Deleting on every page: our own question, the one of Android, the message with "Undo". */
 @Composable
 private fun Deleting(vm: MainViewModel, snackbar: SnackbarHostState) {
     val context = LocalContext.current
@@ -944,7 +944,7 @@ private fun LockedTwinsDialog(t: MainViewModel.LockedTwins, keeps: Boolean, onDe
 @Composable
 private fun ExternPage(vm: MainViewModel, actions: PhotoActions, onExit: () -> Unit) {
     LaunchedEffect(vm.photos, vm.folders) { vm.followExtern() }
-    // whoever goes back right after "Löschen" must not stop it halfway
+    // whoever goes back right after "Delete" must not stop it halfway
     var leaving by remember { mutableStateOf(false) }
     BackHandler(vm.moving > 0) { leaving = true }
     LaunchedEffect(leaving, vm.moving) { if (leaving && vm.moving == 0) onExit() }
@@ -960,7 +960,7 @@ private fun ExternPage(vm: MainViewModel, actions: PhotoActions, onExit: () -> U
             reveal = vm.reveal, onRevealed = { vm.reveal = null },
         )
         else -> {
-            // The last one is deleted: back to the other app, but only when "Rückgängig" is over.
+            // The last one is deleted: back to the other app, but only when "Undo" is over.
             ExternMessage(null, leave)
             LaunchedEffect(vm.undo, vm.problem, vm.moving, vm.loading) {
                 delay(800)

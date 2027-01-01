@@ -107,7 +107,7 @@ object Share {
 
     /** Body of POST /api/store/nodes/<newId>/link. */
     fun linkBody(n: Node, sk: SpaceKey, newId: String): JSONObject {
-        val sha = n.sha ?: throw IOException("Dieses Foto lässt sich nicht teilen.")
+        val sha = n.sha ?: throw IOException("This photo cannot be shared.")
         val shaBytes = ByteArray(sha.length / 2) { sha.substring(it * 2, it * 2 + 2).toInt(16).toByte() }
         return JSONObject().put("src", n.id).put("space", sk.id)
             .put("meta", E2e.seal(n.fk, linkMeta(n.meta).toString().toByteArray(Charsets.UTF_8), "meta:$newId"))
@@ -483,11 +483,11 @@ class StoreFs(private val http: StoreHttp, private val keys: () -> Map<String, S
 
     /** Creates the folders of a path that are missing (photo sync: Handy-Backup/<phone>/Fotos/2026/11/26). */
     suspend fun mkdirs(path: String): Place {
-        var cur = place("") ?: throw IOException("Verschlüsselung noch nicht bereit.")
+        var cur = place("") ?: throw IOException("The encryption is not ready yet.")
         var sofar = ""
         for (p in path.split('/').filter { it.isNotEmpty() }) {
             val next = joinPath(sofar, p)
-            cur = place(next) ?: run { mkdir(sofar, p); place(next) ?: throw IOException("Ordner fehlt.") }
+            cur = place(next) ?: run { mkdir(sofar, p); place(next) ?: throw IOException("Folder missing.") }
             sofar = next
         }
         return cur
@@ -527,14 +527,14 @@ class StoreFs(private val http: StoreHttp, private val keys: () -> Map<String, S
         }
 
     private fun body(id: String, space: String, parent: String?, dir: Boolean, fk: ByteArray, meta: JSONObject, size: Long, chunks: Int, fp: String?): JSONObject {
-        val sk = keys()[space] ?: throw IOException("Kein Schlüssel für diesen Bereich.")
+        val sk = keys()[space] ?: throw IOException("No key for this area.")
         return JSONObject().put("space", space).put("parent", parent ?: JSONObject.NULL).put("kind", if (dir) "dir" else "file")
             .put("meta", E2e.seal(fk, meta.toString().toByteArray(Charsets.UTF_8), "meta:$id")).put("fkwrap", sk.wrapFk(id, fk)).put("fkwrap_kind", "rk")
             .put("size", if (dir) 0 else E2e.roundSize(size)).put("chunks", chunks).apply { if (fp != null) put("fp", fp) }
     }
 
     suspend fun mkdir(path: String, name: String) {
-        val pl = place(path) ?: throw IOException("Ordner nicht gefunden.")
+        val pl = place(path) ?: throw IOException("Folder not found.")
         if (children(pl.space, pl.dir).any { it.dir && it.name == name }) return
         val id = E2e.newId()
         http.put("/api/store/nodes/$id", body(id, pl.space, pl.dir, true, E2e.newKey(), metaJson(name, 0, System.currentTimeMillis() / 1000, null, null, null, null), 0, 0, null))
@@ -555,13 +555,13 @@ class StoreFs(private val http: StoreHttp, private val keys: () -> Map<String, S
     }
 
     suspend fun rename(path: String, name: String) {
-        val n = find(path) ?: throw IOException("Nicht gefunden.")
+        val n = find(path) ?: throw IOException("Not found.")
         rewrite(n, name = name)
         sync()
     }
 
     suspend fun move(paths: List<String>, dest: String) {
-        val to = place(dest) ?: throw IOException("Zielordner nicht gefunden.")
+        val to = place(dest) ?: throw IOException("Target folder not found.")
         for (p in paths) moveNode(find(p) ?: continue, to)
         sync()
     }
@@ -656,7 +656,7 @@ class StoreFs(private val http: StoreHttp, private val keys: () -> Map<String, S
         while (left > 0) {
             val s = input.skip(left)
             if (s > 0) { left -= s; continue }
-            val r = input.read(tmp, 0, minOf(tmp.size.toLong(), left).toInt()); if (r < 0) throw IOException("Datei kürzer als erwartet."); left -= r
+            val r = input.read(tmp, 0, minOf(tmp.size.toLong(), left).toInt()); if (r < 0) throw IOException("The file is shorter than expected."); left -= r
         }
     }
 
@@ -673,7 +673,7 @@ class StoreFs(private val http: StoreHttp, private val keys: () -> Map<String, S
     /** SHA-256 (hex, lower case) of the photos in the locked folder: phones must not upload them again. Throws when it
      *  cannot be read (callers fail closed: no photo upload then). */
     suspend fun backupSkip(): Set<String> =
-        StorePrefs.backupSkip(http, keys()[ownSpace] ?: throw E2eException(0, "Verschlüsselung noch nicht bereit."))
+        StorePrefs.backupSkip(http, keys()[ownSpace] ?: throw E2eException(0, "The encryption is not ready yet."))
 
     /**
      * Which of these contents (SHA-256, hex) the spaces already hold ("already backed up"). Looks at the decrypted copy
@@ -749,14 +749,14 @@ class StoreFs(private val http: StoreHttp, private val keys: () -> Map<String, S
                 if (stop()) {
                     pending.put(key, null)
                     runCatching { http.post("/api/store/delete", JSONObject().put("ids", JSONArray(listOf(id)))) }
-                    throw CancellationException("Hochladen abgebrochen.")
+                    throw CancellationException("Upload cancelled.")
                 }
                 val start = n.toLong() * E2e.CHUNK
                 skipFully(s, start - pos)
                 val len = readFully(s, buf)
                 pos = start + len
                 val last = n == chunks - 1
-                if (len == 0 || (!last && len != E2e.CHUNK)) throw IOException("Datei hat sich beim Hochladen geändert.")
+                if (len == 0 || (!last && len != E2e.CHUNK)) throw IOException("The file changed while it was uploaded.")
                 http.putBytes("/api/store/nodes/$id/chunks/$n", E2e.chunkSeal(fk, prefix, id, n, last, buf, len))
                 progress(minOf(size, (n + 1L) * E2e.CHUNK))
             }
@@ -774,7 +774,7 @@ class StoreFs(private val http: StoreHttp, private val keys: () -> Map<String, S
     /** Decrypted chunk n of a file (the last one read stays cached - players read in small steps). */
     fun chunk(n: Node, i: Int): ByteArray {
         lastChunk?.let { (id, k, b) -> if (id == n.id && k == i) return b }
-        val prefix = n.prefix ?: throw IOException("Datei ohne Schlüssel-Angaben.")
+        val prefix = n.prefix ?: throw IOException("File without details about its key.")
         val plain = E2e.chunkOpen(n.fk, prefix, n.contentId(), i, i == n.chunks - 1, http.getBytes("/api/store/nodes/${n.id}/chunks/$i"))
         lastChunk = Triple(n.id, i, plain)
         return plain
@@ -833,7 +833,7 @@ class StoreFs(private val http: StoreHttp, private val keys: () -> Map<String, S
 
     /** Creates ([id] = null) or changes an album; returns its id. */
     suspend fun putAlbum(id: String?, space: String, name: String, shared: Boolean, cover: String? = null): String {
-        val sk = keys()[space] ?: throw IOException("Kein Schlüssel für diesen Bereich.")
+        val sk = keys()[space] ?: throw IOException("No key for this area.")
         val aid = id ?: E2e.newId()
         http.put("/api/store/albums/$aid", JSONObject().put("space", space)
             .put("meta", E2e.seal(sk.nk, JSONObject().put("n", name).toString().toByteArray(Charsets.UTF_8), "album:$aid"))
@@ -860,18 +860,18 @@ class StoreFs(private val http: StoreHttp, private val keys: () -> Map<String, S
         return (0 until a.length()).map { a.getJSONObject(it).let { p -> p.getString("name") to p.getString("pub") } }
     }
 
-    private fun albumKey(albumId: String) = keys()["album:$albumId"] ?: throw IOException("Album nicht gefunden.")
+    private fun albumKey(albumId: String) = keys()["album:$albumId"] ?: throw IOException("Album not found.")
     private fun albumBody(sk: SpaceKey, albumId: String, name: String, auto: Long? = null) = JSONObject().put("space", sk.id).put("shared", true)
         .put("meta", E2e.seal(sk.nk, JSONObject().put("n", name).apply { auto?.let { put("a", it) } }.toString().toByteArray(Charsets.UTF_8), "album:$albumId"))
 
     private fun checkPeople(km: KeyManager, people: List<Pair<String, String>>) {
-        for ((name, pub) in people) if (!km.trusted(name, pub)) throw IOException("Der Schlüssel von $name hat sich geändert.")
+        for ((name, pub) in people) if (!km.trusted(name, pub)) throw IOException("The key of $name has changed.")
     }
 
     /** New shared album with these persons and photos; returns its id. */
     suspend fun createShared(km: KeyManager, name: String, people: List<Pair<String, String>>, ids: List<String>, auto: Long? = null): String {
         checkPeople(km, people)
-        val me = km.identity ?: throw IOException("Schlüssel nicht bereit.")
+        val me = km.identity ?: throw IOException("The key is not ready.")
         val albumId = E2e.newId()
         val (sk, pub) = SpaceKey.create("album:$albumId")
         http.post("/api/store/spaces", JSONObject().put("id", sk.id).put("pub", pub).put("wrap", sk.wrapFor(E2e.publicFromRaw(me.pubRaw))))
@@ -986,7 +986,7 @@ object StorePrefs {
             val next = change(cur) ?: return cur
             if (write(next, seq)) return next
         }
-        throw E2eException(409, "Die Einstellung wurde gleichzeitig auf einem anderen Gerät geändert – bitte noch einmal versuchen.")
+        throw E2eException(409, "The setting was changed on another device at the same time – please try once more.")
     }
 
     fun parseShas(json: String?): Set<String> {
