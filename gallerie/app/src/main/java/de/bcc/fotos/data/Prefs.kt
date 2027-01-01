@@ -11,12 +11,12 @@ import javax.crypto.KeyGenerator
 import javax.crypto.SecretKey
 import javax.crypto.spec.GCMParameterSpec
 
-/** Ist [now] jemand anderes als die Person, die vorher angemeldet war ([before], leer = noch niemand)? */
+/** Is [now] somebody other than the person who was signed in before ([before], empty = nobody yet)? */
 fun otherPerson(before: String, now: String) = before.isNotEmpty() && !before.equals(now, ignoreCase = true)
 
 /**
- * Einstellungen. Das Anmelde-Token liegt AES-GCM-verschlüsselt mit einem Schlüssel aus dem
- * Android Keystore (verlässt das Gerät nie). Das Passwort wird nirgends gespeichert.
+ * Settings. The sign-in token is stored AES-GCM encrypted with a key from the
+ * Android Keystore (never leaves the device). The password is not stored anywhere.
  */
 class Prefs(context: Context) {
     private val sp = context.getSharedPreferences("bcc", Context.MODE_PRIVATE)
@@ -31,8 +31,8 @@ class Prefs(context: Context) {
         set(value) = sp.edit { putString("user", value) }
 
     /**
-     * [name] hat sich angemeldet. Was von diesem Handy gesichert und danach gelöscht wird, hat die vorige Person eingestellt:
-     * In einem anderen Konto landeten sonst ihre Fotos, also ist beides dort erst einmal aus. Dieselbe Person findet alles wie vorher.
+     * [name] has signed in. What is backed up from this phone and deleted afterwards was set by the previous person:
+     * otherwise their photos would end up in another account, so both are off there at first. The same person finds everything as before.
      */
     fun signedIn(name: String) {
         if (otherPerson(user, name)) {
@@ -48,32 +48,32 @@ class Prefs(context: Context) {
         get() = sp.getBoolean("backup", false)
         set(value) = sp.edit { putBoolean("backup", value) }
 
-    /** Gesicherte Fotos automatisch vom Handy löschen. */
+    /** Delete photos that are backed up from the phone automatically. */
     var autoDelete: Boolean
         get() = sp.getBoolean("auto_delete", false)
         set(value) = sp.edit { putBoolean("auto_delete", value) }
 
-    /** „Speicher freigeben“: nur Fotos anbieten, die älter als 30 Tage sind. */
+    /** "Speicher freigeben": only offer photos that are older than 30 days. */
     var freeOlder: Boolean
         get() = sp.getBoolean("free_older", true)
         set(value) = sp.edit { putBoolean("free_older", value) }
 
-    /** Prüfsummen von Fotos, die bewusst vom NAS aufs Handy verschoben wurden → nicht wieder hochladen. */
+    /** Checksums of photos that were moved from the NAS to the phone on purpose → do not upload them again. */
     var noBackup: Set<String>
         get() = sp.getStringSet("no_backup", null)?.toSet() ?: emptySet()
         set(value) = sp.edit { putStringSet("no_backup", value) }
 
-    /** Fotos aus dem Familienordner in der Gallerie zeigen (nur ansehen). */
+    /** Show photos from the family folder in the Gallerie (view only). */
     var showFamily: Boolean
         get() = sp.getBoolean("show_family", true)
         set(value) = sp.edit { putBoolean("show_family", value) }
 
-    /** Rückblicke oben in der Zeitleiste zeigen. */
+    /** Show memories at the top of the timeline. */
     var showMemories: Boolean
         get() = sp.getBoolean("show_memories", true)
         set(value) = sp.edit { putBoolean("show_memories", value) }
 
-    /** Einmal nach der Erlaubnis für Benachrichtigungen gefragt (Fortschritt der Sicherung). */
+    /** Asked once for permission to send notifications (progress of the backup). */
     var askedNotifications: Boolean
         get() = sp.getBoolean("asked_notifications", false)
         set(value) = sp.edit { putBoolean("asked_notifications", value) }
@@ -104,14 +104,14 @@ class Prefs(context: Context) {
         set(value) = sp.edit { putStringSet("stayOnPhone", value) }
 
     /**
-     * Der Server hat diese Person schon auf den verschlüsselten Speicher umgestellt. Dann nie mehr auf die alte
-     * (unverschlüsselte) Foto-API zurückfallen – auch nicht, wenn der Schlüssel gerade nicht geladen werden kann.
+     * The server has already switched this person over to the encrypted store. Then never fall back to the old
+     * (unencrypted) photo API – not even if the key cannot be loaded at the moment.
      */
     var storeSeen: Boolean
         get() = sp.getBoolean("store_seen", false)
         set(value) = sp.edit { putBoolean("store_seen", value) }
 
-    /** Der Platten-Cache der Vorschaubilder wurde einmal auf die neuen Schlüssel (ThumbKeys) umgestellt. */
+    /** The disk cache of the previews has been switched to the new keys (ThumbKeys) once. */
     var thumbCacheV2Cleared: Boolean
         get() = sp.getBoolean("thumb_cache_v2_cleared", false)
         set(value) = sp.edit { putBoolean("thumb_cache_v2_cleared", value) }
@@ -120,7 +120,7 @@ class Prefs(context: Context) {
         get() = sp.getBoolean("wifi_only", true)
         set(value) = sp.edit { putBoolean("wifi_only", value) }
 
-    // Entschlüsselt im Speicher, damit nicht jede Bildanfrage den Keystore bemüht.
+    // Decrypted in memory, so that not every request for a picture bothers the keystore.
     @Volatile
     private var cachedToken: String? = null
 

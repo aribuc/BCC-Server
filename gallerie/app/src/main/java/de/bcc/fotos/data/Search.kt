@@ -6,7 +6,7 @@ import java.time.LocalDate
 import java.time.ZoneId
 import java.util.Locale
 
-/** Tageszeit- und Jahreszeit-Wörter, nach denen man suchen kann (auch als Vorschläge). */
+/** Words for times of day and seasons that one can search for (also as suggestions). */
 val TIME_WORDS = listOf("Morgens", "Mittags", "Nachmittags", "Abends", "Nachts", "Frühling", "Sommer", "Herbst", "Winter", "Wochenende")
 
 private val MONTHS = listOf("januar", "februar", "märz", "april", "mai", "juni", "juli", "august", "september", "oktober", "november", "dezember")
@@ -29,7 +29,7 @@ private fun season(month: Int) = when (month) {
 
 private fun two(n: Int) = if (n < 10) "0$n" else n.toString()
 
-/** Ein Tag in den Schreibweisen, nach denen man sucht: „21. dezember 2026 21.12.2026 2026-12-21 montag winter“. */
+/** A day in the ways of writing that one searches for: "21. dezember 2026 21.12.2026 2026-12-21 montag winter". */
 private fun dayText(d: LocalDate): String = buildString {
     val (day, month, year) = Triple(d.dayOfMonth, d.monthValue, d.year)
     append(day).append(". ").append(MONTHS[month - 1]).append(' ').append(year).append(' ')
@@ -43,9 +43,9 @@ private fun dayText(d: LocalDate): String = buildString {
 private val HOURS = Array(24) { "${dayTime(it)} $it uhr" }
 
 /**
- * Suchverzeichnis einer Bibliothek: Name, Ordner, Kamera, Ort (Stadt, Region, Land) und Datum/Uhrzeit in deutschen
- * Schreibweisen. Tag, Stunde und Ort teilen sich viele Fotos und stehen nur einmal darin; so bleibt es klein, ist schnell
- * gebaut, und beim Suchen wird jeder Tag nur einmal verglichen statt einmal pro Foto.
+ * Search index of a library: name, folder, camera, place (city, region, country) and date/time in German
+ * ways of writing. Many photos share day, hour and place, which are in it only once; so it stays small, is built
+ * quickly, and when searching every day is compared only once instead of once per photo.
  */
 class SearchIndex(photos: List<Photo>, placeOf: (Photo) -> Place? = { null }, zone: ZoneId = ZoneId.systemDefault()) {
     private val photos = photos.toTypedArray()
@@ -56,7 +56,7 @@ class SearchIndex(photos: List<Photo>, placeOf: (Photo) -> Place? = { null }, zo
     private val days = ArrayList<String>()
     private val places = ArrayList<String>()
 
-    /** Jahre mit Fotos, neueste zuerst. */
+    /** Years with photos, newest first. */
     val years: List<Int>
 
     init {
@@ -88,7 +88,7 @@ class SearchIndex(photos: List<Photo>, placeOf: (Photo) -> Place? = { null }, zo
         years = seen.toList()
     }
 
-    /** Ein Wort der Anfrage: in welchen Tagen, Stunden und Orten es vorkommt, steht vorher fest. */
+    /** A word of the query: in which days, hours and places it occurs is known beforehand. */
     private inner class Word(val text: String) {
         val inDay = BooleanArray(days.size) { text in days[it] }
         val inHour = BooleanArray(24) { text in HOURS[it] }
@@ -97,7 +97,7 @@ class SearchIndex(photos: List<Photo>, placeOf: (Photo) -> Place? = { null }, zo
         fun fits(i: Int) = inDay[day[i]] || inHour[hour[i].toInt()] || (place[i] >= 0 && inPlace[place[i]]) || text in own[i]!!
     }
 
-    /** Alle Wörter von `query` müssen vorkommen; Filter: Favoriten, Videos, mit GPS-Ort. */
+    /** All words of `query` must occur; filters: favourites, videos, with a GPS place. */
     fun find(query: String, favorites: Boolean = false, videos: Boolean = false, place: Boolean = false): List<Photo> {
         val words = query.lowercase(Locale.GERMAN).split(' ', ',').filter { it.isNotBlank() }.distinct().map(::Word)
         val out = ArrayList<Photo>()
@@ -112,7 +112,7 @@ class SearchIndex(photos: List<Photo>, placeOf: (Photo) -> Place? = { null }, zo
     }
 }
 
-/** Vorschläge unter dem Suchfeld: die häufigsten Orte und Kameras, die Jahre. */
+/** Suggestions below the search field: the most frequent places and cameras, the years. */
 class SearchSuggestions(val cities: List<String>, val years: List<Int>, val cameras: List<String>)
 
 fun searchSuggestions(index: SearchIndex, photos: List<Photo>, places: Collection<Place>) = SearchSuggestions(
@@ -124,7 +124,7 @@ fun searchSuggestions(index: SearchIndex, photos: List<Photo>, places: Collectio
 private fun most(values: List<String>, n: Int) =
     values.filter(String::isNotBlank).groupingBy { it }.eachCount().entries.sortedByDescending { it.value }.take(n).map { it.key }
 
-/** „samsung Samsung SM-G991B“ → „Samsung SM-G991B“. */
+/** "samsung Samsung SM-G991B" → "Samsung SM-G991B". */
 private fun cameraName(c: String): String {
     val w = c.split(" ")
     return if (w.size > 2 && w[0].equals(w[1], true)) w.drop(1).joinToString(" ") else c

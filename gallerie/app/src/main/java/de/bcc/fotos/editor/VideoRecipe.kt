@@ -8,10 +8,10 @@ import kotlin.math.min
 import kotlin.math.roundToLong
 
 /**
- * Video-Rezept (Stufe 3), steht in x.edit eines bearbeiteten Videos mit "t":"video". Wie auf der Website
- * (bcc-platform web/apps/nas/src/photos/editor/videoRecipe.ts); VideoRecipeTest prüft dieselben Fälle.
- * trim in Sekunden der Quelle, crop 0..1 des gedrehten Bildes, Tempo 0,25..2. Ton nur bei Tempo 1 und nicht stumm.
- * stab = Stabilisieren (Stufe 3b, nur in der App, siehe Stabilize.kt).
+ * Video recipe (stage 3), is in x.edit of an edited video with "t":"video". As on the website
+ * (platform/web/apps/nas/src/photos/editor/videoRecipe.ts); VideoRecipeTest checks the same cases.
+ * trim in seconds of the source, crop 0..1 of the turned picture, speed 0.25..2. Sound only at speed 1 and not muted.
+ * stab = stabilising (stage 3b, only in the app, see Stabilize.kt).
  */
 data class VideoRecipe(
     val trim: List<Double>? = null,
@@ -70,20 +70,20 @@ private const val MIN_CROP = 0.05
 private fun r4(x: Double): Double = if (x.isFinite()) (x * 1e4).roundToLong() / 1e4 + 0.0 else x
 private fun num(x: Any?): Double = (x as? Number)?.toDouble()?.takeIf { it.isFinite() } ?: Double.NaN
 
-/** 90° im Uhrzeigersinn; der Ausschnitt dreht mit ((x, y) -> (1 - y, x)). */
+/** 90° clockwise; the crop turns along ((x, y) -> (1 - y, x)). */
 fun turnVideo(r: VideoRecipe): VideoRecipe {
     val (x0, y0, x1, y1) = r.crop
     return r.copy(rot = (r.rot + 90) % 360, crop = listOf(r4(1 - y1), x0, r4(1 - y0), x1))
 }
 
-/** Ausgabegröße in Pixeln: Quelle wie angezeigt (Drehung aus dem Container schon drin), gedreht, zugeschnitten, gerade. */
+/** Size of the output in pixels: source as shown (rotation from the container already in it), turned, cropped, even. */
 fun videoOut(r: VideoRecipe, srcW: Int, srcH: Int): Pair<Int, Int> {
     val (w, h) = if (r.rot % 180 != 0) srcH to srcW else srcW to srcH
     fun even(x: Int) = max(2, x / 2 * 2)
     return even(floor(w * (r.crop[2] - r.crop[0]) + 1e-6).toInt()) to even(floor(h * (r.crop[3] - r.crop[1]) + 1e-6).toInt())
 }
 
-/** Länge des Ergebnisses in Sekunden. */
+/** Length of the result in seconds. */
 fun videoDuration(r: VideoRecipe, dur: Double): Double = (r.trim?.let { it[1] - it[0] } ?: dur) / r.speed
 
 fun hasSound(r: VideoRecipe) = !r.mute && r.speed == 1.0

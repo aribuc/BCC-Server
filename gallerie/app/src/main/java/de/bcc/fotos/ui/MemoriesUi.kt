@@ -67,12 +67,12 @@ import java.time.ZoneId
 import java.time.format.DateTimeFormatter
 import java.util.Locale
 
-/** Ein Rückblick mit seinen Fotos (in Reihenfolge) und dem Titelbild. */
+/** A memory with its photos (in order) and the cover. */
 data class MemoryCard(val memory: Memory, val photos: List<Photo>, val cover: Photo)
 
 private const val SLIDE_MS = 4000L
 
-/** Rückblicke oben in der Zeitleiste: runde Bilder mit Titel, wie auf der Website. */
+/** Memories at the top of the timeline: round pictures with a title, as on the website. */
 @Composable
 fun MemoriesRow(memories: List<MemoryCard>, thumbUrl: (Long, Int) -> String, onOpen: (MemoryCard) -> Unit) {
     if (memories.isEmpty()) return
@@ -103,7 +103,7 @@ fun MemoriesRow(memories: List<MemoryCard>, thumbUrl: (Long, Int) -> String, onO
     Spacer(Modifier.height(4.dp))
 }
 
-/** Diashow eines Rückblicks: 4 s je Foto, wischen blättert, Tippen hält an, Zurück schließt. */
+/** Slide show of a memory: 4 s per photo, swiping pages, tapping pauses, back closes. */
 @Composable
 fun MemorySlideshow(card: MemoryCard, thumbUrl: (Long, Int) -> String, onClose: () -> Unit) {
     val photos = card.photos

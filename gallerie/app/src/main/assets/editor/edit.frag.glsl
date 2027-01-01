@@ -1,5 +1,5 @@
 #version 300 es
-// Kopie aus bcc-platform/web/apps/nas/src/photos/editor/shaders/edit.frag.glsl - dort ändern und mit tools/port-editor.py übernehmen.
+// Copy from platform/web/apps/nas/src/photos/editor/shaders/edit.frag.glsl - change it there first, then copy it here.
 // BCC editor: renders one recipe. Same file on the website (WebGL2) and in the Gallerie app (GLES 3.0).
 // The numbers come from recipe.ts / Recipe.kt (geometry, toneLut, colorMatrix, effects).
 precision highp float;

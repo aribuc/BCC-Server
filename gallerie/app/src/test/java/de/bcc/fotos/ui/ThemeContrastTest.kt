@@ -24,7 +24,7 @@ class ThemeContrastTest {
         for (s in listOf(BccLight, BccDark)) {
             assertTrue(PhotoColor.contrast(rgb(s.inverseOnSurface), rgb(s.inverseSurface)) >= 4.5)
             assertTrue(PhotoColor.contrast(rgb(s.inversePrimary), rgb(s.inverseSurface)) >= 4.5)
-            // das Violett von BCC, nicht die Material-Grundfarben
+            // BCC's violet, not the basic Material colours
             val h = PhotoColor.hsl(rgb(s.inversePrimary))[0]
             assertTrue("inversePrimary hue $h", h in 245.0..270.0)
         }

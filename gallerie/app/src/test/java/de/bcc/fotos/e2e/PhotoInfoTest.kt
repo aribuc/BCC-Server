@@ -21,11 +21,11 @@ class PhotoInfoTest {
         assertEquals(5L, PhotoInfo.withInfo(x, -1, null, null).getLong("taken"))
     }
 
-    /** Aus einer kaputten Datei ist nichts zu lesen: dann darf auch nichts gespeichert werden, sonst geht das endlos so weiter. */
+    /** Nothing can be read from a broken file: then nothing may be stored either, otherwise it goes on like this endlessly. */
     @Test fun nothingFoundSavesNothing() {
         assertNull(PhotoInfo.found(null, null)); assertNull(PhotoInfo.found(null, JSONObject()))
         assertNull(PhotoInfo.found(JSONObject(), JSONObject())); assertNull(PhotoInfo.found(JSONObject().put("orig", "a"), JSONObject()))
-        // schon beim letzten Mal gefunden, seitdem gespeichert und wieder gelesen
+        // already found the last time, stored and read again since
         val x = JSONObject().put("col", 0x123456).put("lat", 5.0).put("lon", 7.25).put("cam", "A \"B\"")
         assertNull(PhotoInfo.found(JSONObject(x.toString()), x))
     }
@@ -35,7 +35,7 @@ class PhotoInfoTest {
         val y = PhotoInfo.found(old, x)!!
         assertEquals("abc", y.getString("orig")); assertEquals("def", y.getString("hiddenBy")); assertEquals(2, y.getInt("col"))
         assertEquals(640, y.getInt("w")); assertEquals(6.04, y.getDouble("dur"), 0.0)
-        assertEquals(3, old.length()); assertFalse(x.has("orig"))              // die Eingaben bleiben, wie sie sind
+        assertEquals(3, old.length()); assertFalse(x.has("orig"))              // the inputs stay as they are
     }
 
     @Test fun dateTextRoundTrip() {

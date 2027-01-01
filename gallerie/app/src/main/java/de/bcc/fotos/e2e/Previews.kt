@@ -9,19 +9,19 @@ import java.util.concurrent.CountDownLatch
 import java.util.concurrent.Semaphore
 
 /**
- * Vorschaubilder für die Anzeige. Fehlt die Vorschau auf dem NAS (Programme ohne Vorschau für HEIC oder Videos, abgebrochenes
- * Hochladen) oder ist auf der eines Videos nichts zu sehen, macht das Handy sie aus dem Original und legt sie verschlüsselt
- * dazu – dann ist sie für alle Geräte da.
+ * Previews for showing. If the preview is missing on the NAS (programs without a preview for HEIC or videos, cancelled
+ * uploads) or there is nothing to see on that of a video, the phone makes it from the original and puts it there
+ * encrypted – then it exists for all devices.
  */
 object Previews : PreviewMaker({ GalleryKeys.http }, ::fromOriginal, Still::light)
 
 private const val MAX_IMAGE = 64L * 1024 * 1024
 
-/** Beide Größen aus dem Original; leer = geht nicht. IOException = nicht erreichbar. */
+/** Both sizes from the original; empty = not possible. IOException = not reachable. */
 private fun fromOriginal(fs: StoreFs, n: Node): Map<Int, ByteArray> {
     val b = when {
         Still.isVideo(n) -> {
-            fs.chunk(n, 0)      // Netzfehler gleich melden
+            fs.chunk(n, 0)      // report network errors at once
             AviStill.picture(n.size, PhotoData.parts(fs, n), 1024) ?: PhotoData.still(fs, n, 1024)
         }
         AndroidThumbs.isImage(n.name, n.mime) && n.size in 1..MAX_IMAGE -> {
@@ -33,41 +33,41 @@ private fun fromOriginal(fs: StoreFs, n: Node): Map<Int, ByteArray> {
     return AndroidThumbs.jpegs(b)
 }
 
-/** [draw] macht die Vorschaubilder aus dem Original, [light] misst die hellste Stelle eines fertigen (0 bis 255). */
+/** [draw] makes the previews from the original, [light] measures the brightest spot of a finished one (0 to 255). */
 open class PreviewMaker(
     private val http: () -> StoreHttp?,
     private val draw: (StoreFs, Node) -> Map<Int, ByteArray>,
     private val light: (ByteArray) -> Int,
 ) {
-    /** Höchstens zwei Originale gleichzeitig laden und entpacken (Speicher). */
+    /** Load and unpack at most two originals at the same time (memory). */
     private val slots = Semaphore(2)
 
-    /** Eben gemachte Vorschauen (beide Größen): Raster und große Ansicht fragen kurz nacheinander. */
+    /** Previews made just now (both sizes): grid and large view ask shortly after each other. */
     private val made = object : LinkedHashMap<String, Map<Int, ByteArray>>(KEEP, 0.75f, true) {
         override fun removeEldestEntry(e: Map.Entry<String, Map<Int, ByteArray>>) = size > KEEP
     }
     private val busy = ConcurrentHashMap<String, CountDownLatch>()
 
-    /** Dateien, von denen es hier kein (besseres) Bild gibt. Die App merkt sie sich über den Neustart hinaus. */
+    /** Files of which there is no (better) picture here. The app remembers them beyond a restart. */
     @Volatile var given = GivenUp(null, "")
 
-    /** null = es gibt keine und es lässt sich keine machen. IOException = gerade nicht erreichbar, später noch einmal. */
+    /** null = there is none and none can be made. IOException = not reachable at the moment, again later. */
     fun get(fs: StoreFs, n: Node, size: Int, mend: Boolean = true): ByteArray? {
-        val b = try { fs.thumb(n, size) } catch (e: GeneralSecurityException) { null }      // beschädigt: neu machen
+        val b = try { fs.thumb(n, size) } catch (e: GeneralSecurityException) { null }      // damaged: make it again
         if (b == null || Still.none(n, b)) return make(fs, n, size)
         return (if (mend && black(n, size, b)) mend(fs, n, size) else null) ?: b
     }
 
-    /** Das NAS hat keine: aus dem Original machen. */
+    /** The NAS has none: make it from the original. */
     fun make(fs: StoreFs, n: Node, size: Int): ByteArray? = work(fs, n, size) { true }
 
-    /** Ist auf der Vorschau eines Videos nichts zu sehen, und wurde noch keine bessere versucht? */
+    /** Is there nothing to see on the preview of a video, and has no better one been tried yet? */
     fun black(n: Node, size: Int, jpeg: ByteArray) = mayBeBlack(n, size, jpeg.size.toLong()) && light(jpeg) <= Still.BLACK
 
-    /** Dasselbe, ohne sie anzusehen. Geteilte Einträge gehören dem Original: das bessert, wer es geteilt hat. */
+    /** The same without looking at it. Shared entries belong to the original: whoever shared it repairs that. */
     fun mayBeBlack(n: Node, size: Int, bytes: Long) = Still.suspect(size, bytes) && Still.isVideo(n) && n.src == null && !given.has(n.id)
 
-    /** Eine bessere als die schwarze. null = es bleibt bei der alten: das Video ist schwarz, oder das NAS ist gerade nicht erreichbar. */
+    /** A better one than the black one. null = the old one stays: the video is black, or the NAS cannot be reached at the moment. */
     fun mend(fs: StoreFs, n: Node, size: Int): ByteArray? = try {
         work(fs, n, size) { pics -> (pics[256] ?: pics[size])?.let { light(it) > Still.BLACK } == true }
     } catch (e: IOException) { null }
@@ -86,7 +86,7 @@ open class PreviewMaker(
         }
     }
 
-    /** Fragt noch jemand nach derselben Datei, wartet er, statt sie auch zu laden. */
+    /** If somebody else asks for the same file, they wait instead of loading it too. */
     private inline fun <T> alone(id: String, block: () -> T): T {
         val mine = CountDownLatch(1)
         try {
@@ -100,10 +100,10 @@ open class PreviewMaker(
 
     private fun known(id: String) = synchronized(made) { made[id] }
 
-    /** Abmelden. */
+    /** Signing out. */
     fun forget() { synchronized(made) { made.clear() }; given.clear() }
 
-    /** Ohne Schreibrecht oder Netz bleibt es bei der Anzeige. Geteilte Einträge gehören dem Original. */
+    /** Without the right to write or a network it stays at showing. Shared entries belong to the original. */
     private fun save(n: Node, pics: Map<Int, ByteArray>) {
         if (n.src != null) return
         val to = http() ?: return
@@ -115,9 +115,9 @@ open class PreviewMaker(
 }
 
 /**
- * Dateien, aus denen dieses Handy kein Bild machen kann. Ohne diese Liste lüde es sie bei jedem Vorbeiscrollen wieder.
- * Beim ersten Mal kann es am Handy gelegen haben (Decoder belegt), deshalb nach dem nächsten Start noch ein Versuch.
- * [by]: diese App und dieses Android; mit einer neuen Fassung davon fängt die Liste von vorn an. [file] null = nur bis zum Ende der App.
+ * Files from which this phone cannot make a picture. Without this list it would load them again every time one scrolls past.
+ * The first time it may have been the phone's fault (decoder busy), so one more try after the next start.
+ * [by]: this app and this Android; with a new version of either the list starts from the beginning. [file] null = only until the app ends.
  */
 class GivenUp(private val file: File?, private val by: String, private val most: Int = 5000) {
     private val times = LinkedHashMap<String, Int>()
@@ -126,7 +126,7 @@ class GivenUp(private val file: File?, private val by: String, private val most:
 
     @Synchronized fun has(id: String): Boolean { load(); return id in now || (times[id] ?: 0) >= ENOUGH }
 
-    /** [sure]: das liegt an der Datei, nicht noch einmal versuchen. */
+    /** [sure]: it is the file's fault, do not try again. */
     @Synchronized fun add(id: String, sure: Boolean = false) {
         load()
         now += id
@@ -140,7 +140,7 @@ class GivenUp(private val file: File?, private val by: String, private val most:
         } catch (e: IOException) { }
     }
 
-    /** Abmelden: nichts von der Bibliothek bleibt. */
+    /** Signing out: nothing of the library stays. */
     @Synchronized fun clear() { times.clear(); now.clear(); loaded = true; file?.delete() }
 
     private fun load() {

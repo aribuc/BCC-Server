@@ -47,14 +47,14 @@ import kotlin.coroutines.resume
 import kotlin.coroutines.resumeWithException
 
 /**
- * Lädt Bilder wie Google Fotos oder Immich in Stufen: winzige Vorschau (256) fürs Raster, 1024 fürs Vollbild, das Original
- * nur, wenn man es wirklich braucht. Alles wird erst auf dem Handy entschlüsselt.
+ * Loads pictures in steps like Google Photos or Immich: a tiny preview (256) for the grid, 1024 for full screen, the original
+ * only when it really is needed. Everything is only decrypted on the phone.
  */
 
-/** Es gibt kein Bild und es lässt sich keins machen (kein Netzfehler): nicht noch einmal versuchen. */
+/** There is no picture and none can be made (not a network error): do not try again. */
 class NoPicture : Exception("Kein Bild vorhanden.")
 
-/** Führt [block] blockierend auf dem IO-Dispatcher aus; wird die Coroutine abgebrochen, bricht auch der Abruf sofort ab. */
+/** Runs [block] blocking on the IO dispatcher; if the coroutine is cancelled, the request stops at once too. */
 suspend fun <T> cancellable(block: () -> T): T = suspendCancellableCoroutine { cont ->
     val cancel = Cancel()
     cont.invokeOnCancellation { cancel.cancel() }
@@ -65,9 +65,9 @@ suspend fun <T> cancellable(block: () -> T): T = suspendCancellableCoroutine { c
 }
 
 /**
- * Warteschlange der Vorschauen. Das zuletzt Verlangte kommt zuerst (dort schaut man gerade hin), weggescrollte Kacheln
- * fallen heraus, bevor sie geholt werden, und viele Kacheln teilen sich eine Anfrage.
- * [fetch] holt die Vorschauen einer Größe (null = gibt es nicht); [ready] = ms bis zur nächsten erlaubten Anfrage.
+ * Queue of the previews. What was asked for last comes first (that is where one is looking), tiles scrolled away
+ * drop out before they are fetched, and many tiles share one request.
+ * [fetch] gets the previews of one size (null = does not exist); [ready] = ms until the next request is allowed.
  */
 class PreviewQueue<K : Any>(
     private val scope: CoroutineScope,
@@ -81,7 +81,7 @@ class PreviewQueue<K : Any>(
         var users = 0
     }
 
-    /** Noch nicht begonnen, neueste hinten. */
+    /** Not started yet, newest at the back. */
     private val waiting = LinkedHashMap<Pair<K, Int>, Want<K>>()
     private val running = HashMap<Pair<K, Int>, Want<K>>()
     private var active = 0
@@ -99,7 +99,7 @@ class PreviewQueue<K : Any>(
         }
     }
 
-    /** Die neuesten Wünsche gleicher Größe; null = nichts mehr zu tun (der Arbeiter hört auf). */
+    /** The newest wishes of the same size; null = nothing left to do (the worker stops). */
     private fun take(): List<Want<K>>? = synchronized(this) {
         val newest = waiting.values.lastOrNull() ?: run { active--; return null }
         val out = waiting.values.reversed().asSequence().filter { it.size == newest.size }.take(batch()).toList()
@@ -108,9 +108,9 @@ class PreviewQueue<K : Any>(
     }
 
     private suspend fun work() {
-        delay(GATHER_MS)        // eine ganze Reihe Kacheln kommt auf einmal: zusammen holen
+        delay(GATHER_MS)        // a whole row of tiles comes at once: fetch them together
         while (true) {
-            // erst warten, dann wählen: bis dahin ist manches schon wieder weggescrollt
+            // first wait, then choose: by then some have been scrolled away again
             while (true) { val ms = ready(); if (ms <= 0) break; delay(ms) }
             val list = take() ?: return
             val r = runCatching { fetch(list.map { it.key }, list.first().size) }
@@ -122,7 +122,7 @@ class PreviewQueue<K : Any>(
     private companion object { const val GATHER_MS = 12L }
 }
 
-/** Vorschauen vom NAS: bis zu 48 in einer Anfrage; kennt der Server das noch nicht, einzeln. [metered]: jedes MB zählt. */
+/** Previews from the NAS: up to 48 in one request; if the server does not know that yet, one by one. [metered]: every MB counts. */
 class StorePreviews(private val metered: () -> Boolean) {
     private class Item(val fs: StoreFs, val node: Node) {
         override fun hashCode() = node.id.hashCode()
@@ -146,17 +146,17 @@ class StorePreviews(private val metered: () -> Boolean) {
         return items.map { try { it.fs.thumb(it.node, size) } catch (e: java.security.GeneralSecurityException) { null } }
     }
 
-    /** null = beschädigt (wird neu gemacht). */
+    /** null = damaged (is made again). */
     private fun open(n: Node, size: Int, sealed: ByteArray): ByteArray? =
         try { E2e.openRaw(n.fk, sealed, "thumb:${n.contentId()}:$size") } catch (e: java.security.GeneralSecurityException) { null }
 
-    /** [fresh]: eben erst gemacht, was davon noch zwischengespeichert ist, ist alt. */
+    /** [fresh]: made just now, whatever is still cached of it is old. */
     class Got(val jpeg: ByteArray, val fresh: Boolean)
 
-    /** So viele wie in [Previews], aber wer hier wartet, hält keinen Thread fest: sonst hielten viele Videos ohne Vorschau alle anderen Bilder auf. */
+    /** As many as in [Previews], but whoever waits here does not hold a thread: otherwise many videos without a preview held up all other pictures. */
     private val makers = Semaphore(2)
 
-    /** null = es gibt keine und es lässt sich keine machen. */
+    /** null = there is none and none can be made. */
     suspend fun get(fs: StoreFs, n: Node, size: Int): Got? {
         val there = queue.get(Item(fs, n), size)?.takeUnless { Still.none(n, it) }
         if (there == null) { if (Previews.given.has(n.id)) return null } else if (metered() || !Previews.black(n, size, there)) return Got(there, false)
@@ -165,7 +165,7 @@ class StorePreviews(private val metered: () -> Boolean) {
     }
 }
 
-/** Coil: `https://store.bcc/t/<id>/<256|1024|full>` direkt aus dem verschlüsselten Speicher, mit Platten-Cache. */
+/** Coil: `https://store.bcc/t/<id>/<256|1024|full>` directly from the encrypted store, with a disk cache. */
 class StoreFetcher(private val app: App, private val uri: coil3.Uri, private val options: Options, private val loader: ImageLoader) : Fetcher {
     override suspend fun fetch(): FetchResult {
         val (id, size) = uri.path.orEmpty().trim('/').split('/').let { (it.getOrNull(1) ?: "-") to (it.getOrNull(2) ?: "256") }
@@ -181,10 +181,10 @@ class StoreFetcher(private val app: App, private val uri: coil3.Uri, private val
         val fs = BccStore.get(app) ?: throw IOException("Der BCC-Schlüssel ist noch nicht bereit.")
         val n = fs.node(id) ?: throw NoPicture()
         val write = disk?.takeIf { options.diskCachePolicy.writeEnabled }
-        // sehr große Originale bleiben bei der 1024er-Vorschau
+        // very large originals stay at the 1024 preview
         if (full && AndroidThumbs.isImage(n.name, n.mime) && n.size in 1..MAX_FULL) return original(fs, n, write, key)
         val got = try { app.previews.get(fs, n, px) } catch (e: IOException) {
-            old?.takeUnless { Still.none(n, it) }?.let { StorePreviews.Got(it, false) } ?: throw e      // kein Netz: dann eben das schwarze
+            old?.takeUnless { Still.none(n, it) }?.let { StorePreviews.Got(it, false) } ?: throw e      // no network: then the black one it is
         }
         if (got == null) { if (old != null) disk?.remove(key); throw NoPicture() }
         if (got.fresh) ThumbKeys.of(key)?.let { ThumbCache.drop(loader, app.originals, listOf(it)) }
@@ -196,8 +196,8 @@ class StoreFetcher(private val app: App, private val uri: coil3.Uri, private val
     }
 
     /**
-     * Ein Vorschaubild von der Platte, auf dem nichts zu sehen ist: dann noch einmal fragen, das NAS kann ein besseres haben.
-     * null = alles in Ordnung; das kostet fast immer nur einen Blick auf die Größe der Datei.
+     * A preview from the disk on which there is nothing to see: then ask once more, the NAS may have a better one.
+     * null = everything is fine; this almost always costs only a look at the size of the file.
      */
     private fun blank(disk: DiskCache, s: DiskCache.Snapshot, id: String, px: Int): ByteArray? {
         if (!Still.suspect(px, disk.fileSystem.metadataOrNull(s.data)?.size ?: return null)) return null
@@ -206,7 +206,7 @@ class StoreFetcher(private val app: App, private val uri: coil3.Uri, private val
         return b.takeIf { Still.none(n, it) || !metered(app) && Previews.black(n, px, it) }
     }
 
-    /** Stück für Stück auf die Platte: ein Original liegt nie ganz im Speicher. Wischt man weiter, endet das Laden sofort. */
+    /** Piece by piece to the disk: an original never lies in memory completely. If one swipes on, loading ends at once. */
     private suspend fun original(fs: StoreFs, n: Node, disk: DiskCache?, key: String): FetchResult {
         val e = disk?.openEditor(key) ?: run {
             val b = cancellable { fs.openStream(n).use { it.readBytes() } }
@@ -230,7 +230,7 @@ class StoreFetcher(private val app: App, private val uri: coil3.Uri, private val
     companion object { const val MAX_FULL = 40L * 1024 * 1024 }
 }
 
-/** Kachel für ein Foto oder Video auf dem Handy: Android hält davon fertige kleine Bilder bereit (nicht das ganze Foto öffnen). */
+/** Tile for a photo or video on the phone: Android has small finished pictures of it ready (do not open the whole photo). */
 data class PhoneThumb(val uri: Uri, val modified: Long)
 
 class PhoneThumbFetcher(private val resolver: ContentResolver, private val data: PhoneThumb, private val hardware: Boolean) : Fetcher {
@@ -240,7 +240,7 @@ class PhoneThumbFetcher(private val resolver: ContentResolver, private val data:
         Dispatchers.IO.dispatch(cont.context) {
             runCatching {
                 val b = try { resolver.loadThumbnail(data.uri, Size(512, 512), signal) } catch (e: IOException) {
-                    AviStill.picture(resolver, data.uri, 512) ?: throw e        // AVI kann Android nicht
+                    AviStill.picture(resolver, data.uri, 512) ?: throw e        // Android cannot do AVI
                 }
                 (if (hardware) b.copy(Bitmap.Config.HARDWARE, false) else null) ?: b
             }

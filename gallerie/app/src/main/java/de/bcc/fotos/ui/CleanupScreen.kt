@@ -57,9 +57,9 @@ import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.launch
 
 /**
- * Aufräumen: Screenshots, unscharfe Fotos und Serienbilder vorschlagen. Es wird nichts automatisch gelöscht:
- * Auswahl -> „Behalten“ (nicht mehr vorschlagen), „Archivieren“ oder „In den Papierkorb“ (der übliche Weg, 30 Tage wiederherstellbar).
- * Gesperrte Fotos kommen hier nie vor (sie sind nicht in der Bibliothek).
+ * Tidying up: suggest screenshots, blurry photos and bursts. Nothing is deleted automatically:
+ * selection -> "Behalten" (no longer suggest), "Archivieren" or "In den Papierkorb" (the usual way, can be restored for 30 days).
+ * Locked photos never appear here (they are not in the library).
  */
 @OptIn(ExperimentalMaterial3Api::class, ExperimentalFoundationApi::class)
 @Composable
@@ -76,7 +76,7 @@ fun CleanupScreen(
     var tries by remember { mutableIntStateOf(0) }
     var tab by rememberSaveable { mutableIntStateOf(0) }
 
-    // Ein Lesefehler sieht NIE aus wie „nichts gemerkt“: Fehlermeldung mit „Erneut versuchen“, nichts wird gespeichert.
+    // An error when reading NEVER looks like "nothing remembered": error message with "Erneut versuchen", nothing is stored.
     LaunchedEffect(tries) {
         keptError = null
         try {
@@ -112,7 +112,7 @@ fun CleanupScreen(
                     OutlinedButton(
                         onClick = {
                             scope.launch {
-                                // Erst nach erfolgreichem Speichern: Liste und Anzeige aktualisieren (bei Fehler bleibt alles wie es war)
+                                // Only after storing successfully: update list and display (on an error everything stays as it was)
                                 val next = vm.cleanupKeep(selected)
                                 if (next != null) { kept = next; clear(); vm.notice(context.getString(R.string.cleanup_kept_done)) }
                             }
@@ -192,7 +192,7 @@ private fun toggle(sel: androidx.compose.runtime.MutableState<Set<String>>, p: P
     sel.value = if (p.key in sel.value) sel.value - p.key else sel.value + p.key
 }
 
-/** Eine Reihe Vorschaubilder; Tippen wählt aus, langes Drücken öffnet das Foto groß. */
+/** A row of previews; tapping selects, a long press opens the photo large. */
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
 private fun PhotoRow(

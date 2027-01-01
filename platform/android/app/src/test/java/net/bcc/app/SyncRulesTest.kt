@@ -17,7 +17,7 @@ class SyncRulesTest {
     }
 
     @Test fun photoTakenOutOfLockedFolderIsNotUploadedAgain() {
-        // schon in Handy-Backup: dieser Eintrag
+        // already in the phone backup: this entry
         assertEquals(STORE + "b1", existingEntry(null, "b1") { "g1" })
         // taken out (was "skip:"), now lies in Galerie/…: do not upload again, do not delete along
         assertEquals(ELSEWHERE + "g1", existingEntry(SKIPPED + "ab", null) { "g1" })

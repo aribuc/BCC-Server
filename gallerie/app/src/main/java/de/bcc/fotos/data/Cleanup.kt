@@ -6,11 +6,11 @@ import kotlinx.serialization.json.JsonNull
 import kotlinx.serialization.json.JsonPrimitive
 
 /**
- * Aufräum-Vorschläge: Screenshots, unscharfe Fotos, Serienbilder. Reine Logik, Port von
- * web/apps/nas/src/photos/cleanup.ts (gleiche Zahlen und Regeln). Die Pixel kommen aus dem 256-px-Vorschaubild.
+ * Suggestions for tidying up: screenshots, blurry photos, bursts. Pure logic, port of
+ * web/apps/nas/src/photos/cleanup.ts (same numbers and rules). The pixels come from the 256 px preview.
  */
 object Cleanup {
-    /** Typische Bildschirmgrößen von Handys und Rechnern (beide Ausrichtungen). */
+    /** Typical screen sizes of phones and computers (both orientations). */
     private val SCREENS = setOf(
         "720x1280", "720x1440", "750x1334", "828x1792", "1080x1920", "1080x2160", "1080x2220", "1080x2340", "1080x2400", "1080x2408",
         "1170x2532", "1179x2556", "1284x2778", "1290x2796", "1440x2560", "1440x3040", "1440x3088", "1440x3200", "1344x2992",
@@ -19,9 +19,9 @@ object Cleanup {
     private val SHOT_NAME = Regex("^Screenshot[_ -]", RegexOption.IGNORE_CASE)
 
     /**
-     * Unter dieser Laplace-Varianz (256-px-Vorschau) gilt ein Foto als unscharf. Wie auf der Website abgestimmt an
-     * 64x64-Testbildern (Schachbrett 4 px, Kontrast 25/230): scharf 60 000, Box-Weichzeichner r=1 4 800, r=2 690, r=3 31, leer 0.
-     * Lieber ein unscharfes Foto zu wenig vorschlagen als ein scharfes zu viel.
+     * Below this Laplace variance (256 px preview) a photo counts as blurry. Tuned as on the website with
+     * 64x64 test pictures (chessboard 4 px, contrast 25/230): sharp 60,000, box blur r=1 4,800, r=2 690, r=3 31, empty 0.
+     * Rather suggest one blurry photo too few than a sharp one too many.
      */
     const val BLUR_LIMIT = 100.0
 
@@ -39,7 +39,7 @@ object Cleanup {
         return "${w}x$h" in SCREENS || "${h}x$w" in SCREENS
     }
 
-    /** Gleiche Kamera, jedes Bild höchstens 2 s nach dem vorigen, mindestens 2 je Gruppe, zeitlich geordnet. */
+    /** Same camera, every picture at most 2 s after the one before, at least 2 per group, ordered by time. */
     fun bursts(ps: List<NasMedia>): List<List<NasMedia>> {
         val s = ps.filter { !isVideo(it) && cam(it) != null }.sortedWith(compareBy<NasMedia> { whenOf(it) }.thenBy { it.name })
         val out = ArrayList<List<NasMedia>>()
@@ -54,7 +54,7 @@ object Cleanup {
         return out
     }
 
-    /** Varianz des 3x3-Laplace (0 1 0 / 1 -4 1 / 0 1 0) über die inneren Pixel eines 8-Bit-Graubilds. */
+    /** Variance of the 3x3 Laplace (0 1 0 / 1 -4 1 / 0 1 0) over the inner pixels of an 8-bit grey picture. */
     fun sharpness(gray: ByteArray, w: Int, h: Int): Double {
         if (w < 3 || h < 3) return 0.0
         var n = 0
@@ -76,7 +76,7 @@ object Cleanup {
 
     data class Suggestions(val screens: List<NasMedia>, val blurry: List<NasMedia>, val bursts: List<List<NasMedia>>)
 
-    /** Nie gesperrte oder archivierte Fotos, nichts schon Gemerktes, keine Videos (Screenshots/Unschärfe nur für Bilder). */
+    /** Never locked or archived photos, nothing already remembered, no videos (screenshots/blur only for pictures). */
     fun suggestions(ps: List<NasMedia>, sharp: Map<Long, Double>, kept: Set<Long>): Suggestions {
         val ok = ps.filter { !isLocked(it) && !it.archived && it.id !in kept && !isVideo(it) }
         val screens = ok.filter(::isScreenshot)
@@ -86,14 +86,14 @@ object Cleanup {
     }
 
     /**
-     * Liest die gemerkten Ids (Store-Ids als JSON-Liste, gemeinsam mit der Website). Fehlt der Eintrag: leer. Ein
-     * fehlgeschlagenes Lesen WIRFT (und gilt nie als „nichts gemerkt“, sonst würde es beim Speichern überschrieben).
+     * Reads the remembered ids (store ids as a JSON list, shared with the website). If the entry is missing: empty.
+     * Reading that fails THROWS (and never counts as "nothing remembered", otherwise it would be overwritten when saving).
      */
     suspend fun loadKept(read: suspend () -> String?): Set<String> {
         return parseKept(read())
     }
 
-    /** Die gemerkte Liste aus ihrem JSON-Text (null = keine). */
+    /** The remembered list from its JSON text (null = none). */
     fun parseKept(json: String?): Set<String> {
         if (json == null) return emptySet()
         val v = Json.parseToJsonElement(json)
@@ -103,7 +103,7 @@ object Cleanup {
 
     fun keptJson(ids: Set<String>): String = JsonArray(ids.map { JsonPrimitive(it) }).toString()
 
-    /** Schärfe-Zwischenspeicher als Text: „id:mtime=wert“ je Zeile. */
+    /** Cache for sharpness as text: "id:mtime=value" per line. */
     fun encodeScores(m: Map<String, Double>): ByteArray = m.entries.joinToString("\n") { "${it.key}=${it.value}" }.toByteArray(Charsets.UTF_8)
 
     fun decodeScores(b: ByteArray?): MutableMap<String, Double> {

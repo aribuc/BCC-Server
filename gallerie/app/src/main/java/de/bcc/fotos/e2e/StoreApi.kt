@@ -33,12 +33,12 @@ import java.time.Instant
 import java.time.ZoneId
 import java.util.concurrent.ConcurrentHashMap
 
-/** Raum der Gallerie-eigenen Fotos (`Galerie/...` in den eigenen Dateien), wie ihn die alte Foto-API nannte. */
+/** Space of the Gallerie's own photos (`Galerie/...` in one's own files), as the old photo API called it. */
 const val SPACE_GALLERY = "gallery"
 
 /**
- * Die Gallerie auf dem Ende-zu-Ende-verschlüsselten Speicher: Fotos, Namen und Fotodaten sind nur hier auf dem Handy
- * lesbar. Die Gallerie arbeitet weiter mit Zahlen-ids – sie werden stabil aus den Store-ids abgeleitet ([lid]).
+ * The Gallerie on the end-to-end encrypted store: photos, names and photo data can only be read here on the
+ * phone. The Gallerie goes on working with number ids – they are derived from the store ids in a stable way ([lid]).
  */
 class StoreApi(
     private val c: Context, private val fs: StoreFs, private val me: String, private val legacy: NasApi,
@@ -53,7 +53,7 @@ class StoreApi(
     private fun nid(l: Long): String? = ids[l] ?: run { for (id in fs.allIds()) ids.putIfAbsent(lid(id), id); ids[l] }
     private fun nodeOf(l: Long): Node? = nid(l)?.let { fs.node(it) }
 
-    /** Store-Fehler wie die der alten API melden (401 -> abmelden, sonst die deutsche Meldung des Servers). */
+    /** Report store errors like those of the old API (401 -> sign out, otherwise the server's German message). */
     private fun <T> io(block: suspend () -> T): T = try {
         runBlocking { block() }
     } catch (e: E2eException) {
@@ -71,8 +71,8 @@ class StoreApi(
     private fun visible(n: Node) = (n.space == own || n.space == "family") && isMedia(n.name, n.mime)
 
     /**
-     * Fertige Einträge je Node (gleiches Objekt = unverändert): die Fotodaten (x) werden nur einmal gelesen, nicht bei jedem
-     * Abgleich für alle 100 000 Fotos. Ein geänderter Eintrag ist ein neues Node-Objekt; das alte fällt von selbst heraus.
+     * Finished entries per node (same object = unchanged): the photo data (x) is read only once, not with every
+     * sync for all 100,000 photos. A changed entry is a new Node object; the old one drops out by itself.
      */
     private val mediaMemo = java.util.WeakHashMap<Node, NasMedia>()
 
@@ -107,11 +107,11 @@ class StoreApi(
         )
     }
 
-    /** Store-Id in x (bearbeitete Fassung ↔ Original) als lokale Id. */
+    /** Store id in x (edited version ↔ original) as a local id. */
     private fun storeRef(x: JSONObject?, k: String): Long? =
         x?.optString(k)?.takeIf { it.isNotEmpty() }?.let { id -> lid(id).also { ids.putIfAbsent(it, id) } }
 
-    /** Ändert Felder in x (null = Feld weg); der Rest der Metadaten bleibt. */
+    /** Changes fields in x (null = field gone); the rest of the metadata stays. */
     private suspend fun updateX(n: Node, patch: Map<String, Any?>) {
         val x = n.meta.optJSONObject("x")?.let { JSONObject(it.toString()) } ?: JSONObject()
         for ((k, v) in patch) if (v == null) x.remove(k) else x.put(k, v)
@@ -119,10 +119,10 @@ class StoreApi(
     }
 
     /**
-     * Bearbeitete Fassung `jpeg` von `photo` im selben Ordner speichern („name_bearbeitet.jpg“), wie die Website.
-     * Favorit, Archiv und Alben gehen mit. `replace`: die Fassung trägt x.orig (das echte Original) + x.edit (Rezept), das
-     * Original wird nur versteckt (x.hiddenBy); war `photo` schon eine Fassung, kommt sie in den Papierkorb. Sonst: Kopie.
-     * Bricht es mittendrin ab, bleibt die neue Fassung als Kopie sichtbar: nichts geht verloren.
+     * Save the edited version `jpeg` of `photo` in the same folder ("name_bearbeitet.jpg"), like the website.
+     * Favourite, archive and albums go along. `replace`: the version has x.orig (the real original) + x.edit (recipe), the
+     * original is only hidden (x.hiddenBy); if `photo` already was a version, it goes to the trash. Otherwise: a copy.
+     * If it breaks off in the middle, the new version stays visible as a copy: nothing gets lost.
      */
     fun saveEdit(photo: NasMedia, jpeg: ByteArray, recipe: JSONObject, replace: Boolean): Long = io {
         fs.sync()
@@ -137,22 +137,22 @@ class StoreApi(
         for (k in listOf("taken", "tz", "lat", "lon", "cam", "place", "desc")) if (!x.has(k) && oldX?.has(k) == true) x.put(k, oldX.get(k))
         photo.taken?.let { x.put("taken", it) }
         if (replace) x.put("orig", base.id)
-        x.put("edit", recipe)          // eine Kopie behält ihr Rezept auch („Bearbeitung kopieren“)
+        x.put("edit", recipe)          // a copy keeps its recipe too ("Bearbeitung kopieren")
         val sha = java.security.MessageDigest.getInstance("SHA-256").digest(jpeg)
         val id = fs.upload(dir, editedName(photo.name, taken), System.currentTimeMillis() / 1000, "image/jpeg", "edit:${E2e.hex(sha)}",
             { jpeg.inputStream() }, photo.taken, replace = false, thumbs = AndroidThumbs(), hashed = sha to jpeg.size.toLong(),
             extra = JSONObject().put("x", x))
         ids[lid(id)] = id
-        // Favorit/Archiv und Alben übernehmen (ein Fehler dabei kostet nur das, nicht die Fassung)
+        // Take over favourite/archive and albums (an error here only costs that, not the version)
         runCatching { fs.flags(n.id)?.let { (fav, arch) -> if (fav || arch) fs.setFlags(listOf(id), favorite = fav.takeIf { it }, archived = arch.takeIf { it }) } }
         for (a in fs.albums()) if (n.id in a.items) runCatching { fs.albumItems(a.id, add = listOf(id)) }
         plan.hide?.let(::nid)?.let { fs.node(it) }?.let { updateX(it, mapOf("hiddenBy" to id)) }
-        plan.trash?.let(::nid)?.let { fs.deleteIds(listOf(it)) }          // die ältere Fassung
+        plan.trash?.let(::nid)?.let { fs.deleteIds(listOf(it)) }          // the older version
         fs.sync()
         lid(id)
     }
 
-    /** Quelle einer Video-Bearbeitung: das Original, solange es da ist (wie Fotos), mit Größe wie angezeigt und Länge. */
+    /** Source of a video edit: the original as long as it exists (like photos), with its size as shown and its length. */
     data class VideoSource(val url: String, val w: Int, val h: Int, val dur: Double)
 
     fun videoSource(video: NasMedia): VideoSource = io {
@@ -166,7 +166,7 @@ class StoreApi(
         VideoSource(StoreWeb.fileUrl(n.id), w, h, x.optDouble("dur", 0.0))
     }
 
-    /** Ein Bild der Quelle bei `tSec` (wie angezeigt), für Standbild und Vorschau. */
+    /** A frame of the source at `tSec` (as shown), for the still and the preview. */
     fun videoFrame(video: NasMedia, tSec: Double): android.graphics.Bitmap? {
         val v = nodeOf(video.id) ?: return null
         val n = video.orig?.takeIf { video.canRevert }?.let(::nodeOf) ?: v
@@ -174,8 +174,8 @@ class StoreApi(
     }
 
     /**
-     * Bearbeitetes Video `file` (MP4) im selben Ordner speichern („name_bearbeitet.mp4“), sonst wie [saveEdit]:
-     * Favorit, Archiv, Alben gehen mit; `replace` versteckt das Original, eine ältere Fassung kommt in den Papierkorb.
+     * Save the edited video `file` (MP4) in the same folder ("name_bearbeitet.mp4"), otherwise like [saveEdit]:
+     * favourite, archive, albums go along; `replace` hides the original, an older version goes to the trash.
      */
     fun saveVideoEdit(video: NasMedia, file: java.io.File, recipe: JSONObject, replace: Boolean, w: Int, h: Int, dur: Double,
                       thumbs: Map<Int, ByteArray>, progress: (Float) -> Unit = {}, stop: () -> Boolean = { false }): Long = io {
@@ -207,7 +207,7 @@ class StoreApi(
         lid(id)
     }
 
-    /** Standbild `jpeg` eines eigenen Videos als neues Foto daneben („name_standbild.jpg“), Aufnahmezeit `taken`. */
+    /** Still `jpeg` of an own video as a new photo next to it ("name_standbild.jpg"), time taken `taken`. */
     fun saveFrame(video: NasMedia, jpeg: ByteArray, taken: Long?): Long = io {
         fs.sync()
         val n = nodeOf(video.id) ?: throw E2eException(404, "Video nicht gefunden.")
@@ -227,7 +227,7 @@ class StoreApi(
         lid(id)
     }
 
-    /** Neues Bild (z. B. Collage) im eigenen Raum unter Galerie/JJJJ/MM des Aufnahmedatums; gleicher Name -> "name (2).jpg". */
+    /** New picture (e.g. a collage) in one's own space under Galerie/YYYY/MM of the date taken; same name -> "name (2).jpg". */
     fun uploadNew(name: String, jpeg: ByteArray, taken: Long): Long = io {
         fs.sync()
         val t = java.time.Instant.ofEpochSecond(taken).atZone(java.time.ZoneId.systemDefault())
@@ -247,7 +247,7 @@ class StoreApi(
         lid(id)
     }
 
-    /** Original wieder zeigen und die bearbeitete Fassung in den Papierkorb. */
+    /** Show the original again and put the edited version into the trash. */
     fun revertEdit(version: NasMedia) = io {
         val o = version.orig?.takeIf { version.canRevert }?.let(::nodeOf) ?: throw E2eException(404, "Das Original ist nicht mehr da.")
         if (o.space != own) throw E2eException(403, "Familienfotos lassen sich hier nicht bearbeiten.")
@@ -256,13 +256,13 @@ class StoreApi(
         fs.sync()
     }
 
-    /** Nur die Kopie auf dem Handy (Momentaufnahme), ohne Netz: zum sofortigen Anzeigen beim Start. */
+    /** Only the copy on the phone (snapshot), without a network: to show it at once at the start. */
     fun localLibrary(): LibraryCache {
         io { fs.open() }
         return LibraryCache(JsonPrimitive(0), fs.files().filter(::visible).map(::media))
     }
 
-    /** Momentaufnahme jetzt schreiben (App geht in den Hintergrund). */
+    /** Write the snapshot now (the app goes to the background). */
     fun flush() = fs.flushCache()
 
     override fun syncLibrary(cache: LibraryCache): LibraryCache {
@@ -272,15 +272,15 @@ class StoreApi(
     }
 
     /**
-     * Schon geprüfte Einträge, nach ihrer Id: jedes Speichern macht aus einem Eintrag ein neues Objekt. Früher kam eine Datei, aus der
-     * nichts zu lesen ist (kaputt, unbekanntes Format), deshalb gleich wieder dran, endlos.
+     * Entries already checked, by their id: every save turns an entry into a new object. That is why a file from which
+     * nothing can be read (broken, unknown format) used to have its turn again at once, endlessly.
      */
     private val enrichSeen = HashSet<String>()
 
-    /** Dateien ohne lesbare Fotodaten: nicht bei jedem Start der App wieder laden. */
+    /** Files without readable photo data: do not load them again at every start of the app. */
     @Volatile var noInfo = GivenUp(null, "")
 
-    /** Fotos ohne Fotodaten (z. B. von der BCC-App gesichert) bekommen sie nachträglich, hier auf dem Handy gelesen. */
+    /** Photos without photo data (e.g. backed up by the BCC app) get it afterwards, read here on the phone. */
     fun enrich(limit: Int = 100): Int {
         var done = 0
         for (n in fs.files()) {
@@ -290,7 +290,7 @@ class StoreApi(
             if (old != null && (old.has("taken") || old.has("w") || old.has("dur"))) continue
             val x = PhotoInfo.found(old, if (AndroidThumbs.isVideo(n.name, n.mime)) PhotoData.video(fs, n) else PhotoData.image { fs.openStream(n) })
             if (x == null) {
-                // liegt es an der Datei, oder ist das NAS gerade nicht da?
+                // is it the file's fault, or is the NAS just not there?
                 if (n.chunks == 0 || runCatching { fs.chunk(n, 0) }.isSuccess) noInfo.add(n.id)
                 continue
             }
@@ -317,7 +317,7 @@ class StoreApi(
 
     override fun info(): Usage = legacy.info()
 
-    // ---------------------------------------------------------------- Alben
+    // ---------------------------------------------------------------- albums
     private fun albumInfo(l: Long): AlbumInfo = fs.albums().firstOrNull { lid(it.id) == l } ?: throw ApiException(404, "Album nicht gefunden.")
 
     private fun album(a: AlbumInfo): Album {
@@ -339,27 +339,27 @@ class StoreApi(
 
     override fun albumItems(album: Long): List<Long> = albumInfo(album).items.map { lid(it).also { l -> ids.putIfAbsent(l, it) } }
 
-    // ---------------------------------------------------------------- Teilen (nur mit einzelnen Familienmitgliedern)
+    // ---------------------------------------------------------------- sharing (only with single family members)
     private fun km() = keys() ?: throw E2eException(0, "Verschlüsselung noch nicht bereit.")
 
-    /** Neue Alben, Personen und Schlüssel anderer Geräte holen (wie die Website beim Öffnen). */
+    /** Get new albums, people and keys of other devices (like the website when opening). */
     private suspend fun refreshSpaces() {
         val k = keys() ?: return
         runCatching { k.syncSpaces(); fs.redecrypt() }
     }
 
-    /** Store-Id eines geteilten Albums (Zahlen-id der App). */
+    /** Store id of a shared album (number id of the app). */
     private fun sharedId(l: Long): String = albumInfo(l).takeIf { it.space.startsWith("album:") }?.id
         ?: throw ApiException(404, "Album nicht gefunden.")
 
-    /** Fotos eines geteilten Albums, neueste zuerst (nie in der Zeitleiste). */
+    /** Photos of a shared album, newest first (never in the timeline). */
     fun sharedMedia(album: Long): List<NasMedia> =
         fs.sharedItems(sharedId(album)).filter { isMedia(it.name, it.mime) }.map(::media).sortedByDescending { it.taken ?: it.mtime }
 
-    /** Familienmitglieder mit BCC-Schlüssel, ohne mich: (Name, öffentlicher Schlüssel). */
+    /** Family members with a BCC key, without me: (name, public key). */
     fun persons(): List<Pair<String, String>> = io { fs.persons() }
 
-    /** Darf in ein geteiltes Album: eigenes oder Familienfoto mit Inhalt (nichts Gesperrtes, kein Eintrag eines anderen Albums). */
+    /** May go into a shared album: an own or family photo with content (nothing locked, no entry of another album). */
     fun shareable(m: NasMedia): Boolean = nodeOf(m.id)?.let { n -> (n.space == own || n.space == "family") && n.sha != null && !n.dir } == true
 
     fun createShared(name: String, people: List<Pair<String, String>>, photos: List<Long>): Long = io {
@@ -367,15 +367,15 @@ class StoreApi(
         lid(aid)
     }
 
-    /** Partnerfreigabe: geteiltes Album mit einer Person; alle eigenen Fotos ab [since] kommen von selbst hinein. */
+    /** Partner sharing: shared album with one person; all own photos from [since] on come into it by themselves. */
     fun createPartner(name: String, pub: String, since: Long): Long = io {
         lid(fs.createShared(km(), "Partnerfreigabe mit $name", listOf(name to pub), emptyList(), since))
     }
 
-    /** Eigene neue Fotos in die eigenen Partnerfreigaben (Fehler hier stören das Laden der Bibliothek nicht). */
+    /** Own new photos into one's own partner sharings (errors here do not disturb loading the library). */
     private suspend fun partner() {
         val list = fs.files().filter { visible(it) && it.space == own }.map { n ->
-            val m = media(n)                                   // Fotodaten schon gelesen (mediaMemo)
+            val m = media(n)                                   // Photo data already read (mediaMemo)
             Share.PartnerPhoto(n.id, m.taken ?: n.mtime, n.space, m.archived || m.hiddenBy != null, n.sha, true)
         }
         fs.syncPartner(list)
@@ -393,10 +393,10 @@ class StoreApi(
 
     fun renameShared(album: Long, name: String) = io { fs.renameShared(sharedId(album), name) }
 
-    /** Einträge aus dem geteilten Album nehmen (die Originale bleiben). */
+    /** Take entries out of the shared album (the originals stay). */
     fun removeShared(entries: List<Long>) = io { fs.removeEntries(entries.mapNotNull(::nid)) }
 
-    /** Darf ich diesen Eintrag herausnehmen? Eigene immer, als Besitzer alle. */
+    /** May I take this entry out? Own ones always, as the owner all. */
     fun canRemoveShared(m: NasMedia, album: Album): Boolean = album.mine || m.by == me
 
 
@@ -407,12 +407,12 @@ class StoreApi(
 
     override fun updateAlbum(id: Long, name: String?, shared: Boolean?): Album {
         val a = albumInfo(id)
-        if (a.space.startsWith("album:")) {          // mit Personen geteilt: nur umbenennen
+        if (a.space.startsWith("album:")) {          // shared with people: only rename
             if (name != null) io { fs.renameShared(a.id, name) }
             return album(fs.albums().first { it.id == a.id })
         }
         if (shared == true && a.space != "family") {
-            // privat -> Familie: ein Familienalbum mit Kopien der eigenen Fotos im Familienordner, das private verschwindet
+            // private -> family: a family album with copies of one's own photos in the family folder, the private one disappears
             return io {
                 val fid = fs.putAlbum(null, "family", name ?: a.name, true, null)
                 val add = a.items.mapNotNull { fs.node(it) }.filter { it.deletedAt == null }.map { copyToFamily(it) }
@@ -427,7 +427,7 @@ class StoreApi(
         }
     }
 
-    /** Mit Personen geteilt: der Besitzer löscht es für alle, alle anderen verlassen es. */
+    /** Shared with people: the owner deletes it for everybody, all others leave it. */
     override fun deleteAlbum(id: Long) {
         val a = albumInfo(id)
         if (a.space.startsWith("album:")) { if (album(a).mine) deleteShared(id) else leaveShared(id); return }
@@ -440,7 +440,7 @@ class StoreApi(
         val nodes = ids.mapNotNull(::nodeOf)
         return io {
             val add = if (a.space == "family") nodes.map { if (it.space == "family") it.id else copyToFamily(it) }
-                      else nodes.filter { it.space == a.space }.map { it.id }      // Familienfotos passen nicht in ein privates Album
+                      else nodes.filter { it.space == a.space }.map { it.id }      // Family photos do not fit into a private album
             if (add.isNotEmpty()) fs.albumItems(a.id, add = add)
             add.size.toLong()
         }
@@ -452,7 +452,7 @@ class StoreApi(
         io { fs.albumItems(a.id, remove = ids.mapNotNull(::nid)) }
     }
 
-    /** Kopiert ein eigenes Foto (neu verschlüsselt) nach Familie/Galerie/JJJJ/MM; gibt es den Inhalt dort schon, wird er genommen. */
+    /** Copies an own photo (encrypted anew) to Familie/Galerie/YYYY/MM; if the content already exists there, that is used. */
     private suspend fun copyToFamily(n: Node): String {
         val sha = n.sha?.let { unhex(it) }
         if (sha != null) fs.findByFp("family", fs.fpOf("family", sha))?.let { return it.id }
@@ -466,7 +466,7 @@ class StoreApi(
             hashed = sha?.let { it to n.size }, extra = n.meta.optJSONObject("x")?.let { JSONObject().put("x", it) })
     }
 
-    // ---------------------------------------------------------------- Favoriten, Archiv
+    // ---------------------------------------------------------------- favourites, archive
     override fun setFavorite(ids: List<Long>, favorite: Boolean) = io { fs.setFlags(ids.mapNotNull(::nid), favorite = favorite) }
     override fun setInfo(id: Long, taken: Long?, place: String, desc: String) = io {
         val n = nid(id)?.let { fs.node(it) } ?: throw E2eException(404, "Foto nicht gefunden.")
@@ -476,7 +476,7 @@ class StoreApi(
 
     override fun setArchived(ids: List<Long>, archived: Boolean) = io { fs.setFlags(ids.mapNotNull(::nid), archived = archived) }
 
-    // ---------------------------------------------------------------- Papierkorb
+    // ---------------------------------------------------------------- trash
     /** Only photos and videos: other files (BCC app) and whole folders stay out of the photo app's trash. */
     override fun trash(sync: Boolean): List<NasTrash> {
         if (sync) io { fs.sync() }
@@ -491,7 +491,7 @@ class StoreApi(
     override fun restoreTrash(ids: List<String>) = io { fs.restorePhotos(ids) }
     override fun purgeTrash(ids: List<String>) = io { fs.purgePhotos(ids) }
 
-    // ---------------------------------------------------------------- Dateien
+    // ---------------------------------------------------------------- files
     override fun download(id: Long, out: OutputStream) {
         val n = nodeOf(id) ?: throw ApiException(404, "Foto nicht gefunden.")
         fs.openStream(n).use { it.copyTo(out) }
@@ -516,7 +516,7 @@ class StoreApi(
 
     override fun exists(hashes: Collection<String>): Set<String> {
         if (hashes.isEmpty()) return emptySet()
-        // eigene Dateien und der Familienordner (z. B. von einem geteilten Album) zählen
+        // own files and the family folder (e.g. from a shared album) count
         return io { fs.known(listOf(own, "family"), hashes) }
     }
 
@@ -528,7 +528,7 @@ class StoreApi(
             fs.findByFp(own, fs.fpOf(own, sha), under = dir)?.let { return Uploaded(fs.pathOf(it), true, lid(it.id), sha256) }
         }
         var nm = name
-        if (conflict == "rename" || conflict == "skip") {   // wie früher: anderer Inhalt unter gleichem Namen -> "bild (2).jpg"
+        if (conflict == "rename" || conflict == "skip") {   // as before: different content under the same name -> "bild (2).jpg"
             val taken = fs.place(dir)?.let { p -> fs.children(p.space, p.dir).mapTo(HashSet()) { it.name } } ?: emptySet()
             var i = 2
             val stem = name.substringBeforeLast('.', name)
@@ -547,27 +547,27 @@ class StoreApi(
         return Uploaded("$dir/$nm", false, lid(id).also { ids[it] = id }, sha256)
     }
 
-    // ---------------------------------------------------------------- gesperrter Ordner
-    // Der Schlüssel steckt in der [LockedSession] – die hält nur das ViewModel; hier wird sie nur durchgereicht.
+    // ---------------------------------------------------------------- locked folder
+    // The key is in the [LockedSession] – only the ViewModel holds it; here it is only passed through.
     private fun ownSpaceKey() = ownKey() ?: throw E2eException(0, "Verschlüsselung noch nicht bereit.")
     private fun lockedStore() = LockedStore(http() ?: throw E2eException(0, "Verschlüsselung noch nicht bereit."), me)
 
-    /** Einrichten, Geräte, Notfallkopie (/api/store/locked). */
+    /** Setting up, devices, emergency copy (/api/store/locked). */
     fun lockedApi() = LockedApi(http() ?: throw E2eException(0, "Verschlüsselung noch nicht bereit."), me)
 
-    /** Verschlüsselte Einstellung (mit dem eigenen Raum versiegelt, gemeinsam mit der Website). `null` = nicht gesetzt; Fehler werfen. */
+    /** Encrypted setting (sealed with one's own space, shared with the website). `null` = not set; errors are thrown. */
     fun prefGet(key: String): String? = io { lockedApi().prefGet(ownSpaceKey(), key) }
 
-    /** Lesen, ändern, mit Versionsprüfung schreiben (bei 409 neu lesen und zusammenführen, höchstens 3 Mal). */
+    /** Read, change, write with a version check (with 409 read again and merge, at most 3 times). */
     fun prefUpdate(key: String, change: (String?) -> String?): String? = io { lockedApi().prefUpdate(ownSpaceKey(), key, change) }
 
-    /** Store-Id (so heißt ein Foto auf dem Server und auf der Website) zur Zahlen-id dieser App. */
+    /** Store id (the name of a photo on the server and on the website) for the number id of this app. */
     fun storeId(l: Long): String? = nid(l)
 
-    /** Liest den gesperrten Ordner (feed mit locked=1) in die Sitzung. */
+    /** Reads the locked folder (feed with locked=1) into the session. */
     fun syncLocked(s: LockedSession) = io { lockedStore().sync(s) }
 
-    /** Die Fotos des offenen gesperrten Ordners, neueste zuerst (Schlüssel `k<store-id>`). */
+    /** The photos of the open locked folder, newest first (key `k<store id>`). */
     fun lockedPhotos(s: LockedSession): List<Photo> = withoutOriginals(s.files()).filter { isMedia(it.name, it.mime) }
         .map { Photo("k" + it.id, LockedStore.taken(it), it.name, AndroidThumbs.isVideo(it.name, it.mime)) }
         .sortedByDescending { it.time }
@@ -581,7 +581,7 @@ class StoreApi(
     fun wholePhotos(items: List<NasMedia>): List<NasMedia> = fs.wholePhotos(items.mapNotNull { nodeOf(it.id) }).map(::media)
 
     /**
-     * Eigene Fotos in den gesperrten Ordner: erst „backup-skip“, dann verschieben. A hidden original goes along. What lies in the
+     * Own photos into the locked folder: first "backup-skip", then move. A hidden original goes along. What lies in the
      * trash stays "deleted" in there: nobody sees it any more, and the NAS removes it after its 30 days.
      */
     fun moveToLocked(s: LockedSession, ids: List<Long>) {
@@ -612,7 +612,7 @@ class StoreApi(
         return read == size && E2e.hex(md.digest()).equals(sha, ignoreCase = true)
     }
 
-    /** Zurück nach Galerie/JJJJ/MM (Schlüssel `k<store-id>` aus [lockedPhotos]). */
+    /** Back to Galerie/YYYY/MM (key `k<store id>` from [lockedPhotos]). */
     fun moveFromLocked(s: LockedSession, keys: List<String>) = io { lockedStore().moveOut(s, ownSpaceKey(), keys.map { it.removePrefix("k") }, fs) }
 
     fun lockedThumb(n: Node, size: Int): ByteArray? = try { lockedStore().thumb(n, size)?.takeUnless { Still.none(n, it) } } catch (e: E2eException) {
@@ -622,17 +622,17 @@ class StoreApi(
     fun lockedStream(n: Node): InputStream = lockedStore().openStream(n)
 
     /**
-     * SHA-256 (hex, klein) der Fotos im gesperrten Ordner – die Sicherung lädt sie nicht hoch. Wirft [java.io.IOException],
-     * wenn die Liste nicht gelesen werden kann (dann lieber später sichern als ein gesperrtes Foto wieder hochladen).
+     * SHA-256 (hex, lower case) of the photos in the locked folder – the backup does not upload them. Throws [java.io.IOException]
+     * if the list cannot be read (then rather back up later than upload a locked photo again).
      */
     fun backupSkip(): Set<String> = runBlocking { lockedApi().backupSkip(ownSpaceKey()) }
 
     /**
-     * Beweis für „Speicher freigeben“, nur für die eigenen Dateien (der Familienordner zählt nicht: andere können ihn ändern).
-     * known = der Speicher kennt den Inhalt (entschlüsselter Index oder Fingerabdruck, wie die Sicherung);
-     * complete = der Upload ist abgeschlossen: der Server schickt nur fertige Knoten im Feed und zählt nur fertige bei
-     * `/exists`; im Index zusätzlich alle Teile (chunks) passend zur Größe.
-     * favorites = Inhalte, die irgendwo als Favorit markiert sind.
+     * Proof for "Speicher freigeben", only for one's own files (the family folder does not count: others can change it).
+     * known = the store knows the content (decrypted index or fingerprint, like the backup);
+     * complete = the upload is finished: the server only sends finished nodes in the feed and only counts finished ones with
+     * `/exists`; in the index also all parts (chunks) matching the size.
+     * favorites = contents that are marked as a favourite anywhere.
      */
     fun freeProof(shas: Collection<String>): FreeProof = io {
         fs.sync()
@@ -651,7 +651,7 @@ class StoreApi(
     override fun logout() = legacy.logout()
 
     companion object {
-        /** Stabile Zahlen-id zu einer Store-id (die ersten 8 Bytes ihres SHA-256). */
+        /** Stable number id for a store id (the first 8 bytes of its SHA-256). */
         fun lid(id: String): Long {
             val d = E2e.sha256(id.toByteArray(Charsets.UTF_8))
             var v = 0L

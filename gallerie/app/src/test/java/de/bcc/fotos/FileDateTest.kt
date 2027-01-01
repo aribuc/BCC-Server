@@ -11,7 +11,7 @@ import java.time.LocalDate
 import java.time.LocalDateTime
 import java.time.ZoneId
 
-/** Fälle aus MediaSorter `src/filedate.rs`. */
+/** Cases from MediaSorter `src/filedate.rs`. */
 class FileDateTest {
     private val zone = ZoneId.of("Europe/Berlin")
 
@@ -60,7 +60,7 @@ class FileDateTest {
             "20240512_256000" to day,
             "2024-05-12 14.30 Feier" to minute,
             "Ordner 3 vom 2024-05-12 14-30-15" to full,
-            // Negativ: Zähler, ungültige Werte, unplausible Jahre.
+            // Negative: counters, invalid values, implausible years.
             "DSC_0001" to null,
             "DSC01234" to null,
             "IMG_1234" to null,

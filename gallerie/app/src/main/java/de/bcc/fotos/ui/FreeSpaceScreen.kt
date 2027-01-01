@@ -61,8 +61,8 @@ import de.bcc.fotos.data.LocalMedia
 import de.bcc.fotos.data.oldEnough
 
 /**
- * „Speicher freigeben“: Handy-Fotos, die vollständig und verschlüsselt auf dem NAS liegen (siehe `freeable`).
- * Gelöscht wird erst nach „Löschen“ (ab Android 11 in den Papierkorb des Handys, auf Android 10 sofort endgültig).
+ * "Speicher freigeben": phone photos that lie on the NAS completely and encrypted (see `freeable`).
+ * Only deleted after "Löschen" (from Android 11 on into the phone's trash, on Android 10 for good at once).
  */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -70,7 +70,7 @@ fun FreeSpaceScreen(vm: MainViewModel, onBack: () -> Unit) {
     val context = LocalContext.current
     val state = vm.freeState
     var older by remember { mutableStateOf(vm.prefs.freeOlder) }
-    /** Abgewählte Fotos (ids); alles andere ist ausgewählt. */
+    /** Deselected photos (ids); everything else is selected. */
     var off by remember { mutableStateOf(emptySet<Long>()) }
     var confirm by remember { mutableStateOf(false) }
     val now = remember(state) { System.currentTimeMillis() }

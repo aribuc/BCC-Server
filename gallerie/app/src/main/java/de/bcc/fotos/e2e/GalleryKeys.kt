@@ -44,9 +44,9 @@ import kotlinx.coroutines.withContext
 import okhttp3.OkHttpClient
 
 /**
- * Der BCC-Schlüssel der angemeldeten Person in der Gallerie (wie BccKeys in der BCC-App).
- * Ist die BCC-App auf dem Handy schon entsperrt, holt die Gallerie den Schlüssel still von dort (KeyShare) –
- * sonst Koppeln per QR-Code in der BCC-App auf einem anderen Gerät oder Wiederherstellungs-Code.
+ * The BCC key of the signed-in person in the Gallerie (like BccKeys in the BCC app).
+ * If the BCC app on the phone is already unlocked, the Gallerie silently gets the key from there (KeyShare) –
+ * otherwise pairing by QR code in the BCC app on another device, or the recovery code.
  */
 object GalleryKeys {
     enum class State { OFF, LOADING, READY, LOCKED, ERROR }
@@ -61,22 +61,22 @@ object GalleryKeys {
         override fun put(name: String, value: ByteArray?) = Vault.put(c, name, value)
     }
 
-    /** start() lief schon für diese Anmeldung (bei ERROR wird es beim nächsten Aktualisieren wiederholt). */
+    /** start() has already run for this sign-in (with ERROR it is repeated at the next refresh). */
     @Volatile var started = false; private set
-    /** Der Server hat die Person auf den verschlüsselten Speicher umgestellt (auch bekannt, wenn das Handy noch nicht gekoppelt ist). */
+    /** The server has switched the person over to the encrypted store (also known if the phone is not paired yet). */
     @Volatile var serverStore = false; private set
 
-    /** Ohne Netz gestartet: der Schlüssel kommt vom letzten Start mit Netz; beim nächsten Aktualisieren wieder online versuchen. */
+    /** Started without a network: the key comes from the last start with one; try online again at the next refresh. */
     @Volatile var offline = false; private set
 
     /**
-     * Lädt den Schlüssel (oder legt ihn auf dem ersten Gerät an). Server ohne Schlüssel-API: still OFF.
-     * `storeSeen`: das Handy war schon auf dem verschlüsselten Speicher – ohne Netz geht es dann mit dem gemerkten Stand weiter.
+     * Loads the key (or creates it on the first device). Server without a key API: silently OFF.
+     * `storeSeen`: the phone was on the encrypted store already – without a network it goes on with the remembered state then.
      */
     suspend fun start(c: Context, base: String, client: OkHttpClient, token: String, me: String, storeSeen: Boolean = false) {
         if (state.value == State.LOADING) return
         started = true
-        // offline schon bereit: beim neuen Versuch bleibt die Bibliothek sichtbar, bis das Netz antwortet
+        // already ready offline: during the new try the library stays visible until the network answers
         val retry = offline && state.value == State.READY
         if (!retry) state.value = State.LOADING
         val app = c.applicationContext
@@ -85,18 +85,18 @@ object GalleryKeys {
             sibling = { withContext(Dispatchers.IO) { KeyShare.fromOtherApps(app, me) } }, albums = true)
         http = h
         state.value = try {
-            // Schlüssel erst, wenn der Server die Person auf den verschlüsselten Speicher umgestellt hat: vorher ist nichts
-            // verschlüsselt, also kein neuer Schlüssel und keine Koppel-Frage (Kalender-Schlüssel bleiben unberührt).
+            // The key only once the server has switched the person over to the encrypted store: before that nothing is
+            // encrypted, so no new key and no question about pairing (calendar keys stay untouched).
             val mode = try { h.get("/api/store/spaces").optString("mode") }
                 catch (e: java.io.IOException) { if (e is E2eException) throw e else null }
             if (mode == null) {
-                // kein Netz: Schlüssel vom letzten Start mit Netz (die Fotos kommen aus der Kopie auf dem Handy)
+                // no network: key from the last start with one (the photos come from the copy on the phone)
                 if (retry) return
                 offline = true
                 km = m
                 if (storeSeen && m.loadOffline() == KeyManager.Status.READY) State.READY else State.ERROR
             } else if (mode != "store") {
-                started = false          // beim nächsten Aktualisieren wieder nachsehen
+                started = false          // look again at the next refresh
                 serverStore = false
                 state.value = State.OFF
                 version.value++
@@ -115,14 +115,14 @@ object GalleryKeys {
 
     fun ready(): KeyManager? = km.takeIf { state.value == State.READY }
 
-    /** Der verschlüsselte Speicher, sobald der Server die Person umgestellt hat und der Schlüssel hier entsperrt ist. */
+    /** The encrypted store, as soon as the server has switched the person over and the key is unlocked here. */
     fun store(c: Context): StoreFs? = BccStore.get(c)
 
     fun markReady() { state.value = State.READY; version.value++ }
 
     /**
-     * Abmelden: Schlüssel und Bibliothek dieser Person auf dem Handy vergessen. Den Geräteschlüssel des gesperrten
-     * Ordners nur mit [forgetLocked] (ausdrücklich „Dieses Gerät vergessen“) – nie bei abgelaufener Sitzung (401).
+     * Signing out: forget key and library of this person on the phone. The device key of the locked
+     * folder only with [forgetLocked] (explicitly "Dieses Gerät vergessen") – never with an expired session (401).
      */
     fun logout(c: Context, forgetLocked: Boolean = false) {
         km = null
@@ -143,7 +143,7 @@ fun qrBitmap(text: String, size: Int = 640): Bitmap {
     return Bitmap.createBitmap(px, size, size, Bitmap.Config.ARGB_8888)
 }
 
-/** Dieses Handy hat den Schlüssel noch nicht: QR-Code in der BCC-App eines gekoppelten Geräts scannen oder Wiederherstellungs-Code. */
+/** This phone does not have the key yet: scan the QR code in the BCC app of a paired device, or the recovery code. */
 @Composable
 fun PairThisDeviceDialog(onClose: () -> Unit) {
     val km = GalleryKeys.km ?: return
@@ -211,7 +211,7 @@ private fun RecoveryInputDialog(onClose: () -> Unit, onCode: suspend (String) ->
         dismissButton = { TextButton(onClick = onClose) { Text("Abbrechen") } })
 }
 
-/** Zeigt einen neuen Wiederherstellungs-Code einmal an. */
+/** Shows a new recovery code once. */
 @Composable
 fun RecoveryCodeDialog(onClose: () -> Unit) {
     val km = GalleryKeys.ready() ?: return
@@ -239,8 +239,8 @@ fun RecoveryCodeDialog(onClose: () -> Unit) {
 }
 
 /**
- * Fragen, die der Schlüssel braucht, über dem Hauptbildschirm: Handy koppeln (höchstens einmal am Tag),
- * Wiederherstellungs-Code einmal anbieten, wenn dieses Gerät den Schlüssel gerade angelegt hat.
+ * Questions that the key needs, above the main screen: pair the phone (at most once a day),
+ * offer the recovery code once if this device has just created the key.
  */
 @Composable
 fun KeyPrompts() {

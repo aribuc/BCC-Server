@@ -35,7 +35,7 @@ class FreeSpaceTest {
 
     @Test fun freeable_excludes_incomplete() {
         val a = media(1); val b = media(2)
-        // b ist dem Speicher bekannt, aber der Upload ist nicht abgeschlossen -> nie anbieten
+        // the store knows b, but the upload is not finished -> never offer it
         assertEquals(listOf(a), run(listOf(a, b), known = setOf(sha(a), sha(b)), complete = setOf(sha(a))))
         assertTrue(run(listOf(a), known = setOf(sha(a)), complete = emptySet()).isEmpty())
     }
@@ -50,12 +50,12 @@ class FreeSpaceTest {
         val justYounger = media(2, 30 * DAY_MS - 1000)
         val older = media(3, 31 * DAY_MS)
         assertEquals(listOf(exactly, older), run(listOf(exactly, justYounger, older), days = 30))
-        // ohne Altersgrenze kommt alles mit
+        // without an age limit everything comes along
         assertEquals(3, run(listOf(exactly, justYounger, older), days = null).size)
     }
 
     @Test fun freeable_uses_modified_when_edited_recently() {
-        // aufgenommen vor 100 Tagen, aber gestern bearbeitet -> noch nicht alt
+        // taken 100 days ago but edited yesterday -> not old yet
         val edited = media(1).copy(modified = (now - DAY_MS) / 1000)
         assertTrue(run(listOf(edited), days = 30).isEmpty())
     }
@@ -71,7 +71,7 @@ class FreeSpaceTest {
         assertFalse(lowStorage(0, 0))
     }
 
-    // ---- computeFreeProof: Vollständigkeit, Fingerabdruck-Pfad, Favoriten ohne SHA
+    // ---- computeFreeProof: completeness, way through the fingerprint, favourites without a SHA
     private val own = "own:anna"
     private val chunk = de.bcc.fotos.e2e.E2e.CHUNK.toLong()
     private fun fpOf(space: String, sha: String) = "fp:$space:$sha"
@@ -82,7 +82,7 @@ class FreeSpaceTest {
 
     @Test fun proof_chunk_count_decides_completeness() {
         val ok = ProofNode(own, "a1", null, chunk + 5, 2, false)
-        val shortOne = ProofNode(own, "b2", null, chunk + 5, 1, false)      // zu wenige Teile
+        val shortOne = ProofNode(own, "b2", null, chunk + 5, 1, false)      // too few parts
         val p = proof(setOf("a1", "b2"), listOf(ok, shortOne))
         assertEquals(setOf("a1"), p.complete)
     }
@@ -97,7 +97,7 @@ class FreeSpaceTest {
         val noSha = ProofNode(own, null, "x", 10, 1, false)
         assertEquals(setOf("a1"), proof(setOf("a1"), listOf(noSha), server = setOf(fpOf(own, "a1"))).complete)
         assertTrue(proof(setOf("a1"), listOf(noSha), server = emptySet()).complete.isEmpty())
-        // unbekannt für den Speicher: nie per Fingerabdruck
+        // unknown to the store: never by fingerprint
         assertTrue(proof(setOf("a1"), listOf(noSha), known = emptySet(), server = setOf(fpOf(own, "a1"))).complete.isEmpty())
     }
 
@@ -106,7 +106,7 @@ class FreeSpaceTest {
         val p = proof(setOf("a1", "b2"), listOf(fav), server = setOf(fpOf(own, "a1"), fpOf(own, "b2")))
         assertEquals(setOf("a1", "b2"), p.complete)
         assertEquals(setOf("a1"), p.favorites)
-        // und freeable bietet es dann nicht an
+        // and freeable does not offer it then
         val a = media(1); val b = media(2)
         val shaOf = { m: LocalMedia -> if (m.id == 1L) "a1" else "b2" }
         val out = freeable(listOf(a, b), { it in p.known }, { it in p.complete }, p.favorites, null, now, shaOf)

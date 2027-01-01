@@ -3,16 +3,16 @@ package de.bcc.fotos.ui
 import android.content.Context
 import android.provider.Settings
 
-/** Bewegung nur, wenn am Handy nicht „Animationen entfernen“ eingestellt ist (Animator-Dauer 0). */
+/** Motion only if "remove animations" is not set on the phone (animator duration 0). */
 fun motionOn(scale: Float): Boolean = scale > 0f
 
 fun motionOn(context: Context): Boolean =
     motionOn(runCatching { Settings.Global.getFloat(context.contentResolver, Settings.Global.ANIMATOR_DURATION_SCALE, 1f) }.getOrDefault(1f))
 
-/** Hüpfen nur, wenn [on] beim selben Ding gerade eingeschaltet wurde (nicht beim ersten Anzeigen, nicht beim Weiterblättern). */
+/** Only hop if [on] was just switched on for the same thing (not when showing it first, not when paging on). */
 fun shouldHop(prevKey: Any?, prevOn: Boolean, key: Any?, on: Boolean): Boolean = prevKey != null && prevKey == key && on && !prevOn
 
-/** Kleiner Hüpfer (Skalierung), wenn [on] für [key] eingeschaltet wird. Ohne Bewegung (Animationen entfernt) bleibt es bei 1. */
+/** A small hop (scaling) when [on] is switched on for [key]. Without motion (animations removed) it stays at 1. */
 @androidx.compose.runtime.Composable
 fun rememberHop(key: Any?, on: Boolean): Float {
     val ctx = androidx.compose.ui.platform.LocalContext.current

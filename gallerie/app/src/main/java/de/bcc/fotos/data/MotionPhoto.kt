@@ -1,9 +1,9 @@
 package de.bcc.fotos.data
 
 /**
- * Bewegungsfotos (Google "Motion Photo", älter "MicroVideo", Samsung): ein kurzes MP4 am Ende der JPEG-Datei.
- * Das XMP am Anfang sagt, wie lang das Video am Ende ist; Samsung markiert es mit "MotionPhoto_Data".
- * Gleiche Logik wie auf der Website (motion.ts).
+ * Motion photos (Google "Motion Photo", older "MicroVideo", Samsung): a short MP4 at the end of the JPEG file.
+ * The XMP at the start says how long the video at the end is; Samsung marks it with "MotionPhoto_Data".
+ * Same logic as on the website (motion.ts).
  */
 object MotionPhoto {
     private const val HEAD = 256 * 1024

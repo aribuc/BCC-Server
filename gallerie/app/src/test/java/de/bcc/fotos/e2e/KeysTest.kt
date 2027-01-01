@@ -1,4 +1,4 @@
-// Kopie aus bcc-platform/android (net.bcc.app/KeysTest.kt) - dort ändern und mit tools/port-e2e.py übernehmen.
+// Copy from platform/android (net.bcc.app/KeysTest.kt) - change it there first, then copy it here.
 package de.bcc.fotos.e2e
 
 import kotlinx.coroutines.runBlocking

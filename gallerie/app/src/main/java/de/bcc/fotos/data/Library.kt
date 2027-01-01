@@ -11,22 +11,22 @@ import java.time.Instant
 import java.time.LocalDate
 import java.time.ZoneId
 
-/** Foto/Video auf diesem Handy (MediaStore). */
+/** Photo/video on this phone (MediaStore). */
 data class LocalMedia(
     val id: Long,
     val name: String,
     val video: Boolean,
-    /** Aufnahme laut MediaStore in ms (bei Videos aus den Metadaten), sonst `null`. */
+    /** Time taken according to MediaStore in ms (for videos from the metadata), otherwise `null`. */
     val dateTaken: Long?,
-    /** Unix-Sekunden. */
+    /** Unix seconds. */
     val modified: Long,
     val size: Long,
     val mime: String,
-    /** Ordner auf dem Handy (z. B. „Camera“, „WhatsApp Images“). */
+    /** Folder on the phone (e.g. "Camera", "WhatsApp Images"). */
     val folder: String = "",
     val width: Int = 0,
     val height: Int = 0,
-    /** Drehung laut MediaStore (0/90/180/270). */
+    /** Rotation according to MediaStore (0/90/180/270). */
     val orientation: Int = 0,
     /** Where the folder is ("DCIM/Camera/"). */
     val path: String = "",
@@ -39,31 +39,31 @@ data class LocalMedia(
             id,
         )
 
-    /** Ändert sich, wenn die Datei sich ändert → Prüfsumme neu berechnen. */
+    /** Changes when the file changes → compute the checksum again. */
     val hashKey: String get() = "$id:$size:$modified"
 }
 
-/** Ein Eintrag der Zeitleiste: NAS, Handy oder beides (gleiche Prüfsumme → nur NAS). */
+/** An entry of the timeline: NAS, phone or both (same checksum → only NAS). */
 data class Photo(
     val key: String,
-    /** Unix-Sekunden (UTC) der Aufnahme. */
+    /** Unix seconds (UTC) of the time taken. */
     val time: Long,
     val name: String,
     val video: Boolean,
     val nas: NasMedia? = null,
     val local: LocalMedia? = null,
-    /** Dieselbe Datei (gleiche Prüfsumme) auf diesem Handy, nur zum Anzeigen: sofort da und in voller Schärfe. */
+    /** The same file (same checksum) on this phone, only for showing: there at once and in full sharpness. */
     val twin: LocalMedia? = null,
-    /** Liegt auf dem NAS (im Ordner „Auf diesem Handy“ steht das Handy-Foto, auch wenn es längst gesichert ist). */
+    /** Is on the NAS (in the folder "Auf diesem Handy" there is the phone photo, even if it was backed up long ago). */
     val saved: Boolean = nas != null,
 ) {
-    /** Woher das Bild ohne Netz kommt. */
+    /** Where the picture comes from without a network. */
     val onPhone: LocalMedia? get() = local ?: twin
 
     fun day(zone: ZoneId = ZoneId.systemDefault()): LocalDate = Instant.ofEpochSecond(time).atZone(zone).toLocalDate()
 }
 
-/** Seitenverhältnis wie angezeigt (Drehung berücksichtigt), `null` wenn unbekannt. */
+/** Aspect ratio as shown (rotation taken into account), `null` if unknown. */
 val Photo.ratio: Float?
     get() {
         val n = nas
@@ -83,8 +83,8 @@ fun LocalMedia.toPhoto(zone: ZoneId = ZoneId.systemDefault()): Photo {
 }
 
 /**
- * Zeitleiste: NAS (ohne Archiv) + Handy-Fotos, die das NAS noch nicht hat (Vergleich per SHA-256),
- * neueste zuerst.
+ * Timeline: NAS (without the archive) + phone photos that the NAS does not have yet (compared by SHA-256),
+ * newest first.
  */
 fun mergeTimeline(nas: Collection<NasMedia>, local: List<LocalMedia>, localSha: Map<String, String>): List<Photo> {
     val nasShas = nas.mapNotNullTo(HashSet()) { it.sha256 }
@@ -94,7 +94,7 @@ fun mergeTimeline(nas: Collection<NasMedia>, local: List<LocalMedia>, localSha: 
     return (fromNas + onlyLocal).sortedByDescending { it.time }.toList()
 }
 
-/** Prüfsumme → Datei auf dem Handy. */
+/** Checksum → file on the phone. */
 fun phoneTwins(local: List<LocalMedia>, localSha: Map<String, String>): Map<String, LocalMedia> {
     val out = HashMap<String, LocalMedia>()
     for (m in local) localSha[m.hashKey]?.let { out.putIfAbsent(it, m) }
@@ -148,7 +148,7 @@ internal fun readMedia(c: Cursor) = LocalMedia(
     path = c.getString(11) ?: "",
 )
 
-/** Liest alle Fotos und Videos des Handys. Ohne Berechtigung: leere Liste. */
+/** Reads all photos and videos of the phone. Without the permission: an empty list. */
 fun queryLocalMedia(context: Context): List<LocalMedia> {
     val result = ArrayList<LocalMedia>()
     runCatching {
@@ -157,11 +157,11 @@ fun queryLocalMedia(context: Context): List<LocalMedia> {
     return result
 }
 
-/** Prüfsummen der Handy-Fotos (`hashKey` → SHA-256), damit sie nur einmal berechnet werden. */
+/** Checksums of the phone photos (`hashKey` → SHA-256), so that they are only computed once. */
 @Serializable
 data class HashCache(val sha: Map<String, String> = emptyMap())
 
-/** Kleine JSON-Dateien im App-Speicher (atomar ersetzt). */
+/** Small JSON files in the app's storage (replaced atomically). */
 class Store(private val dir: File) {
     fun loadLibrary(): LibraryCache = read("library.json") ?: LibraryCache()
     fun saveLibrary(cache: LibraryCache) = write("library.json", cache)
@@ -217,7 +217,7 @@ fun targetFolders(local: List<LocalMedia>, files: List<LocalMedia>): List<Pair<S
 fun newFolderPath(name: String): String? =
     name.filter { it !in "/\\:*?\"<>|" && !it.isISOControl() }.trim().trim('.').trim().take(60).takeIf { it.isNotEmpty() }?.let { "Pictures/$it/" }
 
-/** Ordner auf dem Handy mit Anzahl, größte zuerst. */
+/** Folders on the phone with their number, largest first. */
 fun deviceFolders(local: List<LocalMedia>): List<Pair<String, List<LocalMedia>>> =
     local.filter { it.folder.isNotEmpty() }.groupBy { it.folder }.entries
         .sortedWith(compareByDescending<Map.Entry<String, List<LocalMedia>>> { it.key.equals("Camera", true) }.thenByDescending { it.value.size })

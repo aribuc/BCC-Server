@@ -2,29 +2,29 @@
 <manifest xmlns:android="http://schemas.android.com/apk/res/android"
     xmlns:tools="http://schemas.android.com/tools">
 
-    <!-- BCC-Schlüssel zwischen BCC-App und Gallerie teilen (nur Apps mit derselben BCC-Signatur). -->
+    <!-- Share the BCC key between the BCC app and the Gallerie (only apps with the same BCC signature). -->
     <permission
         android:name="de.bccfamilie.permission.BCC_KEY"
         android:protectionLevel="signature" />
     <uses-permission android:name="de.bccfamilie.permission.BCC_KEY" />
     <uses-permission android:name="android.permission.INTERNET" />
-    <!-- gesperrter Ordner: Fingerabdruck/Handy-PIN (BiometricPrompt) -->
+    <!-- locked folder: fingerprint/phone PIN (BiometricPrompt) -->
     <uses-permission android:name="android.permission.USE_BIOMETRIC" />
     <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
-    <!-- QR-Code des Servers beim Anmelden scannen, gefragt wird erst dann -->
+    <!-- Scan the QR code of the server when signing in, permission is only asked for then -->
     <uses-permission android:name="android.permission.CAMERA" />
     <uses-feature android:name="android.hardware.camera" android:required="false" />
     <uses-permission android:name="android.permission.READ_MEDIA_IMAGES" />
     <uses-permission android:name="android.permission.READ_MEDIA_VIDEO" />
     <uses-permission android:name="android.permission.READ_MEDIA_VISUAL_USER_SELECTED" />
-    <!-- Ohne sie nimmt Android den Aufnahmeort aus jedem Foto heraus, das die App liest: Auf dem NAS würde er fehlen. -->
+    <!-- Without it Android takes the location out of every photo that the app reads: it would be missing on the NAS. -->
     <uses-permission android:name="android.permission.ACCESS_MEDIA_LOCATION" />
-    <!-- „Medienverwaltung“: gesicherte Fotos ohne Rückfrage in den Handy-Papierkorb legen (Nutzer schaltet es selbst frei). -->
+    <!-- "Media management": put photos that are backed up into the phone's trash without asking (the user grants it themselves). -->
     <uses-permission android:name="android.permission.MANAGE_MEDIA" />
-    <!-- „Als Hintergrund festlegen“ -->
+    <!-- "Als Hintergrund festlegen" -->
     <uses-permission android:name="android.permission.SET_WALLPAPER" />
     <uses-permission android:name="android.permission.REQUEST_INSTALL_PACKAGES" />
-    <!-- Sicherung nach dem Öffnen der App im Hintergrund weiterlaufen lassen, mit sichtbarer Benachrichtigung. -->
+    <!-- Keep the backup running in the background after the app was opened, with a visible notification. -->
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE_DATA_SYNC" />
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
@@ -32,7 +32,7 @@
         android:name="android.permission.READ_EXTERNAL_STORAGE"
         android:maxSdkVersion="32" />
 
-    <!-- „Bearbeiten“ öffnet andere Apps: Android muss sie dafür sehen dürfen. -->
+    <!-- "Bearbeiten" opens other apps: Android must be allowed to see them for that. -->
     <queries>
         <intent>
             <action android:name="android.intent.action.EDIT" />
@@ -42,11 +42,11 @@
             <action android:name="android.intent.action.EDIT" />
             <data android:mimeType="video/*" />
         </intent>
-        <!-- BCC Store installiert: Updates kommen dann nur über den Store. -->
+        <!-- BCC Store installed: updates then only come through the store. -->
         <package android:name="de.bccfamilie.store" />
-        <!-- BCC-App: von dort kommt der BCC-Schlüssel, wenn sie auf dem Handy schon entsperrt ist. -->
+        <!-- BCC app: the BCC key comes from there if it is already unlocked on the phone. -->
         <package android:name="de.bccfamilie.app" />
-        <!-- BCC Kalender: teilt den BCC-Schlüssel ebenfalls. -->
+        <!-- BCC Kalender: shares the BCC key too. -->
         <package android:name="de.bccfamilie.kalender" />
     </queries>
 
@@ -68,7 +68,7 @@
                 <action android:name="android.intent.action.MAIN" />
                 <category android:name="android.intent.category.LAUNCHER" />
             </intent-filter>
-            <!-- „Galerie öffnen“ in anderen Apps -->
+            <!-- "Open gallery" in other apps -->
             <intent-filter>
                 <action android:name="android.intent.action.MAIN" />
                 <category android:name="android.intent.category.DEFAULT" />
@@ -80,7 +80,7 @@
                 <data android:mimeType="vnd.android.cursor.dir/image" />
                 <data android:mimeType="vnd.android.cursor.dir/video" />
             </intent-filter>
-            <!-- Andere Apps holen Fotos aus der Gallerie („Datei“/„Durchsuchen“ → BCC Gallerie): nur die ausgewählten, nur lesend. -->
+            <!-- Other apps fetch photos from the Gallerie ("File"/"Browse" → BCC Gallerie): only the chosen ones, read-only. -->
             <intent-filter>
                 <action android:name="android.intent.action.GET_CONTENT" />
                 <category android:name="android.intent.category.DEFAULT" />
@@ -95,7 +95,7 @@
                 <data android:mimeType="video/*" />
             </intent-filter>
         </activity>
-        <!-- Zeigt ein Bild oder Video für eine andere App (Dateien, Messenger, Kamera); „Zurück“ führt wieder dorthin. -->
+        <!-- Shows a picture or video for another app (files, messenger, camera); "back" leads there again. -->
         <activity
             android:name=".ViewActivity"
             android:autoRemoveFromRecents="true"
@@ -113,7 +113,7 @@
                 <data android:mimeType="video/*" />
             </intent-filter>
         </activity>
-        <!-- Kamera auf dem Sperrbildschirm: nur die übergebenen Bilder, sonst nichts von der App. -->
+        <!-- Camera on the lock screen: only the pictures handed over, nothing else of the app. -->
         <activity
             android:name=".SecureViewActivity"
             android:excludeFromRecents="true"
@@ -143,7 +143,7 @@
             android:authorities="${applicationId}.bcckey"
             android:exported="true"
             android:permission="de.bccfamilie.permission.BCC_KEY" />
-        <!-- NAS-Fotos in der Android-Fotoauswahl (statt Google Fotos). Nur das System (MediaProvider) darf zugreifen. -->
+        <!-- NAS photos in Android's photo picker (instead of Google Photos). Only the system (MediaProvider) has access. -->
         <provider
             android:name=".cloud.BccCloudMediaProvider"
             android:authorities="${applicationId}.cloudmedia"
@@ -154,7 +154,7 @@
                 <action android:name="android.content.action.CLOUD_MEDIA_PROVIDER" />
             </intent-filter>
         </provider>
-        <!-- onnxruntime bringt Microsoft-Telemetrie mit: Start-Provider raus (sendet sonst Daten nach aussen). -->
+        <!-- onnxruntime brings Microsoft telemetry along: remove its start provider (otherwise sends data to the outside). -->
         <provider
             android:name="ai.onnxruntime.TelemetryInitializer"
             android:authorities="${applicationId}.onnxruntime_telemetry_initializer"

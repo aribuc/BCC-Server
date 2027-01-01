@@ -9,10 +9,10 @@ import org.junit.Test
 import java.io.File
 import java.time.LocalDate
 
-/** Rückblicke: the same cases as the website (bcc-platform web/apps/nas/src/photos/memories-vectors.json). */
+/** Memories: the same cases as the website (platform/web/apps/nas/src/photos/memories-vectors.json). */
 class MemoriesTest {
     @Test fun vectors() {
-        val all = JSONArray(File("../../../bcc-platform/web/apps/nas/src/photos/memories-vectors.json").readText())
+        val all = JSONArray(File("../../platform/web/apps/nas/src/photos/memories-vectors.json").readText())
         val bad = ArrayList<String>()
         for (i in 0 until all.length()) {
             val v = all.getJSONObject(i)

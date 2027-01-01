@@ -38,7 +38,7 @@ class ModelStore(private val dir: File, private val http: OkHttpClient, private 
         withContext(Dispatchers.IO) {
             val list = try { list() } catch (e: IOException) {
                 if (e.message == "KI-Modelle sind auf dem NAS noch nicht da.") throw e
-                // kein Netz: die schon geladene Datei, wenn ihre Prüfsumme noch zum Namen passt („name-<sha8>.onnx“)
+                // no network: the file already loaded, if its checksum still fits the name ("name-<sha8>.onnx")
                 return@withContext offline(name) ?: throw IOException("KI-Modell braucht einmal Netz zum NAS.")
             }
             val e = list.optJSONObject(name)

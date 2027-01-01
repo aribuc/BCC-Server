@@ -8,17 +8,17 @@ import de.bcc.fotos.e2e.E2e
 const val DAY_MS = 24L * 3600 * 1000
 
 /**
- * „Speicher freigeben“: Handy-Fotos und -Videos, deren Inhalt nachweislich vollständig und verschlüsselt auf dem NAS liegt.
+ * "Speicher freigeben": phone photos and videos whose content provably lies on the NAS completely and encrypted.
  *
- * Ein Foto kommt nur in die Liste, wenn alles zutrifft:
- *  - seine Prüfsumme ist bekannt ([shaOf] liefert sie; ohne Prüfsumme nie),
- *  - der Speicher kennt sie ([known]) und der Upload ist abgeschlossen ([complete]; halb hochgeladene nie),
- *  - sie ist kein Favorit ([favorites], SHA-256 in Kleinbuchstaben) – Favoriten bleiben auf dem Handy,
- *  - bei [olderThanDays] != null: das Foto ist mindestens so viele Tage alt (genau an der Grenze zählt es schon).
+ * A photo only gets onto the list if all of this is true:
+ *  - its checksum is known ([shaOf] gives it; never without a checksum),
+ *  - the store knows it ([known]) and the upload is finished ([complete]; never half-uploaded ones),
+ *  - it is not a favourite ([favorites], SHA-256 in lower case) – favourites stay on the phone,
+ *  - with [olderThanDays] != null: the photo is at least this many days old (exactly at the limit already counts).
  *
- * Alter = der spätere von Aufnahmezeit und Änderungszeit, damit ein frisch bearbeitetes Foto nicht als „alt“ gilt.
- * [now] in Millisekunden (wie `System.currentTimeMillis()`).
- * Abweichung von der Plan-Signatur: [shaOf] als letzter Parameter, weil [LocalMedia] selbst keine Prüfsumme trägt.
+ * Age = the later one of time taken and time of change, so that a photo edited just now does not count as "old".
+ * [now] in milliseconds (like `System.currentTimeMillis()`).
+ * Differs from the planned signature: [shaOf] as the last parameter, because [LocalMedia] itself has no checksum.
  */
 fun freeable(
     local: List<LocalMedia>,
@@ -37,34 +37,34 @@ fun freeable(
     }
 }
 
-/** Zeitpunkt (ms) des Fotos für die Altersprüfung: der spätere von Aufnahme- und Änderungszeit. */
+/** Point in time (ms) of the photo for checking its age: the later one of time taken and time of change. */
 fun ageReference(m: LocalMedia): Long = maxOf(m.dateTaken ?: 0L, m.modified * 1000)
 
-/** Mindestens [days] Tage alt (genau an der Grenze schon ja); `null` = keine Altersgrenze. */
+/** At least [days] days old (exactly at the limit already yes); `null` = no age limit. */
 fun oldEnough(m: LocalMedia, days: Int?, now: Long): Boolean = days == null || now - ageReference(m) >= days * DAY_MS
 
-/** Wenig Platz: weniger als 10 % des Handy-Speichers frei. */
+/** Little room: less than 10 % of the phone's storage is free. */
 fun lowStorage(free: Long, total: Long): Boolean = total > 0 && free * 10 < total
 
-/** Hinweis in den Einstellungen: meldet `StorageStatsManager` weniger als 10 % frei? `false`, wenn es sich nicht lesen lässt. */
+/** Note in the settings: does `StorageStatsManager` report less than 10 % free? `false` if it cannot be read. */
 fun deviceStorageLow(context: Context): Boolean = runCatching {
     val s = context.getSystemService(StorageStatsManager::class.java)
     lowStorage(s.getFreeBytes(StorageManager.UUID_DEFAULT), s.getTotalBytes(StorageManager.UUID_DEFAULT))
 }.getOrDefault(false)
 
-/** Was `freeProof` über einen Knoten des Speichers wissen muss (ohne Krypto). */
+/** What `freeProof` must know about a node of the store (without crypto). */
 class ProofNode(val space: String, val sha: String?, val fp: String?, val size: Long, val chunks: Int, val favorite: Boolean)
 
-/** Siehe [computeFreeProof]. */
+/** See [computeFreeProof]. */
 class FreeProof(val known: Set<String>, val complete: Set<String>, val favorites: Set<String>)
 
 /**
- * Der reine Teil von `StoreApi.freeProof`. [want] = gesuchte SHA-256 (klein), [known] = vom Speicher gekannte davon.
- *  - complete: eigener Knoten im Index mit passender SHA, Größe > 0 und `chunks == chunksFor(size)`; sonst, wenn nur der
- *    Fingerabdruck bekannt ist, ein Treffer von [serverHas] (der Server zählt nur abgeschlossene Uploads).
- *  - favorites: Favorit-Knoten mit SHA; Favorit-Knoten ohne SHA (noch nicht aufgeräumt) über ihren Fingerabdruck
- *    ([fpOf] je Raum). Lässt sich der Fingerabdruck eines solchen Knotens nicht berechnen (Raumschlüssel fehlt), gilt im
- *    Zweifel alles als Favorit (nichts wird angeboten).
+ * The pure part of `StoreApi.freeProof`. [want] = SHA-256 looked for (lower case), [known] = those of them the store knows.
+ *  - complete: own node in the index with a matching SHA, size > 0 and `chunks == chunksFor(size)`; otherwise, if only the
+ *    fingerprint is known, a match of [serverHas] (the server only counts finished uploads).
+ *  - favorites: favourite nodes with a SHA; favourite nodes without a SHA (not tidied up yet) through their fingerprint
+ *    ([fpOf] per space). If the fingerprint of such a node cannot be computed (space key missing), everything counts
+ *    as a favourite when in doubt (nothing is offered).
  */
 suspend fun computeFreeProof(
     want: Set<String>, known: Set<String>, nodes: List<ProofNode>, own: String,
@@ -82,7 +82,7 @@ suspend fun computeFreeProof(
         if (!n.favorite) continue
         if (n.sha != null) { fav += n.sha; continue }
         val fp = n.fp
-        if (fp == null) { fav += want; continue }          // weder SHA noch Fingerabdruck: nicht zuordenbar
+        if (fp == null) { fav += want; continue }          // neither SHA nor fingerprint: cannot be assigned
         for (sha in want) {
             val f = fpOf(n.space, sha)
             if (f == null) { fav += want; break }

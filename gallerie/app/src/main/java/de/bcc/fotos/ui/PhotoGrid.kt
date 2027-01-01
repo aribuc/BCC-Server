@@ -103,10 +103,10 @@ private val DAY_FORMAT = DateTimeFormatter.ofPattern("EEE, d. MMM", Locale.GERMA
 private val DAY_YEAR_FORMAT = DateTimeFormatter.ofPattern("EEE, d. MMM yyyy", Locale.GERMAN)
 private val MONTH_FORMAT = DateTimeFormatter.ofPattern("MMMM yyyy", Locale.GERMAN)
 
-/** So weit aufziehen (oder zusammenziehen, 1/x) wechselt zur nächsten Stufe. */
+/** Spreading this far (or pinching, 1/x) changes to the next step. */
 private const val PINCH_STEP = 1.3f
 
-/** Rasterstufen wie in Google Fotos: Aufziehen = größer, Zusammenziehen = mehr pro Zeile (ab 7: Monate, ab 10: Jahre). */
+/** Grid steps as in Google Photos: spreading = larger, pinching = more per row (from 7: months, from 10: years). */
 private val COLUMN_STEPS = listOf(2, 3, 4, 5, 7, 10)
 private const val MONTH_VIEW = 7
 private const val YEAR_VIEW = 10
@@ -130,11 +130,11 @@ fun dayLabel(day: LocalDate): String {
 }
 
 internal sealed interface Cell
-/** Überschrift: Tag, Monat (1. des Monats) oder Jahr (1. Januar). */
+/** Heading: day, month (1st of the month) or year (1 January). */
 internal data class GridCellHeader(val day: LocalDate, val level: GridLevel = GridLevel.DAY) : Cell
 internal data class GridCellItem(val photo: Photo, val index: Int) : Cell
 
-/** Ab so vielen Fotos wird das Raster im Hintergrund gebaut. */
+/** From this many photos on the grid is built in the background. */
 private const val BIG_GRID = 3000
 
 /**
@@ -154,12 +154,12 @@ internal object GridMemo {
         while (kept.size > 4) kept.removeLast()
     }
 
-    /** Eine Liste, die nicht wiederkommt (frühere Suchergebnisse): sie soll die Zeitleiste nicht verdrängen. */
+    /** A list that does not come back (earlier search results): it should not push out the timeline. */
     @Synchronized fun forget(photos: List<Photo>) { kept.removeAll { it.photos === photos } }
     @Synchronized fun clear() = kept.clear()
 }
 
-/** Teilt eine neue Liste im Hintergrund auf, bevor das Raster sie bekommt: der Wechsel kostet den Bildschirm dann nichts. */
+/** Divides a new list up in the background before the grid gets it: the change then costs the main thread nothing. */
 internal fun prepareGrid(photos: List<Photo>, columns: Int) = gridLevel(columns).let { GridMemo.keep(photos, it, true, gridCells(photos, it, true)) }
 
 internal fun gridCells(photos: List<Photo>, level: GridLevel, dates: Boolean = true): List<Cell> {
@@ -186,8 +186,8 @@ private fun headerLabel(h: GridCellHeader): String = when (h.level) {
 }
 
 /**
- * Vorschaubild ([wanted] ≤ 256 oder 1024 Punkte): vom NAS verschlüsselt geholt, von Fotos auf dem Handy die fertige kleine
- * Fassung von Android. Das Original zeigt nur die große Ansicht ([FullPicture]).
+ * Preview ([wanted] ≤ 256 or 1024 pixels): fetched encrypted from the NAS, for photos on the phone Android's finished small
+ * version. Only the large view ([FullPicture]) shows the original.
  */
 @Composable
 fun Thumb(
@@ -197,20 +197,20 @@ fun Thumb(
     modifier: Modifier = Modifier,
     contentScale: ContentScale = ContentScale.Crop,
     onSize: ((androidx.compose.ui.geometry.Size) -> Unit)? = null,
-    /** Fotofarbe aus der Vorschau merken, wenn das Foto keine gespeicherte hat (Raster). */
+    /** Remember the photo colour from the preview if the photo has none stored (grid). */
     learn: Boolean = false,
-    /** Kachel in voller Schärfe: Breite in Punkten (0 = die kleine Vorschau reicht). */
+    /** Tile in full sharpness: width in pixels (0 = the small preview is enough). */
     tile: Int = 0,
-    /** Die Datei auf dem Handy gibt es nicht mehr: ab jetzt die Fassung vom NAS. */
+    /** The file on the phone no longer exists: from now on the version from the NAS. */
     onTwinGone: (() -> Unit)? = null,
     /** true = there is no preview and there will be none, false = it is here. */
     onMissing: ((Boolean) -> Unit)? = null,
 ) {
     val context = LocalContext.current
-    // Liegt dieselbe Datei auch auf dem Handy, kommt das Bild von dort; ist sie inzwischen weg, vom NAS.
+    // If the same file also is on the phone, the picture comes from there; if it is gone by now, from the NAS.
     var twin by remember(photo.key, photo.twin) { mutableStateOf(photo.twin != null) }
     val shown = if (twin || photo.twin == null) photo else photo.copy(twin = null)
-    // Klappt ein Bild nicht, noch einmal versuchen statt die Kachel leer zu lassen.
+    // If a picture fails, try again instead of leaving the tile empty.
     var tries by remember(photo.key, wanted) { mutableIntStateOf(0) }
     var next by remember(photo.key, wanted) { mutableStateOf<PreviewRetry?>(null) }
     var source by remember(photo.key, wanted) { mutableStateOf(PreviewRetry.Source.PREVIEW) }
@@ -226,10 +226,10 @@ fun Thumb(
         previewRequest(context, shown, wanted, thumbUrl, file = source == PreviewRetry.Source.FILE, tile = tile).build()
     }
     var loaded by remember(photo.key) { mutableStateOf(false) }
-    // nur merken, wenn die Farbe wirklich fehlt: sonst wird jede Kachel ein zweites Mal aufgebaut
+    // only remember if the colour really is missing: otherwise every tile is built a second time
     val teach = learn && photo.nas?.color == null
     if (teach && loaded) LearnColor(photo.key, request)
-    // key: Coil startet bei gleicher Adresse sonst nicht neu
+    // key: otherwise Coil does not start again with the same address
     key(tries) { AsyncImage(
         model = request,
         contentDescription = photo.name,
@@ -265,7 +265,7 @@ internal fun NoPreview(photo: Photo, tint: Color = MaterialTheme.colorScheme.onS
     }
 }
 
-/** Abruf einer Vorschau. [file] = die Datei auf dem Handy selbst (Notlösung). */
+/** Request for a preview. [file] = the file on the phone itself (fallback). */
 internal fun previewRequest(
     context: android.content.Context, photo: Photo, wanted: Int, thumbUrl: (Long, Int) -> String, file: Boolean = false, tile: Int = 0,
 ): ImageRequest.Builder {
@@ -276,12 +276,12 @@ internal fun previewRequest(
         return ImageRequest.Builder(context).data(if (small) de.bcc.fotos.PhoneThumb(local.uri, local.modified) else local?.uri)
             .apply { if (!small && local != null) placeholderMemoryCacheKey("phone:${local.uri}:${local.modified}") }
     }
-    // Schlüssel nur über ThumbKeys, damit sie beim Sperren alle wieder entfernt werden können.
+    // Keys only through ThumbKeys, so that all of them can be removed again when locking.
     val key = ThumbKeys.key(nas.id, nas.mtime, wanted)
-    // Bis das Bild da ist, die kleinere Fassung zeigen, die das Raster schon im Speicher hat.
+    // Until the picture is there, show the smaller version that the grid already has in memory.
     val memory = coil3.SingletonImageLoader.get(context).memoryCache
     if (tile > 0) {
-        // Die 256er-Vorschau hat an der kurzen Seite nur 192 Punkte oder weniger: auf der Kachel unscharf. Die 1024er passend klein.
+        // The 256 preview has only 192 pixels or fewer on its short side: blurry on the tile. The 1024 one, suitably small.
         val small = ThumbKeys.key(nas.id, nas.mtime, 256)
         return ImageRequest.Builder(context).data(thumbUrl(nas.id, 1024)).diskCacheKey(ThumbKeys.key(nas.id, nas.mtime, 1024))
             .memoryCacheKey(ThumbKeys.tile(nas.id, nas.mtime)).placeholderMemoryCacheKey(small).size(tile).scale(coil3.size.Scale.FILL).crossfade(0)
@@ -293,11 +293,11 @@ internal fun previewRequest(
         .crossfade(thumbCrossfade(ThumbKeys.size(wanted), have != null, motionOn(context)))
 }
 
-/** Klappt die größere Fassung nicht (kein Netz), bleibt die kleinere stehen statt einer leeren Fläche. */
+/** If the larger version fails (no network), the smaller one stays instead of an empty area. */
 private fun keptImage(context: android.content.Context, key: String): coil3.Image? =
     coil3.SingletonImageLoader.get(context).memoryCache?.get(coil3.memory.MemoryCache.Key(key))?.image
 
-/** Lernt die Farbe erst, wenn die Kachel kurz stehen bleibt: beim schnellen Scrollen wird nichts doppelt entpackt. */
+/** Learns the colour only when the tile stays for a moment: nothing is unpacked twice when scrolling fast. */
 @Composable
 private fun LearnColor(key: String, request: ImageRequest) {
     val context = LocalContext.current
@@ -305,7 +305,7 @@ private fun LearnColor(key: String, request: ImageRequest) {
         kotlinx.coroutines.delay(600)
         val colors = (context.applicationContext as de.bcc.fotos.App).colors
         if (colors.get(key) != null || !learning.claim(key)) return@LaunchedEffect
-        // eigene winzige Fassung aus dem Platten-Cache, als Software-Bitmap, auf Coils Hintergrund-Thread
+        // a tiny version of its own from the disk cache, as a software bitmap, on Coil's background thread
         val small = request.newBuilder().size(32).allowHardware(false).crossfade(false)
             .memoryCachePolicy(coil3.request.CachePolicy.DISABLED).placeholderMemoryCacheKey(null as String?).build()
         learnScope.launch {
@@ -317,15 +317,15 @@ private fun LearnColor(key: String, request: ImageRequest) {
     }
 }
 
-/** Nächster Versuch für ein Bild, das nicht geladen hat. */
+/** Next try for a picture that did not load. */
 internal data class PreviewRetry(val source: Source, val waitMs: Long, val nr: Int) {
-    enum class Source { PREVIEW, /** die Datei auf dem Handy */ FILE }
+    enum class Source { PREVIEW, /** the file on the phone */ FILE }
 }
 
 /**
- * Netzfehler: nach 1, 2, 4, 8 und dann alle 15 s noch einmal, solange die Kachel zu sehen ist (das NAS schläft nachts, das
- * WLAN wechselt). [missing] (gibt es nicht oder nicht lesbar) oder zweimal kein Netz: die Datei auf dem Handy, wenn es sie
- * gibt. null = aufgeben.
+ * Network error: once more after 1, 2, 4, 8 and then every 15 s as long as the tile is visible (the NAS sleeps at night, the
+ * Wi-Fi changes). [missing] (does not exist or cannot be read) or no network twice: the file on the phone, if there is
+ * one. null = give up.
  */
 internal fun previewRetry(tries: Int, source: PreviewRetry.Source, local: Boolean, missing: Boolean): PreviewRetry? = when {
     source == PreviewRetry.Source.FILE -> null
@@ -334,13 +334,13 @@ internal fun previewRetry(tries: Int, source: PreviewRetry.Source, local: Boolea
     else -> PreviewRetry(source, (1000L shl tries.coerceAtMost(4)).coerceAtMost(15_000), tries)
 }
 
-/** Weiches Einblenden nur für Vorschauen ohne kleinere Fassung darunter; die große Ansicht (bewegtes GIF) ohne. */
+/** Soft fade-in only for previews without a smaller version below them; the large view (animated GIF) without. */
 internal fun thumbCrossfade(size: Int, smaller: Boolean, motion: Boolean) = if (motion && size <= 1024 && !smaller) 180 else 0
 
-/** So viele Reihen füllt das Raster nach neuen Treffern nacheinander; mehr ist nie gleichzeitig zu sehen. */
+/** The grid fills this many rows one after the other after new matches; more can never be seen at once. */
 private const val STAGGERED = 24
 
-/** Ist diese Kachel schon dran? Einmal gefüllt bleibt sie es: Fotos, die beim Weitertippen stehen bleiben, blinken nicht. */
+/** Is it this tile's turn yet? Once filled it stays so: photos that stay while typing on do not blink. */
 @Composable
 private fun filledCell(filled: androidx.compose.runtime.IntState, i: Int): Boolean {
     val done = remember { booleanArrayOf(false) }
@@ -350,14 +350,14 @@ private fun filledCell(filled: androidx.compose.runtime.IntState, i: Int): Boole
 
 private val learning = LearnQueue()
 
-/** Fotofarben im Hintergrund rechnen, nie auf dem Bildschirm-Thread (Scrollen bleibt flüssig). */
+/** Compute photo colours in the background, never on the main thread (scrolling stays smooth). */
 private val learnScope = kotlinx.coroutines.CoroutineScope(kotlinx.coroutines.SupervisorJob() + kotlinx.coroutines.Dispatchers.Default.limitedParallelism(1))
 
 /**
- * Foto-Raster wie Google Fotos: 2dp Abstände, Ecken leicht rund, nach Tag gruppiert (zusammengezogen: nach Monat),
- * mitlaufende Datumsüberschrift, Schnell-Scrollen nach Jahr am rechten Rand.
- * Auswahl: lange drücken (und ziehen markiert alles dazwischen), danach Tippen = an/abwählen.
- * Mit zwei Fingern ziehen ändert die Größe der Vorschaubilder.
+ * Photo grid like Google Photos: 2dp gaps, slightly round corners, grouped by day (pinched: by month),
+ * date heading that runs along, fast scrolling by year at the right edge.
+ * Selecting: a long press (and dragging marks everything in between), after that tapping = select/deselect.
+ * Spreading or pinching with two fingers changes the size of the previews.
  */
 @OptIn(androidx.compose.foundation.ExperimentalFoundationApi::class)
 @Composable
@@ -366,17 +366,17 @@ fun PhotoGrid(
     thumbUrl: (Long, Int) -> String,
     onOpen: (Int) -> Unit,
     modifier: Modifier = Modifier,
-    /** Unten frei für die schwebende Leiste: die Fotos laufen darunter durch. */
+    /** Free at the bottom for the floating bar: the photos run through below it. */
     contentPadding: PaddingValues = PaddingValues(bottom = LocalBottomSpace.current),
-    // Lädt Vorschaubilder schon eine Bildschirmhöhe voraus, damit beim Scrollen keine leeren Kacheln kommen.
+    // Loads previews one screen height ahead, so that no empty tiles come when scrolling.
     state: LazyGridState = rememberLazyGridState(cacheWindow = androidx.compose.foundation.lazy.layout.LazyLayoutCacheWindow(ahead = 800.dp, behind = 300.dp)),
     selected: Set<String> = emptySet(),
     onSelect: ((Set<String>) -> Unit)? = null,
     header: (@Composable () -> Unit)? = null,
-    /** false = ohne Tages-/Monatsüberschriften (Reihenfolge wie übergeben). */
+    /** false = without day/month headings (order as passed in). */
     dates: Boolean = true,
     columnsState: androidx.compose.runtime.MutableIntState = rememberSaveable { mutableIntStateOf(4) },
-    /** Neue Treffer der Suche: Kacheln reihenweise über mehrere Bilder füllen. Alle in einem Bild hielten die Tastatur an. */
+    /** New matches of the search: fill tiles row by row over several frames. All in one frame would hold up the keyboard. */
     staggered: Boolean = false,
     /** Tapping picks and does not open, also while nothing is chosen yet. */
     selecting: Boolean = selected.isNotEmpty(),
@@ -386,8 +386,8 @@ fun PhotoGrid(
     var columns by columnsState
     val pick = de.bcc.fotos.LocalPick.current
     val level = gridLevel(columns)
-    // Große Listen (100 000 Fotos) im Hintergrund aufteilen: auf dem Bildschirm-Thread hielte das das Scrollen an.
-    // Kleine und schon aufgeteilte Listen stehen im selben Bild da, in dem sie kommen.
+    // Divide large lists (100,000 photos) up in the background: on the main thread it would hold up the scrolling.
+    // Small lists and ones already divided up are there in the same frame in which they come.
     val ready = remember(photos, level, dates) {
         GridMemo.peek(photos, level, dates) ?: if (photos.size < BIG_GRID) gridCells(photos, level, dates).also { GridMemo.keep(photos, level, dates, it) } else null
     }
@@ -410,14 +410,14 @@ fun PhotoGrid(
     val motionCtx = LocalContext.current
     val motion = remember { motionOn(motionCtx) }
     val open = rememberCoroutineScope()
-    // Kacheln gleiten nur, wenn sich gleich etwas ändert (Auswahl): beim bloßen Scrollen bremst das jedes Bild.
+    // Tiles only glide if something is about to change (selection): when merely scrolling this slows down every frame.
     var glide by remember { mutableStateOf(false) }
     LaunchedEffect(selecting) {
         if (selecting) glide = true
         if (!selecting && glide) { kotlinx.coroutines.delay(4000); glide = false }
     }
     val zoom = remember(state) { GridZoom(open, state) }
-    // Das Foto zwischen den Fingern soll dort bleiben: sein Schlüssel und wo es nach dem Wechsel oben anfängt
+    // The photo between the fingers should stay there: its key and where at the top it starts after the change
     val pin = remember { arrayOfNulls<Pair<String, Int>>(1) }
     androidx.compose.runtime.SideEffect {
         val (key, y) = pin[0] ?: return@SideEffect
@@ -425,7 +425,7 @@ fun PhotoGrid(
         val i = cells.indexOfFirst { it is GridCellItem && it.photo.key == key }
         if (i >= 0) state.requestScrollToItem(i + off, -y)
     }
-    // Ruhe im Raster: erst dann holen die sichtbaren Kacheln ihre scharfe Fassung.
+    // The grid is at rest: only then do the visible tiles fetch their sharp version.
     val quiet = remember(state) { derivedStateOf { !state.isScrollInProgress } }
     val tilePx = androidx.compose.ui.platform.LocalWindowInfo.current.containerSize.width / columns
     val flight = LocalFlight.current
@@ -433,8 +433,8 @@ fun PhotoGrid(
     val currentOnSelect by rememberUpdatedState(onSelect)
     val currentCells by rememberUpdatedState(cells)
     val currentOff by rememberUpdatedState(off)
-    // Nach langem Drücken feuert beim Loslassen noch der normale Klick der Kachel; der darf die Auswahl nicht gleich wieder umschalten.
-    // [0] = langer Druck aktiv, [1] = losgelassen um (uptime ms, -1 = noch gedrückt).
+    // After a long press the tile's normal click still fires when letting go; it must not toggle the selection again right away.
+    // [0] = long press active, [1] = let go at (uptime ms, -1 = still pressed).
     val longPress = remember { longArrayOf(0, -1) }
     fun change(to: Int) {
         val y = zoom.pivot.y - state.layoutInfo.beforeContentPadding
@@ -453,7 +453,7 @@ fun PhotoGrid(
             verticalArrangement = Arrangement.spacedBy(2.dp),
             modifier = Modifier
                 .fillMaxSize()
-                // Zwei Finger: Rastergröße ändern (vor dem Scrollen abfangen).
+                // Two fingers: change the size of the grid (catch it before scrolling does).
                 .pointerInput(Unit) {
                     awaitEachGesture {
                         var pinching = false
@@ -471,13 +471,13 @@ fun PhotoGrid(
                         if (pinching) zoom.settle(motion)
                     }
                 }
-                // erst nach der Geste, sonst mäße sie im schon vergrößerten Raster
+                // only after the gesture, otherwise it would measure in the grid that is already enlarged
                 .graphicsLayer {
                     if (motion) { scaleX = zoom.scale; scaleY = scaleX }
                     if (size.minDimension > 0f) transformOrigin = TransformOrigin(zoom.pivot.x / size.width, zoom.pivot.y / size.height)
                 }
-                // Lange drücken + ziehen: Bereich auswählen.
-                // Nicht an cells/off koppeln: ein Neustart mitten im Druck (z. B. Kopfzeile ändert sich) bricht die Geste ab.
+                // Long press + drag: select a range.
+                // Do not tie it to cells/off: a restart in the middle of the press (e.g. the header changes) breaks off the gesture.
                 .pointerInput(onSelect != null) {
                     if (onSelect == null) return@pointerInput
                     fun itemAt(pos: Offset): Int? = state.layoutInfo.visibleItemsInfo.firstOrNull {
@@ -548,7 +548,7 @@ fun PhotoGrid(
                         else if ((selecting || pick != null) && select != null) {
                             select(if (key in selected) selected - key else selected + key)
                         } else {
-                            // erst diese eine Kachel „fliegen“ lassen, im nächsten Bild öffnen
+                            // first let this one tile "fly", open in the next frame
                             flight.key = c.photo.key
                             open.launch { androidx.compose.runtime.withFrameNanos { }; onOpen(c.index) }
                         }
@@ -556,7 +556,7 @@ fun PhotoGrid(
                 }
             }
         }
-        // Klebende Datumsüberschrift: zeigt den Tag der obersten sichtbaren Zeile, sobald gescrollt wurde.
+        // Sticky date heading: shows the day of the topmost visible row as soon as one has scrolled.
         val sticky = headerIndex?.let { cells[it] as GridCellHeader }
         AnimatedVisibility(
             visible = sticky != null && scrolled && !selecting,
@@ -646,13 +646,13 @@ private fun GridCell(
     quiet: androidx.compose.runtime.State<Boolean>,
     selecting: Boolean,
     isSelected: Boolean,
-    /** Auswahl läuft oder ging gerade zu Ende: nur dann wird das Schrumpfen animiert. */
+    /** A selection is running or has just ended: only then is the shrinking animated. */
     moving: Boolean,
     marks: (@Composable BoxScope.(Photo) -> Unit)?,
     modifier: Modifier,
     onClick: () -> Unit,
 ) {
-    // Ausgewählt: Bild schrumpft etwas, Haken oben links (wie Google Fotos). Feder schießt über → Wert begrenzen.
+    // Selected: the picture shrinks a little, check mark at the top left (like Google Photos). The spring overshoots → limit the value.
     val inset = if (selecting || moving) animateFloatAsState(
         if (isSelected) 0.86f else 1f,
         MaterialTheme.motionScheme.fastSpatialSpec(),
@@ -669,7 +669,7 @@ private fun GridCell(
             .clickable(interactionSource = press, indication = androidx.compose.material3.ripple(), onClick = onClick)
             .pressScale(press, 0.94f),
     ) {
-        // Zeichen liegen auf dem Foto, nicht auf einer Fläche: immer weiß auf halbdunklem Punkt, auch im dunklen Modus
+        // Signs lie on the photo, not on an area: always white on a half-dark dot, in dark mode too
         val tint = Color.White
         val badge = Modifier.padding(4.dp).size(20.dp).background(Color.Black.copy(alpha = 0.4f), CircleShape)
         val colors = (LocalContext.current.applicationContext as de.bcc.fotos.App).colors
@@ -719,8 +719,8 @@ private fun GridCell(
 }
 
 /**
- * Zeigt die Kachel ihre scharfe Fassung? Sofort, wenn sie schon im Speicher liegt, sonst sobald das Raster zur Ruhe kommt
- * (beim Vorbeiscrollen reicht die kleine). Kleine Kacheln (Monats- und Jahresansicht) brauchen sie nicht.
+ * Does the tile show its sharp version? At once if it already is in memory, otherwise as soon as the grid comes to rest
+ * (when scrolling past the small one is enough). Small tiles (month and year view) do not need it.
  */
 @Composable
 private fun sharpTile(photo: Photo, tilePx: Int, quiet: androidx.compose.runtime.State<Boolean>): Boolean {
@@ -737,7 +737,7 @@ private fun sharpTile(photo: Photo, tilePx: Int, quiet: androidx.compose.runtime
         androidx.compose.runtime.snapshotFlow { quiet.value }.collectLatest {
             if (!it) return@collectLatest
             kotlinx.coroutines.delay(wait)
-            // erst muss die kleine da sein, sonst bliebe die Kachel bei langsamem Netz länger leer
+            // first the small one must be there, otherwise the tile would stay empty for longer with a slow network
             while (coil3.SingletonImageLoader.get(context).memoryCache?.get(small) == null) kotlinx.coroutines.delay(250)
             sharp = true
         }
@@ -745,16 +745,16 @@ private fun sharpTile(photo: Photo, tilePx: Int, quiet: androidx.compose.runtime
     return sharp
 }
 
-/** Bis zu dieser Breite sieht die 256er-Vorschau auf der Kachel scharf aus. */
+/** Up to this width the 256 preview looks sharp on the tile. */
 private const val SMALL_TILE = 200
 
-/** Griff am rechten Rand: Ziehen springt durch die Zeitleiste und zeigt das Jahr. */
+/** Handle at the right edge: dragging jumps through the timeline and shows the year. */
 @Composable
 private fun FastScroller(state: LazyGridState, cells: List<Cell>, off: Int, /** Sorted by date: show the year. */ years: Boolean, modifier: Modifier) {
     val scope = rememberCoroutineScope()
     var dragging by remember { mutableStateOf(false) }
     var fraction by remember { mutableFloatStateOf(0f) }
-    // Ziel-Zeile; gesprungen wird höchstens einmal pro Bild und nur, wenn sich die Zeile ändert (vorher: ein Sprung pro Fingerbewegung → Ruckeln).
+    // Target row; it jumps at most once per frame and only if the row changes (before: one jump per finger movement → stutter).
     var target by remember { mutableIntStateOf(-1) }
     LaunchedEffect(state, off) {
         androidx.compose.runtime.snapshotFlow { target }
@@ -763,7 +763,7 @@ private fun FastScroller(state: LazyGridState, cells: List<Cell>, off: Int, /** 
             .collectLatest { state.scrollToItem(it + off) }
     }
     val visible by remember(state) { derivedStateOf { dragging || state.isScrollInProgress } }
-    // Erst beim Platzieren gelesen: der Griff wandert mit, ohne dass beim Scrollen etwas neu aufgebaut wird
+    // Only read when placing: the handle moves along without anything being built anew while scrolling
     fun current() = if (dragging) fraction else (state.firstVisibleItemIndex - off).coerceAtLeast(0).toFloat() / (cells.size - 1).coerceAtLeast(1)
     var track by remember { mutableFloatStateOf(0f) }
     Box(modifier.onSizeChanged { track = it.height.toFloat() }) {
@@ -796,7 +796,7 @@ private fun FastScroller(state: LazyGridState, cells: List<Cell>, off: Int, /** 
                 }
             }
         }
-        // Greiffläche 48dp breit am rechten Rand.
+        // Touch area 48dp wide at the right edge.
         Box(
             Modifier
                 .align(Alignment.TopEnd)

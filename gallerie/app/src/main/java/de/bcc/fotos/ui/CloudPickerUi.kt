@@ -28,7 +28,7 @@ import androidx.compose.ui.unit.sp
 import de.bcc.fotos.R
 import de.bcc.fotos.cloud.CloudLibrary
 
-/** Ist die Gallerie in der Android-Fotoauswahl (statt Google Fotos)? */
+/** Is the Gallerie in Android's photo picker (instead of Google Photos)? */
 enum class PickerState { CURRENT, ALLOWED, BLOCKED }
 
 fun pickerState(c: Context): PickerState {
@@ -50,11 +50,11 @@ fun pickerStateText(s: PickerState) = when (s) {
 }
 
 /**
- * Android lässt nur Apps auf seiner Freigabeliste in die Fotoauswahl. Die Liste ändert nur adb vom PC aus (einmal);
- * Google Fotos steht bewusst nicht mit drauf.
+ * Android only lets apps on its list into the photo picker. Only adb from a PC changes the list (once);
+ * Google Photos is deliberately not on it.
  */
 fun adbCommands(c: Context): String {
-    // manche Android-Versionen führen Paketnamen, andere den Anbieter-Namen: beide aufnehmen
+    // some Android versions keep package names, others the name of the provider: include both
     val p = c.packageName + "," + CloudLibrary.authority(c)
     return listOf(
         "adb shell device_config override mediaprovider allowed_cloud_providers $p",

@@ -14,8 +14,8 @@ import java.io.IOException
 import java.util.concurrent.TimeUnit
 
 /**
- * Abbrechen für die blockierenden Aufrufe: wer eine Kachel wegscrollt oder ein Video verlässt, soll keine Leitung weiter
- * belegen. [run] gilt für alles, was [JsonHttp.getBytes] in diesem Thread holt.
+ * Cancelling for the blocking calls: whoever scrolls a tile away or leaves a video should not keep a line busy
+ * any longer. [run] is valid for everything that [JsonHttp.getBytes] fetches in this thread.
  */
 class Cancel {
     @Volatile var cancelled = false; private set
@@ -43,8 +43,8 @@ class Cancel {
 }
 
 /**
- * Höchstens [burst] Anfragen auf einmal und auf Dauer [perSecond] je Sekunde. Der Server erlaubt je Gerät 400 und 40/s
- * und sperrt es 30 Minuten aus, wenn es das dreimal in 2 Minuten überschreitet – so kommt die App nie in die Nähe.
+ * At most [burst] requests at once and [perSecond] per second in the long run. The server allows 400 and 40/s per device
+ * and shuts it out for 30 minutes if it exceeds that three times in 2 minutes – this way the app never gets close to it.
  */
 class Pace(private val burst: Double, private val perSecond: Double, private val now: () -> Long = System::nanoTime) {
     private var tokens = burst
@@ -52,12 +52,12 @@ class Pace(private val burst: Double, private val perSecond: Double, private val
 
     private fun fill() { val t = now(); tokens = minOf(burst, tokens + (t - at) / 1e9 * perSecond); at = t }
 
-    /** ms bis zur nächsten freien Anfrage (0 = sofort), ohne sie zu verbrauchen. */
+    /** ms until the next free request (0 = at once), without using it up. */
     @Synchronized fun waitMs(): Long { fill(); return if (tokens >= 1) 0 else ((1 - tokens) / perSecond * 1000).toLong() + 1 }
 
     @Synchronized private fun tryTake(): Boolean { fill(); return (tokens >= 1).also { if (it) tokens -= 1 } }
 
-    /** Nimmt eine Anfrage und wartet, falls gerade keine frei ist. */
+    /** Takes a request and waits if none is free at the moment. */
     fun take(cancel: Cancel? = null) {
         while (!tryTake()) {
             try { Thread.sleep(waitMs().coerceIn(1, 100)) } catch (e: InterruptedException) { throw IOException("Abgebrochen.") }
@@ -67,8 +67,8 @@ class Pace(private val burst: Double, private val perSecond: Double, private val
 }
 
 /**
- * Schlüssel- und Store-API des BCC-Servers (/api/keys, /api/store, /api/auth/srp) über den
- * BCC-gepinnten Client. Fehler: [E2eException] mit Status und deutscher Meldung des Servers.
+ * Key and store API of the BCC server (/api/keys, /api/store, /api/auth/srp) through the
+ * client pinned to BCC. Errors: [E2eException] with the status and the server's German message.
  */
 class JsonHttp(base: String, private val client: OkHttpClient, @Volatile var token: String?) : StoreHttp {
     private val base = base.trim().trimEnd('/')
@@ -84,12 +84,12 @@ class JsonHttp(base: String, private val client: OkHttpClient, @Volatile var tok
         throw E2eException(r.code, detail)
     }
 
-    /** Fotos und Vorschauen: bleibt die Verbindung stumm (WLAN gewechselt), nach 20 s neu versuchen statt nach 2 Minuten. */
+    /** Photos and previews: if the connection stays silent (other Wi-Fi), try again after 20 s instead of 2 minutes. */
     private val quick = client.newBuilder().readTimeout(20, TimeUnit.SECONDS).build()
 
     /**
-     * Führt [req] aus. Sagt der Flutschutz des NAS „zu viele Anfragen“ (429 mit Retry-After), hat es noch nichts getan:
-     * kurz warten und noch einmal, statt z. B. eine Sicherung mitten in der Arbeit abzubrechen.
+     * Carries out [req]. If the flood protection of the NAS says "too many requests" (429 with Retry-After), it has not done
+     * anything yet: wait shortly and try once more, instead of e.g. cancelling a backup in the middle of its work.
      */
     private fun <T> send(req: Request, with: OkHttpClient = client, use: (Response) -> T): T {
         val cancel = Cancel.now()
@@ -138,8 +138,8 @@ class JsonHttp(base: String, private val client: OkHttpClient, @Volatile var tok
     override fun getBytes(path: String): ByteArray = send(req(path).get().build(), quick) { it.body.bytes() }
 
     /**
-     * Viele Vorschauen in einer Anfrage (gleiche Reihenfolge wie [ids], null = gibt es nicht). null = der Server kennt das
-     * noch nicht, dann einzeln holen.
+     * Many previews in one request (same order as [ids], null = does not exist). null = the server does not know that
+     * yet, then fetch them one by one.
      */
     fun thumbs(ids: List<String>, size: Int): List<ByteArray?>? = try {
         send(req("/api/store/thumbs").post(json(JSONObject().put("size", "$size").put("ids", JSONArray(ids)))).build(), quick) { r ->
@@ -148,7 +148,7 @@ class JsonHttp(base: String, private val client: OkHttpClient, @Volatile var tok
     } catch (e: E2eException) { if (e.code == 404 || e.code == 405) null else throw e }
 
     companion object {
-        /** Jede Vorschau: 4 Byte Länge (höchstes zuerst, 0 = gibt es nicht), dann die verschlüsselten Bytes. */
+        /** Every preview: 4 bytes of length (highest first, 0 = does not exist), then the encrypted bytes. */
         internal fun parseThumbs(b: ByteArray, count: Int): List<ByteArray?> {
             val buf = java.nio.ByteBuffer.wrap(b)
             return List(count) {
@@ -159,10 +159,10 @@ class JsonHttp(base: String, private val client: OkHttpClient, @Volatile var tok
             }
         }
 
-        /** Gilt für die ganze App (Bilder, Sicherung, Abgleich zusammen). */
+        /** Valid for the whole app (pictures, backup, sync together). */
         val pace = Pace(burst = 200.0, perSecond = 25.0)
 
-        /** Wartezeit nach einer 429: wie vom Server gewünscht, 1–10 s. */
+        /** Waiting time after a 429: as the server wishes, 1–10 s. */
         internal fun waitMs(after: String): Long = (after.trim().toLongOrNull() ?: 5L).coerceIn(1, 10) * 1000
 
         private val JSON = "application/json".toMediaType()

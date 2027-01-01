@@ -27,9 +27,9 @@ import java.io.InputStream
 import java.io.OutputStream
 
 /**
- * Übergabe an andere Apps: Bearbeiten (die Galerie hat bewusst keinen eigenen Editor), Teilen,
- * auf dem Handy speichern.
- * NAS-Fotos werden dafür in den Cache geladen und per FileProvider (nur lesend) weitergegeben.
+ * Handing over to other apps: editing, sharing,
+ * saving on the phone.
+ * NAS photos are loaded into the cache for this and passed on through a FileProvider (read-only).
  */
 object Handoff {
     private const val SHARE_DIR = "share"
@@ -39,7 +39,7 @@ object Handoff {
         photo.nas?.mime?.takeIf { it.contains('/') } ?: photo.local?.mime?.takeIf { it.contains('/') }
             ?: if (photo.video) "video/*" else "image/*"
 
-    /** content://-Adresse des Fotos: Handy-Datei direkt, NAS-Original und Bilder aus anderen Apps über den Cache. */
+    /** content:// address of the photo: phone file directly, NAS original and pictures from other apps through the cache. */
     suspend fun uriFor(app: App, photo: Photo): Uri = withContext(Dispatchers.IO) {
         photo.local?.let { l ->
             if (l.link == null) return@withContext l.uri
@@ -60,16 +60,16 @@ object Handoff {
         FileProvider.getUriForFile(app, "${app.packageName}.files", file)
     }
 
-    /** Laufende Bearbeitung: die Kopie, die die andere App überschreiben darf. */
+    /** Edit in progress: the copy that the other app may overwrite. */
     data class Edit(val photo: Photo, val file: File, val modified: Long, val size: Long)
 
     @Volatile
     var pendingEdit: Edit? = null
 
     /**
-     * Beschreibbare Kopie für „Bearbeiten“. Editoren speichern oft in die übergebene Datei zurück;
-     * ein nur lesbares Original (NAS-Cache, fremdes Handy-Foto) ließ sie beim Speichern abstürzen.
-     * Was sie speichern, landet so in der Kopie und wird danach als neues Foto aufs NAS geladen.
+     * Writable copy for "Bearbeiten". Editors often save back into the file they were given;
+     * a read-only original (NAS cache, another app's phone photo) made them crash when saving.
+     * This way what they save ends up in the copy and is then uploaded to the NAS as a new photo.
      */
     suspend fun editCopy(app: App, photo: Photo): Uri = withContext(Dispatchers.IO) {
         val source = uriFor(app, photo)
@@ -81,14 +81,14 @@ object Handoff {
         FileProvider.getUriForFile(app, "${app.packageName}.files", file)
     }
 
-    /** Name der bearbeiteten Fassung: „IMG_1.jpg“ → „IMG_1_bearbeitet.jpg“. */
+    /** Name of the edited version: "IMG_1.jpg" → "IMG_1_bearbeitet.jpg". */
     fun editedName(name: String): String {
         val base = safeName(name)
         val dot = base.lastIndexOf('.')
         return if (dot > 0) base.substring(0, dot) + "_bearbeitet" + base.substring(dot) else base + "_bearbeitet"
     }
 
-    /** „Bearbeiten mit …“: alle Apps, die das Format bearbeiten können. `null`, wenn es keine gibt. */
+    /** "Bearbeiten mit …": all apps that can edit the format. `null` if there is none. */
     fun editIntent(context: Context, uri: Uri, mime: String): Intent? {
         val edit = Intent(Intent.ACTION_EDIT).apply {
             setDataAndType(uri, mime)
@@ -123,7 +123,7 @@ object Handoff {
         throw IOException(e)      // permission withdrawn, or the other app fails
     } ?: throw IOException("Datei nicht lesbar")
 
-    /** Speichert ein Foto (vom NAS oder aus einer anderen App) in „Bilder/BCC Gallerie“ (Videos: „Filme/BCC Gallerie“) auf dem Handy. */
+    /** Saves a photo (from the NAS or from another app) in "Pictures/BCC Gallerie" (videos: "Movies/BCC Gallerie") on the phone. */
     suspend fun saveToDevice(app: App, photo: Photo): Uri = withContext(Dispatchers.IO) {
         val link = photo.local?.link
         val nas = photo.nas
@@ -134,7 +134,7 @@ object Handoff {
         }
     }
 
-    /** Bearbeitetes Foto ohne Netz: als JPEG in „Bilder/BCC Gallerie“; die Sicherung bringt es später aufs NAS. */
+    /** Edited photo without a network: as a JPEG in "Pictures/BCC Gallerie"; the backup brings it to the NAS later. */
     suspend fun saveJpeg(app: App, name: String, jpeg: ByteArray, taken: Long?): Uri = withContext(Dispatchers.IO) {
         store(app, editedName(name.substringBeforeLast('.') + ".jpg"), "image/jpeg", false, taken?.let { it * 1000 }) { it.write(jpeg) }
     }
@@ -194,20 +194,20 @@ object Handoff {
         context.getString(R.string.wallpaper),
     )
 
-    /** Teilen-/Bearbeiten-Kopien eines Knotens sofort löschen (z. B. wenn er in den gesperrten Ordner geht). */
+    /** Delete the copies of a node made for sharing/editing at once (e.g. when it goes into the locked folder). */
     fun forget(context: Context, id: Long) {
         File(context.cacheDir, "$SHARE_DIR/$id").deleteRecursively()
         File(context.cacheDir, "$SHARE_DIR/edit/$id").deleteRecursively()
         if (pendingEdit?.photo?.nas?.id == id) pendingEdit = null
     }
 
-    /** Alte Kopien und Reste abgebrochener Downloads aufräumen (älter als ein Tag). */
+    /** Clean up old copies and leftovers of cancelled downloads (older than one day). */
     fun cleanCache(context: Context) = cleanOld(context.cacheDir, context.filesDir, System.currentTimeMillis() - 24 * 3600 * 1000L)
 
     internal fun cleanOld(cache: File, files: File, limit: Long) {
         fun inside(dir: File) = dir.listFiles()?.asList().orEmpty()
         val share = File(cache, SHARE_DIR)
-        val edits = File(share, "edit")          // einzeln prüfen: der Ordner selbst wird mit jeder Bearbeitung wieder neu
+        val edits = File(share, "edit")          // check them one by one: the folder itself becomes new again with every edit
         (inside(edits) + (inside(share) - edits) + inside(File(cache, "cloudmedia")) + inside(File(cache, "motion")) + inside(File(files, "models")).filter { it.extension == "part" })
             .filter { it.lastModified() < limit }.forEach { it.deleteRecursively() }
     }

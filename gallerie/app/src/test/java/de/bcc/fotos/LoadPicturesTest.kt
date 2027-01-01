@@ -36,7 +36,7 @@ class LoadPicturesTest {
         assertTrue("${asked.size} Anfragen", asked.size <= 3)
     }
 
-    /** Weggescrollt = nie geholt; was zuletzt kam, zuerst. */
+    /** Scrolled away = never fetched; what came last goes first. */
     @Test fun scrolledAwayTilesAreDroppedAndTheNewestComesFirst() = runBlocking {
         val gate = CompletableDeferred<Unit>()
         val q = PreviewQueue<Int>(CoroutineScope(Dispatchers.Default), workers = 1) { ids, _ -> asked += ids; gate.await(); ids.map { bytes(it) } }
@@ -65,7 +65,7 @@ class LoadPicturesTest {
         assertArrayEquals(bytes(4), withTimeout(5000) { q.get(4, 256) })
     }
 
-    /** Bleibt unter der Grenze des Servers (400 auf einmal, 40 je Sekunde). */
+    /** Stays below the server's limit (400 at once, 40 per second). */
     @Test fun paceStaysBelowTheServerLimit() {
         var t = 0L
         val p = Pace(burst = 200.0, perSecond = 25.0) { t }
@@ -94,7 +94,7 @@ class LoadPicturesTest {
         assertEquals(5000, JsonHttp.waitMs("5")); assertEquals(10_000, JsonHttp.waitMs("900")); assertEquals(5000, JsonHttp.waitMs("Mon, 21 Dec"))
     }
 
-    /** Ein hängender Abruf endet sofort, wenn niemand mehr hinsieht. */
+    /** A request that hangs ends at once when nobody is looking any more. */
     @Test fun leavingAPictureEndsItsRequest() = runBlocking {
         ServerSocket(0).use { s ->
             val http = JsonHttp("http://127.0.0.1:${s.localPort}", OkHttpClient(), "t")
@@ -110,7 +110,7 @@ class LoadPicturesTest {
         }
     }
 
-    /** 429 vom Flutschutz (mit Retry-After): warten und noch einmal; „zu viele Fehlversuche“ (ohne) nicht wiederholen. */
+    /** 429 from the flood protection (with Retry-After): wait and try once more; do not repeat "too many failed attempts" (without). */
     @Test fun floodAnswerIsRetriedLoginLockIsNot() {
         ServerSocket(0).use { s ->
             val answers = ArrayDeque(listOf("429 X\r\nRetry-After: 1", "200 OK", "429 X"))

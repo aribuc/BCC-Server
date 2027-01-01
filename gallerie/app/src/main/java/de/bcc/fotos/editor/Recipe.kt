@@ -12,7 +12,7 @@ import kotlin.math.sin
 
 /*
  * Editor recipe (version 1) and the numbers the renderer needs. Pure functions.
- * Same formulas as bcc-platform/web/apps/nas/src/photos/editor/recipe.ts; RecipeTest checks both against
+ * Same formulas as platform/web/apps/nas/src/photos/editor/recipe.ts; RecipeTest checks both against
  * vectors/recipe-vectors.json. Change a formula there first, regenerate the vectors, then port it here.
  */
 

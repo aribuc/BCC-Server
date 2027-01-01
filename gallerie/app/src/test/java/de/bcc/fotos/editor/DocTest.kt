@@ -11,7 +11,7 @@ import kotlin.math.min
 import kotlin.math.roundToInt
 import kotlin.math.sin
 
-/** Same cases as bcc-platform/web/apps/nas/src/photos/editor/doc.test.ts. */
+/** Same cases as platform/web/apps/nas/src/photos/editor/doc.test.ts. */
 class DocTest {
     private fun nearQuad(got: DoubleArray?, want: DoubleArray, what: String, tol: Double = 0.03) {
         assertNotNull("$what: no document found", got)

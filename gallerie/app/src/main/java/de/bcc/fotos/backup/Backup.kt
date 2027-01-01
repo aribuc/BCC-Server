@@ -53,7 +53,7 @@ object Backup {
     const val NOW = "backup-now"
     const val DONE = "done"
     const val TOTAL = "total"
-    /** Nur die Sicherung, die beim Öffnen der App startet, läuft als Vordergrund-Arbeit mit Benachrichtigung weiter. */
+    /** Only the backup that starts when the app is opened goes on as foreground work with a notification. */
     const val VISIBLE = "visible"
     private const val CHANNEL = "backup"
     private const val NOTIFICATION_ID = 4711
@@ -81,13 +81,13 @@ object Backup {
         return ForegroundInfo(NOTIFICATION_ID, n, ServiceInfo.FOREGROUND_SERVICE_TYPE_DATA_SYNC)
     }
 
-    /** Automatisch nur bei genug Akku; auf Knopfdruck („Jetzt sichern“) auch bei wenig Akku. */
+    /** Automatically only with enough battery; by pressing the button ("Jetzt sichern") with a low battery too. */
     private fun constraints(prefs: Prefs, manual: Boolean = false) = Constraints.Builder()
         .setRequiredNetworkType(if (prefs.wifiOnly) NetworkType.UNMETERED else NetworkType.CONNECTED)
         .setRequiresBatteryNotLow(!manual)
         .build()
 
-    /** Plant die regelmäßige Sicherung ein oder aus (je nach Einstellung). */
+    /** Schedules the regular backup or takes it out (depending on the setting). */
     fun schedule(context: Context, prefs: Prefs) {
         val wm = WorkManager.getInstance(context)
         if (!prefs.backupEnabled || prefs.token == null) {
@@ -99,8 +99,8 @@ object Backup {
     }
 
     /**
-     * Beim Abmelden: jede Sicherung (geplant und gerade laufend) abbrechen und warten, bis keine mehr läuft (höchstens
-     * [maxMs]). Sonst lädt eine laufende Sicherung nach „Dieses Gerät vergessen“ mit den alten Schlüsseln weiter hoch.
+     * When signing out: cancel every backup (scheduled and running) and wait until none is running any more (at most
+     * [maxMs]). Otherwise a running backup goes on uploading with the old keys after "Dieses Gerät vergessen".
      */
     fun stopAndWait(context: Context, maxMs: Long = 15_000) {
         val wm = WorkManager.getInstance(context)
@@ -118,8 +118,8 @@ object Backup {
     }
 
     /**
-     * Sicherung jetzt starten. Beim Öffnen der App (`manual = false`) bleibt eine schon geplante bestehen.
-     * Auf Knopfdruck wird eine wartende oder fertige Sicherung ersetzt – nur eine gerade laufende bleibt.
+     * Start the backup now. When the app is opened (`manual = false`), one that is already scheduled stays.
+     * By pressing the button a waiting or finished backup is replaced – only one that is running stays.
      */
     fun runNow(context: Context, prefs: Prefs, manual: Boolean = false) {
         val wm = WorkManager.getInstance(context)
@@ -132,7 +132,7 @@ object Backup {
         wm.enqueueUniqueWork(NOW, policy, request)
     }
 
-    /** Fotos/Videos des Handys: ab Android 13 getrennt, ab 14 auch „Nur ausgewählte“, davor Speicher lesen. */
+    /** Photos/videos of the phone: separate from Android 13 on, from 14 on also "only selected", before that reading the storage. */
     private val READ: Array<String> = when {
         Build.VERSION.SDK_INT >= 34 -> arrayOf(
             Manifest.permission.READ_MEDIA_IMAGES,
@@ -150,7 +150,7 @@ object Backup {
 
     private val EXIF_FORMAT: DateTimeFormatter = DateTimeFormatter.ofPattern("yyyy:MM:dd HH:mm:ss")
 
-    /** Aufnahmezeit (Ortszeit) wie am PC: EXIF > Dateiname > Änderungszeit. Videos: Metadaten statt EXIF. */
+    /** Time taken (local time) as on the PC: EXIF > file name > time of change. Videos: metadata instead of EXIF. */
     fun takenLocal(context: Context, media: LocalMedia, zone: ZoneId = ZoneId.systemDefault()): LocalDateTime {
         val exif = if (media.video) {
             media.dateTaken?.let { LocalDateTime.ofInstant(java.time.Instant.ofEpochMilli(it), zone) }
@@ -184,14 +184,14 @@ object Backup {
 }
 
 /**
- * Was hochgeladen wird: Handy-Fotos mit Prüfsumme, die das NAS noch nicht hat, ohne die abgewählten ([noBackup]) und
- * ohne die aus dem gesperrten Ordner ([locked], „backup-skip“ – sonst käme ein gesperrtes Foto wieder hoch).
+ * What is uploaded: phone photos with a checksum that the NAS does not have yet, without the deselected ones ([noBackup]) and
+ * without those from the locked folder ([locked], "backup-skip" – otherwise a locked photo would come up again).
  */
 fun backupTodo(media: List<LocalMedia>, hashes: Map<String, String>, onNas: Set<String>, noBackup: Set<String>,
                locked: Set<String>): List<LocalMedia> =
     media.filter { m -> hashes[m.hashKey]?.let { it !in onNas && it !in noBackup && it.lowercase() !in locked } == true }
 
-/** Sichert neue Handy-Fotos nach `Galerie/JJJJ/MM`; was das NAS schon hat (`/exists`), wird übersprungen. */
+/** Backs up new phone photos to `Galerie/YYYY/MM`; what the NAS already has (`/exists`) is skipped. */
 class BackupWorker(context: Context, params: WorkerParameters) : CoroutineWorker(context, params) {
     private companion object {
         const val TAG = "BccBackup"
@@ -199,7 +199,7 @@ class BackupWorker(context: Context, params: WorkerParameters) : CoroutineWorker
         const val BLOCK = 50
         /** Pause between two photos that get their place later: the server lets a device ask 40 times a second. */
         const val PACE_MS = 100L
-        /** Geplante Sicherung und die beim Öffnen der App nie gleichzeitig: beide sähen dasselbe Foto als neu, es läge doppelt auf dem NAS. */
+        /** Never the scheduled backup and the one at opening the app at the same time: both would see the same photo as new, and it would be on the NAS twice. */
         val oneAtATime = Mutex()
     }
 
@@ -207,12 +207,12 @@ class BackupWorker(context: Context, params: WorkerParameters) : CoroutineWorker
 
     private suspend fun backUp(): Result = withContext(Dispatchers.IO) {
         val app = applicationContext as App
-        // erst den BCC-Schlüssel laden: ist die Person umgestellt, geht die Sicherung nur verschlüsselt (sonst gar nicht)
+        // first load the BCC key: if the person has been switched over, the backup only works encrypted (otherwise not at all)
         runCatching { app.ensureKeys() }
         val api = app.api() ?: return@withContext Result.success()
         if (!Backup.hasPermission(app)) return@withContext Result.success()
         val visible = inputData.getBoolean(Backup.VISIBLE, false)
-        /** Benachrichtigung zeigen; klappt das nicht (Android erlaubt es gerade nicht), läuft die Sicherung einfach still. */
+        /** Show the notification; if that fails (Android does not allow it at the moment), the backup simply runs silently. */
         suspend fun show(done: Int, total: Int) {
             if (visible) runCatching { setForeground(Backup.foregroundInfo(app, done, total)) }
         }
@@ -228,10 +228,10 @@ class BackupWorker(context: Context, params: WorkerParameters) : CoroutineWorker
             // the checksums of what lies in the phone's trash stay: the app's trash joins phone and NAS copies with them
             val trashed = queryPhoneTrash(app).map { it.media }
             app.store.tidyHashes(hashes, hashes.keys + trashed.map { it.hashKey })
-            // Fotos im gesperrten Ordner nie wieder hochladen; ist die Liste nicht lesbar, lieber später (IOException -> retry).
-            // Die Liste VOR und NACH dem NAS-Abgleich lesen: Wird gleichzeitig ein Foto herausgeholt (erst verschoben, dann
-            // aus der Liste) oder gesperrt (erst in die Liste, dann verschoben), steht es so in einer der beiden Listen oder
-            // ist schon im NAS-Abgleich – sonst käme es doppelt hoch.
+            // Never upload photos in the locked folder again; if the list cannot be read, rather later (IOException -> retry).
+            // Read the list BEFORE and AFTER syncing with the NAS: if a photo is taken out at the same time (first moved, then
+            // off the list) or locked (first onto the list, then moved), it is in one of the two lists this way or
+            // already in the sync with the NAS – otherwise it would be uploaded twice.
             val lockedBefore = if (api is StoreApi) api.backupSkip() else emptySet()
             val onNas = api.exists(hashes.values.toSet())
             val locked = if (api is StoreApi) lockedBefore + api.backupSkip() else emptySet()
@@ -259,7 +259,7 @@ class BackupWorker(context: Context, params: WorkerParameters) : CoroutineWorker
                 ) { app.contentResolver.openInputStream(m.uri) ?: throw IOException("Datei nicht lesbar") }
                 } catch (e: ApiException) {
                     Log.w(TAG, "Datei abgelehnt (${e.status}): ${e.detail}")
-                    // Eine einzelne abgelehnte Datei (z. B. 400/409/413) soll nicht die ganze Sicherung stoppen.
+                    // A single refused file (e.g. 400/409/413) should not stop the whole backup.
                     if (e.status == 401 || e.status == 429 || e.status == 503 || e.status == 507) throw e
                 }
             }
@@ -267,7 +267,7 @@ class BackupWorker(context: Context, params: WorkerParameters) : CoroutineWorker
             Result.success(workDataOf(Backup.DONE to todo.size, Backup.TOTAL to todo.size))
         } catch (e: ApiException) {
             Log.w(TAG, "Sicherung: NAS-Fehler ${e.status}: ${e.detail}")
-            // 429/503: später erneut; 401 & Co.: nicht endlos wiederholen.
+            // 429/503: again later; 401 & co.: do not repeat endlessly.
             if (e.status == 429 || e.status == 503) Result.retry() else Result.failure()
         } catch (e: IOException) {
             Log.w(TAG, "Sicherung: Verbindung/Datei: ${e.message}")

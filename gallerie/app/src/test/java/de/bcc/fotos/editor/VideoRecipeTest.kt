@@ -5,7 +5,7 @@ import org.json.JSONObject
 import org.junit.Assert.assertEquals
 import org.junit.Test
 
-/** Same cases as bcc-platform/web/apps/nas/src/photos/editor/videoRecipe.test.ts. */
+/** Same cases as platform/web/apps/nas/src/photos/editor/videoRecipe.test.ts. */
 class VideoRecipeTest {
     private fun j(s: String) = JSONObject(s)
     private fun parse(s: String, dur: Double? = null) = VideoRecipe.parse(j(s), dur)

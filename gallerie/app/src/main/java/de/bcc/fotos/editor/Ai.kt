@@ -9,7 +9,7 @@ import kotlin.math.pow
 
 /*
  * KI tools (Stufe 4), the pure part: recipe list, erase mask, sizes, blur and compositing. No Android, no ONNX.
- * Same code as bcc-platform/web/apps/nas/src/photos/editor/ai.ts; AiTest checks both against vectors/ai-vectors.json.
+ * Same code as platform/web/apps/nas/src/photos/editor/ai.ts; AiTest checks both against vectors/ai-vectors.json.
  * Coordinates are 0..1 of the upright original (EXIF turn applied, before any turn, crop or perspective).
  * Pixels here are ARGB ints (Bitmap.getPixels); masks and alpha are bytes (0..255 as unsigned).
  */

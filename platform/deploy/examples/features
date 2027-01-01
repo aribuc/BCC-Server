@@ -1,10 +1,10 @@
-# Beispiel für /etc/bcc/features – welche Teile des Servers laufen.
-# Der Installer (deploy/setup.sh) schreibt diese Datei selbst.
-# Fehlt die Datei oder ein Eintrag, ist der Teil AN.
-# Nach einer Änderung:  bash deploy/install.sh   (Daten bleiben beim Ausschalten erhalten)
+# Example of /etc/bcc/features – which parts of the server run.
+# The installer (deploy/setup.sh) writes this file itself.
+# If the file or an entry is missing, the part is ON.
+# After a change:  bash deploy/install.sh   (data is kept when switching off)
 
-samba=on          # Netzlaufwerk im Heimnetz (\bcc-nas)
-vaultwarden=on    # Passwort-Manager
+samba=on          # Network drive at home (\bcc-nas)
+vaultwarden=on    # Password manager
 homeassistant=on  # Smart Home
-nightmode=on      # Server schläft nachts (Zeiten: Verwaltung › Strom)
-dnsfilter=on      # Werbe- und Tracker-Filter im DNS
+nightmode=on      # The server sleeps at night (times: Verwaltung › Strom)
+dnsfilter=on      # Filter for ads and trackers in the DNS

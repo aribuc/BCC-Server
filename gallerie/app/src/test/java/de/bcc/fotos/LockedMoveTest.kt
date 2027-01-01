@@ -31,7 +31,7 @@ import org.junit.Test
 import java.net.InetAddress
 import java.util.Collections
 
-/** Fotos in den gesperrten Ordner: erst „backup-skip“, dann der Umzug nach locked:<person> (parent null). */
+/** Photos into the locked folder: first "backup-skip", then the move to locked:<person> (parent null). */
 class LockedMoveTest {
     private lateinit var server: MockWebServer
     private val requests: MutableList<RecordedRequest> = Collections.synchronizedList(mutableListOf())
@@ -40,15 +40,15 @@ class LockedMoveTest {
     private val lockedKey get() = SpaceKey("locked:$me", lockedD.copyOf())
     private val lockedD = E2e.scalar(E2e.newKeyPair().private)
 
-    /** Was der Server hält: Einstellungen (versiegelt) und die zuletzt geschriebenen Knoten. */
+    /** What the server holds: settings (sealed) and the nodes written last. */
     private val prefs = HashMap<String, String>()
     private val seqs = HashMap<String, Long>()
     private val nodes = LinkedHashMap<String, JSONObject>()
     private var failPrefs = false
-    /** Was an den gesperrten Ordner selbst ging (Pfad, Inhalt); [refuse] = der Server lehnt ab (409). */
+    /** What went to the locked folder itself (path, content); [refuse] = the server refuses (409). */
     private val posts: MutableList<Pair<String, JSONObject>> = Collections.synchronizedList(mutableListOf())
     private var refuse: String? = null
-    /** Läuft vor dem nächsten PUT einer Einstellung (einmal): ein anderes Gerät schreibt dazwischen. */
+    /** Runs before the next PUT of a setting (once): another device writes in between. */
     private var otherDevice: (() -> Unit)? = null
 
     @Before
@@ -67,7 +67,7 @@ class LockedMoveTest {
                         if (failPrefs) return json("""{"detail":"kaputt"}""", 500)
                         otherDevice?.let { otherDevice = null; it() }
                         val k = path.substringAfterLast('/')
-                        // wie der Server: mit "seq" nur schreiben, wenn es noch der erwartete Stand ist (0 = gibt es nicht)
+                        // like the server: with "seq" only write if it still is the expected state (0 = does not exist)
                         if (body!!.has("seq") && body.getLong("seq") != (seqs[k] ?: 0L)) {
                             return json("""{"detail":"Die Einstellung wurde inzwischen geändert."}""", 409)
                         }
@@ -120,16 +120,16 @@ class LockedMoveTest {
         val order = requests.map { "${it.method} ${it.url.encodedPath}" }
         val skipAt = order.indexOf("PUT /api/store/prefs/backup-skip")
         val moveAt = order.indexOf("PUT /api/store/nodes/n1")
-        assertTrue("backup-skip fehlt: $order", skipAt >= 0)
-        assertTrue("Umzug fehlt: $order", moveAt >= 0)
-        assertTrue("backup-skip muss vor dem Umzug kommen: $order", skipAt < moveAt)
+        assertTrue("backup-skip is missing: $order", skipAt >= 0)
+        assertTrue("the move is missing: $order", moveAt >= 0)
+        assertTrue("backup-skip must come before the move: $order", skipAt < moveAt)
 
-        // backup-skip: versiegelt mit dem eigenen Raum, JSON-Liste der SHA-256
+        // backup-skip: sealed with one's own space, JSON list of the SHA-256
         assertEquals(listOf(sha1), JSONArray(LockedApi.openPrefs(own, "backup-skip", prefs.getValue("backup-skip"))).let { a ->
             (0 until a.length()).map { a.getString(it) } })
         assertEquals(setOf(sha1), api().backupSkip(own))
 
-        // der Knoten: locked:<ich>, ohne Ordner, Schlüssel und Name mit dem gesperrten Raum, Fingerabdruck des gesperrten Raums
+        // the node: locked:<me>, without a folder, key and name with the locked space, fingerprint of the locked space
         val body = nodes.getValue("n1")
         val lk = lockedKey
         assertEquals("locked:anna", body.getString("space"))
@@ -143,7 +143,7 @@ class LockedMoveTest {
         assertEquals("geheim.jpg", meta.getString("n"))
         assertEquals(1_715_524_215L, meta.getJSONObject("x").getLong("taken"))
 
-        // danach liest die Sitzung den Ordner mit locked=1 – nur im Speicher
+        // after that the session reads the folder with locked=1 – only in memory
         val n = s.node("n1")
         assertNotNull(n)
         assertEquals("geheim.jpg", n!!.name)
@@ -155,7 +155,7 @@ class LockedMoveTest {
         failPrefs = true
         try {
             store().moveIn(LockedSession(lockedKey), own, listOf(ownPhoto("n1", "a.jpg", sha1)))
-            fail("hätte scheitern müssen")
+            fail("should have failed")
         } catch (e: E2eException) { assertEquals(500, e.code) }
         assertTrue(requests.none { it.url.encodedPath.startsWith("/api/store/nodes/") })
     }
@@ -164,7 +164,7 @@ class LockedMoveTest {
     fun onlyOwnFilesCanBeLockedAndNothingIsSent() = runBlocking {
         try {
             store().moveIn(LockedSession(lockedKey), own, listOf(ownPhoto("f1", "familie.jpg", sha1, space = "family")))
-            fail("hätte scheitern müssen")
+            fail("should have failed")
         } catch (e: E2eException) { assertEquals(400, e.code) }
         assertTrue(requests.isEmpty())
     }
@@ -183,7 +183,7 @@ class LockedMoveTest {
     fun photoWithoutShaIsRefusedAndNothingIsSent() = runBlocking {
         try {
             store().moveIn(LockedSession(lockedKey), own, listOf(ownPhoto("n1", "a.jpg", sha1), ownPhoto("n2", "ohne.jpg", null)))
-            fail("hätte scheitern müssen")
+            fail("should have failed")
         } catch (e: E2eException) {
             assertEquals(400, e.code)
             assertEquals(LockedApi.NO_SHA, e.message)
@@ -196,7 +196,7 @@ class LockedMoveTest {
         api().putBackupSkip(own, listOf(sha2))
         requests.clear()
         val sha3 = "ef".repeat(32)
-        // zwischen Lesen und Schreiben dieses Handys schreibt ein anderes Gerät sha3 dazu
+        // between this phone's reading and writing another device adds sha3
         otherDevice = {
             prefs["backup-skip"] = LockedApi.sealPrefs(own, "backup-skip", JSONArray(listOf(sha2, sha3)).toString())
             seqs["backup-skip"] = seqs.getValue("backup-skip") + 1
@@ -204,7 +204,7 @@ class LockedMoveTest {
         store().moveIn(LockedSession(lockedKey), own, listOf(ownPhoto("n1", "a.jpg", sha1)))
         assertEquals(setOf(sha2, sha3, sha1), api().backupSkip(own))
         val puts = requests.count { it.method == "PUT" && it.url.encodedPath == "/api/store/prefs/backup-skip" }
-        assertEquals("erst 409, dann neu gelesen und zusammengeführt", 2, puts)
+        assertEquals("first 409, then read again and merged", 2, puts)
         assertTrue(nodes.containsKey("n1"))
     }
 
@@ -215,7 +215,7 @@ class LockedMoveTest {
         otherDevice = ::meddle
         try {
             store().moveIn(LockedSession(lockedKey), own, listOf(ownPhoto("n1", "a.jpg", sha1)))
-            fail("hätte scheitern müssen")
+            fail("should have failed")
         } catch (e: E2eException) { assertEquals(409, e.code) }
         assertEquals(3, requests.count { it.method == "PUT" && it.url.encodedPath == "/api/store/prefs/backup-skip" })
         assertTrue(requests.none { it.url.encodedPath.startsWith("/api/store/nodes/") })
@@ -239,13 +239,13 @@ class LockedMoveTest {
         val b = LocalMedia(2, "b.jpg", false, null, 10, 5, "image/jpeg")
         val c = LocalMedia(3, "c.jpg", false, null, 10, 5, "image/jpeg")
         val d = LocalMedia(4, "d.jpg", false, null, 10, 5, "image/jpeg")
-        val e = LocalMedia(5, "e.jpg", false, null, 10, 5, "image/jpeg")   // noch ohne Prüfsumme
+        val e = LocalMedia(5, "e.jpg", false, null, 10, 5, "image/jpeg")   // still without a checksum
         val hashes = mapOf(a.hashKey to "aa", b.hashKey to "BB", c.hashKey to "cc", d.hashKey to "dd")
         val todo = backupTodo(listOf(a, b, c, d, e), hashes, onNas = setOf("cc"), noBackup = setOf("dd"), locked = setOf("bb"))
         assertEquals(listOf(a), todo)
     }
 
-    /** Der Server nimmt ein Foto nur für den Ordner von heute: Jedes gesperrte Foto nennt dessen Schlüssel. */
+    /** The server only takes a photo for the folder of today: every locked photo names its key. */
     @Test
     fun everyLockedPhotoNamesTheFolderItWasSealedFor() = runBlocking {
         store().moveIn(LockedSession(lockedKey), own, listOf(ownPhoto("n1", "a.jpg", sha1)))
@@ -266,7 +266,7 @@ class LockedMoveTest {
         assertTrue(try { api().setup(dev, "Handy"); "?" } catch (e: E2eException) { e.message!! }.contains("gibt es schon"))
     }
 
-    /** Neuer Wiederherstellungs-Code, der Ordner war dabei zu: Die Notfallkopie geht weiter mit dem Code davor auf. */
+    /** New recovery code while the folder was closed: the emergency copy still opens with the code before it. */
     @Test
     fun theCodeBeforeTheNewOneStillOpensTheEmergencyCopy() = runBlocking {
         val code = E2e.newRecoveryCode()

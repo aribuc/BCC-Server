@@ -6,24 +6,24 @@ import java.security.PrivateKey
 import java.security.PublicKey
 import javax.crypto.KeyAgreement
 
-/** Ein Gerät des gesperrten Ordners, wie der Server es kennt (`wrap` = null: wartet auf Freigabe). */
+/** A device of the locked folder as the server knows it (`wrap` = null: waits for the approval). */
 data class LockedDeviceInfo(val id: String, val name: String, val pub: String, val wrap: String?, val createdAt: Long)
 
 /**
- * GET /api/store/locked: gibt es den Ordner, sein öffentlicher Schlüssel, die Geräte und die Notfallkopie.
- * [rcKdf] gesetzt = die Notfallkopie gehört noch zu einem älteren Code (so wird dessen Schlüssel gebildet);
- * [empty] = es liegt nichts darin, dann darf der Ordner neu eingerichtet werden.
+ * GET /api/store/locked: does the folder exist, its public key, the devices and the emergency copy.
+ * [rcKdf] set = the emergency copy still belongs to an older code (this is how its key is made);
+ * [empty] = there is nothing in it, then the folder may be set up again.
  */
 class LockedInfo(val exists: Boolean, val pub: String?, val devices: List<LockedDeviceInfo>, val rcWrap: String?,
                  val rcKdf: String? = null, val empty: Boolean = false)
 
-/** Ein neues Geräte-Schlüsselpaar dieses Handys (der private Teil ist schon versiegelt auf dem Handy, siehe [LockedDevice]). */
+/** A new device key pair of this phone (the private part already lies sealed on the phone, see [LockedDevice]). */
 class NewLockedDevice(val id: String, val pubRaw: ByteArray)
 
 /**
- * Darf das Gerät [id] entfernt werden? Nicht, wenn es das letzte freigegebene ist und es keine Notfallkopie
- * (rc_wrap) gibt: dann käme niemand mehr an den Raumschlüssel, die gesperrten Fotos wären für immer verloren.
- * (Der Server verbietet das auch: 409.)
+ * May the device [id] be removed? Not if it is the last approved one and there is no emergency copy
+ * (rc_wrap): then nobody could get at the space key any more, the locked photos would be lost for ever.
+ * (The server forbids this too: 409.)
  */
 fun lockedRemoveBlocked(devices: List<LockedDeviceInfo>, id: String, hasRecovery: Boolean): Boolean {
     if (hasRecovery) return false
@@ -32,13 +32,13 @@ fun lockedRemoveBlocked(devices: List<LockedDeviceInfo>, id: String, hasRecovery
 }
 
 /**
- * Der gesperrte Ordner `locked:<person>` auf dem Server (/api/store/locked, /api/store/prefs) und seine Formate.
- * Kotlin-Port von web/apps/nas/src/e2e/locked.ts und lockedKeys.ts (Vektoren: store.json, Abschnitt "locked").
- *  - Der Raumschlüssel wird nie mit dem Personenschlüssel verpackt, nur je Gerät (ECIES, Info bcc-locked-wrap-v1,
- *    AAD locked:<person>:<geräte-id>) und als Notfallkopie mit dem Wiederherstellungs-Code (AAD locked-rc:<person>).
- *  - Einstellungen (z. B. "backup-skip") liegen mit dem Namensschlüssel des eigenen Raums versiegelt auf dem Server.
- * Reiner JVM-Code; das Gerät selbst (Keystore, Fingerabdruck) steckt in [LockedDevice].
- * Schlägt ein Schritt fehl, bleibt kein Raumschlüssel zurück (die Bytes werden überschrieben).
+ * The locked folder `locked:<person>` on the server (/api/store/locked, /api/store/prefs) and its formats.
+ * Kotlin port of web/apps/nas/src/e2e/locked.ts and lockedKeys.ts (vectors: store.json, section "locked").
+ *  - The space key is never wrapped with the person's key, only per device (ECIES, info bcc-locked-wrap-v1,
+ *    AAD locked:<person>:<device id>) and as an emergency copy with the recovery code (AAD locked-rc:<person>).
+ *  - Settings (e.g. "backup-skip") lie on the server sealed with the name key of one's own space.
+ * Pure JVM code; the device itself (keystore, fingerprint) is in [LockedDevice].
+ * If a step fails, no space key is left behind (the bytes are overwritten).
  */
 class LockedApi(private val http: Http, val me: String) {
     enum class State { NONE, READY, PENDING, UNREGISTERED }
@@ -54,7 +54,7 @@ class LockedApi(private val http: Http, val me: String) {
         return LockedInfo(r.optBoolean("exists"), str(r, "pub"), devs, str(r, "rc_wrap"), str(r, "rc_kdf"), r.optBoolean("empty"))
     }
 
-    /** Wo dieses Handy steht; [local] = (Geräte-id, öffentlicher Schlüssel b64) der Gerätedaten hier. */
+    /** Where this phone stands; [local] = (device id, public key b64) of the device data here. */
     fun state(info: LockedInfo, local: Pair<String, String>?): State {
         if (!info.exists) return State.NONE
         val d = local?.let { (id, pub) -> info.devices.firstOrNull { it.id == id && it.pub == pub } } ?: return State.UNREGISTERED
@@ -62,8 +62,8 @@ class LockedApi(private val http: Http, val me: String) {
     }
 
     /**
-     * Erstes Gerät: legt den Ordner an und gibt seinen Schlüssel zurück. 409 = gibt es schon (anderes Gerät war schneller).
-     * [anew] = an Stelle des alten, den kein Gerät mehr öffnen kann: Der Server erlaubt das nur, solange nichts darin liegt.
+     * First device: creates the folder and returns its key. 409 = exists already (another device was faster).
+     * [anew] = in place of the old one that no device can open any more: the server only allows this as long as nothing is in it.
      */
     suspend fun setup(dev: NewLockedDevice, name: String, anew: Boolean = false): SpaceKey {
         val room = E2e.newKeyPair()
@@ -80,13 +80,13 @@ class LockedApi(private val http: Http, val me: String) {
         return SpaceKey(space, d)
     }
 
-    /** Weiteres Gerät: meldet sich an und wartet, bis ein freigeschaltetes Gerät es freigibt. */
+    /** Further device: signs up and waits until an approved device approves it. */
     suspend fun register(dev: NewLockedDevice, name: String) = registerSlot(dev, name)
 
     /**
-     * POST /locked/devices. Der Server ändert den Schlüssel eines freigegebenen Geräts nie (409). Hat dieses Handy dort
-     * noch einen alten, nicht mehr nutzbaren Schlüssel (z. B. nach geänderter Displaysperre), wird dieser Platz zuerst
-     * entfernt – das geht nicht, wenn es das letzte freigegebene Gerät ohne Notfallkopie ist.
+     * POST /locked/devices. The server never changes the key of an approved device (409). If this phone still has an
+     * old key there that can no longer be used (e.g. after the screen lock was changed), this slot is removed
+     * first – that is not possible if it is the last approved device without an emergency copy.
      */
     private suspend fun registerSlot(dev: NewLockedDevice, name: String) {
         try {
@@ -98,7 +98,7 @@ class LockedApi(private val http: Http, val me: String) {
         }
     }
 
-    /** Entpackt den Raumschlüssel mit dem privaten Geräteschlüssel (nach Fingerabdruck) und prüft ihn gegen den Server. */
+    /** Unwraps the space key with the private device key (after the fingerprint) and checks it against the server. */
     fun open(info: LockedInfo, deviceId: String, devicePriv: PrivateKey): SpaceKey {
         val dev = info.devices.firstOrNull { it.id == deviceId } ?: throw E2eException(0, "Dieses Handy ist für den gesperrten Ordner nicht angemeldet.")
         val wrap = dev.wrap ?: throw E2eException(0, "Dieses Handy wartet noch auf die Freigabe.")
@@ -109,8 +109,8 @@ class LockedApi(private val http: Http, val me: String) {
     }
 
     /**
-     * Gibt einem wartenden Gerät den Raumschlüssel (braucht den offenen Ordner hier). [pub] = der Schlüssel, dessen
-     * Prüfzeichen die Person verglichen hat; hat der Server inzwischen einen anderen, wird nichts freigegeben.
+     * Gives the space key to a waiting device (needs the folder open here). [pub] = the key whose
+     * check characters the person has compared; if the server has another one by now, nothing is approved.
      */
     suspend fun approve(key: SpaceKey, id: String, pub: String) {
         val dev = info().devices.firstOrNull { it.id == id } ?: throw E2eException(404, "Dieses Gerät gibt es nicht mehr.")
@@ -121,8 +121,8 @@ class LockedApi(private val http: Http, val me: String) {
     suspend fun remove(id: String) { http.delete("/api/store/locked/devices/$id") }
 
     /**
-     * pbkdf2(Code, kdf.rc.salt, kdf.rc.rounds), gegen mk_rc geprüft (ein falscher Code scheitert hier, nicht später).
-     * Der Code wird nirgends gespeichert.
+     * pbkdf2(code, kdf.rc.salt, kdf.rc.rounds), checked against mk_rc (a wrong code fails here, not later).
+     * The code is not stored anywhere.
      */
     suspend fun recoveryKey(input: String): ByteArray {
         val code = E2e.normalizeCode(input)
@@ -134,7 +134,7 @@ class LockedApi(private val http: Http, val me: String) {
         return rcKey
     }
 
-    /** Der Schlüssel eines älteren Codes. Prüfen kann ihn hier nichts mehr – ob er passt, zeigt die Notfallkopie selbst. */
+    /** The key of an older code. Nothing here can check it any more – whether it fits is shown by the emergency copy itself. */
     private fun olderCodeKey(input: String, kdf: String): ByteArray {
         val code = E2e.normalizeCode(input)
         if (!E2e.validCode(code)) throw E2eException(0, "Code ungültig.")
@@ -146,7 +146,7 @@ class LockedApi(private val http: Http, val me: String) {
         return E2e.pbkdf2(code, E2e.unb64(rc.getString("salt")), rc.getInt("rounds"))
     }
 
-    /** Notfallkopie mit dem Wiederherstellungs-Code (einmal eingegeben, nie gespeichert). */
+    /** Emergency copy with the recovery code (entered once, never stored). */
     suspend fun saveRecovery(key: SpaceKey, code: String) {
         val rcKey = recoveryKey(code)
         try { http.put("/api/store/locked/recovery", JSONObject().put("wrap", wrapRecovery(me, rcKey, key.d))) }
@@ -154,8 +154,8 @@ class LockedApi(private val http: Http, val me: String) {
     }
 
     /**
-     * Öffnet mit dem Wiederherstellungs-Code, meldet dieses Handy an und gibt es gleich frei. Der Schlüssel bleibt nur,
-     * wenn beides geklappt hat; jeder Fehler vergisst ihn.
+     * Opens with the recovery code, signs this phone up and approves it right away. The key only stays
+     * if both have worked; every error forgets it.
      */
     suspend fun unlockWithRecovery(info: LockedInfo, code: String, dev: suspend () -> NewLockedDevice, name: String): SpaceKey {
         val rcWrap = info.rcWrap ?: throw E2eException(0, "Es gibt keine Notfallkopie des gesperrten Ordners.")
@@ -172,26 +172,26 @@ class LockedApi(private val http: Http, val me: String) {
             http.post("/api/store/locked/devices/${nd.id}/grant", JSONObject().put("wrap", wrapForDevice(me, nd.id, nd.pubRaw, d)))
         } catch (e: Exception) {
             d.fill(0)
-            // kein verwaister wartender Platz: der gerade angemeldete wird wieder entfernt (so gut es geht)
+            // no orphaned waiting slot: the one signed up just now is removed again (as well as possible)
             registered?.let { id -> try { remove(id) } catch (x: Exception) { if (x is kotlinx.coroutines.CancellationException) throw x } }
             throw e
         }
         return SpaceKey(space, d)
     }
 
-    // ---------------------------------------------------------------- Einstellungen (mit dem eigenen Raum versiegelt)
+    // ---------------------------------------------------------------- settings (sealed with one's own space)
     suspend fun prefGet(own: SpaceKey, key: String): String? = StorePrefs.read(http, own, key).first
 
     /**
-     * Lesen, ändern, mit Versionsprüfung schreiben ([StorePrefs.update]): schreibt ein anderes Gerät dazwischen, wird neu
-     * gelesen und [change] auf den neuen Wert angewandt (höchstens 3 Mal). [change] gibt null zurück = nichts zu schreiben.
+     * Read, change, write with a version check ([StorePrefs.update]): if another device writes in between, it is read
+     * again and [change] is applied to the new value (at most 3 times). [change] returns null = nothing to write.
      */
     suspend fun prefUpdate(own: SpaceKey, key: String, change: (String?) -> String?): String? = StorePrefs.update(http, own, key, change)
 
-    /** SHA-256 (hex, klein) der Fotos im gesperrten Ordner: die Sicherung lädt sie nicht wieder hoch. */
+    /** SHA-256 (hex, lower case) of the photos in the locked folder: the backup does not upload them again. */
     suspend fun backupSkip(own: SpaceKey): Set<String> = StorePrefs.backupSkip(http, own)
 
-    /** Ergänzt [add] und nimmt [remove] heraus (zusammengeführt mit dem, was ein anderes Gerät inzwischen schrieb). */
+    /** Adds [add] and takes [remove] out (merged with what another device has written meanwhile). */
     suspend fun updateBackupSkip(own: SpaceKey, add: Collection<String> = emptyList(), remove: Collection<String> = emptyList()) {
         val plus = add.map { it.lowercase() }
         val minus = remove.mapTo(HashSet()) { it.lowercase() }
@@ -202,7 +202,7 @@ class LockedApi(private val http: Http, val me: String) {
         }
     }
 
-    /** Setzt die ganze Liste (nur für Tests und Reparaturen; mit Versionsprüfung). */
+    /** Sets the whole list (only for tests and repairs; with a version check). */
     suspend fun putBackupSkip(own: SpaceKey, shas: Collection<String>) {
         prefUpdate(own, BACKUP_SKIP) { JSONArray(shas.map { it.lowercase() }).toString() }
     }
@@ -228,15 +228,15 @@ class LockedApi(private val http: Http, val me: String) {
             "es sonst wieder hochladen)."
 
         /**
-         * Kurzes Prüfzeichen eines Geräteschlüssels, vor „Freigeben“ zu vergleichen: die ersten 6 Bytes von sha256(pub)
-         * als Hex, „ab12 cd34 ef56“. Gleich wie die Website (locked.ts deviceFingerprint); Vektor store.json device_fp.
+         * Short check characters of a device key, to compare before "Freigeben": the first 6 bytes of sha256(pub)
+         * as hex, "ab12 cd34 ef56". Same as the website (locked.ts deviceFingerprint); vector store.json device_fp.
          */
         fun fingerprint(pubB64: String): String {
             val h = E2e.hex(E2e.sha256(E2e.unb64(pubB64))).take(12)
             return "${h.substring(0, 4)} ${h.substring(4, 8)} ${h.substring(8, 12)}"
         }
 
-        /** SHA-256 (hex, klein) der Fotos, die in den gesperrten Ordner sollen; fehlt eine, wird nichts verschoben. */
+        /** SHA-256 (hex, lower case) of the photos that should go into the locked folder; if one is missing, nothing is moved. */
         fun lockShas(list: List<Node>): List<String> {
             if (list.any { it.sha.isNullOrBlank() }) throw E2eException(400, NO_SHA)
             return list.map { it.sha!!.lowercase() }
@@ -250,7 +250,7 @@ class LockedApi(private val http: Http, val me: String) {
         private fun ecdh(priv: PrivateKey, pub: PublicKey): ByteArray =
             KeyAgreement.getInstance("ECDH").run { init(priv); doPhase(pub, true); generateSecret() }
 
-        /** ECIES wie E2e.eciesWrap; [ephD]/[nonce] nur für die Vektoren-Tests fest. */
+        /** ECIES like E2e.eciesWrap; [ephD]/[nonce] are only fixed for the tests with vectors. */
         fun wrapForDevice(person: String, deviceId: String, devicePub: ByteArray, d: ByteArray,
                           ephD: ByteArray? = null, nonce: ByteArray = E2e.random(12)): String {
             val (ephPriv, ephPub) = if (ephD != null) E2e.privateFromScalar(ephD) to E2e.publicFromScalar(ephD)
@@ -267,7 +267,7 @@ class LockedApi(private val http: Http, val me: String) {
 
         fun unwrapRecovery(person: String, rcKey: ByteArray, wrap: String): ByteArray = E2e.open(rcKey, wrap, recoveryAad(person))
 
-        /** [json] = der Wert als JSON-Text (so wie ihn die Website mit JSON.stringify schreibt). */
+        /** [json] = the value as JSON text (as the website writes it with JSON.stringify). */
         fun sealPrefs(own: SpaceKey, key: String, json: String, nonce: ByteArray = E2e.random(12)): String =
             StorePrefs.seal(own, key, json, nonce)
 

@@ -9,14 +9,14 @@
     <string name="settings">Einstellungen</string>
     <string name="back">Zurück</string>
 
-    <!-- Fehler -->
+    <!-- Errors -->
     <string name="offline">Server nicht erreichbar – zuhause im WLAN oder mit eingeschaltetem VPN in der BCC-App versuchen.</string>
     <string name="error_tls">Der Server konnte nicht als BCC-Server bestätigt werden.</string>
     <string name="error_generic">Etwas ist schiefgelaufen. Bitte noch einmal versuchen.</string>
     <string name="offline_title">Keine Verbindung</string>
     <string name="retry">Erneut versuchen</string>
 
-    <!-- Anmeldung -->
+    <!-- Signing in -->
     <string name="login_title">Willkommen</string>
     <string name="login_text">Melde dich mit deinem BCC-Namen und deinem Passwort an.</string>
     <string name="login_scan">QR-Code vom Server scannen</string>
@@ -38,7 +38,7 @@
     <string name="phone_only_title">Ohne Anmeldung</string>
     <string name="phone_only_text">Du siehst nur die Fotos auf diesem Handy. Nach dem Anmelden kommen die Fotos vom NAS dazu, und neue werden dort gesichert.</string>
 
-    <!-- Fotos -->
+    <!-- Photos -->
     <string name="today">Heute</string>
     <string name="yesterday">Gestern</string>
     <string name="empty_photos_title">Noch keine Fotos</string>
@@ -52,7 +52,7 @@
     <string name="favorite">Favorit</string>
     <string name="only_on_phone">Nur auf diesem Handy</string>
 
-    <!-- Ansicht -->
+    <!-- View -->
     <string name="info">Details</string>
     <string name="add_favorite">Zu Favoriten</string>
     <string name="remove_favorite">Aus Favoriten entfernen</string>
@@ -90,7 +90,7 @@
     <string name="no_preview">Keine Vorschau</string>
     <string name="picture_broken">Das Bild lässt sich nicht öffnen.</string>
 
-    <!-- Alben -->
+    <!-- Albums -->
     <string name="favorites">Favoriten</string>
     <plurals name="album_count">
         <item quantity="one">%1$d Element</item>
@@ -102,7 +102,7 @@
     <string name="empty_folder_text">In diesem Ordner sind keine Fotos mehr.</string>
     <string name="empty_album_text">In diesem Album sind noch keine Fotos.</string>
 
-    <!-- Suche -->
+    <!-- Search -->
     <string name="search_hint">Ort, Datum, Kamera oder Name</string>
     <string name="filter_favorites">Favoriten</string>
     <string name="filter_videos">Videos</string>
@@ -141,7 +141,7 @@
     <string name="about_version">Version %1$s</string>
     <string name="about_text">Fotos vom BCC-NAS und von diesem Handy an einem Ort.</string>
 
-    <!-- Sammlungen, Auswahl, Bearbeiten (andere Apps) -->
+    <!-- Collections, selection, editing (other apps) -->
     <string name="tab_collections">Sammlungen</string>
     <string name="share">Teilen</string>
     <string name="edit">Bearbeiten</string>
@@ -458,7 +458,7 @@
     <string name="update_install">Installieren</string>
     <string name="update_later">Später</string>
 
-    <!-- gesperrter Ordner -->
+    <!-- locked folder -->
     <string name="locked_title">Gesperrt</string>
     <string name="locked_move">In gesperrten Ordner</string>
     <string name="locked_take_out">Herausholen</string>
@@ -556,7 +556,7 @@ Vergleiche es mit dem Prüfzeichen, das das wartende Gerät selbst zeigt. Gib nu
     <string name="cleanup_burst_n">%1$d Fotos in Folge</string>
     <string name="cleanup_empty_title">Nichts zum Aufräumen</string>
     <string name="cleanup_empty_text">Keine Screenshots, unscharfen Fotos oder Serienbilder gefunden.</string>
-    <!-- Rückblicke + Teilen (nur Familie) -->
+    <!-- Memories + sharing (only family) -->
     <string name="mem_pause">Pause</string>
     <string name="mem_close">Schließen</string>
     <plurals name="memory_count">

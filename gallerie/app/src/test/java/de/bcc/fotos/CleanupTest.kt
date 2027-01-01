@@ -10,12 +10,12 @@ import org.junit.Assert.fail
 import org.junit.Test
 import java.io.IOException
 
-/** Dieselben Fälle und Zahlen wie web/apps/nas/src/photos/gallery.test.ts (Aufräum-Vorschläge). */
+/** The same cases and numbers as web/apps/nas/src/photos/gallery.test.ts (suggestions for tidying up). */
 class CleanupTest {
     private var n = 0L
     private val ids = HashMap<String, Long>()
 
-    /** Foto mit Namen `<id>.jpg`; die Kennung der Tests ist der Dateiname ohne Endung. */
+    /** Photo with the name `<id>.jpg`; the tests identify it by its file name without the extension. */
     private fun p(
         id: String, name: String = "$id.jpg", path: String = "Galerie/2026/11/$id.jpg", space: String = "own:anna",
         w: Int? = null, h: Int? = null, cam: String? = null, whenS: Long = 1_700_000_000, video: Boolean = false, archived: Boolean = false,
@@ -64,7 +64,7 @@ class CleanupTest {
                 val yy = y + dy
                 if (xx >= 0 && yy >= 0 && xx < w && yy < h) { s += g[yy * w + xx].toInt() and 0xff; c++ }
             }
-            o[y * w + x] = (s.toDouble() / c).toInt().toByte()   // wie Uint8Array: abgeschnitten
+            o[y * w + x] = (s.toDouble() / c).toInt().toByte()   // like Uint8Array: cut off
         }
         return o
     }
@@ -105,7 +105,7 @@ class CleanupTest {
     @Test fun a_photo_without_score_or_with_failed_score_is_never_blurry() {
         val a = p("a", cam = "X", whenS = 1)
         val b = p("b", cam = "Y", whenS = 100)
-        // keine Zahl = noch nicht gemessen; Infinity = Messung fehlgeschlagen -> beide nie vorgeschlagen
+        // not a number = not measured yet; Infinity = measuring failed -> neither is ever suggested
         assertEquals(0, Cleanup.suggestions(listOf(a, b), mapOf(b.id to Double.POSITIVE_INFINITY), emptySet()).blurry.size)
     }
 
@@ -118,7 +118,7 @@ class CleanupTest {
         assertTrue(err)
         var bad = false
         try { Cleanup.loadKept { "kaputt{" } } catch (e: Exception) { bad = true }
-        if (!bad) fail("kaputtes JSON darf nicht wie leer aussehen")
+        if (!bad) fail("broken JSON must not look like empty")
     }
 
     @Test fun kept_json_roundtrip_and_store_id_to_number_mapping() = runBlocking {

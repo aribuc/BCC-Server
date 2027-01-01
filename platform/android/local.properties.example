@@ -1,5 +1,5 @@
-# Kopieren als local.properties (wird nicht eingecheckt) und den Pfad zum Android SDK eintragen.
-# Windows (Backslashes doppelt):
+# Copy as local.properties (is not checked in) and enter the path to the Android SDK.
+# Windows (double backslashes):
 sdk.dir=C\:\Users\USER\AppData\Local\Android\Sdk
 # Linux/macOS:
 # sdk.dir=/home/USER/Android/Sdk

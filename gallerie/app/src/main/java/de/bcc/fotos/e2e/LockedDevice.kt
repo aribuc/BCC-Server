@@ -23,24 +23,24 @@ import javax.crypto.spec.GCMParameterSpec
 import kotlin.coroutines.resume
 import kotlin.coroutines.resumeWithException
 
-/** Der Keystore-Schlüssel des gesperrten Ordners gilt nicht mehr (Displaysperre oder Fingerabdrücke geändert). */
+/** The keystore key of the locked folder is no longer valid (screen lock or fingerprints changed). */
 class LockedInvalidated : Exception("Die Displaysperre oder die Fingerabdrücke wurden geändert. Dieses Handy muss für den " +
     "gesperrten Ordner neu angemeldet werden.")
 
-/** Die Person hat die Abfrage (Fingerabdruck/PIN) abgebrochen. */
+/** The person has cancelled the prompt (fingerprint/PIN). */
 class LockedCancelled : Exception("Abgebrochen.")
 
 /**
- * Der Geräteschlüssel dieses Handys für den gesperrten Ordner: ein P-256-Schlüsselpaar in Software. Der private Teil
- * liegt nur versiegelt in den App-Einstellungen – mit einem AES-Schlüssel im Android Keystore (Alias `bcc-locked`), der
- * nur nach Fingerabdruck oder Handy-PIN arbeitet (BiometricPrompt). Ohne diese Bestätigung lässt er sich nicht öffnen,
- * auch nicht durch Auslesen des Speichers.
- *  - API ≥ 30: jede Nutzung einzeln bestätigt (CryptoObject), BIOMETRIC_STRONG oder Geräte-PIN.
- *  - API 29: Bestätigung gilt 15 s (dort geht Geräte-PIN nur ohne CryptoObject).
- * Neue Gerätedaten liegen erst „vorgemerkt“ und werden erst nach der Antwort des Servers übernommen ([commit]).
- * Abmelden (auch eine abgelaufene Sitzung) lässt die Gerätedaten auf dem Handy – sie sind oft der einzige Weg zu den
- * gesperrten Fotos. Weg sind sie nur mit „Dieses Gerät vergessen“ beim Abmelden, beim Entfernen des Geräts oder wenn
- * der Keystore-Schlüssel ungültig wurde. Sie gehören der Person, für die sie übernommen wurden ([commit]).
+ * The device key of this phone for the locked folder: a P-256 key pair in software. The private part
+ * only lies sealed in the app's settings – with an AES key in the Android Keystore (alias `bcc-locked`) that
+ * only works after a fingerprint or the phone's PIN (BiometricPrompt). Without this confirmation it cannot be opened,
+ * not even by reading out the storage.
+ *  - API ≥ 30: every use confirmed on its own (CryptoObject), BIOMETRIC_STRONG or the device PIN.
+ *  - API 29: a confirmation is valid for 15 s (the device PIN only works without a CryptoObject there).
+ * New device data is only "noted" at first and only taken over after the server's answer ([commit]).
+ * Signing out (an expired session too) leaves the device data on the phone – it is often the only way to the
+ * locked photos. It is only gone with "Dieses Gerät vergessen" when signing out, when removing the device or when
+ * the keystore key has become invalid. It belongs to the person it was taken over for ([commit]).
  */
 object LockedDevice {
     const val ALIAS = "bcc-locked"
@@ -49,23 +49,23 @@ object LockedDevice {
 
     private fun p(c: Context) = c.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
 
-    /** Dieses Handy hat übernommene Gerätedaten (id + öffentlicher Schlüssel beim Server angemeldet). */
+    /** This phone has device data that was taken over (id + public key registered at the server). */
     fun hasKey(c: Context): Boolean = p(c).getString("pub", null) != null && p(c).getString("sealed", null) != null
 
-    /** Für wen die übernommenen Gerätedaten gelten (null = von vor dieser Version, gilt für jede Person). */
+    /** Who the device data taken over is valid for (null = from before this version, valid for every person). */
     fun person(c: Context): String? = p(c).getString("person", null)
 
-    /** Gehören die übernommenen Gerätedaten einer anderen Person als [person]? */
+    /** Does the device data taken over belong to a person other than [person]? */
     fun foreign(c: Context, person: String): Boolean = hasKey(c) && person(c).let { it != null && it != person }
 
-    /** (Geräte-id, öffentlicher Schlüssel b64) der übernommenen bzw. der vorgemerkten Gerätedaten; null für fremde. */
+    /** (Device id, public key b64) of the device data taken over or noted; null for somebody else's. */
     fun local(c: Context, person: String? = null): Pair<String, String>? {
         if (person != null && foreign(c, person)) return null
         return p(c).getString("pub", null)?.let { Vault.deviceId(c) to it }
     }
     fun staged(c: Context): Pair<String, String>? = p(c).getString("new_pub", null)?.let { Vault.deviceId(c) to it }
 
-    /** Vorgemerkte Gerätedaten übernehmen (der Server hat sie angenommen), für [person]. */
+    /** Take over noted device data (the server has accepted it), for [person]. */
     fun commit(c: Context, person: String? = null) {
         val pr = p(c)
         val pub = pr.getString("new_pub", null) ?: return
@@ -75,16 +75,16 @@ object LockedDevice {
         e.commit()
     }
 
-    /** Vorgemerkte Gerätedaten verwerfen (der Server hat sie nicht genommen). */
+    /** Discard noted device data (the server has not taken it). */
     fun dropStaged(c: Context) { p(c).edit().remove("new_pub").remove("new_sealed").commit() }
 
-    /** Alles vergessen: Gerätedaten und den Keystore-Schlüssel („Dieses Gerät vergessen“, oder nach [LockedInvalidated]). */
+    /** Forget everything: device data and the keystore key ("Dieses Gerät vergessen", or after [LockedInvalidated]). */
     fun reset(c: Context) {
         p(c).edit().clear().commit()
         runCatching { KeyStore.getInstance(KEYSTORE).apply { load(null) }.deleteEntry(ALIAS) }
     }
 
-    /** Keystore-Fehler in die Fehler der App übersetzen (ungültiger Schlüssel -> [LockedInvalidated]). */
+    /** Translate keystore errors into errors of the app (invalid key -> [LockedInvalidated]). */
     fun mapError(e: Throwable): Throwable {
         var x: Throwable? = e
         while (x != null) {
@@ -120,14 +120,14 @@ object LockedDevice {
     private fun cipher() = Cipher.getInstance("AES/GCM/NoPadding")
 
     /**
-     * Neues Geräte-Schlüsselpaar: der private Teil wird nach Bestätigung versiegelt und vorgemerkt. Gibt den
-     * öffentlichen Teil zurück (65 Bytes, 04||X||Y). Ein vorhandener Keystore-Schlüssel bleibt (übernommene Gerätedaten
-     * bleiben lesbar), ein ungültig gewordener wird ersetzt.
+     * New device key pair: the private part is sealed after the confirmation and noted. Returns the
+     * public part (65 bytes, 04||X||Y). An existing keystore key stays (device data taken over can
+     * still be read), one that has become invalid is replaced.
      */
     suspend fun create(activity: ComponentActivity, person: String? = null): ByteArray {
         val app = activity.applicationContext
         if (person != null && foreign(app, person)) {
-            // nie den Schlüssel einer anderen Person überschreiben: er ist vielleicht ihr einziger Weg zu ihren Fotos
+            // never overwrite another person's key: it may be their only way to their photos
             throw E2eException(0, "Auf diesem Handy ist der gesperrte Ordner schon für eine andere Person eingerichtet.")
         }
         secure(app)
@@ -153,7 +153,7 @@ object LockedDevice {
         } finally { d.fill(0) }
     }
 
-    /** Fingerabdruck/PIN -> privater Geräteschlüssel (nur im Speicher; [staged] = die vorgemerkten Gerätedaten). */
+    /** Fingerprint/PIN -> private device key (only in memory; [staged] = the noted device data). */
     suspend fun unlock(activity: ComponentActivity, staged: Boolean = false): PrivateKey {
         val app = activity.applicationContext
         val raw = p(app).getString(if (staged) "new_sealed" else "sealed", null)?.let { E2e.unb64(it) }
@@ -197,7 +197,7 @@ object LockedDevice {
                             else -> E2eException(0, msg.toString().ifBlank { "Bestätigung fehlgeschlagen." })
                         })
                     }
-                    // onAuthenticationFailed: ein falscher Finger – die Abfrage bleibt offen
+                    // onAuthenticationFailed: a wrong finger – the prompt stays open
                 }
                 val p = b.build()
                 if (crypto != null) p.authenticate(crypto, cancel, a.mainExecutor, cb) else p.authenticate(cancel, a.mainExecutor, cb)

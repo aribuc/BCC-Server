@@ -43,8 +43,8 @@ import de.bcc.fotos.R
 import kotlinx.coroutines.delay
 
 /**
- * Bedienung des laufenden Videos. Sie gehört zur Leiste der Ansicht (ein- und ausgeblendet mit ihr, über Teilen/Löschen),
- * statt als zweite Leiste des Players darunter zu liegen.
+ * Controls of the running video. They belong to the bar of the view (shown and hidden with it, above share/delete)
+ * instead of lying below it as a second bar of the player.
  */
 @Stable
 class VideoState(val player: Player) {
@@ -54,9 +54,9 @@ class VideoState(val player: Player) {
     var position by mutableLongStateOf(0L)
     var duration by mutableLongStateOf(0L)
     var speed by mutableFloatStateOf(1f)
-    /** Der Ton geht hier nicht: Name seines Formats (leer = unbekannt). null = er geht, oder es gibt keinen. */
+    /** The sound does not work here: name of its format (empty = unknown). null = it works, or there is none. */
     var silent by mutableStateOf<String?>(null)
-    /** Ziel beim Ziehen am Regler (null = nicht gezogen). */
+    /** Target when dragging the slider (null = not dragged). */
     var drag by mutableStateOf<Float?>(null)
 
     fun read() {
@@ -100,7 +100,7 @@ fun rememberVideoState(player: Player): VideoState {
     return state
 }
 
-/** Abspielen/Pause in der Mitte; beim Laden zeigt der Player dort seinen Kreis. */
+/** Play/pause in the centre; while loading the player shows its circle there. */
 @Composable
 fun VideoButton(v: VideoState, modifier: Modifier = Modifier) {
     if (v.waiting) return
@@ -112,10 +112,10 @@ fun VideoButton(v: VideoState, modifier: Modifier = Modifier) {
     }
 }
 
-/** Zeit, Regler, Länge und Tempo in einer Zeile. */
+/** Time, slider, length and speed in one row. */
 @Composable
 fun VideoBar(v: VideoState, modifier: Modifier = Modifier) {
-    // Nur solange die Leiste zu sehen ist
+    // Only as long as the bar is visible
     LaunchedEffect(v, v.playing) { while (true) { v.read(); if (!v.playing) break; delay(250) } }
     val total = v.duration
     val at = v.drag?.let { (it * total).toLong() } ?: v.position
@@ -143,7 +143,7 @@ fun VideoBar(v: VideoState, modifier: Modifier = Modifier) {
     }
 }
 
-/** Wie das Tonformat heißt, soweit es hier vorkommt. */
+/** What the sound format is called, as far as it occurs here. */
 @OptIn(UnstableApi::class)
 private fun soundName(f: Format): String = if (f.containerMimeType == MimeTypes.VIDEO_AVI) f.label.orEmpty() else when (f.sampleMimeType) {
     MimeTypes.AUDIO_DTS, MimeTypes.AUDIO_DTS_HD, MimeTypes.AUDIO_DTS_EXPRESS, MimeTypes.AUDIO_DTS_X -> "DTS"
@@ -153,7 +153,7 @@ private fun soundName(f: Format): String = if (f.containerMimeType == MimeTypes.
     else -> ""
 }
 
-/** 65 s → „1:05“, ab einer Stunde „1:01:05“. */
+/** 65 s → "1:05", from an hour on "1:01:05". */
 internal fun videoTime(ms: Long): String {
     val s = ms / 1000
     return if (s >= 3600) "%d:%02d:%02d".format(s / 3600, s / 60 % 60, s % 60) else "%d:%02d".format(s / 60, s % 60)

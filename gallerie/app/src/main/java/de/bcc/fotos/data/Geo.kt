@@ -12,15 +12,15 @@ import kotlin.math.min
 import kotlin.math.sin
 import kotlin.math.sqrt
 
-/** Ort eines Fotos; `city`/`region` leer, wenn nur das Land bekannt ist. */
+/** Place of a photo; `city`/`region` empty if only the country is known. */
 data class Place(val city: String, val region: String, val country: String) {
-    /** z. B. „Berlin, Deutschland“ oder nur „Frankreich“. */
+    /** e.g. "Berlin, Deutschland" or only "Frankreich". */
     val label: String get() = listOf(city, country).filter { it.isNotEmpty() }.joinToString(", ")
 }
 
 /**
- * Ortssuche offline: GPS → nächster Ort (max. 50 km), sonst nur das Land.
- * Gleiche Datei wie in der Desktop-App (assets/places.bin, GeoNames CC BY 4.0) – nichts geht ins Internet.
+ * Looking up places offline: GPS → nearest place (at most 50 km), otherwise only the country.
+ * Same file as in the desktop app (assets/places.bin, GeoNames CC BY 4.0) – nothing goes to the internet.
  */
 class Geo(private val b: ByteBuffer) {
     private val count = b.getInt(8)

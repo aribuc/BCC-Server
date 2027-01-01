@@ -11,7 +11,7 @@ import org.junit.Assert.assertNull
 import org.junit.Test
 
 class PreviewRetryTest {
-    /** Solange die Kachel zu sehen ist, wird weiter versucht (NAS schläft, WLAN gewechselt). */
+    /** As long as the tile is visible it goes on trying (NAS asleep, other Wi-Fi). */
     @Test fun networkErrorsWaitLongerEachTimeAndNeverGiveUp() = assertEquals(
         listOf(1000L, 2000L, 4000L, 8000L, 15000L, 15000L, 15000L),
         (listOf(0, 1, 2, 3, 4, 5, 500)).map { previewRetry(it, Source.PREVIEW, local = false, missing = false)!!.waitMs },
@@ -31,7 +31,7 @@ class PreviewRetryTest {
     private fun photo(mime: String, nas: Boolean = true) =
         Photo("n1", 0, "a", false, nas = if (nas) NasMedia(id = 1, mime = mime) else null)
 
-    /** Das Foto, bei dem man stehen bleibt, wird immer scharf; beim schnellen Blättern und bei Handy-Dateien wird nichts geholt. */
+    /** The photo at which one stops always becomes sharp; when paging fast and for phone files nothing is fetched. */
     @Test fun originalForThePictureYouLookAt() {
         val jpg = photo("image/jpeg")
         fun w(p: Photo, active: Boolean, near: Boolean = false, zoomed: Boolean = false, metered: Boolean = false) = originalWanted(p, active, near, zoomed) { metered }
@@ -50,13 +50,13 @@ class PreviewRetryTest {
         assertNull(originalWanted(p(30_000_000), active = false, near = true, zoomed = false) { false })
     }
 
-    /** Liegt dieselbe Datei auf dem Handy, kommt nichts übers Netz. */
+    /** If the same file is on the phone, nothing comes over the network. */
     @Test fun twinNeedsNoDownload() {
         val here = LocalMedia(7, "a.jpg", false, null, 1, 10, "image/jpeg")
         val list = mergeTimeline(listOf(NasMedia(id = 1, sha256 = "ab"), NasMedia(id = 2, sha256 = "cd")), listOf(here), mapOf(here.hashKey to "ab"))
         assertEquals(listOf(here, null), list.sortedBy { it.key }.map { it.twin })
         assertEquals(2, list.size)
-        assertNull(list.first { it.twin != null }.local)      // zählt weiter als NAS-Foto (Löschen, „nur auf diesem Handy“)
+        assertNull(list.first { it.twin != null }.local)      // still counts as a NAS photo (deleting, "only on this phone")
         assertNull(originalWanted(list.first { it.twin != null }, active = true, near = false, zoomed = true) { false })
     }
 

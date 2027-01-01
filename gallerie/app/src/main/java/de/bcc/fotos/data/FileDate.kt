@@ -7,17 +7,17 @@ import java.time.LocalTime
 import java.time.ZoneId
 
 /**
- * Aufnahmezeit aus dem Dateinamen – Rückfall, wenn EXIF kein Datum liefert.
- * Portiert aus MediaSorter `src/filedate.rs`: Ziffernfolgen und Trenner werden gegen bekannte
- * Muster geprüft (Kamera/Handy, WhatsApp, Signal, Screenshots, deutsche Schreibweise,
- * Unix-Zeitstempel). Der genaueste plausible Treffer gewinnt.
+ * Time taken from the file name – a fallback if EXIF gives no date.
+ * Ported from MediaSorter `src/filedate.rs`: runs of digits and separators are checked against known
+ * patterns (camera/phone, WhatsApp, Signal, screenshots, German way of writing,
+ * Unix timestamps). The most precise plausible match wins.
  */
 object FileDate {
-    /** Datum aus einem Dateinamen mit Endung. */
+    /** Date from a file name with an extension. */
     fun fromFileName(name: String, zone: ZoneId = ZoneId.systemDefault()): LocalDateTime? =
         fromStem(name.substringBeforeLast('.', name), zone)
 
-    /** Lokale (naive) Aufnahmezeit aus einem Namen ohne Endung; nur ein Datum → Mitternacht. */
+    /** Local (naive) time taken from a name without an extension; only a date → midnight. */
     fun fromStem(stem: String, zone: ZoneId = ZoneId.systemDefault()): LocalDateTime? {
         val runs = Regex("\\d+").findAll(stem).map { it.range.first to it.range.last + 1 }.toList()
         val name = Name(stem, runs, LocalDate.now(zone).year + 1, zone)
@@ -32,7 +32,7 @@ object FileDate {
     private class Name(val stem: String, val runs: List<Pair<Int, Int>>, val maxYear: Int, val zone: ZoneId) {
         fun num(k: Int): String? = runs.getOrNull(k)?.let { stem.substring(it.first, it.second) }
 
-        /** Trenner zwischen Ziffernfolge `k` und `k + 1`. */
+        /** Separator between the runs of digits `k` and `k + 1`. */
         fun sep(k: Int): String? {
             val a = runs.getOrNull(k) ?: return null
             val b = runs.getOrNull(k + 1) ?: return null
@@ -44,7 +44,7 @@ object FileDate {
             return runCatching { LocalDate.of(y, month.toInt(), day.toInt()) }.getOrNull()
         }
 
-        /** Folgen `k + 1`, `k + 2` bei gleichem Ein-Zeichen-Trenner (`2024-05-12`, `12.05.2024`). */
+        /** Runs `k + 1`, `k + 2` with the same separator of one character (`2024-05-12`, `12.05.2024`). */
         fun triple(k: Int): Pair<String, String>? {
             val s = sep(k) ?: return null
             if (s.length != 1 || s !in listOf("-", "_", ".", " ") || sep(k + 1) != s) return null
@@ -53,7 +53,7 @@ object FileDate {
             return second to (num(k + 2) ?: return null)
         }
 
-        /** Treffer ab Ziffernfolge `k` mit Genauigkeit (3 = Tag, 5 = Minute, 6 = Sekunde). */
+        /** Match from run of digits `k` with its precision (3 = day, 5 = minute, 6 = second). */
         fun at(k: Int): Pair<Int, LocalDateTime>? {
             val n = num(k) ?: return null
             val date: LocalDate
@@ -84,7 +84,7 @@ object FileDate {
             return score to date.atTime(time)
         }
 
-        /** Uhrzeit nach dem Datum, das mit Ziffernfolge `k` endet. */
+        /** Time of day after the date that ends with run of digits `k`. */
         fun time(k: Int): Pair<Int, LocalTime>? {
             val s = sep(k)?.trim()?.lowercase() ?: return null
             if (s !in listOf("", "_", "-", ".", "t", "at", "um")) return null
@@ -100,13 +100,13 @@ object FileDate {
 
         fun unix(seconds: String): LocalDateTime? {
             val s = seconds.toLongOrNull() ?: return null
-            // Ab 2000: kleinere Zahlen sind eher Zähler oder Telefonnummern.
+            // From 2000 on: smaller numbers are rather counters or phone numbers.
             val local = LocalDateTime.ofInstant(Instant.ofEpochSecond(s), zone)
             return local.takeIf { s >= 946_684_800 && it.year <= maxYear }
         }
     }
 
-    /** `HHMMSS` oder `HHMMSSmmm`. */
+    /** `HHMMSS` or `HHMMSSmmm`. */
     private fun hms(digits: String): LocalTime? {
         if (digits.length != 6 && digits.length != 9) return null
         return runCatching {

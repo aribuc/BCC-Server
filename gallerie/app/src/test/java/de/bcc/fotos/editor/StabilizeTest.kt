@@ -7,17 +7,17 @@ import kotlin.math.abs
 import kotlin.math.cos
 import kotlin.math.sin
 
-/** Stufe 3b: Bewegung messen, Weg glätten, Korrektur als Matrix. */
+/** Stage 3b: measure the motion, smooth the path, correction as a matrix. */
 class StabilizeTest {
     private val w = 256
     private val h = 144
 
-    /** Glattes Muster mit Struktur überall; (ox, oy) verschiebt, a dreht um die Mitte (Bildinhalt). */
+    /** Smooth pattern with structure everywhere; (ox, oy) moves, a turns around the centre (content of the picture). */
     private fun scene(ox: Double = 0.0, oy: Double = 0.0, a: Double = 0.0): Luma {
         val px = ByteArray(w * h)
         val cx = w / 2.0; val cy = h / 2.0
         for (y in 0 until h) for (x in 0 until w) {
-            // Punkt im Bild -> Punkt in der Szene (Inhalt um +a gedreht und um (ox, oy) verschoben)
+            // Point in the picture -> point in the scene (content turned by +a and moved by (ox, oy))
             val qx = x - cx - ox; val qy = y - cy - oy
             val sx = cos(a) * qx + sin(a) * qy; val sy = -sin(a) * qx + cos(a) * qy
             val v = 128 + 40 * sin(sx / 5.3) * cos(sy / 4.1) + 35 * sin((sx + 2 * sy) / 9.7) + 25 * cos((sx * 0.7 - sy) / 3.9)
@@ -58,7 +58,7 @@ class StabilizeTest {
         var px = 0.0; var py = 0.0
         val pos = mutableListOf(Pair(c[0].dx, c[0].dy))
         shake.forEachIndexed { i, m -> px += m.dx; py += m.dy; pos += Pair(px + c[i + 1].dx, py + c[i + 1].dy) }
-        // Nach der Korrektur ändert sich die Lage von Bild zu Bild kaum noch.
+        // After the correction the position hardly changes any more from frame to frame.
         for (i in 16 until pos.size - 16) {
             assertTrue("x $i", abs(pos[i].first - pos[i - 1].first) < 0.5)
             assertTrue("y $i", abs(pos[i].second - pos[i - 1].second) < 0.5)
@@ -76,14 +76,14 @@ class StabilizeTest {
     }
 
     @Test fun ndcMatrixZoomsAndShifts() {
-        // keine Korrektur: nur 10 % größer
+        // no correction: only 10 % larger
         assertArrayEquals(floatArrayOf(1.1f, 0f, 0f, 0f, 1.1f, 0f, 0f, 0f, 1f), ndcMatrix(Correction(0.0, 0.0, 0.0), 200, 100, 1.1))
-        // 10 px nach rechts und 10 px nach unten (Bild-y zeigt nach unten, NDC-y nach oben)
+        // 10 px to the right and 10 px down (picture y points down, NDC y points up)
         val m = ndcMatrix(Correction(10.0, 10.0, 0.0), 200, 100, 1.0)
         assertEquals(0.1f, m[2], 1e-6f); assertEquals(-0.2f, m[5], 1e-6f)
-        // Drehung: Punkt (50 px rechts der Mitte) wandert um a nach unten (Bild-y), also NDC-y negativ
+        // Rotation: a point (50 px right of the centre) moves down by a (picture y), so NDC y is negative
         val r = ndcMatrix(Correction(0.0, 0.0, 0.1), 200, 100, 1.0)
-        val x = 0.5f; val y = 0f // NDC von (50 px, 0)
+        val x = 0.5f; val y = 0f // NDC of (50 px, 0)
         val ox = r[0] * x + r[1] * y + r[2]; val oy = r[3] * x + r[4] * y + r[5]
         assertEquals((50 * cos(0.1) / 100).toFloat(), ox, 1e-5f)
         assertEquals((-50 * sin(0.1) / 50).toFloat(), oy, 1e-5f)

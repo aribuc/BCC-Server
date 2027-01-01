@@ -41,12 +41,12 @@ import kotlin.concurrent.withLock
 import kotlin.math.max
 import kotlin.math.roundToInt
 
-/** Ein Player, der auch AVI-Dateien kann. */
+/** A player that can do AVI files too. */
 @UnstableApi
 fun videoPlayer(c: Context, data: DataSource.Factory): ExoPlayer =
     ExoPlayer.Builder(c, AviRenderers(c)).setMediaSourceFactory(DefaultMediaSourceFactory(data, AviExtractors())).build()
 
-/** Die Decoder des Handys, und dahinter die eigenen für alles, was es nicht (oder nicht auf jedem Gerät) kann. */
+/** The phone's decoders, and behind them our own for everything that it cannot do (or not on every device). */
 @UnstableApi
 class AviRenderers(context: Context) : DefaultRenderersFactory(context) {
     override fun buildVideoRenderers(
@@ -69,9 +69,9 @@ class AviRenderers(context: Context) : DefaultRenderersFactory(context) {
 @UnstableApi
 internal class AviDecoderException(message: String, cause: Throwable? = null) : DecoderException(message, cause)
 
-// ---------------------------------------------------------------------------------------------------- Ton
+// ---------------------------------------------------------------------------------------------------- sound
 
-/** AC-3 („Dolby Digital“), der Ton vieler Filme: viele Handys haben dafür keinen Decoder. Hat es einen, geht der vor (außer bei AVI). */
+/** AC-3 ("Dolby Digital"), the sound of many films: many phones have no decoder for it. If it has one, that goes first (except with AVI). */
 @UnstableApi
 private class Ac3Renderer(handler: Handler, listener: AudioRendererEventListener, sink: AudioSink) : DecoderAudioRenderer<Ac3Decoder>(handler, listener, sink) {
     override fun getName() = "BccAc3"
@@ -82,7 +82,7 @@ private class Ac3Renderer(handler: Handler, listener: AudioRendererEventListener
 }
 
 @UnstableApi
-@Suppress("UNCHECKED_CAST")                                 // die Felder füllt SimpleDecoder selbst
+@Suppress("UNCHECKED_CAST")                                 // SimpleDecoder fills the fields itself
 private class Ac3Decoder(rate: Int) : SimpleDecoder<DecoderInputBuffer, SimpleDecoderOutputBuffer, AviDecoderException>(
     arrayOfNulls<DecoderInputBuffer>(8) as Array<DecoderInputBuffer>, arrayOfNulls<SimpleDecoderOutputBuffer>(8) as Array<SimpleDecoderOutputBuffer>,
 ) {
@@ -101,14 +101,14 @@ private class Ac3Decoder(rate: Int) : SimpleDecoder<DecoderInputBuffer, SimpleDe
     override fun decode(input: DecoderInputBuffer, output: SimpleDecoderOutputBuffer, reset: Boolean): AviDecoderException? {
         if (reset) sound.restart()
         val d = input.data!!; val size = d.limit()
-        // bei AVI ist es immer genau ein Rahmen, in anderen Dateien manchmal mehrere
+        // with AVI it always is exactly one frame, in other files sometimes several
         val frames = ArrayList<Int>(1); var i = 0
         while (i + 8 <= size) { val n = length(d, i); if (n == 0 || i + n > size) break; frames += i; i += n; rate = Ac3.rateOf(head.u8(4)) }
         if (frames.isEmpty()) { output.shouldBeSkipped = true; return null }
         val out = output.init(input.timeUs, frames.size * Ac3Sound.BYTES)
         for ((k, at) in frames.withIndex()) {
             val to = k * Ac3Sound.BYTES; val end = frames.getOrElse(k + 1) { i }
-            if (!sound.decode(d, at, end - at, out, to)) for (j in to until to + Ac3Sound.BYTES step 4) out.putInt(j, 0)       // kaputt: kurz still
+            if (!sound.decode(d, at, end - at, out, to)) for (j in to until to + Ac3Sound.BYTES step 4) out.putInt(j, 0)       // broken: silent for a moment
         }
         return null
     }
@@ -116,13 +116,13 @@ private class Ac3Decoder(rate: Int) : SimpleDecoder<DecoderInputBuffer, SimpleDe
     override fun release() { super.release(); sound.close() }
 }
 
-// ---------------------------------------------------------------------------------------------------- Bild
+// ---------------------------------------------------------------------------------------------------- picture
 
-/** Zeigt die Bilder der eigenen Decoder. Gemalt wird mit der Grafikkarte, das schafft jedes Handy nebenbei. */
+/** Shows the frames of our own decoders. They are painted with the graphics chip, every phone manages that in passing. */
 @UnstableApi
 private class AviVideoRenderer(joining: Long, handler: Handler, listener: VideoRendererEventListener) : DecoderVideoRenderer(joining, handler, listener, 50) {
     private var decoder: AviVideoDecoder? = null
-    /** Eigener Zugang zur Fläche: nur so lässt sie sich wieder freigeben, wenn danach ein Decoder des Handys darauf malen soll. */
+    /** Own access to the surface: only this way it can be released again when a decoder of the phone should paint on it afterwards. */
     private var mine: Surface? = null
     private var shared: Surface? = null
     private var misses = 0
@@ -139,15 +139,15 @@ private class AviVideoRenderer(joining: Long, handler: Handler, listener: VideoR
     override fun onDisabled() { letGo(); super.onDisabled() }
     override fun onReset() { letGo(); super.onReset() }
     /**
-     * Eine andere Fläche, oder gar keine mehr (Handy gedreht, App verlassen). Bis das hier fertig ist, wartet die Oberfläche mit dem
-     * Abbau der alten. [Surface] kann danach dasselbe Objekt sein und trotzdem eine neue Fläche meinen.
+     * Another surface, or none any more (phone turned, app left). Until this is done, the interface waits before it
+     * takes down the old one. After that [Surface] can be the same object and still mean a new surface.
      */
     override fun handleMessage(messageType: Int, message: Any?) {
         if (messageType == Renderer.MSG_SET_VIDEO_OUTPUT) letGo()
         super.handleMessage(messageType, message)
     }
 
-    /** Wartet auch, bis das letzte Bild gemalt ist: das macht ein eigener Thread von Android, und ohne Fläche stürzt er ab. */
+    /** Also waits until the last frame is painted: a thread of Android's does that, and without a surface it crashes. */
     private fun letGo() { mine?.release(); mine = null; shared = null }
 
     override fun renderOutputBufferToSurface(outputBuffer: VideoDecoderOutputBuffer, surface: Surface) {
@@ -159,7 +159,7 @@ private class AviVideoRenderer(joining: Long, handler: Handler, listener: VideoR
         if (shared !== surface) { letGo(); mine = copyOf(surface); shared = surface }
         val to = mine ?: return
         val c: Canvas = try { if (misses > 2) to.lockCanvas(null) else to.lockHardwareCanvas() } catch (e: RuntimeException) {
-            // die Fläche ist gerade weg; geht es immer wieder nicht, malt ab jetzt nicht mehr die Grafikkarte
+            // the surface is gone at the moment; if it fails again and again, the graphics chip no longer paints from now on
             Log.w("BccVideo", "Malen", e)
             letGo(); misses++
             return
@@ -174,17 +174,17 @@ private class AviVideoRenderer(joining: Long, handler: Handler, listener: VideoR
     }
 }
 
-/** Ein fertiges Bild auf dem Weg zum Bildschirm. Sein Speicher wird immer wieder benutzt. */
+/** A finished frame on its way to the screen. Its memory is used again and again. */
 @UnstableApi
 private class Picture(owner: Owner<VideoDecoderOutputBuffer>) : VideoDecoderOutputBuffer(owner) { var bitmap: Bitmap? = null }
 
 /**
- * Decodiert neben der Wiedergabe her ein paar Bilder voraus. Ein Paket der Datei kann kein, ein oder zwei Bilder enthalten; welches
- * Bild wann drankommt, sagt sein Platz in der Datei.
+ * Decodes a few frames ahead alongside the playback. A packet of the file can contain no, one or two frames; which
+ * frame is due when is said by its slot in the file.
  */
 @UnstableApi
 private class AviVideoDecoder(private val v: VideoTrack) : Decoder<DecoderInputBuffer, VideoDecoderOutputBuffer, AviDecoderException> {
-    /** Die Stelle, an der das Video gerade ist: was schon vorbei ist, braucht keine Mühe mehr. */
+    /** The position where the video is at the moment: what is already over needs no effort any more. */
     @Volatile var nowUs = C.TIME_UNSET
     @Volatile private var fromUs = C.TIME_UNSET
 
@@ -228,11 +228,11 @@ private class AviVideoDecoder(private val v: VideoTrack) : Decoder<DecoderInputB
         try { worker.join() } catch (e: InterruptedException) { Thread.currentThread().interrupt() }
     }
 
-    // -------------------------------------------------------------------------------- im eigenen Thread
+    // -------------------------------------------------------------------------------- in its own thread
     private var mine = -1
-    /** So viel liegt die Zeit des Players neben der des Videos. */
+    /** The player's time is this far off the video's. */
     private var offset = C.TIME_UNSET
-    /** Das Bild, das an der gewünschten Stelle zu sehen ist; die davor werden nur gebraucht, um dorthin zu kommen. */
+    /** The frame that can be seen at the wanted position; those before are only needed to get there. */
     private var wanted = 0
     private var made = 0; private var lost = 0
 
@@ -267,16 +267,16 @@ private class AviVideoDecoder(private val v: VideoTrack) : Decoder<DecoderInputB
             val from = fromUs
             wanted = if (from == C.TIME_UNSET) 0 else v.placeAt((from - offset) / 1e6)
         }
-        val now = nowUs                                     // zu spät dran: auch die Bilder kurz davor sieht keiner mehr
+        val now = nowUs                                     // too late: nobody sees the frames shortly before any more either
         maker.put(d, size, place, if (now == C.TIME_UNSET) wanted else max(wanted, v.placeAt((now - LATE - offset) / 1e6)), ::give)
     }
 
-    /** Das Bild für den Platz `place` ist so weit; gemalt wird es nur, wenn es jemand sehen will. */
+    /** The frame for the slot `place` is ready; it is only painted if somebody wants to see it. */
     private fun give(place: Int, paint: (Bitmap?) -> Bitmap?, shape: () -> Double) {
         if (place < wanted) return
         val p = take() ?: return
         val b = paint(p.bitmap)
-        if (b == null) {                                    // ausgelassen oder kaputt: das Bild davor bleibt stehen
+        if (b == null) {                                    // left out or broken: the frame before stays
             giveBack(p)
             if (made == 0 && ++lost > 24) throw AviDecoderException("Videoformat ${AviFormat.codecName(v.codec)}")
             return
@@ -291,7 +291,7 @@ private class AviVideoDecoder(private val v: VideoTrack) : Decoder<DecoderInputB
     }
     private fun last() { hand((take() ?: return).apply { addFlag(C.BUFFER_FLAG_END_OF_STREAM) }) }
 
-    /** Wartet auf einen freien Platz; null = inzwischen will es keiner mehr. */
+    /** Waits for a free slot; null = nobody wants it any more by now. */
     private fun take(): Picture? = lock.withLock {
         while (free.isEmpty() && !closed && run == mine) change.await()
         if (closed || run != mine) null else free.removeFirst()
@@ -303,12 +303,12 @@ private class AviVideoDecoder(private val v: VideoTrack) : Decoder<DecoderInputB
 
 private typealias Give = (place: Int, paint: (Bitmap?) -> Bitmap?, shape: () -> Double) -> Unit
 
-/** Macht aus den Paketen einer Datei Bilder, in der Reihenfolge, in der sie zu sehen sind. */
+/** Turns the packets of a file into frames, in the order in which they can be seen. */
 private interface Maker {
-    /** Das Paket am Platz `place`. Vor dem Platz `from` sieht es keiner: was kein anderes Bild braucht, darf dort fehlen. */
+    /** The packet at the slot `place`. Before the slot `from` nobody sees it: what no other frame needs may be missing there. */
     fun put(d: ByteBuffer, size: Int, place: Int, from: Int, give: Give)
     fun end(give: Give) {}
-    /** Das nächste Paket ist ein ganzes Bild von irgendwo. */
+    /** The next packet is a whole frame from anywhere. */
     fun restart() {}
     fun close() {}
 }
@@ -330,7 +330,7 @@ private class Mpeg4Maker(v: VideoTrack) : Maker {
     override fun close() = order.close()
 }
 
-/** Bringt die Bilder des DivX-Decoders in ein [Bitmap]. */
+/** Brings the frames of the DivX decoder into a [Bitmap]. */
 internal class FilmPainter(private val film: Film) {
     private var rgba = ByteBuffer.allocateDirect(0)
     fun paint(i: Int, old: Bitmap?): Bitmap? {

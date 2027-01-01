@@ -23,13 +23,13 @@ import java.io.EOFException
 import kotlin.math.max
 import kotlin.math.min
 
-/** Dieses Videoformat kann das Handy nicht zeigen; [format] ist sein Name („DivX 3“). */
+/** The phone cannot show this video format; [format] is its name ("DivX 3"). */
 @UnstableApi
 class AviFormatException(val format: String) : ParserException("Videoformat $format", null, false, C.DATA_TYPE_MEDIA)
 
 /**
- * AVI-Dateien für den Player. Android und Media3 kennen davon nur einen Teil: Videos älterer Digitalkameras blieben schwarz, viele
- * DivX- und Xvid-Filme stumm. Bilder, die das Handy nicht sicher kann, gehen an die eigenen Decoder ([AviRenderers]).
+ * AVI files for the player. Android and Media3 only know a part of them: videos of older digital cameras stayed black, many
+ * DivX and Xvid films silent. Frames that the phone may not be able to do go to our own decoders ([AviRenderers]).
  */
 @UnstableApi
 class AviExtractor : Extractor {
@@ -41,13 +41,13 @@ class AviExtractor : Extractor {
     private var cutter: SoundCutter? = null
     private var avc: Avc? = null
 
-    /** Was der Leser gerade wissen will, und wie es danach weitergeht. */
+    /** What the reader wants to know at the moment, and how it goes on after that. */
     private var steps: Iterator<Need>? = null
     private var need: Need? = null
     private var then: () -> Unit = {}
 
     private var nextPicture = 0; private var nextSound = 0
-    /** Aus der Reihe gesprungen, weil diese Spur in der Datei weit hinter der anderen liegt. */
+    /** Jumped out of order because this track lies far behind the other in the file. */
     private var fetching: Feed? = null
 
     override fun sniff(input: ExtractorInput): Boolean {
@@ -60,7 +60,7 @@ class AviExtractor : Extractor {
     override fun release() {}
 
     override fun seek(position: Long, timeUs: Long) {
-        val v = avi?.video ?: return            // noch beim Öffnen: das geht einfach weiter
+        val v = avi?.video ?: return            // still while opening: that simply goes on
         begin(reader.stepsForKey(v, v.placeAt(timeUs / 1e6))) { play(reader.key, timeUs) }
     }
 
@@ -73,7 +73,7 @@ class AviExtractor : Extractor {
         }
         if (steps != null) step(input, seekPosition) else piece(input, seekPosition)
     } catch (e: UnknownFormat) { throw AviFormatException(e.format) } catch (e: BrokenFile) { throw ParserException.createForMalformedContainer(e.message, e) } catch (e: EOFException) {
-        // Zu Ende, obwohl noch etwas kommen müsste. Als Netzfehler würde es der Player immer wieder versuchen
+        // At the end, although something more should come. As a network error the player would try it again and again
         throw ParserException.createForMalformedContainer("AVI: zu kurz", e)
     }
 
@@ -88,7 +88,7 @@ class AviExtractor : Extractor {
         return Extractor.RESULT_CONTINUE
     }
 
-    /** Dorthin in der Datei; false = zu weit weg, der Player muss dort neu anfangen zu laden. */
+    /** To there in the file; false = too far away, the player has to start loading anew there. */
     private fun move(input: ExtractorInput, to: Long, p: PositionHolder): Boolean {
         val d = to - input.position
         if (d in 0..NEAR) { if (d > 0) input.skipFully(d.toInt()); return true }
@@ -96,7 +96,7 @@ class AviExtractor : Extractor {
         return false
     }
 
-    // ------------------------------------------------------------------------------------------------ Spuren
+    // ------------------------------------------------------------------------------------------------ tracks
     private fun opened(a: Avi) {
         val v = a.video
         if (v.kind == null || v.kind == VideoKind.RAW && RawPicture.of(v) == null) throw UnknownFormat(AviFormat.codecName(v.codec))
@@ -126,7 +126,7 @@ class AviExtractor : Extractor {
     private fun soundFormat(s: SoundTrack, c: SoundCutter?): Format {
         val f = Format.Builder().setId(1).setContainerMimeType(MimeTypes.VIDEO_AVI).setSampleRate(c?.rate ?: s.rate).setChannelCount(c?.channels ?: s.channels)
         when (c?.kind) {
-            null -> f.setSampleMimeType(MIME_SILENT).setLabel(AviFormat.soundName(s.tag))      // kann niemand: das Video läuft ohne
+            null -> f.setSampleMimeType(MIME_SILENT).setLabel(AviFormat.soundName(s.tag))      // nobody can do it: the video runs without
             SoundKind.PCM -> f.setSampleMimeType(MimeTypes.AUDIO_RAW).setPcmEncoding(C.ENCODING_PCM_16BIT)
             SoundKind.MPEG -> f.setSampleMimeType((c as Mpeg).mime).setMaxInputSize(4096).setLabel(AviFormat.soundName(s.tag))
             SoundKind.AC3 -> f.setSampleMimeType(MIME_AC3).setMaxInputSize(3840)
@@ -139,8 +139,8 @@ class AviExtractor : Extractor {
         return f.build()
     }
 
-    // ------------------------------------------------------------------------------------------------ Bilder und Ton
-    /** Ab dem Schlüsselbild `key` weiter; zu sehen und zu hören ist es ab `timeUs`. */
+    // ------------------------------------------------------------------------------------------------ frames and sound
+    /** Go on from the key frame `key`; it can be seen and heard from `timeUs`. */
     private fun play(key: Int, timeUs: Long) {
         val s = avi!!.sound
         nextPicture = key; fetching = null
@@ -148,7 +148,7 @@ class AviExtractor : Extractor {
         nextSound = 0
         if (s != null && cutter != null) {
             sound!!.start(timeUs); cutter!!.reset()
-            // das letzte Stück, das davor anfängt; gepackter Ton braucht einen kleinen Anlauf
+            // the last piece that starts before it; packed sound needs a short run-up
             val t = timeUs / 1e6 - if (cutter!!.kind == SoundKind.PCM) 0.0 else 0.15
             var z = s.count
             while (nextSound + 1 < z) { val m = (nextSound + z) ushr 1; if (s.time[m] <= t) nextSound = m else z = m }
@@ -157,7 +157,7 @@ class AviExtractor : Extractor {
 
     private fun piece(input: ExtractorInput, p: PositionHolder): Int {
         val a = avi!!; val v = a.video; val s = if (cutter != null) a.sound else null
-        while (nextPicture < v.count && (v.len[nextPicture] == 0 || v.at[nextPicture] + v.len[nextPicture] > input.end)) nextPicture++   // leerer Platz: das Bild davor bleibt
+        while (nextPicture < v.count && (v.len[nextPicture] == 0 || v.at[nextPicture] + v.len[nextPicture] > input.end)) nextPicture++   // empty slot: the frame before stays
         while (s != null && nextSound < s.count && (s.len[nextSound] == 0 || s.at[nextSound] + s.len[nextSound] > input.end)) nextSound++
         val more = nextPicture < v.count; val loud = s != null && nextSound < s.count
         if (!more) { avc?.end(::picture); pictures.end() }
@@ -171,7 +171,7 @@ class AviExtractor : Extractor {
             val b = ByteArray(if (own) size + 4 else size)
             input.readFully(b, 0, size)
             val key = n == 0 || (AviFormat.startsKey(v.kind!!, b, size) ?: v.key[n])
-            // Die eigenen Decoder müssen den Platz des Bildes wissen: er steht dahinter
+            // Our own decoders must know the slot of the frame: it is behind it
             if (own) { for (i in 0..3) b[size + i] = (n shr 8 * i).toByte(); picture(b, n, key) } else avc!!.put(b, n, key, ::picture)
             nextPicture++
         } else {
@@ -188,7 +188,7 @@ class AviExtractor : Extractor {
 
     private fun picture(b: ByteArray, place: Int, key: Boolean) = pictures.put(b, 0, b.size, avi!!.video.timeUs(place), key)
 
-    /** In der Reihenfolge der Datei, außer eine Spur liegt darin weit hinter der anderen: dann abwechselnd ein paar Sekunden von jeder. */
+    /** In the order of the file, unless one track lies far behind the other in it: then a few seconds of each in turn. */
     private fun pictureFirst(v: VideoTrack, s: SoundTrack): Boolean {
         val picture = v.time(nextPicture); val sound = s.time[nextSound]
         if (fetching === pictures) { if (picture < sound + LEAD) return true } else if (fetching != null && sound < picture + LEAD) return false
@@ -199,7 +199,7 @@ class AviExtractor : Extractor {
         return first
     }
 
-    /** Hält das letzte Stück einer Spur zurück, bis klar ist, ob noch eins kommt: das allerletzte bekommt ein Zeichen, sonst wartet der Player auf mehr. */
+    /** Holds back the last piece of a track until it is clear whether another one comes: the very last gets a mark, otherwise the player waits for more. */
     private class Feed(val out: TrackOutput) {
         private val p = ParsableByteArray()
         private var size = -1; private var timeUs = 0L; private var flags = 0; private var fromUs = 0L
@@ -209,7 +209,7 @@ class AviExtractor : Extractor {
             send(0)
             p.reset(b, from + n); p.position = from; size = n; timeUs = us; flags = if (key) C.BUFFER_FLAG_KEY_FRAME else 0
         }
-        /** War diese Spur vor der gewünschten Stelle zu Ende, muss der Player trotzdem ein Ende sehen. */
+        /** If this track ended before the wanted position, the player must see an end anyway. */
         fun end() { timeUs = max(timeUs, fromUs); send(C.BUFFER_FLAG_LAST_SAMPLE) }
         private fun send(more: Int) {
             if (size < 0) return
@@ -234,14 +234,14 @@ class AviExtractor : Extractor {
         const val MIME_AC3 = "audio/x-bcc-ac3"
         const val MIME_SILENT = "audio/x-bcc-silent"
         val MIME = mapOf(VideoKind.MPEG4 to "video/x-bcc-mpeg4", VideoKind.JPEG to "video/x-bcc-jpeg", VideoKind.RAW to "video/x-bcc-raw")
-        /** So weit überliest er, statt neu anzufangen: jede neue Stelle ist beim NAS eine eigene Anfrage. */
+        /** This far it reads over instead of starting again: every new position is a request of its own at the NAS. */
         private const val NEAR = 256L * 1024
-        /** Sekunden, die eine Spur der anderen in der Datei voraus sein darf */
+        /** Seconds by which one track may be ahead of the other in the file */
         private const val LEAD = 3.0
     }
 }
 
-/** AVI selbst lesen, alles andere wie gewohnt. */
+/** Read AVI ourselves, everything else as usual. */
 @UnstableApi
 class AviExtractors(private val rest: ExtractorsFactory = DefaultExtractorsFactory()) : ExtractorsFactory {
     override fun createExtractors(): Array<Extractor> = arrayOf<Extractor>(AviExtractor()) + rest.createExtractors()

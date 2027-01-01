@@ -20,7 +20,7 @@ import org.junit.Test
 import java.io.IOException
 import java.time.ZoneOffset
 
-/** Der gesperrte Ordner gegen die Vektoren des Servers (store.json, Abschnitt "locked"), wie die Website (locked.ts). */
+/** The locked folder against the server's vectors (store.json, section "locked"), like the website (locked.ts). */
 class LockedTest {
     private val all = JSONObject(javaClass.classLoader!!.getResource("locked-vectors.json")!!.readText())
     private val v = all.getJSONObject("locked")
@@ -40,12 +40,12 @@ class LockedTest {
     @Test
     fun deviceWrapMatchesTheVectorAndOpensWithTheDeviceKey() {
         assertEquals(v.getString("device_pub"), E2e.b64(E2e.publicFromScalar(b("device_d"))))
-        // Prüfzeichen zum Vergleichen beim Freigeben: gleich wie die Website (deviceFingerprint) und der Server-Vektor
+        // Check characters to compare when approving: same as the website (deviceFingerprint) and the server's vector
         assertEquals(v.getString("device_fp"), LockedApi.fingerprint(v.getString("device_pub")))
         val wrap = LockedApi.wrapForDevice(me, dev, b("device_pub"), b("d"), b("device_eph_d"), b("device_nonce"))
         assertEquals(v.getString("device_wrap"), wrap)
         assertArrayEquals(b("d"), LockedApi.unwrapForDevice(me, dev, E2e.privateFromScalar(b("device_d")), v.getString("device_wrap")))
-        // eine zufällige Verpackung öffnet genauso
+        // a random wrapping opens just the same
         val again = LockedApi.wrapForDevice(me, dev, b("device_pub"), b("d"))
         assertArrayEquals(b("d"), LockedApi.unwrapForDevice(me, dev, E2e.privateFromScalar(b("device_d")), again))
     }
@@ -79,11 +79,11 @@ class LockedTest {
 
     @Test
     fun invalidatedKeystoreKeyBecomesLockedInvalidated() {
-        // Die Klasse kommt aus android.jar (nur Stubs): ohne Konstruktor anlegen, nur der Typ zählt.
+        // The class comes from android.jar (only stubs): create it without a constructor, only the type counts.
         val f = Class.forName("sun.misc.Unsafe").getDeclaredField("theUnsafe").apply { isAccessible = true }.get(null)
         val e = f.javaClass.getMethod("allocateInstance", Class::class.java).invoke(f, KeyPermanentlyInvalidatedException::class.java) as Throwable
         assertTrue(LockedDevice.mapError(e) is LockedInvalidated)
-        assertTrue(LockedDevice.mapError(IOException("x", e)) is LockedInvalidated)      // auch als Ursache
+        assertTrue(LockedDevice.mapError(IOException("x", e)) is LockedInvalidated)      // also as the cause
         val other = IOException("anders")
         assertSame(other, LockedDevice.mapError(other))
     }
@@ -104,18 +104,18 @@ class LockedTest {
 
     @Test
     fun thumbCacheKeysAreAllKnownForANode() {
-        // jede Größe, die irgendwo angefragt wird, landet auf einem der Schlüssel, die forget() löscht
+        // every size that is asked for anywhere ends up at one of the keys that forget() deletes
         val all = ThumbKeys.all(7, 1_700_000_000)
         for (size in listOf(1, 100, 256, 300, 512, 1024, 2048, 4096)) {
             assertTrue("size $size", ThumbKeys.key(7, 1_700_000_000, size) in all)
             assertTrue("cover size $size", ThumbKeys.key(7, 0, size) in all)
             assertTrue(ThumbKeys.key(7, 1_700_000_000, size).startsWith(ThumbKeys.prefix(7)))
         }
-        // 512 gibt es nur als 1024er-Datei: nicht zweimal laden und ablegen; alte Einträge gehen trotzdem mit weg
+        // 512 only exists as a 1024 file: do not load and store it twice; old entries still go too
         assertEquals("nas:7:1700000000:1024", ThumbKeys.key(7, 1_700_000_000, 512))
         assertTrue("nas:7:1700000000:512" in all)
         assertEquals(8, all.size)
-        // Präfix trennt ids sauber: 7 trifft nicht 77
+        // The prefix separates ids cleanly: 7 does not match 77
         assertFalse(ThumbKeys.key(77, 1, 256).startsWith(ThumbKeys.prefix(7)))
     }
 

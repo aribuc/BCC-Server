@@ -30,7 +30,7 @@ import java.io.File
 import java.io.InputStream
 import java.security.MessageDigest
 
-/** Bewegungsfotos: das MP4 aus dem JPEG als Datei im Cache (null = normales Foto). */
+/** Motion photos: the MP4 from the JPEG as a file in the cache (null = normal photo). */
 object MotionCache {
     private const val MAX = 80L * 1024 * 1024
     private const val HEAD = 256 * 1024
@@ -55,7 +55,7 @@ object MotionCache {
         return f
     }
 
-    /** Die Bytes eines Bewegungsfotos (null = keins). NAS-Fotos nur aus dem schon geladenen Original: dafür wird nichts extra geholt. */
+    /** The bytes of a motion photo (null = not one). NAS photos only from the original already loaded: nothing is fetched extra for this. */
     private fun load(c: Context, p: Photo): ByteArray? {
         p.local?.let { l ->
             if (l.size > MAX) return null
@@ -66,7 +66,7 @@ object MotionCache {
         return cache.openSnapshot(ThumbKeys.key(nas.id, nas.mtime, ThumbKeys.FULL))?.use { s -> read { s.data.toFile().inputStream() } }
     }
 
-    /** Erst nur der Anfang: ohne Hinweis im XMP wird der (große) Rest nicht gelesen. */
+    /** First only the start: without a hint in the XMP the (large) rest is not read. */
     private fun read(open: () -> InputStream?): ByteArray? {
         val text = String(open()?.use { it.readUpTo(HEAD) } ?: return null, Charsets.ISO_8859_1)
         if (!text.contains("MotionPhoto") && !text.contains("MicroVideo")) return null
@@ -93,7 +93,7 @@ fun rememberMotion(photo: Photo?): File? {
     return file
 }
 
-/** Spielt das Bewegungsfoto einmal ab; am Ende oder bei Tippen wieder das Foto. */
+/** Plays the motion photo once; at the end or when tapped the photo again. */
 @OptIn(UnstableApi::class)
 @Composable
 fun MotionPlayer(file: File, onDone: () -> Unit) {

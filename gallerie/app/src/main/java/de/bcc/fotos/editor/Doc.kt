@@ -4,11 +4,11 @@ import kotlin.math.hypot
 import kotlin.math.max
 
 /*
- * „Dokument“: findet ein helles Blatt auf dunklerem Grund. Gleicher Ablauf wie
- * bcc-platform/web/apps/nas/src/photos/editor/doc.ts: 3x3-Weichzeichnen -> Otsu-Schwelle -> größte helle Fläche
- * (4er-Nachbarn) -> Ecken = äußerste Punkte von x+y und x-y. null, wenn die zwei Grauklassen zu nah sind (kein Blatt)
- * die Fläche unter 20 % / über 97 % des Bildes liegt, 80 % oder mehr einer Bildkante bedeckt oder von einer Kante
- * bis zur gegenüberliegenden reicht (Himmel, Wand).
+ * "Dokument": finds a light sheet on a darker ground. Same steps as
+ * platform/web/apps/nas/src/photos/editor/doc.ts: 3x3 blur -> Otsu threshold -> largest light area
+ * (4 neighbours) -> corners = outermost points of x+y and x-y. null if the two classes of grey are too close (no sheet),
+ * the area is below 20 % / above 97 % of the picture, covers 80 % or more of an edge of the picture or reaches from one
+ * edge to the opposite one (sky, wall).
  */
 
 private const val MIN_AREA = 0.2
@@ -29,7 +29,7 @@ private fun blur3(g: ByteArray, w: Int, h: Int): IntArray {
     return out
 }
 
-/** Otsu: Schwelle mit der größten Varianz zwischen den Klassen, dazu der Abstand der beiden Klassenmittel. */
+/** Otsu: threshold with the largest variance between the classes, plus the distance of the two class means. */
 private fun otsu(g: IntArray): Pair<Int, Double> {
     val hist = DoubleArray(256)
     for (v in g) hist[v]++
@@ -46,7 +46,7 @@ private fun otsu(g: IntArray): Pair<Int, Double> {
     return thr to gap
 }
 
-/** Viereck TL, TR, BR, BL in 0..1 des Bildes, oder null, wenn kein klares Blatt da ist. */
+/** Quadrilateral TL, TR, BR, BL in 0..1 of the picture, or null if there is no clear sheet. */
 fun findDocument(gray: ByteArray, w: Int, h: Int): DoubleArray? {
     if (w < 8 || h < 8 || gray.size < w * h) return null
     val g = blur3(gray, w, h)
@@ -89,7 +89,7 @@ fun findDocument(gray: ByteArray, w: Int, h: Int): DoubleArray? {
     return DoubleArray(8) { c[it] / (if (it % 2 == 1) h else w) }
 }
 
-/** Breite / Höhe des Blatts in Pixeln: Mittel der zwei Breiten durch Mittel der zwei Höhen. */
+/** Width / height of the sheet in pixels: mean of the two widths by the mean of the two heights. */
 fun docAspect(quad: DoubleArray, w: Int, h: Int): Double {
     fun px(k: Int) = quad[k * 2] * w to quad[k * 2 + 1] * h
     fun d(a: Pair<Double, Double>, b: Pair<Double, Double>) = hypot(a.first - b.first, a.second - b.second)

@@ -53,12 +53,12 @@ import de.bcc.fotos.data.Album
 import de.bcc.fotos.data.NasMedia
 import de.bcc.fotos.data.toPhoto
 
-/** (Name, öffentlicher Schlüssel) eines Familienmitglieds. */
+/** (Name, public key) of a family member. */
 typealias Person = Pair<String, String>
 
 /**
- * „Teilen“ wie in Google Fotos: oben die Familienmitglieder (nur sie – Ende-zu-Ende verschlüsselt), darunter die
- * bestehenden geteilten Alben, unten „Mit anderer App senden“ (Androids Teilen-Menü).
+ * "Teilen" as in Google Photos: the family members at the top (only they – end-to-end encrypted), below them the
+ * existing shared albums, at the bottom "Mit anderer App senden" (Android's share menu).
  */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -147,14 +147,14 @@ fun ShareSheet(
     }
 }
 
-/** Untertitel eines geteilten Albums: „von anna“ oder „mit ben, carl“. */
+/** Subtitle of a shared album: "von anna" or "mit ben, carl". */
 @Composable
 fun sharedSub(album: Album): String =
     if (!album.mine) stringResource(R.string.shared_by_owner, album.owner)
     else if (album.members.isEmpty()) stringResource(R.string.shared_nobody_left)
     else stringResource(R.string.shared_with, album.members.joinToString(", "))
 
-/** Familienmitglieder auswählen (Album: „Personen hinzufügen“ / „Person entfernen“). */
+/** Choose family members (album: "Personen hinzufügen" / "Person entfernen"). */
 @Composable
 fun PersonPickerDialog(
     title: String,

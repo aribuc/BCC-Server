@@ -84,7 +84,7 @@ import de.bcc.fotos.data.NasMedia
 import de.bcc.fotos.data.Photo
 import de.bcc.fotos.data.toPhoto
 
-/** Oben und seitlich frei, unten bis an den Rand: dort halten die Listen selbst Platz ([LocalBottomSpace]). */
+/** Free at the top and the sides, down to the edge at the bottom: there the lists keep room themselves ([LocalBottomSpace]). */
 @Composable
 internal fun pageInsets() = WindowInsets.systemBars.only(WindowInsetsSides.Top + WindowInsetsSides.Horizontal)
 
@@ -108,7 +108,7 @@ private fun OfflineBanner(visible: Boolean) {
     }
 }
 
-/** Zeitleiste mit Rückblicken oben; lange drücken wählt aus. */
+/** Timeline with memories at the top; a long press selects. */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun PhotosScreen(
@@ -194,7 +194,7 @@ fun PhotosScreen(
     }
 }
 
-/** Was in „Sammlungen“ geöffnet werden kann. */
+/** What can be opened in "Sammlungen". */
 sealed interface Collection {
     data object Favorites : Collection
     data object Videos : Collection
@@ -208,7 +208,7 @@ sealed interface Collection {
     data class Folder(val name: String) : Collection
 }
 
-/** „Sammlungen“: Favoriten, Videos, Archiv, Papierkorb, Alben und Ordner auf dem Handy. */
+/** "Sammlungen": favourites, videos, archive, trash, albums and folders on the phone. */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun CollectionsScreen(
@@ -220,9 +220,9 @@ fun CollectionsScreen(
     thumbUrl: (Long, Int) -> String,
     onOpen: (Collection) -> Unit,
     onNewAlbum: (String) -> Unit,
-    /** „Gesperrt“ zeigen (nur mit dem verschlüsselten Speicher). */
+    /** Show "Gesperrt" (only with the encrypted store). */
     locked: Boolean = false,
-    /** Partnerfreigabe starten (null = gibt es hier nicht). */
+    /** Start partner sharing (null = does not exist here). */
     onPartner: (() -> Unit)? = null,
 ) {
     var naming by rememberSaveable { mutableStateOf(false) }
@@ -291,7 +291,7 @@ fun CollectionsScreen(
                     ) { onOpen(Collection.Folder(name)) }
                 }
             }
-            // Favoriten/Videos werden über die Kacheln oben geöffnet; Größen nur zur Info nicht nötig.
+            // Favourites/videos are opened through the tiles at the top; sizes only for information are not needed.
             if (nas && favorites.isEmpty() && videos.isEmpty() && albums.isEmpty() && folders.isEmpty() && !offline) {
                 item(span = { GridItemSpan(maxLineSpan) }) {
                     EmptyState(Icons.Outlined.PhotoAlbum, stringResource(R.string.empty_albums_title), stringResource(R.string.empty_albums_text))
@@ -307,7 +307,7 @@ private fun SectionTitle(text: String) {
     Text(text, style = MaterialTheme.typography.titleMedium, modifier = Modifier.padding(top = 12.dp, bottom = 0.dp))
 }
 
-/** Breite, flache Kachel mit Symbol (Favoriten, Videos, Archiv, Papierkorb). */
+/** Wide, flat tile with a symbol (favourites, videos, archive, trash). */
 @Composable
 private fun ShortcutTile(label: String, icon: ImageVector, onClick: () -> Unit) {
     val press = remember { androidx.compose.foundation.interaction.MutableInteractionSource() }
@@ -372,8 +372,8 @@ private fun AlbumCard(name: String, sub: String, cover: Photo?, thumbUrl: (Long,
 }
 
 /**
- * Raster einer Sammlung (Favoriten, Videos, Archiv, Ordner, Album) mit Auswahl.
- * `photos == null` → lädt noch. [menu] = zusätzliche Knöpfe oben (z. B. Album umbenennen).
+ * Grid of a collection (favourites, videos, archive, folder, album) with selecting.
+ * `photos == null` → still loading. [menu] = additional buttons at the top (e.g. rename album).
  */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -390,7 +390,7 @@ fun PhotoListScreen(
     archiveMode: Boolean = false,
     onRemove: ((List<Photo>, () -> Unit) -> Unit)? = null,
     onImport: ((List<Photo>, () -> Unit) -> Unit)? = null,
-    /** Über der Liste (z. B. Reiter), bleibt auch bei leerer Liste sichtbar. */
+    /** Above the list (e.g. tabs), stays visible with an empty list too. */
     tabs: (@Composable () -> Unit)? = null,
     dates: Boolean = true,
     menu: @Composable RowScope.() -> Unit = {},
@@ -437,7 +437,7 @@ fun PhotoListScreen(
     }
 }
 
-/** Album mit ⋮: umbenennen, mit Familie teilen, löschen; Auswahl → „Aus Album entfernen“. */
+/** Album with ⋮: rename, share with the family, delete; selection → "Aus Album entfernen". */
 @Composable
 fun AlbumScreen(
     album: Album,
@@ -451,7 +451,7 @@ fun AlbumScreen(
     onShared: (Boolean) -> Unit,
     onDelete: () -> Unit,
     onRemove: (List<Photo>, () -> Unit) -> Unit,
-    /** Mit Personen geteilt: Familienmitglieder holen/entfernen (null bei anderen Alben). */
+    /** Shared with people: bring in/remove family members (null for other albums). */
     people: SharedAlbumActions? = null,
 ) {
     if (album.people && people != null) return SharedAlbumScreen(album, load, reloadKey, thumbUrl, actions, onOpen, onBack, onRename, onDelete, onRemove, people)
@@ -515,19 +515,19 @@ private fun CollectionsPreview() {
     }
 }
 
-/** Was ein mit Personen geteiltes Album zusätzlich kann. */
+/** What an album shared with people can do in addition. */
 class SharedAlbumActions(
-    /** Familienmitglieder (Namen), die noch nicht drin sind; `null` = ließ sich nicht laden. */
+    /** Family members (names) who are not in it yet; `null` = could not be loaded. */
     val candidates: suspend () -> List<String>?,
     val addPeople: (List<String>) -> Unit,
     val removePerson: (String) -> Unit,
-    /** Darf ich diese Einträge herausnehmen? */
+    /** May I take these entries out? */
     val canRemove: (List<Photo>) -> Boolean,
 )
 
 /**
- * Geteiltes Album (nur Familie, wie Google Fotos): oben die Personen, ⋮ mit Personen hinzufügen / entfernen, Umbenennen
- * und Löschen (Besitzer) bzw. Verlassen; Auswahl → „Aus Album entfernen“ (eigene Fotos, als Besitzer alle).
+ * Shared album (only family, like Google Photos): the people at the top, ⋮ with adding / removing people, renaming
+ * and deleting (owner) or leaving; selection → "Aus Album entfernen" (own photos, as the owner all).
  */
 @Composable
 private fun SharedAlbumScreen(

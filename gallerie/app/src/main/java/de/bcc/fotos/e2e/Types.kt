@@ -2,9 +2,9 @@ package de.bcc.fotos.e2e
 
 import java.io.IOException
 
-// Typen, die der gemeinsame Kern (aus der BCC-App übernommen) erwartet.
+// Types that the shared core (taken over from the BCC app) expects.
 
-/** Fehler der Schlüssel-/Store-API; `code` = HTTP-Status (0 = auf dem Gerät erkannt). Die Nachricht ist deutsch und anzeigbar. */
+/** Error of the key/store API; `code` = HTTP status (0 = noticed on the device). The message is German and can be shown. */
 class E2eException(val code: Int, message: String) : IOException(message)
 
 data class Item(val name: String, val dir: Boolean, val size: Long, val mtime: Long, val mime: String?, val path: String?, val by: String?)

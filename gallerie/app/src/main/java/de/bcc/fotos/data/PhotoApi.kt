@@ -5,11 +5,11 @@ import java.io.InputStream
 import java.io.OutputStream
 
 /**
- * Was die Gallerie vom NAS braucht: der Ende-zu-Ende-verschlüsselte Speicher (de.bcc.fotos.e2e.StoreApi).
- * Alle Aufrufe blockieren (nur aus Dispatchers.IO aufrufen). Fehler: [ApiException] oder IOException (offline).
+ * What the Gallerie needs from the NAS: the end-to-end encrypted store (de.bcc.fotos.e2e.StoreApi).
+ * All calls block (only call them from Dispatchers.IO). Errors: [ApiException] or IOException (offline).
  */
 interface PhotoApi {
-    /** true = verschlüsselter Speicher: dann keine Bibliothek im Klartext auf dem Handy ablegen. */
+    /** true = encrypted store: then do not put a library in plain text on the phone. */
     val encrypted: Boolean
 
     fun syncLibrary(cache: LibraryCache): LibraryCache
@@ -18,10 +18,10 @@ interface PhotoApi {
     fun albumItems(album: Long): List<Long>
     fun setFavorite(ids: List<Long>, favorite: Boolean)
     fun setArchived(ids: List<Long>, archived: Boolean)
-    /** Infos bearbeiten: [taken] null = Datum bleibt; leerer Text entfernt Ort/Beschreibung. */
+    /** Editing info: [taken] null = the date stays; empty text removes place/description. */
     fun setInfo(id: Long, taken: Long?, place: String, desc: String)
     fun createAlbum(name: String): Album
-    /** [shared] = true macht aus einem privaten Album ein Familienalbum (eigene Fotos werden in den Familienordner kopiert). */
+    /** [shared] = true turns a private album into a family album (own photos are copied to the family folder). */
     fun updateAlbum(id: Long, name: String? = null, shared: Boolean? = null): Album
     fun deleteAlbum(id: Long)
     fun addToAlbum(id: Long, ids: List<Long>, copyToFamily: Boolean): Long
@@ -32,15 +32,15 @@ interface PhotoApi {
     fun restoreTrash(ids: List<String>): Int
     fun purgeTrash(ids: List<String>): Int
     fun download(id: Long, out: OutputStream)
-    /** Verschiebt in den Ordner [dest] (wird angelegt). Liefert die Anzahl. */
+    /** Moves to the folder [dest] (is created). Returns the number. */
     fun move(items: List<NasMedia>, dest: String): Long
-    /** In den Papierkorb (30 Tage). Liefert die Anzahl. */
+    /** To the trash (30 days). Returns the number. */
     fun delete(items: List<NasMedia>): Long
-    /** Holt gelöschte Fotos aus dem Papierkorb zurück. Liefert die Anzahl. */
+    /** Brings deleted photos back from the trash. Returns the number. */
     fun restore(items: List<NasMedia>): Int
-    /** Welche dieser SHA-256 sind schon auf dem NAS? */
+    /** Which of these SHA-256 are on the NAS already? */
     fun exists(hashes: Collection<String>): Set<String>
-    /** [uri]: Datei auf dem Handy (für Video-Vorschau und Fotodaten), sonst `null`. */
+    /** [uri]: file on the phone (for the video preview and photo data), otherwise `null`. */
     fun upload(dir: String, name: String, mtime: Long, sha256: String, size: Long, conflict: String = "skip", uri: Uri? = null,
                open: () -> InputStream): Uploaded
     fun thumbUrl(id: Long, size: Int): String

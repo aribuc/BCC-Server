@@ -8,24 +8,24 @@ import kotlin.math.max
 import kotlin.math.min
 
 /**
- * AVI-Dateien: was darin steckt und wo jedes Bild und jedes Stück Ton liegt. Android kennt dieses Format kaum, deshalb bringt die
- * App einen eigenen Leser mit (derselbe wie auf der NAS-Website, `video/avi.ts`).
+ * AVI files: what is in them and where every frame and every piece of sound lies. Android hardly knows this format, so the
+ * app brings its own reader (the same as on the NAS website, `video/avi.ts`).
  *
- * Der Leser sagt nur, welche Bytes er als Nächstes braucht ([Need]); holen muss sie der Aufrufer. So funktioniert er für den
- * Player, der nur vorwärts liest und springen lassen muss ([AviExtractor]), genauso wie für Vorschaubilder ([AviStill]).
+ * The reader only says which bytes it needs next ([Need]); the caller has to get them. So it works for the
+ * player, which only reads forwards and has to be made to jump ([AviExtractor]), just as for previews ([AviStill]).
  */
 class Need(val from: Long, val to: Long)
 
-/** Das Videoformat kann hier niemand zeigen; [format] ist sein Name für die Meldung. */
+/** Nobody can show the video format here; [format] is its name for the message. */
 class UnknownFormat(val format: String) : IOException("Videoformat $format")
 
-/** Keine AVI-Datei, oder zu kaputt, um etwas darin zu finden. */
+/** Not an AVI file, or too broken to find anything in it. */
 class BrokenFile(why: String) : IOException("AVI: $why")
 
-/** Die Stücke einer Spur in der Reihenfolge der Datei. */
+/** The pieces of a track in the order of the file. */
 open class Pieces {
     var at = LongArray(256); var len = IntArray(256); var key = BooleanArray(256); var count = 0
-    /** Steckt überhaupt etwas darin? Leere Plätze allein sind kein Video. */
+    /** Is there anything in it at all? Empty slots alone are not a video. */
     val empty: Boolean get() = (0 until count).none { len[it] > 0 }
     fun add(at: Long, len: Int, key: Boolean) {
         if (count == this.at.size) { this.at = this.at.copyOf(count * 2); this.len = this.len.copyOf(count * 2); this.key = this.key.copyOf(count * 2) }
@@ -37,37 +37,37 @@ open class Pieces {
 enum class VideoKind { MPEG4, JPEG, H264, RAW }
 
 class VideoTrack(
-    val kind: VideoKind?,                       // null: das kann hier nichts zeigen
+    val kind: VideoKind?,                       // null: nothing here can show that
     val codec: String, val width: Int, val height: Int,
-    /** die oberste Zeile steht zuerst in der Datei (sonst die unterste) */
+    /** the top line comes first in the file (otherwise the bottom one) */
     val upright: Boolean, val bits: Int, val extra: ByteArray, val palette: ByteArray,
-    /** Breite : Höhe, wie es aussehen soll; 0 = steht nicht da */
+    /** Width : height, how it should look; 0 = is not given */
     val shape: Double,
-    /** Sekunden je Bild und Zahl der leeren Plätze vor dem ersten */
+    /** Seconds per frame and number of empty slots before the first */
     val tick: Double, val start: Long,
-    /** So viele Bilder sollen es laut Kopf der Datei sein (0 = steht nicht da). */
+    /** This many frames it should be according to the header of the file (0 = is not given). */
     val told: Long,
 ) : Pieces() {
-    /** Jedes Bild hat einen festen Platz: Sekunden, wann es drankommt. */
+    /** Every frame has a fixed slot: seconds at which it is its turn. */
     fun time(n: Int) = (start + n) * tick
     fun timeUs(n: Int) = Math.round(time(n) * 1e6)
-    /** Der Platz, dessen Bild zu dieser Zeit zu sehen ist (an leeren Plätzen bleibt das Bild davor). */
+    /** The slot whose frame can be seen at this time (at empty slots the frame before stays). */
     fun placeAt(seconds: Double): Int {
         var n = floor(seconds / tick - start + 1e-6).coerceIn(0.0, max(0, count - 1).toDouble()).toInt()
         while (n > 0 && len[n] == 0) n--
         return n
     }
-    /** Braucht keins der Bilder ein anderes? */
+    /** Does none of the frames need another one? */
     val loose: Boolean get() = kind == VideoKind.JPEG || kind == VideoKind.RAW
 }
 
 class SoundTrack(val tag: Int, val channels: Int, val rate: Int, val perSecond: Long, val align: Int, val bits: Int, val extra: ByteArray) : Pieces() {
-    /** wann jedes Stück anfängt, in Sekunden */
+    /** when every piece starts, in seconds */
     var time = DoubleArray(0)
 }
 
 class Avi(val video: VideoTrack, val sound: SoundTrack?) {
-    /** Länge in Sekunden */
+    /** Length in seconds */
     val length: Double get() {
         val pictures = video.time(video.count)
         val s = sound ?: return pictures
@@ -88,10 +88,10 @@ object AviFormat {
     fun isAvi(name: String, mime: String?) = name.substringAfterLast('.', "").lowercase() in setOf("avi", "divx") ||
         mime != null && Regex("video/(x-msvideo|avi|msvideo|vnd\\.avi|x-avi|divx)").matches(mime.lowercase())
 
-    /** Die ersten Bytes sagen es sicher, egal wie die Datei heißt. */
+    /** The first bytes say it for certain, no matter what the file is called. */
     fun startsAsAvi(b: ByteArray) = b.size >= 12 && b.name(0) == "RIFF" && b.name(8).startsWith("AVI")
 
-    /** Die vielen Programme von damals gaben denselben wenigen Formaten eigene Namen. */
+    /** The many programs of that time gave names of their own to the same few formats. */
     private val MPEG4 = ("FMP4 DIVX DX50 XVID MP4S M4S2 DIV1 BLZ0 MP4V UMP4 WV1F SEDG RMP4 3IV2 3IVX WAWV FFDS FVFW DCOD MVXM PM4V SMP4 DXGM VIDM M4T3 GEOX HDX4 " +
         "DM4V DMK2 DYM4 DIGI EPHV EM4A M4CC SN40 VSPX ULDX GEOV SIPP SM4V XVIX DREX QMP4 PLV1 GLV4 GMP4 MNM4 GTM4").split(' ').toSet()
     private val JPEG = "MJPG JPEG JPGL IJPG DMB1 AVRN AVDJ ACDV QIVG CJPG LJPG AVI1 MJPA SLMJ".split(' ').toSet()
@@ -107,7 +107,7 @@ object AviFormat {
     fun codecName(codec: String): String =
         NAMES.firstOrNull { it.first.matches(codec.uppercase()) }?.second ?: codec.filter { it in '!'..'~' }.ifEmpty { "?" }
 
-    /** Die Namen der Tonformate, für die Meldung „ohne Ton“. */
+    /** The names of the sound formats, for the message "ohne Ton". */
     fun soundName(tag: Int) = when (tag) {
         0x55, 0x50 -> "MP3"; 0x2000 -> "AC-3"; 0x2001 -> "DTS"; 0x160, 0x161, 0x162 -> "Windows Media"; 0xff, 0x1600, 0x706d -> "AAC"
         0x674f, 0x6750, 0x6751, 0x676f, 0x6770, 0x6771, 0x566f -> "Vorbis"; 0x75 -> "VoxWare"; 0x31 -> "GSM"; 0x42 -> "G.723"; 0x130 -> "ACELP"; 0x401 -> "Indeo Audio"; 0x61, 0x62 -> "Duck"
@@ -125,7 +125,7 @@ object AviFormat {
         }
     }
 
-    /** Manche Dateien nennen ein Format, das niemand kennt: das erste Bild ansehen. */
+    /** Some files name a format that nobody knows: look at the first frame. */
     internal fun kindFrom(b: ByteArray): VideoKind? {
         if (b.size < 5) return null
         if (b.u8(0) == 0xff && b.u8(1) == 0xd8) return VideoKind.JPEG
@@ -138,16 +138,16 @@ object AviFormat {
         }
     }
 
-    /** Fängt hier ein Bild an, das kein anderes braucht? null = lässt sich nicht sagen. */
+    /** Does a frame start here that needs no other? null = cannot be said. */
     fun startsKey(kind: VideoKind, b: ByteArray, size: Int = b.size): Boolean? {
         if (kind == VideoKind.JPEG || kind == VideoKind.RAW) return size > 0
         for (i in 0 until size - 4) {
             if (b[i].toInt() != 0 || b[i + 1].toInt() != 0 || b[i + 2].toInt() != 1) continue
-            // Manche Programme füllen leere Plätze mit einem Bild aus nur ein paar Bytes („wie das davor“), das sich auch als ganzes ausgibt
+            // Some programs fill empty slots with a frame of only a few bytes ("like the one before") that also passes itself off as a whole one
             if (kind == VideoKind.MPEG4) { if (b.u8(i + 3) == 0xb6) return b.u8(i + 4) shr 6 == 0 && size - i >= 12 }
             else { val t = b.u8(i + 3) and 31; if (t == 5 || t == 7) return true; if (t == 1) return false }
         }
-        if (kind == VideoKind.H264 && size > 4 && b[0].toInt() == 0) {          // mit Längen davor statt Startzeichen
+        if (kind == VideoKind.H264 && size > 4 && b[0].toInt() == 0) {          // with lengths in front instead of start codes
             val t = b.u8(4) and 31
             if (t == 5 || t == 7) return true
             if (t == 1) return false
@@ -155,7 +155,7 @@ object AviFormat {
         return null
     }
 
-    /** „01wb“ -> 1; -1 = kein Stück einer Spur */
+    /** "01wb" -> 1; -1 = not a piece of a track */
     internal fun streamOf(b: ByteArray, i: Int): Int {
         val a = b[i] - 48; val c = b[i + 1] - 48
         if (a !in 0..9 || c !in 0..9) return -1
@@ -166,24 +166,24 @@ object AviFormat {
 
 private class Head {
     var kind = ""; var handler = ""; var start = 0L; var tick = 0.0; var unit = 0L; var told = 0L; var format = ByteArray(0); var index: ByteArray? = null; var shape = 0.0
-    /** Das Videoformat, soweit der Kopf es verrät. */
+    /** The video format, as far as the header gives it away. */
     val video: VideoKind? get() = if (kind != "vids") null else AviFormat.kindOf(if (format.size >= 20) format.name(16) else handler) ?: AviFormat.kindOf(handler)
 }
 
 /**
- * Liest Kopf und Verzeichnis einer AVI-Datei. [steps] nennt nacheinander die Stellen, die er braucht; der Aufrufer legt die Bytes mit
- * [give] hin und macht weiter. Danach steht das Ergebnis in [avi].
+ * Reads header and index of an AVI file. [steps] names one after the other the places it needs; the caller puts the bytes there with
+ * [give] and goes on. After that the result is in [avi].
  */
 class AviReader(private val size: Long) {
     var avi: Avi? = null; private set
-    /** Nach [stepsForPlayer]: der Ton (null = keiner, oder dieses Format bleibt stumm) und bei H.264 das erste Bild. */
+    /** After [stepsForPlayer]: the sound (null = none, or this format stays silent) and for H.264 the first frame. */
     internal var cutter: SoundCutter? = null; private set
     internal var first = ByteArray(0); private set
 
     private var have = ByteArray(0); private var haveAt = 0L
-    /** Der Anfang der Bilder bleibt liegen: die Prüfung des Verzeichnisses (am Ende der Datei) muss dann nicht noch einmal hierher. */
+    /** The start of the frames is kept: checking the index (at the end of the file) then does not have to come here once more. */
     private var start = ByteArray(0); private var startAt = 0L
-    /** Bytes ab `at`: so viele wie gewünscht, weniger nur am Ende der Datei. */
+    /** Bytes from `at`: as many as wanted, fewer only at the end of the file. */
     fun give(at: Long, b: ByteArray) { have = b; haveAt = at }
 
     private suspend fun SequenceScope<Need>.read(from: Long, until: Long): ByteArray {
@@ -193,7 +193,7 @@ class AviReader(private val size: Long) {
         if (to - from > MOST) throw BrokenFile("zu großes Stück")
         val end = haveAt + have.size
         if (from < haveAt || to > end) {
-            // Den Anfang hat er oft schon: nur den Rest holen, sonst müsste der Player für ein paar Bytes zurückspringen
+            // It often has the start already: only get the rest, otherwise the player would have to jump back for a few bytes
             val old = if (from in haveAt until end) have.copyOfRange((from - haveAt).toInt(), have.size) else ByteArray(0)
             val next = from + old.size
             yield(Need(next, to))
@@ -203,10 +203,10 @@ class AviReader(private val size: Long) {
         return have.copyOfRange((from - haveAt).toInt(), min(to - haveAt, have.size.toLong()).toInt())
     }
 
-    /** Alles: Kopf, Verzeichnis (oder die ganze Datei durchgehen, wenn keins da ist). Wirft [UnknownFormat] oder IOException. */
+    /** Everything: header, index (or go through the whole file if there is none). Throws [UnknownFormat] or IOException. */
     fun steps(): Iterator<Need> = iterator { avi = open(false) }
 
-    /** Dazu der erste Ton (steckt wirklich drin, was im Kopf steht?) und bei H.264 das erste Bild (dort steht oft erst, was der Decoder wissen muss). */
+    /** Plus the first sound (is what the header says really in it?) and for H.264 the first frame (often only that says what the decoder must know). */
     internal fun stepsForPlayer(): Iterator<Need> = iterator {
         val a = open(false); val v = a.video; val s = a.sound
         if (v.kind == VideoKind.H264) {
@@ -226,7 +226,7 @@ class AviReader(private val size: Long) {
         avi = a
     }
 
-    /** Nur der Anfang der Datei, genug für ein Vorschaubild: die Schlüsselbilder der ersten paar MB. */
+    /** Only the start of the file, enough for a preview: the key frames of the first few MB. */
     fun stepsForStill(): Iterator<Need> = iterator { avi = open(true) }
 
     private fun chunks(b: ByteArray, from: Int, to: Int, list: String, on: (String, Int, Int, String, Boolean) -> Unit) {
@@ -268,7 +268,7 @@ class AviReader(private val size: Long) {
         return all
     }
 
-    /** Verzeichnis der neueren Dateien (OpenDML, auch über 2 GB): eine Liste je Spur, in mehreren Teilen über die Datei verteilt. */
+    /** Index of the newer files (OpenDML, also above 2 GB): one list per track, spread over the file in several parts. */
     private suspend fun SequenceScope<Need>.fromLists(b: ByteArray, out: Pieces) {
         fun list(b: ByteArray) {
             if (b.size < 24 || b[3].toInt() != 1) return
@@ -286,7 +286,7 @@ class AviReader(private val size: Long) {
         }
     }
 
-    /** Das eine Verzeichnis am Ende der älteren Dateien. Seine Stellen zählen ab dem Anfang der Bilder oder der Datei. */
+    /** The single index at the end of the older files. Its positions count from the start of the frames or of the file. */
     private suspend fun SequenceScope<Need>.fromIndex(at: Long, to: Long, movie: Long, tracks: List<Pieces>): Boolean {
         val b = read(at, to)
         val entries = 0..b.size - 16 step 16
@@ -296,7 +296,7 @@ class AviReader(private val size: Long) {
         val bases = ArrayList<Long>().apply { add(movie); add(0); if (first.size >= 8 && AviFormat.streamOf(first, 0) >= 0) add(movie + 4 - b.u32(one + 8)) }
         for (base in bases) {
             var right = true
-            // das letzte Stück liegt gleich vor dem Verzeichnis, und wurde irgendwo etwas herausgeschnitten, stimmt es nicht mehr
+            // the last piece lies right before the index, and if something was cut out anywhere, it is no longer right
             for (e in listOf(last, one)) {
                 val p = base + b.u32(e + 8); val h = read(p, p + 8)
                 if (h.size < 8 || AviFormat.streamOf(h, 0) != AviFormat.streamOf(b, e)) { right = false; break }
@@ -312,7 +312,7 @@ class AviReader(private val size: Long) {
         return false
     }
 
-    /** Kein Verzeichnis (abgebrochene Aufnahme) oder ein falsches: die ganze Datei durchgehen. [still]: nur den Anfang, siehe [stepsForStill]. */
+    /** No index (cancelled recording) or a wrong one: go through the whole file. [still]: only the start, see [stepsForStill]. */
     private suspend fun SequenceScope<Need>.fromPieces(movies: List<LongArray>, tracks: List<Pieces>, heads: List<Head>, still: Boolean) {
         val kinds = heads.map { it.video }
         var lost = 0; var keys = 0
@@ -323,13 +323,13 @@ class AviReader(private val size: Long) {
                 val h = read(i, i + 8 + 256)
                 if (h.size < 8) return
                 val n = h.u32(4); val id = h.name(0); val t = AviFormat.streamOf(h, 0)
-                if (id == "LIST" || id == "RIFF") { i += 12; continue }         // „rec “ um zusammengehörige Stücke
+                if (id == "LIST" || id == "RIFF") { i += 12; continue }         // "rec " around pieces that belong together
                 if (t >= 0 && i + 8 + n <= size) {
                     val kind = kinds.getOrNull(t); val head = h.copyOfRange(8, min(h.size.toLong(), 8 + n).toInt())
                     val key = if (kind != null) AviFormat.startsKey(kind, head) ?: false else true
                     if (n <= Int.MAX_VALUE) tracks.getOrNull(t)?.add(i + 8, n.toInt(), key)
-                    if (key && n > 0 && heads.getOrNull(t)?.kind == "vids") keys++      // ein unbekanntes Format: eins reicht für die Antwort
-                } else if (t >= 0 || !OTHER.matches(id) || i + 8 + n > size) {  // hier ist sie kaputt: das nächste Stück suchen
+                    if (key && n > 0 && heads.getOrNull(t)?.kind == "vids") keys++      // an unknown format: one is enough for the answer
+                } else if (t >= 0 || !OTHER.matches(id) || i + 8 + n > size) {  // it is broken here: look for the next piece
                     if (still && ++lost > 1 shl 16) return
                     i++; continue
                 }
@@ -338,7 +338,7 @@ class AviReader(private val size: Long) {
         }
     }
 
-    /** Zeigen die Listen überhaupt auf Stücke? (Manche Programme schneiden Dateien, ohne sie zu berichtigen.) */
+    /** Do the lists point to pieces at all? (Some programs cut files without correcting them.) */
     private suspend fun SequenceScope<Need>.places(tracks: List<Pieces>, heads: List<Head>): Boolean {
         for ((i, t) in tracks.withIndex()) {
             if (heads[i].kind != "vids" || t.count == 0) continue
@@ -363,8 +363,8 @@ class AviReader(private val size: Long) {
             if (id == "LIST" && kind == "hdrl" && heads.isEmpty()) heads = heads(read(at + 12, min(end, at + 8 * BLOCK)))
             else if (id == "LIST" && kind == "movi") {
                 if (movies.isEmpty()) { startAt = at + 8; start = read(at + 8, at + 8 + 1024) }
-                movies += longArrayOf(at + 8, if (n > 4) end else size)         // keine Länge: die Aufnahme brach ab
-                if (n <= 4 || still || heads.any { it.index != null }) break    // die Listen sagen alles
+                movies += longArrayOf(at + 8, if (n > 4) end else size)         // no length: the recording broke off
+                if (n <= 4 || still || heads.any { it.index != null }) break    // the lists say everything
             } else if (id == "idx1" && index == null) index = longArrayOf(at + 8, end)
             else if (!id.all { it in ' '..'~' }) break
             at += 8 + n + (n and 1)
@@ -413,7 +413,7 @@ class AviReader(private val size: Long) {
         val extra = if (f.size > 18) f.copyOfRange(18, min(f.size, 18 + f.u16(16))) else ByteArray(0)
         var tag = f.u16(0)
         if (tag == 0xfffe && extra.size >= 8) tag = extra.u16(6)
-        // Wann jedes Stück anfängt: in Bytes gezählt, oder jedes Stück (jeder Block) ist ein Schritt
+        // When every piece starts: counted in bytes, or every piece (every block) is a step
         var unit = h.unit; var tick = h.tick
         if (unit > 0 && align > 0 && unit != align.toLong() && tag != 0x55) unit = align.toLong()
         if (tick <= 0 || unit > 0 && perSecond > 0 && abs(unit / tick / perSecond - 1) > 0.5) { unit = 1; tick = 1.0 / (if (perSecond > 0) perSecond else 16000) }
@@ -429,8 +429,8 @@ class AviReader(private val size: Long) {
     }
 
     /**
-     * Das letzte Bild bei oder vor `n`, das kein anderes braucht. Das Verzeichnis sagt es oft, das Bild selbst sicher.
-     * Das Ergebnis steht danach in [key].
+     * The last frame at or before `n` that needs no other. The index often says it, the frame itself for certain.
+     * The result is in [key] afterwards.
      */
     fun stepsForKey(v: VideoTrack, n: Int): Iterator<Need> = iterator { key = keyBefore(v, n) }
     var key = 0; private set
@@ -444,7 +444,7 @@ class AviReader(private val size: Long) {
             if (!(listed && !v.key[i]) && v.len[i] > 0) {
                 looked++
                 val at = v.at[i]; val end = at + min(512, v.len[i])
-                if (!listed && (at < haveAt || end > haveAt + have.size)) read(max(0, end - (256 shl 10)), end)      // rückwärts, in größeren Happen
+                if (!listed && (at < haveAt || end > haveAt + have.size)) read(max(0, end - (256 shl 10)), end)      // backwards, in larger bites
                 if (AviFormat.startsKey(kind, read(at, end)) ?: v.key[i]) return i
             }
             i--
@@ -453,14 +453,14 @@ class AviReader(private val size: Long) {
     }
 
     companion object {
-        /** Der verschlüsselte Speicher rechnet in Stücken von 4 MB. */
+        /** The encrypted store works in pieces of 4 MB. */
         const val BLOCK = 4L * 1024 * 1024
-        /** Das Verzeichnis eines Films hat ein paar MB; mehr am Stück ist eine kaputte Datei. */
+        /** The index of a film has a few MB; more in one piece is a broken file. */
         private const val MOST = 48L * 1024 * 1024
         private const val STILL_MOST = 64L * 1024 * 1024
         private val OTHER = Regex("ix\\d\\d|\\d\\d..|JUNK|idx1")
     }
 }
 
-/** Sagt das Verzeichnis, welche Bilder kein anderes brauchen? (Bei manchen Dateien steht es bei allen oder bei keinem.) */
+/** Does the index say which frames need no other? (In some files it is set for all or for none.) */
 val VideoTrack.listed: Boolean get() { var marked = 0; for (i in 0 until count) if (key[i]) marked++; return marked in 1 until count }

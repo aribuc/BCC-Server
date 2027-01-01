@@ -1,4 +1,4 @@
-// Kopie aus bcc-platform/android (net.bcc.app/SrpTest.kt) - dort ändern und mit tools/port-e2e.py übernehmen.
+// Copy from platform/android (net.bcc.app/SrpTest.kt) - change it there first, then copy it here.
 package de.bcc.fotos.e2e
 
 import org.json.JSONObject
@@ -8,7 +8,7 @@ import java.io.File
 import java.math.BigInteger
 
 class SrpTest {
-    private val v = JSONObject(File("../../../bcc-platform/server/tests/vectors/srp.json").readText())
+    private val v = JSONObject(File("../../platform/server/tests/vectors/srp.json").readText())
 
     @Test fun groupMatchesServer() {
         assertEquals(v.getString("N"), Srp.N.toString(16))

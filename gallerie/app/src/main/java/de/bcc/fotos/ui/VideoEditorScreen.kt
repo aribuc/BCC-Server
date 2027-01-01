@@ -93,10 +93,10 @@ private fun secs(t: Double): String { val s = t.toInt(); return "%d:%02d".format
 private fun speedLabel(s: Double) = (if (s == s.toInt().toDouble()) s.toInt().toString() else s.toString().replace('.', ',')) + "×"
 
 /**
- * Video-Editor wie auf der Website: Vorschau (gedreht), Zuschnitt-Rahmen, Kürzen, Tempo, Ton aus, Standbild.
- * Dazu nur in der App: Stabilisieren (wirkt erst beim Speichern, die Vorschau bleibt unruhig).
- * `stillOnly`: nur Standbild (z. B. nicht bearbeitbares Format). Speichern fragt draußen „Wie speichern?“ (`onSave`),
- * der Fortschritt kommt von dort (`progress`, null = läuft nicht), `onCancelSave` bricht ab.
+ * Video editor as on the website: preview (turned), cropping frame, trimming, speed, sound off, still.
+ * Plus only in the app: stabilising (only takes effect when saving, the preview stays shaky).
+ * `stillOnly`: only a still (e.g. a format that cannot be edited). Saving asks "Wie speichern?" outside (`onSave`),
+ * the progress comes from there (`progress`, null = not running), `onCancelSave` cancels.
  */
 @Composable
 fun VideoEditorScreen(
@@ -144,7 +144,7 @@ fun VideoEditorScreen(
         }
     }
     DisposableEffect(player) { onDispose { player?.release() } }
-    LifecycleEventEffect(Lifecycle.Event.ON_STOP) { playing = false; player?.pause() }       // App verlassen: nicht im Hintergrund weiterspielen
+    LifecycleEventEffect(Lifecycle.Event.ON_STOP) { playing = false; player?.pause() }       // App left: do not go on playing in the background
     LaunchedEffect(player, r.speed, r.mute) {
         player?.playbackParameters = PlaybackParameters(r.speed.toFloat())
         player?.volume = if (r.mute || r.speed != 1.0) 0f else 1f
@@ -297,7 +297,7 @@ fun VideoEditorScreen(
     }
 }
 
-/** Zuschnitt-Rahmen über der Vorschau: Ecken ziehen ändert die Größe, innen ziehen verschiebt. Werte 0..1 des gedrehten Bildes. */
+/** Cropping frame above the preview: dragging corners changes the size, dragging inside moves it. Values 0..1 of the turned picture. */
 @Composable
 private fun CropFrame(crop: List<Double>, lockAspect: Boolean, enabled: Boolean, onChange: (List<Double>) -> Unit) {
     var c by remember { mutableStateOf(crop) }

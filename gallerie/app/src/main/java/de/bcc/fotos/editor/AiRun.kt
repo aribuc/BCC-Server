@@ -26,7 +26,7 @@ import kotlin.math.roundToInt
  * the NAS cannot, with the same model on the phone. On the phone (onnxruntime-android, CPU) also background blur and
  * portrait light (MODNet finds the person) and a new sky (sky model).
  * Input and output are upright ARGB bitmaps of the same size; the GPU renderer then does the rest of the recipe.
- * Same steps as bcc-platform/web/apps/nas/src/photos/editor/aiRun.ts. Sessions are opened per run and closed after it.
+ * Same steps as platform/web/apps/nas/src/photos/editor/aiRun.ts. Sessions are opened per run and closed after it.
  */
 sealed class AiState {
     data class Load(val model: String, val progress: Float) : AiState()

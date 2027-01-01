@@ -6,7 +6,7 @@ import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
-/** Same cases as bcc-platform/web/apps/nas/src/photos/editor/exif.test.ts. */
+/** Same cases as platform/web/apps/nas/src/photos/editor/exif.test.ts. */
 class ExifTest {
     /** TIFF block: IFD0 (Orientation, ExifIFD pointer) -> ExifIFD (PixelX/YDimension, DateTimeOriginal), IFD1 present. */
     private fun tiff(le: Boolean, orientation: Int): List<Int> {

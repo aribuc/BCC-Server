@@ -9,16 +9,16 @@ import java.util.concurrent.ConcurrentHashMap
 import java.util.concurrent.ConcurrentLinkedQueue
 
 /**
- * Fotofarben alter Fotos (ohne `x.col`), auf dem Gerät aus der Vorschau gerechnet. Bleibt nur hier (filesDir),
- * nichts geht an den Server. Zeilen „id rrggbb“; über [max] fallen die zuerst gemerkten heraus.
- * Lesen ist ohne Sperre (der Bildschirm-Thread liest pro Kachel), Speichern hält niemanden auf.
+ * Photo colours of old photos (without `x.col`), computed on the device from the preview. Stays only here (filesDir),
+ * nothing goes to the server. Lines "id rrggbb"; above [max] those remembered first drop out.
+ * Reading has no lock (the main thread reads per tile), storing holds nobody up.
  */
 class ColorCache(private val file: File, private val max: Int = 200_000) {
     private val map = ConcurrentHashMap<String, Int>()
     private val order = ConcurrentLinkedQueue<String>()
     @Volatile private var dirty = false
     private val _version = MutableStateFlow(0)
-    /** Steigt bei jeder neuen Farbe – Kopf und Ansicht zeichnen sich damit neu. */
+    /** Goes up with every new colour – header and view are drawn again with it. */
     val version: StateFlow<Int> = _version
 
     fun get(key: String): Int? = map[key]
@@ -64,7 +64,7 @@ class ColorCache(private val file: File, private val max: Int = 200_000) {
 
     suspend fun saveIfDirty() { if (dirty) save() }
 
-    /** Abmelden: nichts von der Bibliothek bleibt. */
+    /** Signing out: nothing of the library stays. */
     fun clear() {
         map.clear(); order.clear(); dirty = false
         file.delete(); File(file.path + ".tmp").delete()

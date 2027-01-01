@@ -14,7 +14,7 @@ class BackupStatusTextTest {
     @Test fun failedStaysFailed() =
         assertEquals(R.string.backup_failed, backupStatusText(BackupStatus.Failed, notBackedUp = 6, on = true))
 
-    /** Ausgeschaltet verspricht die Zeile keine Sicherung; "Jetzt sichern" von Hand zeigt weiter, was daraus wurde. */
+    /** When switched off the row promises no backup; "Jetzt sichern" by hand still shows what became of it. */
     @Test fun switchedOffPromisesNothing() {
         assertEquals(R.string.backup_off, backupStatusText(BackupStatus.Idle, notBackedUp = 6, on = false))
         assertEquals(R.string.backup_off, backupStatusText(BackupStatus.Done, notBackedUp = 6, on = false))

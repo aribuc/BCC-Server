@@ -175,7 +175,7 @@ open class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
-        // sonst legt Android bei drei Knöpfen einen Schleier hinter die schwebende Leiste
+        // otherwise Android puts a veil behind the floating bar with three buttons
         window.isNavigationBarContrastEnforced = false
         val pick = if (viewing) null else pickRequest()
         if (viewing) vm.openExtern(intent)
@@ -193,7 +193,7 @@ open class MainActivity : ComponentActivity() {
         }
     }
 
-    /** Eine andere App (WhatsApp, Dateien, …) holt Fotos aus der Gallerie: sie bekommt nur die ausgewählten, nur lesend. */
+    /** Another app (WhatsApp, Files, …) fetches photos from the Gallerie: it only gets the chosen ones, read-only. */
     private fun pickRequest(): PickRequest? {
         val i = intent ?: return null
         if (i.action != Intent.ACTION_GET_CONTENT && i.action != Intent.ACTION_PICK) return null
@@ -208,7 +208,7 @@ open class MainActivity : ComponentActivity() {
         }
     }
 
-    // Kein ProcessLifecycleOwner: der gesperrte Ordner schließt sich 60 s nach dem Wechsel in den Hintergrund.
+    // No ProcessLifecycleOwner: the locked folder closes 60 s after changing to the background.
     override fun onStart() {
         super.onStart()
         vm.onAppStart()
@@ -220,7 +220,7 @@ open class MainActivity : ComponentActivity() {
     }
 }
 
-/** Auswählen für eine andere App: [mime] (z. B. „image“ mit allen Unterarten) erlaubt, [multiple] = mehrere. */
+/** Choosing for another app: [mime] (e.g. "image" with all subtypes) allowed, [multiple] = several. */
 class PickRequest(val mime: String, val multiple: Boolean, val done: (List<Uri>) -> Unit) {
     fun accepts(p: Photo): Boolean {
         val (type, sub) = mime.lowercase().split('/').let { it[0] to it.getOrElse(1) { "*" } }
@@ -238,7 +238,7 @@ fun android.content.Context.findActivity(): ComponentActivity {
     error("no activity")
 }
 
-/** Solange sichtbar: keine Bildschirmfotos/-aufnahmen, in „Zuletzt verwendet“ schwarz (FLAG_SECURE). */
+/** As long as it is visible: no screenshots/recordings, black in the recent apps (FLAG_SECURE). */
 @Composable
 private fun SecureWindow() {
     val window = LocalContext.current.findActivity().window
@@ -271,19 +271,19 @@ private fun MainApp(vm: MainViewModel, onExit: (() -> Unit)? = null) {
     val pick = LocalPick.current
     LaunchedEffect(pick) { if (pick != null) snackbar.showSnackbar(res.getString(R.string.pick_hint), duration = SnackbarDuration.Long) }
 
-    // Beim Zurückkehren in die App abgleichen (Empfehlung der API: beim Öffnen + regelmäßig).
-    // In den Hintergrund: Fotoliste (verschlüsselt mit dem Handy-Schlüssel) sichern, damit der nächste Start sofort zeigt.
+    // Sync when coming back to the app (recommended by the API: when opening + regularly).
+    // To the background: store the list of photos (encrypted with the phone's key), so that the next start shows it at once.
     LifecycleEventEffect(Lifecycle.Event.ON_STOP) { vm.flushStore() }
 
     LifecycleEventEffect(Lifecycle.Event.ON_RESUME) {
         if (!extern || vm.externOwn) vm.refresh()
-        // Zurück aus einer Bearbeiten-App: gespeicherte Fassung aufs NAS laden.
+        // Back from an editing app: upload the saved version to the NAS.
         vm.finishEdit()
-        // Beim Öffnen gleich sichern (läuft nur einmal gleichzeitig), nicht erst nach Stunden.
+        // Back up right when opening (runs only once at a time), not only after hours.
         if (!extern && vm.loggedIn && vm.backupEnabled) vm.backupNow()
     }
     LaunchedEffect(Unit) { Handoff.cleanCache(context) }
-    // Fortschritt der Sicherung als Benachrichtigung: einmal fragen (ab Android 13 nötig).
+    // Progress of the backup as a notification: ask once (needed from Android 13 on).
     val notifyAccess = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { }
     LaunchedEffect(vm.backupEnabled) {
         if (!extern && vm.loggedIn && vm.backupEnabled && android.os.Build.VERSION.SDK_INT >= 33 && !vm.prefs.askedNotifications &&
@@ -294,7 +294,7 @@ private fun MainApp(vm: MainViewModel, onExit: (() -> Unit)? = null) {
         }
     }
     if (!extern && vm.loggedIn) UpdateDialog(app.pinned, vm.prefs.base)
-    // BCC-Schlüssel: Handy koppeln / Wiederherstellungs-Code; sobald er bereit ist, die verschlüsselten Fotos laden
+    // BCC key: pair the phone / recovery code; as soon as it is ready, load the encrypted photos
     val keyState by GalleryKeys.state.collectAsState()
     if (!extern && vm.loggedIn) KeyPrompts()
     LaunchedEffect(keyState) { if (vm.loggedIn && keyState == GalleryKeys.State.READY && (!extern || vm.externOwn)) vm.refresh() }
@@ -316,7 +316,7 @@ private fun MainApp(vm: MainViewModel, onExit: (() -> Unit)? = null) {
 
     Deleting(vm, snackbar)
     var pendingAlbum by remember { mutableStateOf<Pair<List<Photo>, () -> Unit>?>(null) }
-    /** „Teilen“: Familienmitglieder oder andere App. */
+    /** "Teilen": family members or another app. */
     var pendingShare by remember { mutableStateOf<List<Photo>?>(null) }
     var pendingRevert by remember { mutableStateOf<Photo?>(null) }
     var pendingPaste by remember { mutableStateOf<Pair<List<Photo>, () -> Unit>?>(null) }
@@ -326,7 +326,7 @@ private fun MainApp(vm: MainViewModel, onExit: (() -> Unit)? = null) {
     var showAccount by rememberSaveable { mutableStateOf(false) }
 
     val actions = remember(vm) {
-        /** Holt content://-Adressen (NAS-Originale werden dafür geladen) und meldet Fehler als Snackbar. */
+        /** Gets content:// addresses (NAS originals are loaded for this) and reports errors as a snackbar. */
         suspend fun uris(list: List<Photo>): List<Uri>? = try {
             list.map { Handoff.uriFor(app, it) }
         } catch (e: Exception) {
@@ -334,7 +334,7 @@ private fun MainApp(vm: MainViewModel, onExit: (() -> Unit)? = null) {
             null
         }
         fun editExternal(photo: Photo) {
-            if (photo.nas?.space?.startsWith("locked:") == true) return     // gesperrter Ordner: nie an andere Apps
+            if (photo.nas?.space?.startsWith("locked:") == true) return     // locked folder: never to other apps
             scope.launch {
                 if (photo.local == null) {
                     launch { snackbar.showSnackbar(res.getString(R.string.preparing), duration = SnackbarDuration.Short) }
@@ -365,7 +365,7 @@ private fun MainApp(vm: MainViewModel, onExit: (() -> Unit)? = null) {
                 }
         }
         PhotoActions(
-            // nur mit dem verschlüsselten Speicher und NAS-Fotos gibt es die Familie; sonst gleich Androids Menü
+            // the family only exists with the encrypted store and NAS photos; otherwise Android's menu right away
             share = { list ->
                 if (pick != null) scope.launch {
                     val ok = list.filter(pick::accepts).let { if (pick.multiple) it else it.take(1) }
@@ -377,7 +377,7 @@ private fun MainApp(vm: MainViewModel, onExit: (() -> Unit)? = null) {
             sendToApp = ::systemShare,
             edit = { photo ->
                 if (photo.nas?.space?.startsWith("locked:") == true) {
-                    // gesperrter Ordner: nur ansehen und verschieben, auch nicht in einer anderen App
+                    // locked folder: only viewing and moving, not in another app either
                 } else if (photo.video && canFrameHere(photo.nas)) {
                     vm.editing = photo
                     nav.navigate("video-bearbeiten")
@@ -431,7 +431,7 @@ private fun MainApp(vm: MainViewModel, onExit: (() -> Unit)? = null) {
             val space = if (tabAt >= 0) PILL_SPACE else if (route?.startsWith("ansicht") == true || route == "extern") VIEWER_BAR else 0.dp
             SnackbarHost(snackbar, Modifier.navigationBarsPadding().padding(bottom = space))
         },
-        // Jede Seite geht bis an den unteren Rand und hält selbst Platz frei (LocalBottomSpace)
+        // Every page goes down to the bottom edge and keeps room free itself (LocalBottomSpace)
         contentWindowInsets = WindowInsets(0),
     ) { padding ->
         Box(Modifier.fillMaxSize().padding(padding)) {
@@ -442,10 +442,10 @@ private fun MainApp(vm: MainViewModel, onExit: (() -> Unit)? = null) {
             NavHost(
                 nav,
                 startDestination = if (extern) "extern" else "fotos",
-                // Seiten gleiten weich (Animationen entfernt → ohne Bewegung)
+                // Pages glide softly (animations removed → without motion)
                 enterTransition = { if (motion) fadeIn(tween(220)) + slideInHorizontally(tween(260)) { it / 8 } else EnterTransition.None },
                 exitTransition = { if (targetState.isViewer()) ExitTransition.KeepUntilTransitionsFinished else if (motion) fadeOut(tween(180)) else ExitTransition.None },
-                // zurück aus dem Vollbild: das Raster liegt schon darunter, nur das Foto fliegt (weniger zu zeichnen)
+                // back from full screen: the grid already lies below, only the photo flies (less to draw)
                 popEnterTransition = { if (initialState.isViewer()) EnterTransition.None else if (motion) fadeIn(tween(220)) + slideInHorizontally(tween(260)) { -it / 8 } else EnterTransition.None },
                 popExitTransition = { if (motion) fadeOut(tween(180)) + slideOutHorizontally(tween(260)) { it / 8 } else ExitTransition.None },
             ) {
@@ -828,13 +828,13 @@ private fun MainApp(vm: MainViewModel, onExit: (() -> Unit)? = null) {
     LaunchedEffect(route) { if (route != null && "papierkorb" !in route) { delay(1000); vm.closeTrash() } }
     if (extern) return
 
-    // Gesicherte Fotos automatisch vom Handy löschen (jedes Foto wird höchstens einmal pro Start angefragt).
+    // Delete photos that are backed up from the phone automatically (every photo is asked about at most once per start).
     LaunchedEffect(vm.photos, vm.autoDelete) { vm.autoRemove() }
 
     val allowPhotos = rememberPhotoAccess { vm.refresh() }
     val placeAccess = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { }
     LaunchedEffect(Unit) { if (vm.askForPlaces()) placeAccess.launch(android.Manifest.permission.ACCESS_MEDIA_LOCATION) }
-    // Nach einer Sicherung die NAS-Liste neu laden, damit „noch nicht gesichert“ stimmt.
+    // After a backup load the NAS list again, so that "noch nicht gesichert" is right.
     val backup = backupStatus()
     LaunchedEffect(backup) { if (backup == BackupStatus.Done && vm.loggedIn) vm.refresh() }
     // "Medienverwaltung" is allowed on a page of Android: look again when the person comes back
@@ -869,7 +869,7 @@ private fun MainApp(vm: MainViewModel, onExit: (() -> Unit)? = null) {
                 onFreeUp = { showAccount = false; nav.navigate("speicher-freigeben") },
                 onAutoDelete = { on ->
                     vm.updateAutoDelete(on)
-                    // Mit „Medienverwaltung“ fragt Android nicht bei jedem Löschen nach.
+                    // With "media management" Android does not ask for every deletion.
                     if (on && vm.phone.canStopAsking) openManageMedia(context)
                 },
                 onShowFamily = vm::updateShowFamily,
@@ -978,7 +978,7 @@ private fun ExternMessage(text: String?, onExit: () -> Unit) {
     }
 }
 
-/** Android 14+: nur „ausgewählte Fotos“ erlaubt → der Rest wird nicht gesichert. */
+/** Android 14+: only "selected photos" allowed → the rest is not backed up. */
 private fun partialAccess(context: android.content.Context): Boolean =
     Build.VERSION.SDK_INT >= 34 &&
         context.checkSelfPermission(android.Manifest.permission.READ_MEDIA_IMAGES) != PackageManager.PERMISSION_GRANTED &&
@@ -986,7 +986,7 @@ private fun partialAccess(context: android.content.Context): Boolean =
 
 private fun NavBackStackEntry.isViewer() = destination.route?.startsWith("ansicht") == true
 
-/** Route mit Seiten-Scope für das fliegende Foto; das Vollbild blendet nur ein (kein Skalieren). */
+/** Route with a page scope for the flying photo; full screen only fades in (no scaling). */
 private fun NavGraphBuilder.page(route: String, content: @Composable (NavBackStackEntry) -> Unit) {
     val viewer = route.startsWith("ansicht")
     composable(
@@ -1000,7 +1000,7 @@ private fun NavGraphBuilder.page(route: String, content: @Composable (NavBackSta
     }
 }
 
-/** Status aus WorkManager: laufende Sicherung (einmalig oder regelmäßig) mit Fortschritt. */
+/** State from WorkManager: running backup (one-time or regular) with its progress. */
 @Composable
 private fun backupStatus(): BackupStatus {
     val context = LocalContext.current

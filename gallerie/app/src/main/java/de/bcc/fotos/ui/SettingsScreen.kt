@@ -81,7 +81,7 @@ import de.bcc.fotos.BuildConfig
 import de.bcc.fotos.R
 import de.bcc.fotos.data.Usage
 
-/** Zustand der Sicherung für die Anzeige. */
+/** State of the backup for showing. */
 sealed interface BackupStatus {
     data object Idle : BackupStatus
     data object Waiting : BackupStatus
@@ -91,8 +91,8 @@ sealed interface BackupStatus {
 }
 
 /**
- * Text unter der Sicherungs-Zeile. "Alles gesichert" nur, wenn wirklich nichts mehr wartet, und "sichert neue Fotos" nur,
- * wenn die Sicherung [on] ist (nach dem Anmelden einer anderen Person ist sie aus).
+ * Text below the backup row. "Alles gesichert" only if really nothing is waiting any more, and "sichert neue Fotos" only
+ * if the backup is [on] (after another person signs in it is off).
  */
 fun backupStatusText(status: BackupStatus, notBackedUp: Int, on: Boolean): Int = when {
     status == BackupStatus.Waiting -> R.string.backup_waiting
@@ -102,7 +102,7 @@ fun backupStatusText(status: BackupStatus, notBackedUp: Int, on: Boolean): Int =
     else -> R.string.backup_off
 }
 
-/** Was das Konto-Blatt anzeigt (aus dem ViewModel). */
+/** What the account sheet shows (from the ViewModel). */
 class AccountState(
     val user: String,
     val usage: Usage?,
@@ -122,15 +122,15 @@ class AccountState(
     val noAccess: Boolean = false,
 )
 
-/** Der Schlüssel des gesperrten Ordners auf diesem Handy, für den Abmelden-Dialog. */
+/** The key of the locked folder on this phone, for the sign-out dialog. */
 enum class LockedOnPhone {
-    /** keiner hier */
+    /** none here */
     NONE,
-    /** da, darf vergessen werden */
+    /** there, may be forgotten */
     OK,
-    /** letztes freigegebenes Gerät ohne Notfallkopie: darf nicht vergessen werden */
+    /** last approved device without an emergency copy: must not be forgotten */
     ONLY,
-    /** ließ sich nicht prüfen: bleibt */
+    /** could not be checked: stays */
     UNKNOWN,
 }
 
@@ -142,7 +142,7 @@ class AccountActions(
     val onAutoDelete: (Boolean) -> Unit,
     val onShowFamily: (Boolean) -> Unit,
     val onAllowAll: () -> Unit,
-    /** true = „Dieses Gerät vergessen“: auch den Schlüssel des gesperrten Ordners löschen. */
+    /** true = "Dieses Gerät vergessen": delete the key of the locked folder too. */
     val onLogout: (forgetLocked: Boolean) -> Unit,
     val onKeys: () -> Unit = {},
     val lockedOnPhone: suspend () -> LockedOnPhone = { LockedOnPhone.NONE },
@@ -151,7 +151,7 @@ class AccountActions(
     val onStopAsking: () -> Unit = {},
 )
 
-/** Konto wie in der BCC-App: Kopf mit Bild, Speicher-Balken, gruppierte Zeilen, „Abmelden“ unten. */
+/** Account as in the BCC app: header with a picture, storage bar, grouped rows, "Abmelden" at the bottom. */
 @OptIn(ExperimentalMaterial3Api::class, ExperimentalMaterial3ExpressiveApi::class)
 @Composable
 fun AccountSheet(s: AccountState, a: AccountActions, onDismiss: () -> Unit) {
@@ -200,7 +200,7 @@ fun AccountSheet(s: AccountState, a: AccountActions, onDismiss: () -> Unit) {
                 Toggle(s.wifiOnly, a.onWifiOnly)
             }
             Segment(2, 3) {
-                // Sicherung fertig: Wolke mit Haken hüpft kurz
+                // Backup finished: the cloud with a check mark hops shortly
                 val saved = s.notBackedUp == 0 && !s.noAccess
                 val hop = rememberHop("backup", saved)
                 Box(Modifier.graphicsLayer { scaleX = hop; scaleY = hop }) {
@@ -288,7 +288,7 @@ fun AccountSheet(s: AccountState, a: AccountActions, onDismiss: () -> Unit) {
         }
     }
     if (confirmLogout) {
-        var locked by remember { mutableStateOf<LockedOnPhone?>(null) }      // null = wird geprüft
+        var locked by remember { mutableStateOf<LockedOnPhone?>(null) }      // null = is being checked
         var forget by remember { mutableStateOf(false) }
         LaunchedEffect(Unit) { locked = a.lockedOnPhone() }
         AlertDialog(
@@ -363,7 +363,7 @@ private fun Toggle(checked: Boolean, onChange: (Boolean) -> Unit) {
     )
 }
 
-/** Teil einer Gruppe: außen große, innen kleine Ecken (wie in der BCC-App), federt beim Drücken. */
+/** Part of a group: large corners outside, small ones inside (as in the BCC app), springs when pressed. */
 @Composable
 private fun Segment(index: Int, count: Int, onClick: (() -> Unit)? = null, content: @Composable RowScope.() -> Unit) {
     val top = if (index == 0) 24.dp else 6.dp
@@ -410,7 +410,7 @@ private fun SegRow(
     }
 }
 
-/** Speicher-Balken: dick und rund, füllt sich beim Öffnen weich (wie in der BCC-App). */
+/** Storage bar: thick and round, fills softly when opening (as in the BCC app). */
 @Composable
 private fun Meter(label: String, used: Long, quota: Long) {
     val context = LocalContext.current

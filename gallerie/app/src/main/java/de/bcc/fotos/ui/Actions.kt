@@ -79,36 +79,36 @@ import de.bcc.fotos.data.NasMedia
 import de.bcc.fotos.data.Photo
 import de.bcc.fotos.data.toPhoto
 
-/** Was man mit Fotos tun kann („Bearbeiten“ öffnet den eigenen Editor, editExternal eine andere App). */
+/** What can be done with photos ("Bearbeiten" opens our own editor, editExternal another app). */
 class PhotoActions(
-    /** „Teilen“: Familienmitglieder (geteiltes Album) oder eine andere App. */
+    /** "Teilen": family members (shared album) or another app. */
     val share: (List<Photo>) -> Unit,
     val edit: (Photo) -> Unit,
     val favorite: (List<Photo>, Boolean) -> Unit,
     val archive: (List<Photo>, Boolean) -> Unit,
-    /** Fragt nach und verschiebt in den Papierkorb (NAS) bzw. lässt Android nachfragen (nur auf dem Handy). */
+    /** Asks and moves to the trash (NAS), or lets Android ask (only on the phone). */
     val delete: (List<Photo>, () -> Unit) -> Unit,
     val addToAlbum: (List<Photo>, () -> Unit) -> Unit,
     val saveToDevice: (Photo) -> Unit,
-    /** Lädt NAS-Fotos aufs Handy und legt sie auf dem NAS in den Papierkorb (fragt vorher nach). */
+    /** Loads NAS photos onto the phone and puts them into the trash on the NAS (asks before). */
     val moveToDevice: (List<Photo>, () -> Unit) -> Unit,
-    /** Eigene NAS-Fotos in den gesperrten Ordner (null = gibt es hier nicht, z. B. ohne verschlüsselten Speicher). */
+    /** Own NAS photos into the locked folder (null = does not exist here, e.g. without an encrypted store). */
     val moveToLocked: ((List<Photo>, () -> Unit) -> Unit)? = null,
-    /** Mit einer anderen App bearbeiten (Kopie). */
+    /** Edit with another app (a copy). */
     val editExternal: ((Photo) -> Unit)? = null,
-    /** Bearbeitete Fassung: Original wiederherstellen (fragt vorher nach). */
+    /** Edited version: bring back the original (asks before). */
     val revert: ((Photo) -> Unit)? = null,
-    /** Infos bearbeiten (Datum in UTC-Sekunden oder null, Ort, Beschreibung). */
+    /** Editing info (date in UTC seconds or null, place, description). */
     val editInfo: ((Photo, Long?, String, String) -> Unit)? = null,
-    /** Bearbeitete Fassung: Ton, Farbe und Filter für „Bearbeitung einfügen“ merken. */
+    /** Edited version: remember tone, colour and filter for "Bearbeitung einfügen". */
     val copyEdit: ((Photo) -> Unit)? = null,
-    /** Auswahl: gemerkte Bearbeitung (Ton, Farbe, Filter) auf diese Fotos legen (fragt Ersetzen/Kopie). */
+    /** Selection: apply the remembered edit (tone, colour, filter) to these photos (asks replace/copy). */
     val pasteEdit: ((List<Photo>, () -> Unit) -> Unit)? = null,
-    /** Gibt es eine gemerkte Bearbeitung? (liest Compose-Zustand) */
+    /** Is there a remembered edit? (reads Compose state) */
     val hasCopiedEdit: () -> Boolean = { false },
-    /** Auswahl von 2 bis 9 Bildern als Collage. */
+    /** A selection of 2 to 9 pictures as a collage. */
     val collage: ((List<Photo>, () -> Unit) -> Unit)? = null,
-    /** Androids Teilen-Menü (andere App). */
+    /** Android's share menu (another app). */
     val sendToApp: (List<Photo>) -> Unit = {},
     /** "Als Hintergrund festlegen" (asks for which screen). */
     val wallpaper: ((Photo) -> Unit)? = null,
@@ -124,7 +124,7 @@ class PhotoActions(
     }
 }
 
-/** Auswahl einer Liste: Schlüssel der gewählten Fotos. Zurück-Taste hebt die Auswahl auf. */
+/** Selection of a list: keys of the chosen photos. The back button clears the selection. */
 @Composable
 fun rememberSelection(photos: List<Photo>): androidx.compose.runtime.MutableState<Set<String>> {
     val state = rememberSaveable { mutableStateOf(emptySet<String>()) }
@@ -135,8 +135,8 @@ fun rememberSelection(photos: List<Photo>): androidx.compose.runtime.MutableStat
 }
 
 /**
- * Obere Leiste während der Auswahl: „3 ausgewählt“, Teilen, Zum Album, Löschen und ⋮ (Favorit, Archiv).
- * [onRemove] = „Aus Album entfernen“ (nur in Alben). [archiveMode] = Liste ist das Archiv.
+ * Top bar during the selection: "3 ausgewählt", share, to an album, delete and ⋮ (favourite, archive).
+ * [onRemove] = "Aus Album entfernen" (only in albums). [archiveMode] = the list is the archive.
  */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -164,7 +164,7 @@ fun SelectionTopBar(
             if (onImport != null) {
                 IconButton(onClick = onImport) { Icon(Icons.Outlined.AddPhotoAlternate, stringResource(R.string.import_action)) }
             }
-            // Auswählen für eine andere App: nur ✓, kein Löschen/Album/Menü
+            // Choosing for another app: only ✓, no delete/album/menu
             if (de.bcc.fotos.LocalPick.current != null) {
                 IconButton(onClick = { actions.share(selection) }) { Icon(Icons.Filled.Check, stringResource(R.string.pick)) }
                 return@TopAppBar
@@ -239,7 +239,7 @@ fun SelectionTopBar(
     )
 }
 
-/** „Hinzufügen zu …“: neues Album oder ein vorhandenes (wie in Google Fotos). */
+/** "Hinzufügen zu …": a new album or an existing one (as in Google Photos). */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun AddToAlbumSheet(
@@ -287,7 +287,7 @@ fun AddToAlbumSheet(
     }
 }
 
-/** Kleiner Dialog für einen Namen (neues Album, umbenennen). */
+/** Small dialog for a name (new album, rename). */
 @Composable
 fun NameDialog(title: String, initial: String, label: String = stringResource(R.string.album_name), icon: ImageVector = Icons.Outlined.PhotoAlbum, onDismiss: () -> Unit, onConfirm: (String) -> Unit) {
     var name by rememberSaveable { mutableStateOf(initial) }

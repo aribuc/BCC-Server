@@ -1,9 +1,9 @@
 package de.bcc.fotos.data
 
 /**
- * Exakte Duplikate (gleiche Prüfsumme) im selben Bereich. Behalten wird je Gruppe ein Foto:
- * Favorit vor Nicht-Archiv vor zuerst Hinzugefügtem vor kürzestem Pfad. Zurück kommen nur die
- * überzähligen Kopien. Kopien im Familienbereich (geteilte Alben) zählen nicht als Duplikat.
+ * Exact duplicates (same checksum) in the same area. One photo per group is kept:
+ * favourite before not archived before added first before the shortest path. Only the
+ * surplus copies are returned. Copies in the family area (shared albums) do not count as duplicates.
  */
 fun extraCopies(items: List<NasMedia>): List<NasMedia> =
     items.filter { it.sha256 != null }
@@ -18,8 +18,8 @@ fun extraCopies(items: List<NasMedia>): List<NasMedia> =
         }
 
 /**
- * Gleicher Dateiname im selben Bereich, aber anderer Inhalt (nur zum Ansehen, nichts wird gelöscht).
- * Gruppen nach Name sortiert, in der Gruppe das neueste zuerst.
+ * Same file name in the same area, but different content (only for looking at, nothing is deleted).
+ * Groups sorted by name, the newest first within the group.
  */
 fun sameNameGroups(items: List<NasMedia>): List<List<NasMedia>> =
     items.groupBy { it.space to it.path.substringAfterLast('/') }

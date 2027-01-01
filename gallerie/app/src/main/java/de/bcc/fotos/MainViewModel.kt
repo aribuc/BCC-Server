@@ -93,7 +93,7 @@ import kotlinx.coroutines.withContext
 import java.io.IOException
 import javax.net.ssl.SSLException
 
-/** Anzeigbarer deutscher Text zu einem Fehler (Server-`detail` direkt, keine Fachbegriffe). */
+/** German text to show for an error (the server's `detail` directly, no technical terms). */
 fun errorMessage(context: Context, e: Throwable): String = when (e) {
     is ApiException -> e.detail
     is SSLException -> context.getString(R.string.error_tls)
@@ -102,11 +102,11 @@ fun errorMessage(context: Context, e: Throwable): String = when (e) {
     else -> context.getString(R.string.error_generic)
 }
 
-/** Verschlüsselte Einstellung der gemerkten Aufräum-Vorschläge (gemeinsam mit der Website) und der lokale Schärfe-Zwischenspeicher. */
+/** Encrypted setting of the remembered suggestions for tidying up (shared with the website) and the local cache for sharpness. */
 private const val CLEANUP_KEPT = "cleanup-kept"
 private const val CLEANUP_CACHE = "cleanup-sharp"
 
-/** Der gesperrte Ordner schließt sich so lange nach dem Wechsel in den Hintergrund. */
+/** The locked folder closes this long after changing to the background. */
 private const val LOCK_AFTER_MS = 60_000L
 
 /** So much is read back at most over a metered connection to check locked copies. */
@@ -136,29 +136,29 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
     var wifiOnly by mutableStateOf(app.prefs.wifiOnly)
         private set
 
-    /** Letzter Fehler, der kein Netzproblem ist (wird als Snackbar gezeigt). */
+    /** Last error that is not a network problem (shown as a snackbar). */
     var problem by mutableStateOf<String?>(null)
 
-    /** Archivierte NAS-Fotos (nicht in der Zeitleiste). */
+    /** Archived NAS photos (not in the timeline). */
     var archived by mutableStateOf<List<Photo>>(emptyList())
         private set
 
-    /** Ordner auf dem Handy (Kamera, WhatsApp …). */
+    /** Folders on the phone (camera, WhatsApp …). */
     var folders by mutableStateOf<List<Pair<String, List<Photo>>>>(emptyList())
         private set
 
-    /** Rückblicke (vor N Jahren, Reisen, dein Jahr) oben in der Zeitleiste. */
+    /** Memories (N years ago, trips, your year) at the top of the timeline. */
     var memoriesList by mutableStateOf<List<MemoryCard>>(emptyList())
         private set
 
     var showMemories by mutableStateOf(app.prefs.showMemories)
         private set
 
-    /** Teilen mit Familienmitgliedern läuft. */
+    /** Sharing with family members is running. */
     var shareBusy by mutableStateOf(false)
         private set
 
-    /** Liste, durch die die Vollbild-Ansicht blättert. */
+    /** List that the full-screen view pages through. */
     var viewerList by mutableStateOf<List<Photo>>(emptyList())
         private set
     /** It is a folder of the phone: there the file itself is the entry, also when it is on the NAS. */
@@ -176,19 +176,19 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         viewerList = list
     }
 
-    /** Foto im eigenen Editor (Route „bearbeiten“). */
+    /** Photo in the own editor (route "bearbeiten"). */
     var editing by mutableStateOf<Photo?>(null)
     /** "Bearbeitung kopieren": tone, colour and filter to paste onto other photos (only while the app runs, like on the website). */
     var copiedEdit by mutableStateOf<Recipe?>(null)
-    /** Etwas Längeres läuft ("Bearbeitung einfügen", Prüfen gesperrter Kopien): Text für die Snackbar, sonst null. */
+    /** Something longer is running ("Bearbeitung einfügen", checking locked copies): text for the snackbar, otherwise null. */
     var pasteStep by mutableStateOf<String?>(null)
-    /** Fotos für die Collage (Route „collage“). */
+    /** Photos for the collage (route "collage"). */
     var collagePhotos by mutableStateOf<List<Photo>?>(null)
 
-    /** Ort je NAS-Foto (offline aus GPS berechnet). */
+    /** Place per NAS photo (computed offline from GPS). */
     var places by mutableStateOf<Map<Long, Place>>(emptyMap())
         private set
-    /** Verzeichnis und letzte Antwort der Suche. */
+    /** Index and last answer of the search. */
     val search = de.bcc.fotos.ui.SearchMemo()
 
     var usage by mutableStateOf<Usage?>(null)
@@ -205,12 +205,12 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
     private var library = LibraryCache()
     private var local = emptyList<LocalMedia>()
 
-    /** NAS-Fotos, die die Gallerie zeigt (Familienordner nur, wenn eingeschaltet). */
+    /** NAS photos that the Gallerie shows (family folder only if switched on). */
     private fun visible() = if (showFamily) library.items else library.items.filter { it.space != SPACE_FAMILY }
 
     /**
-     * Baut Zeitleiste, Archiv, Ordner und Rückblicke neu – im Hintergrund (mit 100 000 Fotos dauert das auf dem Handy
-     * spürbar; auf dem Bildschirm-Thread würde es das Scrollen anhalten). Ein neuer Aufruf ersetzt einen laufenden.
+     * Builds timeline, archive, folders and memories again – in the background (with 100,000 photos this takes a noticeable
+     * time on the phone; on the main thread it would stop the scrolling). A new call replaces a running one.
      */
     private var mergeJob: Job? = null
     private fun remerge() {
@@ -226,7 +226,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
             val onNas = items.mapNotNullTo(HashSet()) { it.sha256 }
             val dirs = deviceFolders(loc).map { (name, list) -> name to list.map { it.toPhoto().copy(saved = sha[it.hashKey] in onNas) } }
             val cards = if (mem) memoryCards(merged) else emptyList()
-            // Nichts Neues (der Normalfall beim Öffnen): dieselbe Liste behalten, sonst baut sich das ganze Raster neu auf
+            // Nothing new (the normal case when opening): keep the same list, otherwise the whole grid is built again
             val old = withContext(Dispatchers.Main) { listOf(photos, archived, viewerList) }
             val (oldDirs, oldCards) = withContext(Dispatchers.Main) { folders to memoriesList }
             val now = if (withContext(Dispatchers.Main) { viewerFiles }) dirs.flatMap { it.second } else merged + arch
@@ -237,14 +237,14 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
                 if (!same[1] || archived !== old[1]) archived = arch
                 if (!same[3] || folders !== oldDirs) folders = dirs
                 if (!same[4] || memoriesList !== oldCards) memoriesList = cards
-                // Offene Vollbild-Liste mit frischen Daten (Favorit/Archiv) aktualisieren.
+                // Update an open full-screen list with fresh data (favourite/archive).
                 if (viewerList === old[2]) { if (!same[2]) viewerList = view }
                 else viewerList = renewed(viewerList, if (viewerFiles) dirs.flatMap { it.second } else merged + arch)
             }
         }
     }
 
-    /** Momentaufnahme der Fotoliste schreiben (App geht in den Hintergrund): der nächste Start ist dann sofort da. */
+    /** Write a snapshot of the list of photos (the app goes to the background): the next start then has it at once. */
     fun flushStore() {
         viewModelScope.launch(Dispatchers.IO) { runCatching { (app.api() as? StoreApi)?.flush() } }
     }
@@ -272,12 +272,12 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         viewModelScope.launch {
             try {
                 val api = withContext(Dispatchers.IO) {
-                    // verschlüsselte Bibliothek: nie im Klartext auf dem Handy speichern (nur im Speicher)
+                    // encrypted library: never store it in plain text on the phone (only in memory)
                     if (!prefs.storeSeen) library = app.store.loadLibrary()
                     local = queryLocalMedia(app)
                     app.ensureKeys()
                     val api = app.api()
-                    // erst zeigen, was das Handy schon kennt (verschlüsselte Momentaufnahme), dann übers Netz abgleichen
+                    // first show what the phone already knows (encrypted snapshot), then sync over the network
                     if (api is StoreApi && library.items.isEmpty()) runCatching { library = api.localLibrary() }
                     remerge()
                     if (api == null) return@withContext null
@@ -303,14 +303,14 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
 
     private fun saveLibrary() = app.store.saveLibrary(if (prefs.storeSeen) LibraryCache() else library)
 
-    /** Fotos ohne Fotodaten (Ort, Kamera, Größe) bekommen sie nachträglich – hier gelesen, der Server sieht sie nicht. */
+    /** Photos without photo data (place, camera, size) get it afterwards – read here, the server does not see it. */
     private var enriching = false
     private fun enrich(api: StoreApi) {
         if (enriching) return
         enriching = true
         viewModelScope.launch(Dispatchers.IO) {
             try {
-                // Liste nur alle paar Sekunden neu bauen, nicht nach jeder Handvoll Fotos (ruckelt sonst)
+                // Rebuild the list only every few seconds, not after every handful of photos (stutters otherwise)
                 var shown = System.nanoTime()
                 var pending = false
                 while (api.enrich(50) > 0) {
@@ -334,7 +334,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
     /** Town of a photo that is only on the phone. Not on the main thread: the first time the list of towns is read. */
     fun placeAt(lat: Double, lon: Double): Place? = geo?.lookup(lat, lon)
 
-    /** Orte nur für neue Fotos nachschlagen (im Hintergrund). */
+    /** Look up places only for new photos (in the background). */
     private fun indexPlaces() = viewModelScope.launch(Dispatchers.Default) {
         val g = geo ?: return@launch
         val known = places
@@ -441,13 +441,13 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
     }
 
     /**
-     * Abmelden. [forgetLocked] = „Dieses Gerät vergessen“: der Platz beim Server wird zuerst entfernt (so gut es geht),
-     * dann der Geräteschlüssel des gesperrten Ordners auf dem Handy. Sonst bleibt er (siehe [LockedDevice]).
+     * Signing out. [forgetLocked] = "Dieses Gerät vergessen": the slot at the server is removed first (as well as possible),
+     * then the device key of the locked folder on the phone. Otherwise it stays (see [LockedDevice]).
      */
     fun logout(forgetLocked: Boolean = false) {
         val api = app.api()
         viewModelScope.launch {
-            // erst jede laufende Sicherung beenden: sie arbeitet sonst mit Schlüsseln und Anmeldung weiter, die gleich weg sind
+            // first end every running backup: otherwise it goes on working with keys and a sign-in that are about to be gone
             withContext(Dispatchers.IO) { runCatching { Backup.stopAndWait(app) } }
             if (forgetLocked) withContext(Dispatchers.IO) { runCatching { forgetLockedSlot() } }
             signOutLocally(forgetLocked)
@@ -455,7 +455,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         }
     }
 
-    /** Entfernt den Platz dieses Handys beim Server – nie den des letzten freigegebenen Geräts ohne Notfallkopie. */
+    /** Removes the slot of this phone at the server – never that of the last approved device without an emergency copy. */
     private suspend fun forgetLockedSlot() {
         val api = storeApi().lockedApi()
         val id = LockedDevice.local(app, api.me)?.first ?: return
@@ -464,7 +464,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         api.remove(id)
     }
 
-    /** Was beim Abmelden mit dem Schlüssel des gesperrten Ordners auf diesem Handy wäre (für den Abmelden-Dialog). */
+    /** What signing out would mean for the key of the locked folder on this phone (for the sign-out dialog). */
     suspend fun lockedOnPhone(): LockedOnPhone {
         if (!LockedDevice.hasKey(app)) return LockedOnPhone.NONE
         return try {
@@ -479,13 +479,13 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         }
     }
 
-    /** Abgelaufene Sitzung (401) und Abmelden: der Geräteschlüssel des gesperrten Ordners bleibt, außer [forgetLocked]. */
+    /** Expired session (401) and signing out: the device key of the locked folder stays, except with [forgetLocked]. */
     private fun signOutLocally(forgetLocked: Boolean = false) {
         lock()
         prefs.token = null
         app.store.clear()
         app.forgetKeys(forgetLocked)
-        // entschlüsselte Bilder dieser Person nicht auf dem Handy liegen lassen
+        // do not leave decrypted pictures of this person on the phone
         coil3.SingletonImageLoader.get(app).memoryCache?.clear()
         viewModelScope.launch(Dispatchers.IO) { runCatching { ThumbCache.clearDisk(app) } }
         Backup.schedule(app, prefs)
@@ -497,7 +497,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         lockedShas = null
         lockedTwins = null
         deleteAsk = null
-        // auch Orte, Suche und Raster gehören dieser Person
+        // places, search and grid belong to this person too
         places = emptyMap()
         search.clear()
         de.bcc.fotos.ui.GridMemo.clear()
@@ -507,7 +507,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
 
     private fun ids(list: List<Photo>) = list.mapNotNull { it.nas?.id }
 
-    /** Ändert NAS-Einträge lokal (nach erfolgreicher Server-Antwort) und speichert den Zwischenstand. */
+    /** Changes NAS entries locally (after the server answered successfully) and stores the state. */
     private fun updateItems(ids: Collection<Long>, change: (NasMedia) -> NasMedia?) {
         val set = ids.toHashSet()
         library = library.copy(items = library.items.mapNotNull { if (it.id in set) change(it) else it })
@@ -556,9 +556,9 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         problem = app.resources.getQuantityString(if (archive) R.plurals.archived_n else R.plurals.unarchived_n, ids.size, ids.size)
     }
 
-    /** Rückblicke aus der Zeitleiste (ohne Archiv, Gesperrtes, geteilte Alben), Tag in der Zeitzone des Handys. */
+    /** Memories from the timeline (without archive, locked photos, shared albums), day in the phone's time zone. */
     private fun memoryCards(list: List<Photo>): List<MemoryCard> {
-        val sorted = list.sortedBy { it.time }          // gleicher Tag: früheste zuerst (wie die Website)
+        val sorted = list.sortedBy { it.time }          // same day: earliest first (like the website)
         val byKey = sorted.associateBy { it.key }
         val input = sorted.map { p ->
             val n = p.nas
@@ -583,13 +583,13 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         remerge()
     }
 
-    /** NAS-Fotos aus „Meine Dateien“ und Handy-Backup: in der BCC-App/NAS-Website sichtbar, noch nicht in der Galerie. */
+    /** NAS photos from "Meine Dateien" and the phone backup: visible in the BCC app/NAS website, not in the gallery yet. */
     fun importable(): List<Photo> =
         withEdits(library.items).filter { it.space == SPACE_OWN || it.space == SPACE_PHONE }.map { it.toPhoto() }.sortedByDescending { it.time }
 
     /**
-     * Holt Fotos in die Galerie: verschiebt sie nach `Galerie/JJJJ/MM` (Aufnahmedatum). Danach sind sie nur noch in
-     * der Gallerie zu sehen, nicht mehr auf der NAS-Website und in der BCC-App. ids, Favoriten und Alben bleiben.
+     * Brings photos into the gallery: moves them to `Galerie/YYYY/MM` (date taken). After that they can only be seen in
+     * the Gallerie, no longer on the NAS website and in the BCC app. ids, favourites and albums are kept.
      */
     fun importToGallery(list: List<Photo>, done: () -> Unit) = action {
         val items = list.mapNotNull { it.nas }.filter { it.space == SPACE_OWN || it.space == SPACE_PHONE }
@@ -605,16 +605,16 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         refreshAfter()
     }
 
-    /** Überzählige exakte Kopien auf dem NAS (je Gruppe bleibt eine). */
+    /** Surplus exact copies on the NAS (one per group stays). */
     fun duplicates(): List<Photo> = extraCopies(withEdits(library.items).filter { it.space != SPACE_FAMILY }).map { it.toPhoto() }.sortedByDescending { it.time }
 
-    /** Gleicher Dateiname im selben Bereich, anderer Inhalt – nur zum Ansehen. */
+    /** Same file name in the same area, different content – only for looking at. */
     fun sameName(): List<Photo> = sameNameGroups(withEdits(library.items)).flatten().map { it.toPhoto() }
 
-    /** Alle überzähligen Kopien in den Papierkorb (wiederherstellbar). */
+    /** All surplus copies to the trash (can be restored). */
     fun deleteDuplicates() = delete(duplicates()) { app.resources.getQuantityString(R.plurals.duplicates_deleted, it, it) }
 
-    // ---------------------------------------------------------------- Löschen (Handy und NAS)
+    // ---------------------------------------------------------------- deleting (phone and NAS)
 
     /** Photos on this phone; also holds the question Android asks before they change. */
     val phone = PhoneFiles(application)
@@ -735,7 +735,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
 
     /** Into the trash on both sides (before Android 11 the phone has none: gone for good there), with "Rückgängig". */
     fun delete(list: List<Photo>, done: () -> Unit = {}, text: ((Int) -> String)? = null) = filesAction {
-        // Familienordner: in der Gallerie nur ansehen, nicht löschen
+        // Family folder: only look at it in the Gallerie, do not delete
         val own = list.filter { it.nas?.space != SPACE_FAMILY }
         val family = own.size < list.size
         if (own.isEmpty()) {
@@ -794,7 +794,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         }.joinToString(" ")
     }
 
-    /** Fotos, für die „Nach dem Sichern vom Handy löschen“ in diesem Lauf schon dran war: nicht noch einmal fragen. */
+    /** Photos that "Nach dem Sichern vom Handy löschen" has already dealt with in this run: do not ask again. */
     private val autoAsked = HashSet<Long>()
 
     fun autoRemove() {
@@ -813,13 +813,13 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         }
     }
 
-    // ---------------------------------------------------------------- Alben
+    // ---------------------------------------------------------------- albums
 
     private suspend fun reloadAlbums() {
         albums = withContext(Dispatchers.IO) { app.api()?.albums().orEmpty() }
     }
 
-    /** Fügt Fotos einem Album hinzu; `album == null` → neues Album mit [newName]. */
+    /** Adds photos to an album; `album == null` → new album with [newName]. */
     fun addToAlbum(album: Album?, newName: String, list: List<Photo>) = action {
         val ids = ids(list)
         val target = withContext(Dispatchers.IO) {
@@ -855,22 +855,22 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         reloadAlbums()
     }
 
-    // ---------------------------------------------------------------- Teilen (nur Familie)
+    // ---------------------------------------------------------------- sharing (only family)
 
-    /** Familienmitglieder mit BCC-Schlüssel; `null` = ließ sich nicht laden (oder kein verschlüsselter Speicher). */
+    /** Family members with a BCC key; `null` = could not be loaded (or no encrypted store). */
     suspend fun persons(): List<Pair<String, String>>? = try {
         withContext(Dispatchers.IO) { storeApi().persons() }
     } catch (e: Exception) {
         null
     }
 
-    /** Was davon in ein geteiltes Album darf (NAS-Fotos, nichts Gesperrtes, nur mit verschlüsseltem Speicher). */
+    /** Which of these may go into a shared album (NAS photos, nothing locked, only with the encrypted store). */
     fun shareable(list: List<Photo>): List<Photo> {
         val api = app.api() as? StoreApi ?: return emptyList()
         return list.filter { p -> p.nas?.let(api::shareable) == true }
     }
 
-    /** Partnerfreigabe mit einer Person starten (alle eigenen Fotos, auch alle neuen). */
+    /** Start partner sharing with a person (all own photos, all new ones too). */
     fun startPartner(name: String, done: (Album?) -> Unit) = action {
         val pub = persons()?.firstOrNull { it.first == name }?.second ?: return@action
         val aid = withContext(Dispatchers.IO) { storeApi().createPartner(name, pub, 0) }
@@ -880,7 +880,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         refreshAfter()
     }
 
-    /** Neues geteiltes Album mit diesen Personen und Fotos; `done` bekommt das Album (zum Öffnen). */
+    /** New shared album with these people and photos; `done` gets the album (to open it). */
     fun shareTo(people: List<Pair<String, String>>, name: String, list: List<Photo>, done: (Album?) -> Unit) = action {
         shareBusy = true
         try {
@@ -894,7 +894,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         }
     }
 
-    /** Personen ins geteilte Album holen (Namen aus [persons]). */
+    /** Bring people into the shared album (names from [persons]). */
     fun addPeople(album: Album, names: List<String>) = action {
         withContext(Dispatchers.IO) {
             val api = storeApi()
@@ -903,14 +903,14 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         reloadAlbums()
     }
 
-    /** Der Besitzer nimmt eine Person heraus. */
+    /** The owner takes a person out. */
     fun removePerson(album: Album, name: String) = action {
         withContext(Dispatchers.IO) { storeApi().removePerson(album.id, name) }
         reloadAlbums()
         problem = app.getString(R.string.person_removed, name)
     }
 
-    /** Darf ich diese Einträge eines geteilten Albums herausnehmen? (eigene, als Besitzer alle) */
+    /** May I take these entries out of a shared album? (own ones; as the owner all) */
     fun canRemoveShared(album: Album, list: List<Photo>): Boolean =
         album.mine || list.all { it.nas?.by == user }
 
@@ -920,28 +920,28 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         done()
     }
 
-    // ---------------------------------------------------------------- Aufräumen
+    // ---------------------------------------------------------------- tidying up
 
-    /** Schärfe (Laplace-Varianz) je NAS-Id; Unendlich = Messung fehlgeschlagen (zählt als „nicht unscharf“, wird nie vorgeschlagen). */
+    /** Sharpness (Laplace variance) per NAS id; infinite = measuring failed (counts as "not blurry", is never suggested). */
     var cleanupScores by mutableStateOf<Map<Long, Double>>(emptyMap())
         private set
 
-    /** So viele Fotos sind noch nicht auf Unschärfe geprüft. */
+    /** This many photos have not been checked for blur yet. */
     var cleanupOpen by mutableStateOf(0)
         private set
 
     private var cleanupJob: Job? = null
 
-    /** NAS-Fotos, die Aufräumen betrachtet: eigene, nicht archiviert (die Zeitleiste), ohne Familienordner (dort gibt es kein Löschen). */
+    /** NAS photos that tidying up looks at: own ones, not archived (the timeline), without the family folder (nothing can be deleted there). */
     fun cleanupCandidates(): List<NasMedia> =
         photos.mapNotNull { it.nas }.filter { it.space != SPACE_FAMILY && !it.archived && !Cleanup.isLocked(it) }
 
-    /** Hinweis (kein Fehler) als Snackbar – derselbe Weg wie „3 Fotos archiviert“. */
+    /** Note (not an error) as a snackbar – the same way as "3 Fotos archiviert". */
     fun notice(text: String) { problem = text }
 
-    /** Entfernt Schärfe-Werte dieser Fotos (Speicher und verschlüsselter Zwischenspeicher), z. B. nach dem Sperren. */
+    /** Removes the sharpness values of these photos (memory and encrypted cache), e.g. after locking them. */
     private suspend fun dropScores(items: List<NasMedia>) {
-        cleanupJob?.cancelAndJoin()   // sonst schriebe die laufende Messung die Einträge wieder zurück
+        cleanupJob?.cancelAndJoin()   // otherwise the running measurement would write the entries back again
         val ids = items.map { it.id }.toSet()
         val keys = items.map { Cleanup.scoreKey(it) }.toSet()
         cleanupScores = cleanupScores.filterKeys { it !in ids }
@@ -951,19 +951,19 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         }
     }
 
-    /** Gemerkte Vorschläge als NAS-Ids; WIRFT, wenn das Lesen fehlschlägt (das ist nie „nichts gemerkt“). */
+    /** Remembered suggestions as NAS ids; THROWS if reading fails (that never means "nothing remembered"). */
     suspend fun cleanupKept(): Set<Long> {
         val api = storeApi()
         val raw = withContext(Dispatchers.IO) { Cleanup.loadKept { api.prefGet(CLEANUP_KEPT) } }
         return raw.map(StoreApi::lid).toSet()
     }
 
-    /** „Behalten“: liest die Liste frisch, ergänzt sie und schreibt sie zurück. Bei jedem Fehler wird nichts gespeichert (null). */
+    /** "Behalten": reads the list afresh, adds to it and writes it back. On any error nothing is stored (null). */
     suspend fun cleanupKeep(list: List<Photo>): Set<Long>? = try {
         val api = storeApi()
         withContext(Dispatchers.IO) {
             val add = ids(list).mapNotNull { api.storeId(it) }
-            // mit Versionsprüfung: ein anderes Gerät hat vielleicht gerade auch etwas behalten (wird zusammengeführt)
+            // with a version check: another device may have kept something just now too (is merged)
             var next: Set<String> = emptySet()
             api.prefUpdate(CLEANUP_KEPT) { cur ->
                 val now = Cleanup.parseKept(cur)
@@ -979,7 +979,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         null
     }
 
-    /** Prüft die Unschärfe der Zeitleisten-Fotos im Hintergrund (4 gleichzeitig); Ergebnisse bleiben verschlüsselt auf dem Handy. */
+    /** Checks the photos of the timeline for blur in the background (4 at a time); results stay encrypted on the phone. */
     fun startCleanupScoring() {
         if (cleanupJob?.isActive == true) return
         cleanupJob = viewModelScope.launch {
@@ -1020,7 +1020,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         runCatching { Vault.put(app, CLEANUP_CACHE, Cleanup.encodeScores(cache)) }
     }
 
-    /** Laplace-Varianz des 256-px-Vorschaubilds (Rechnen in Dispatchers.Default); `null` bei jedem Fehler oder nach 15 s. */
+    /** Laplace variance of the 256 px preview (computed in Dispatchers.Default); `null` on any error or after 15 s. */
     private suspend fun measureSharpness(p: NasMedia): Double? = try {
         withTimeoutOrNull(15_000) {
             val key = ThumbKeys.key(p.id, p.mtime, 256)
@@ -1046,7 +1046,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         null
     }
 
-    // ---------------------------------------------------------------- Papierkorb
+    // ---------------------------------------------------------------- trash
 
     /** What the trash page knows about the NAS side. */
     enum class NasTrashState {
@@ -1204,11 +1204,11 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         }
     }
 
-    // ---------------------------------------------------------------- Handy
+    // ---------------------------------------------------------------- phone
 
     /**
-     * Handy-Fotos, die schon auf dem NAS sind (gleiche Prüfsumme) → dürfen vom Handy weg.
-     * Bewusst aufs Handy geholte Fotos („BCC Gallerie“-Ordner) bleiben.
+     * Phone photos that already are on the NAS (same checksum) → may go from the phone.
+     * Photos brought to the phone on purpose ("BCC Gallerie" folder) stay.
      */
     private fun backedUpLocal(): List<LocalMedia> {
         val nasShas = library.items.mapNotNullTo(HashSet()) { it.sha256 }
@@ -1231,22 +1231,22 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         emptyList()
     }
 
-    // ---------------------------------------------------------------- Speicher freigeben
+    // ---------------------------------------------------------------- free up space
 
-    /** Zustand des Bildschirms „Speicher freigeben“ (`null` = nicht geöffnet). */
+    /** State of the screen "Speicher freigeben" (`null` = not open). */
     var freeState by mutableStateOf<FreeState?>(null)
         private set
 
     sealed interface FreeState {
         data object Loading : FreeState
-        /** Alle Kandidaten ohne Altersgrenze (die Grenze setzt der Bildschirm), neueste zuerst. */
+        /** All candidates without an age limit (the screen sets the limit), newest first. */
         class Ready(val items: List<LocalMedia>) : FreeState
         class Failed(val message: String) : FreeState
     }
 
     /**
-     * Sucht Handy-Fotos, die nachweislich vollständig auf dem NAS liegen ([StoreApi.freeProof]). Nur Fotos mit schon
-     * berechneter Prüfsumme (die Sicherung rechnet sie); „BCC Gallerie“-Ordner (bewusst aufs Handy geholt) bleibt außen vor.
+     * Looks for phone photos that provably lie on the NAS completely ([StoreApi.freeProof]). Only photos whose checksum is
+     * already computed (the backup computes it); the "BCC Gallerie" folder (brought to the phone on purpose) is left out.
      */
     fun loadFreeable() {
         freeState = FreeState.Loading
@@ -1312,8 +1312,8 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
     }
 
     /**
-     * Unmittelbar vor dem Löschen: der Beweis wird für [chosen] neu berechnet (inzwischen gelöscht, als Favorit markiert,
-     * in den gesperrten Ordner verschoben …). Gibt nur die zurück, die ihn noch bestehen; null = ließ sich nicht prüfen.
+     * Right before deleting: the proof is computed again for [chosen] (deleted meanwhile, marked as a favourite,
+     * moved to the locked folder …). Returns only those that still pass it; null = could not be checked.
      */
     private suspend fun recheckFreeable(chosen: List<LocalMedia>): List<LocalMedia>? = try {
         withContext(Dispatchers.IO) {
@@ -1329,7 +1329,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         null
     }
 
-    /** Handy-Fotos, die (noch) nicht auf dem NAS sind – ohne die bewusst vom NAS verschobenen. */
+    /** Phone photos that are not on the NAS (yet) – without those moved from the NAS on purpose. */
     suspend fun notBackedUp(): Int = withContext(Dispatchers.IO) {
         val nasShas = library.items.mapNotNullTo(HashSet()) { it.sha256 }
         val sha = app.store.loadHashes().sha
@@ -1343,8 +1343,8 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
     }
 
     /**
-     * Holt NAS-Fotos aufs Handy und legt sie danach auf dem NAS in den Papierkorb.
-     * Gelöscht wird nur, was vorher sicher auf dem Handy angekommen ist (oder dort schon lag).
+     * Brings NAS photos to the phone and then puts them into the trash on the NAS.
+     * Only what has safely arrived on the phone before (or already was there) is deleted.
      */
     fun moveToDevice(list: List<Photo>, done: () -> Unit) = action {
         val nas = list.filter { it.nas != null && it.nas.space != SPACE_FAMILY }
@@ -1376,10 +1376,10 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         refreshAfter()
     }
 
-    /** Bytes, auf die das Rezept wirkt: bei einer bearbeiteten Fassung das Original, sonst das Foto selbst. */
+    /** Bytes that the recipe works on: for an edited version the original, otherwise the photo itself. */
     suspend fun editSource(photo: Photo): ByteArray = withContext(Dispatchers.IO) {
         val nas = photo.nas
-        // liegt dasselbe Foto auch auf dem Handy (gleiche Prüfsumme), kommt es von dort: schneller und auch ohne Netz
+        // if the same photo also is on the phone (same checksum), it comes from there: faster and also without a network
         photo.local?.takeIf { nas == null || !nas.canRevert }?.let { l ->
             runCatching { app.contentResolver.openInputStream(l.uri)?.use { it.readBytes() } }.getOrNull()?.let { return@withContext it }
         }
@@ -1389,11 +1389,11 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         java.io.ByteArrayOutputStream().also { api.download(id, it) }.toByteArray()
     }
 
-    /** Eigener Editor: Fassung speichern (Ersetzen oder Kopie, wie auf der Website). true = gespeichert. */
+    /** Own editor: save a version (replace or copy, as on the website). true = saved. */
     suspend fun saveEdit(photo: Photo, recipe: Recipe, src: ByteArray, replace: Boolean, onAi: (de.bcc.fotos.editor.AiState) -> Unit = {}): Boolean = try {
         val jpeg = exportJpeg(app, src, recipe, app.models(), onAi)
         val nas = photo.nas
-        // aufs NAS; ohne Netz (oder bei einem reinen Handy-Foto) als Kopie aufs Handy – die Sicherung lädt sie später hoch
+        // to the NAS; without a network (or for a photo only on the phone) as a copy on the phone – the backup uploads it later
         val onNas = nas != null && try {
             val api = storeApi()
             withContext(Dispatchers.IO) { api.saveEdit(nas, jpeg, recipe.toJson(), replace) }
@@ -1418,12 +1418,12 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         false
     }
 
-    /** Video speichern: Fortschritt 0..1 (null = läuft nicht). */
+    /** Saving a video: progress 0..1 (null = not running). */
     var videoProgress by mutableStateOf<Float?>(null)
         private set
     private var videoJob: Job? = null
 
-    /** Video-Editor: bearbeitetes Video rechnen und speichern (Ersetzen oder Kopie). `done(true)` = gespeichert. */
+    /** Video editor: compute and save the edited video (replace or copy). `done(true)` = saved. */
     fun saveVideoEdit(photo: Photo, r: de.bcc.fotos.editor.VideoRecipe, replace: Boolean, done: (Boolean) -> Unit) {
         if (videoJob?.isActive == true) return
         videoJob = viewModelScope.launch {
@@ -1474,7 +1474,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         return withContext(Dispatchers.IO) { api.videoSource(nas) }
     }
 
-    /** Standbild: Bild bei `tSec` (Quellzeit) nach Rezept gedreht/zugeschnitten als neues Foto. true = gespeichert. */
+    /** Still: frame at `tSec` (source time) turned/cropped by the recipe as a new photo. true = saved. */
     suspend fun saveFrame(photo: Photo, r: de.bcc.fotos.editor.VideoRecipe, tSec: Double): Boolean = try {
         val nas = photo.nas ?: throw IllegalArgumentException("Nur Videos auf dem NAS.")
         val api = storeApi()
@@ -1494,7 +1494,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         false
     }
 
-    /** Gemerkte Bearbeitung auf mehrere Fotos legen: eigenes Zuschneiden und Markieren bleiben, nacheinander gespeichert. */
+    /** Apply the remembered edit to several photos: their own crop and markup stay, saved one after the other. */
     fun pasteEdits(list: List<Photo>, clip: Recipe, replace: Boolean, done: () -> Unit) {
         viewModelScope.launch {
             val api = try { storeApi() } catch (e: Exception) { fail(e); return@launch }
@@ -1524,14 +1524,14 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         }
     }
 
-    /** Bytes des Fotos, wie es zu sehen ist (bei einer Fassung die Fassung selbst). */
+    /** Bytes of the photo the way it is seen (for a version, the version itself). */
     suspend fun photoBytes(photo: Photo): ByteArray = withContext(Dispatchers.IO) {
         val id = photo.nas?.id ?: return@withContext app.contentResolver.openInputStream(Handoff.uriFor(app, photo))!!.use { it.readBytes() }
         val api = app.api() ?: throw java.io.IOException("nicht angemeldet")
         java.io.ByteArrayOutputStream().also { api.download(id, it) }.toByteArray()
     }
 
-    /** Collage als neues Foto (jetzt aufgenommen) in den eigenen Raum. true = gespeichert. */
+    /** Collage as a new photo (taken now) into one's own space. true = saved. */
     suspend fun saveCollage(jpeg: ByteArray): Boolean = try {
         val now = java.util.Date()
         withContext(Dispatchers.IO) { storeApi().uploadNew(de.bcc.fotos.editor.collageName(now), jpeg, now.time / 1000) }
@@ -1543,7 +1543,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         false
     }
 
-    /** Original wieder zeigen, die Fassung in den Papierkorb. */
+    /** Show the original again, the version goes to the trash. */
     fun revertEdit(photo: Photo, done: () -> Unit) = action {
         val nas = photo.nas ?: return@action
         withContext(Dispatchers.IO) { storeApi().revertEdit(nas) }
@@ -1551,7 +1551,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         refreshAfter()
     }
 
-    /** Hat die Bearbeiten-App die Kopie geändert, kommt sie als neues Foto (Aufnahmemonat) in die Gallerie. */
+    /** If the editing app changed the copy, it comes into the Gallerie as a new photo (month taken). */
     fun finishEdit() {
         val edit = Handoff.pendingEdit ?: return
         if (!edit.file.isFile || (edit.file.lastModified() == edit.modified && edit.file.length() == edit.size)) return
@@ -1624,7 +1624,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         }
     }
 
-    // ---------------------------------------------------------------- Ansehen für andere Apps
+    // ---------------------------------------------------------------- viewing for other apps
 
     /** The picture another app wants to show (page "extern"). */
     var extern by mutableStateOf<Photo?>(null)
@@ -1670,7 +1670,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         refreshAfter()
     }
 
-    /** Fotos eines Albums; `null` = Favoriten. */
+    /** Photos of an album; `null` = favourites. */
     suspend fun albumPhotos(album: Album?): List<Photo> {
         if (album == null) return photos.filter { it.nas?.favorite == true }
         return try {
@@ -1698,26 +1698,26 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
 
     fun backupNow() = Backup.runNow(app, prefs)
 
-    /** Knopf „Jetzt sichern“: startet sofort neu (außer es läuft gerade eine). */
+    /** Button "Jetzt sichern": starts again at once (unless one is running). */
     fun backupNowManual() {
         viewModelScope.launch(Dispatchers.IO) { Backup.runNow(app, prefs, manual = true) }
     }
 
-    // ---------------------------------------------------------------- gesperrter Ordner
+    // ---------------------------------------------------------------- locked folder
     /**
-     * Der offene gesperrte Ordner – der EINZIGE Ort seines Schlüssels (nur im Speicher, nie gespeichert). [lock]
-     * überschreibt ihn; 60 s, nachdem die App in den Hintergrund ging, passiert das von selbst ([onAppStop]).
+     * The open locked folder – the ONLY place of its key (only in memory, never stored). [lock]
+     * overwrites it; 60 s after the app went to the background this happens by itself ([onAppStop]).
      */
     private var lockedSession: LockedSession? = null
     private var forgetJob: Job? = null
     private var stoppedAt = 0L
 
-    /** Vorschaubilder des gesperrten Ordners: nur hier im Speicher (nie im Coil- oder Platten-Cache), beim Sperren weg. */
+    /** Previews of the locked folder: only here in memory (never in the Coil or disk cache), gone when locking. */
     private val lockedThumbs = object : LruCache<String, Bitmap>(32 * 1024 * 1024) {
         override fun sizeOf(key: String, value: Bitmap) = value.byteCount
     }
 
-    /** null = noch nicht nachgesehen. */
+    /** null = not looked up yet. */
     var lockedState by mutableStateOf<LockedApi.State?>(null)
         private set
     var lockedOpen by mutableStateOf(false)
@@ -1728,15 +1728,15 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         private set
     var lockedHasRecovery by mutableStateOf(false)
         private set
-    /** Die Notfallkopie gehört noch zu dem Code, der vor dem neuen galt. */
+    /** The emergency copy still belongs to the code that was valid before the new one. */
     var lockedOldCode by mutableStateOf(false)
         private set
-    /** Es liegt nichts im Ordner: Er darf neu eingerichtet werden. */
+    /** There is nothing in the folder: it may be set up again. */
     var lockedEmpty by mutableStateOf(false)
         private set
     var lockedBusy by mutableStateOf(false)
         private set
-    /** Prüfzeichen des Geräteschlüssels dieses Handys (zum Vergleichen beim Freigeben); null = keiner. */
+    /** Check characters of this phone's device key (to compare when approving); null = none. */
     var lockedFingerprint by mutableStateOf<String?>(null)
         private set
 
@@ -1744,7 +1744,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
 
     private fun storeApi(): StoreApi = app.api() as? StoreApi ?: throw E2eException(0, app.getString(R.string.locked_needs_store))
 
-    /** [failed] zeigt eine Meldung dort, wo die Person gerade hinschaut: Ein offenes Fenster verdeckt die Leiste unten. */
+    /** [failed] shows a message where the person is looking: an open window covers the bar at the bottom. */
     private fun lockedAction(failed: ((String) -> Unit)? = null, block: suspend () -> Unit) {
         val say = failed ?: { problem = it }
         viewModelScope.launch {
@@ -1754,9 +1754,9 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
             } catch (e: CancellationException) {
                 throw e
             } catch (e: LockedCancelled) {
-                // Abfrage abgebrochen: nichts zu melden
+                // Prompt cancelled: nothing to report
             } catch (e: LockedInvalidated) {
-                LockedDevice.reset(app)        // die Gerätedaten taugen nicht mehr: neu anmelden
+                LockedDevice.reset(app)        // the device data is no longer any good: sign up again
                 lock()
                 say(e.message ?: app.getString(R.string.error_generic))
                 runCatching { loadLockedInfo() }
@@ -1772,7 +1772,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         }
     }
 
-    /** Stand beim Server; vorgemerkte Gerätedaten, die er schon kennt, werden übernommen (App mitten drin beendet). */
+    /** State at the server; noted device data that it already knows is taken over (app ended in the middle). */
     private suspend fun loadLockedInfo(): LockedInfo {
         val api = storeApi().lockedApi()
         val info = withContext(Dispatchers.IO) { api.info() }
@@ -1788,13 +1788,13 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         return info
     }
 
-    /** [asked] = auf Knopfdruck: Dann gibt es auch eine Antwort, wenn sich nichts geändert hat. */
+    /** [asked] = by pressing a button: then there is an answer even if nothing has changed. */
     fun lockedCheck(asked: Boolean = false) = lockedAction {
         loadLockedInfo()
         if (asked && lockedState == LockedApi.State.PENDING) problem = app.getString(R.string.locked_still_pending)
     }
 
-    /** Öffnet mit dem Raumschlüssel: liest den Ordner (locked=1) nur in den Speicher. */
+    /** Opens with the space key: reads the folder (locked=1) only into memory. */
     private suspend fun open(sk: SpaceKey) {
         lock()
         val s = LockedSession(sk)
@@ -1811,14 +1811,14 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         }
     }
 
-    /** Erstes Gerät: Geräteschlüssel (Fingerabdruck/PIN), Ordner anlegen, gleich öffnen. [anew] = den leeren alten ersetzen. */
+    /** First device: device key (fingerprint/PIN), create the folder, open it right away. [anew] = replace the empty old one. */
     fun lockedSetup(activity: ComponentActivity, anew: Boolean = false) = lockedAction {
         val api = storeApi().lockedApi()
         val pub = LockedDevice.create(activity, api.me)
         val sk = try {
             withContext(Dispatchers.IO) { api.setup(NewLockedDevice(lockedDeviceId, pub), Vault.deviceName(), anew) }
         } catch (e: E2eException) {
-            LockedDevice.dropStaged(app)       // der Server hat abgelehnt (ohne Antwort bleibt es vorgemerkt)
+            LockedDevice.dropStaged(app)       // the server refused (without an answer it stays noted)
             runCatching { loadLockedInfo() }
             throw e
         }
@@ -1827,7 +1827,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         loadLockedInfo()
     }
 
-    /** Weiteres Gerät: anmelden und auf die Freigabe warten. */
+    /** Further device: sign up and wait for the approval. */
     fun lockedRegister(activity: ComponentActivity) = lockedAction {
         val api = storeApi().lockedApi()
         val pub = LockedDevice.create(activity, api.me)
@@ -1842,7 +1842,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         loadLockedInfo()
     }
 
-    /** Fingerabdruck/PIN -> Geräteschlüssel -> Raumschlüssel. */
+    /** Fingerprint/PIN -> device key -> space key. */
     fun lockedUnlock(activity: ComponentActivity) = lockedAction { unlockNow(activity) }
 
     private suspend fun unlockNow(activity: ComponentActivity) {
@@ -1853,7 +1853,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         open(storeApi().lockedApi().open(info, id, priv))
     }
 
-    /** Mit dem Wiederherstellungs-Code öffnen; dieses Handy wird dabei angemeldet und gleich freigegeben. */
+    /** Open with the recovery code; this phone is signed up and approved right away. */
     fun lockedRecover(activity: ComponentActivity, code: String, failed: (String) -> Unit, done: () -> Unit) = lockedAction(failed) {
         val api = storeApi().lockedApi()
         val info = loadLockedInfo()
@@ -1878,7 +1878,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         loadLockedInfo()
     }
 
-    /** [pub] = der Schlüssel, dessen Prüfzeichen die Person gerade verglichen hat. */
+    /** [pub] = the key whose check characters the person has just compared. */
     fun lockedApprove(id: String, pub: String) = lockedAction {
         val s = lockedSession ?: return@lockedAction
         withContext(Dispatchers.IO) { storeApi().lockedApi().approve(s.key, id, pub) }
@@ -1886,7 +1886,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
     }
 
     fun lockedRemove(id: String) = lockedAction {
-        // frischer Stand: nie das letzte freigegebene Gerät ohne Notfallkopie entfernen (Fotos wären verloren)
+        // fresh state: never remove the last approved device without an emergency copy (photos would be lost)
         val info = loadLockedInfo()
         if (lockedRemoveBlocked(info.devices, id, info.rcWrap != null)) {
             problem = app.getString(R.string.locked_remove_last, info.devices.firstOrNull { it.id == id }?.name.orEmpty())
@@ -1900,7 +1900,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         loadLockedInfo()
     }
 
-    /** Sperrt sofort: Schlüssel, Einträge und Vorschaubilder werden vergessen. */
+    /** Locks at once: key, entries and previews are forgotten. */
     fun lock() {
         forgetJob?.cancel()
         forgetJob = null
@@ -1911,7 +1911,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         lockedPhotos = emptyList()
     }
 
-    /** MainActivity.onStop: nach 60 s im Hintergrund sperren. */
+    /** MainActivity.onStop: lock after 60 s in the background. */
     fun onAppStop() {
         if (lockedSession == null) return
         stoppedAt = SystemClock.elapsedRealtime()
@@ -1922,7 +1922,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         }
     }
 
-    /** MainActivity.onStart: Timer aus – war die App länger weg (Timer eingefroren), jetzt sperren. */
+    /** MainActivity.onStart: timer off – if the app was away for longer (timer frozen), lock now. */
     fun onAppStart() {
         forgetJob?.cancel()
         forgetJob = null
@@ -1944,7 +1944,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
     /** The page asks whether they should go from the phone. */
     var lockedTwins by mutableStateOf<LockedTwins?>(null)
 
-    /** Eigene NAS-Fotos in den gesperrten Ordner (ist er zu, wird erst entsperrt und danach wieder gesperrt). */
+    /** Own NAS photos into the locked folder (if it is closed, it is unlocked first and locked again afterwards). */
     fun moveToLocked(activity: ComponentActivity, list: List<Photo>, done: () -> Unit) = lockedAction {
         val own = list.filter { it.nas != null && it.nas.space != SPACE_FAMILY }
         if (own.size < list.size) problem = app.getString(R.string.locked_own_only)
@@ -1962,7 +1962,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
             withContext(Dispatchers.IO) {
                 storeApi().moveToLocked(s, ids)
                 updateItems(all.map { it.id }) { null }
-                // Entschlüsselte Vorschaubilder/Kopien dieser Fotos dürfen nicht im Coil-Cache oder als Datei bleiben
+                // Decrypted previews/copies of these photos must not stay in the Coil cache or as a file
                 ThumbCache.forget(app, all.map { it.id to it.mtime })
             }
             lockedShas = lockedShas?.plus(all.mapNotNull { it.sha256?.lowercase() })
@@ -2017,7 +2017,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         problem = if (left == 0) app.getString(R.string.locked_phone_gone) else app.resources.getQuantityString(R.plurals.locked_phone_left_n, left, left)
     }
 
-    /** Zurück in die Zeitleiste (Galerie/JJJJ/MM). */
+    /** Back to the timeline (Galerie/YYYY/MM). */
     fun moveFromLocked(list: List<Photo>, done: () -> Unit) = lockedAction {
         val s = lockedSession ?: return@lockedAction
         withContext(Dispatchers.IO) { storeApi().moveFromLocked(s, list.map { it.key }) }
@@ -2028,7 +2028,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         refreshAfter()
     }
 
-    /** Entschlüsseltes Vorschaubild eines gesperrten Fotos (nur im Speicher). */
+    /** Decrypted preview of a locked photo (only in memory). */
     suspend fun lockedThumb(p: Photo, size: Int): Bitmap? {
         val key = "${p.key}:$size"
         lockedThumbs.get(key)?.let { return it }
@@ -2042,7 +2042,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         return bmp
     }
 
-    /** Das ganze Foto (verkleinert auf höchstens [max] Pixel), nur im Speicher; Videos: null. */
+    /** The whole photo (scaled down to at most [max] pixels), only in memory; videos: null. */
     suspend fun lockedImage(p: Photo, max: Int = 2560): Bitmap? {
         if (p.video) return null
         val s = lockedSession ?: return null

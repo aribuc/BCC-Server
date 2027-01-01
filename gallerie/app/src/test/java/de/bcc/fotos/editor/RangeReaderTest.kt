@@ -13,7 +13,7 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 import java.net.InetAddress
 
-/** Stufe 3b: das Video wird zum Messen in Stücken gelesen, nie als Ganzes. */
+/** Stage 3b: for measuring the video is read in pieces, never as a whole. */
 class RangeReaderTest {
     private val server = MockWebServer()
     private val data = ByteArray(1000) { (it * 7).toByte() }
@@ -45,9 +45,9 @@ class RangeReaderTest {
         assertEquals(50, r.readAt(10, out, 0, 50))
         assertArrayEquals(data.copyOfRange(10, 60), out)
         val before = calls
-        r.readAt(100, out, 0, 50) // im selben Stück
+        r.readAt(100, out, 0, 50) // in the same piece
         assertEquals(before, calls)
-        assertEquals(40, r.readAt(960, out, 0, 50)) // am Ende nur der Rest
+        assertEquals(40, r.readAt(960, out, 0, 50)) // at the end only the rest
         assertArrayEquals(data.copyOfRange(960, 1000), out.copyOfRange(0, 40))
         assertEquals(-1, r.readAt(1000, out, 0, 50))
     }

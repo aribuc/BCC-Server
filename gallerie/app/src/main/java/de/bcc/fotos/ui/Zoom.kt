@@ -2,7 +2,7 @@ package de.bcc.fotos.ui
 
 /*
  * Zoom in the editor and in the viewer: the picture box (w x h px) is drawn with translate(x, y) then scale(s), origin top left.
- * Same math as bcc-platform/web/apps/nas/src/photos/editor/zoom.ts.
+ * Same math as platform/web/apps/nas/src/photos/editor/zoom.ts.
  */
 const val ZOOM_MAX = 8f
 

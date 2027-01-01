@@ -7,17 +7,17 @@ import kotlin.math.roundToInt
 import kotlin.math.sin
 
 /**
- * Stabilisieren (Stufe 3b), der reine Rechen-Teil: Bewegung zwischen zwei kleinen Helligkeitsbildern messen,
- * den Kamera-Weg glätten und daraus je Bild eine Korrektur machen. Alles in Bildpunkten des kleinen Bildes,
- * Mitte = (0, 0), y nach unten, Drehung im Bogenmaß (positiv = im Uhrzeigersinn auf dem Schirm).
- * Das Dekodieren steht in StabilizeFrames.kt, das Anwenden in VideoExport.kt.
+ * Stabilising (stage 3b), the pure computing part: measure the motion between two small brightness pictures,
+ * smooth the path of the camera and make a correction per frame from it. Everything in pixels of the small picture,
+ * centre = (0, 0), y downwards, rotation in radians (positive = clockwise on the screen).
+ * Decoding is in StabilizeFrames.kt, applying it in VideoExport.kt.
  */
 class Luma(val w: Int, val h: Int, val px: ByteArray)
 
-/** Wie weit der Inhalt von einem Bild zum nächsten wandert: Punkt p geht nach p + (dx, dy) + da * (-py, px). */
+/** How far the content moves from one frame to the next: point p goes to p + (dx, dy) + da * (-py, px). */
 data class Motion(val dx: Double, val dy: Double, val da: Double)
 
-/** Um so viel wird ein Bild verschoben und gedreht, damit es ruhig wirkt. */
+/** A frame is moved and turned by this much, so that it looks calm. */
 data class Correction(val dx: Double, val dy: Double, val da: Double)
 
 const val STAB_ZOOM = 1.1
@@ -28,7 +28,7 @@ private const val COLS = 8
 private const val ROWS = 5
 private const val MIN_VAR = 30.0
 
-/** Das kleine Bild so drehen wie der Container es zum Anzeigen verlangt (90/180/270 im Uhrzeigersinn). */
+/** Turn the small picture the way the container demands for showing (90/180/270 clockwise). */
 fun turnLuma(l: Luma, deg: Int): Luma {
     val d = ((deg % 360) + 360) % 360
     if (d == 0) return l
@@ -70,22 +70,22 @@ private fun variance(a: Luma, x0: Int, y0: Int): Double {
     return q / n - (s / n) * (s / n)
 }
 
-/** Teilpixel aus drei Werten um das Minimum (Parabel). */
+/** Subpixels from three values around the minimum (parabola). */
 private fun sub(l: Int, c: Int, r: Int): Double {
     val d = l - 2 * c + r
     return if (d <= 0) 0.0 else ((l - r) / (2.0 * d)).coerceIn(-0.5, 0.5)
 }
 
-/** Bewegung von `a` nach `b` (gleich groß). Ohne genug Struktur: keine Bewegung. */
+/** Motion from `a` to `b` (same size). Without enough structure: no motion. */
 fun estimateMotion(a: Luma, b: Luma): Motion {
     val m = SEARCH + 1
     if (a.w < BLOCK + 2 * m || a.h < BLOCK + 2 * m) return Motion(0.0, 0.0, 0.0)
-    val pts = ArrayList<DoubleArray>() // x, y (zur Mitte), dx, dy
+    val pts = ArrayList<DoubleArray>() // x, y (from the centre), dx, dy
     for (r in 0 until ROWS) for (c in 0 until COLS) {
         val x0 = m + ((a.w - BLOCK - 2 * m) * c) / (COLS - 1)
         val y0 = m + ((a.h - BLOCK - 2 * m) * r) / (ROWS - 1)
         if (variance(a, x0, y0) < MIN_VAR) continue
-        // grob in Zweierschritten, dann fein
+        // coarsely in steps of two, then finely
         var bu = 0
         var bv = 0
         var best = Int.MAX_VALUE
@@ -102,7 +102,7 @@ fun estimateMotion(a: Luma, b: Luma): Motion {
             val s = sad(a, b, x0, y0, u, v)
             if (s < best) { best = s; bu = u; bv = v }
         }
-        if (abs(bu) >= SEARCH || abs(bv) >= SEARCH) continue // am Rand: unsicher
+        if (abs(bu) >= SEARCH || abs(bv) >= SEARCH) continue // at the edge: uncertain
         val fx = bu + sub(sad(a, b, x0, y0, bu - 1, bv), best, sad(a, b, x0, y0, bu + 1, bv))
         val fy = bv + sub(sad(a, b, x0, y0, bu, bv - 1), best, sad(a, b, x0, y0, bu, bv + 1))
         pts += doubleArrayOf(x0 + BLOCK / 2.0 - a.w / 2.0, y0 + BLOCK / 2.0 - a.h / 2.0, fx, fy)
@@ -117,7 +117,7 @@ fun estimateMotion(a: Luma, b: Luma): Motion {
     return fit(use) ?: Motion(0.0, 0.0, 0.0)
 }
 
-/** Kleinste Quadrate für dx = tx - a*y, dy = ty + a*x. */
+/** Least squares for dx = tx - a*y, dy = ty + a*x. */
 private fun fit(p: List<DoubleArray>): Motion? {
     if (p.size < 4) return null
     val n = p.size.toDouble()
@@ -138,8 +138,8 @@ private fun fit(p: List<DoubleArray>): Motion? {
 }
 
 /**
- * Korrektur je Bild (Bewegungen + 1 Stück): Weg aufsummieren, gleitendes Mittel über ca. 1 s (am Anfang und Ende
- * gespiegelt, so bleibt ein ruhiger Schwenk unverändert), Korrektur = geglättet - echt, begrenzt auf den Zoom-Rand.
+ * Correction per frame (motions + 1 of them): sum up the path, moving average over about 1 s (mirrored at the start and
+ * the end, so a calm pan stays unchanged), correction = smoothed - real, limited to the margin of the zoom.
  */
 fun stabilize(motions: List<Motion>, w: Int, h: Int, fps: Double, zoom: Double = STAB_ZOOM): List<Correction> {
     val n = motions.size + 1
@@ -170,7 +170,7 @@ fun stabilize(motions: List<Motion>, w: Int, h: Int, fps: Double, zoom: Double =
     }
 }
 
-/** Die Korrektur als 3x3-Matrix (Zeilen, wie android.graphics.Matrix.setValues) in NDC (y oben), mit Zoom. */
+/** The correction as a 3x3 matrix (rows, like android.graphics.Matrix.setValues) in NDC (y up), with zoom. */
 fun ndcMatrix(c: Correction, w: Int, h: Int, zoom: Double): FloatArray {
     val co = cos(c.da) * zoom
     val si = sin(c.da) * zoom
@@ -181,7 +181,7 @@ fun ndcMatrix(c: Correction, w: Int, h: Int, zoom: Double): FloatArray {
     )
 }
 
-/** Korrektur für einen Zeitpunkt (µs): das nächstliegende gemessene Bild. `t` aufsteigend, gleich lang wie `c`. */
+/** Correction for a point in time (µs): the nearest measured frame. `t` ascending, as long as `c`. */
 fun correctionAt(c: List<Correction>, t: LongArray, us: Long): Correction {
     var i = java.util.Arrays.binarySearch(t, us)
     if (i >= 0) return c[i]

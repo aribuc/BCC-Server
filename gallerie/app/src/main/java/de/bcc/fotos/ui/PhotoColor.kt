@@ -8,13 +8,13 @@ import kotlin.math.pow
 import kotlin.math.roundToInt
 
 /**
- * Fotofarbe: eine ruhige Farbe pro Foto (Platzhalter, Ansicht, Begrüßung). Gleicher Ablauf wie die Website
- * (web/packages/ui/src/photoColor.ts) – beide gleich halten. Farben sind 0xRRGGBB ohne Alpha.
+ * Photo colour: one calm colour per photo (placeholder, view, greeting). Same steps as the website
+ * (web/packages/ui/src/photoColor.ts) – keep both the same. Colours are 0xRRGGBB without alpha.
  */
 object PhotoColor {
     const val WARM_GREY = 0x8A7A6A
 
-    /** [Farbton 0-360, Sättigung 0-1, Helligkeit 0-1] */
+    /** [hue 0-360, saturation 0-1, lightness 0-1] */
     fun hsl(rgb: Int): DoubleArray {
         val r = (rgb shr 16 and 255) / 255.0; val g = (rgb shr 8 and 255) / 255.0; val b = (rgb and 255) / 255.0
         val mx = max(r, max(g, b)); val mn = min(r, min(g, b)); val l = (mx + mn) / 2; val d = mx - mn
@@ -40,7 +40,7 @@ object PhotoColor {
         return fromHsl(h, min(s, 0.45), l.coerceIn(0.35, 0.6))
     }
 
-    /** Am stärksten vertretener farbiger Ton, gedämpft; Schwarz/Weiß zählen nicht. [argb] = Bitmap-Pixel. */
+    /** The most frequent coloured tone, muted; black/white do not count. [argb] = bitmap pixels. */
     fun of(argb: IntArray): Int {
         if (argb.isEmpty()) return WARM_GREY
         val weight = DoubleArray(12); val sum = Array(12) { LongArray(4) }
@@ -62,7 +62,7 @@ object PhotoColor {
         return mute((avg(0) shl 16) or (avg(1) shl 8) or avg(2))
     }
 
-    /** Hintergrund im Ton des Fotos: dunkel = Ansicht/Dunkelmodus, hell = heller Modus. Text bleibt lesbar. */
+    /** Background in the tone of the photo: dark = view/dark mode, light = light mode. Text stays readable. */
     fun backdrop(rgb: Int, dark: Boolean): Int {
         val (h, s) = hsl(rgb)
         return if (dark) fromHsl(h, min(s, 0.35), 0.14) else fromHsl(h, min(s, 0.3), 0.92)
@@ -73,12 +73,12 @@ object PhotoColor {
         return 0.2126 * ch(rgb shr 16 and 255) + 0.7152 * ch(rgb shr 8 and 255) + 0.0722 * ch(rgb and 255)
     }
 
-    /** WCAG-Kontrast (1–21). */
+    /** WCAG contrast (1–21). */
     fun contrast(a: Int, b: Int): Double {
         val x = lum(a); val y = lum(b)
         return (max(x, y) + 0.05) / (min(x, y) + 0.05)
     }
 
-    /** Weiß oder warmes Fast-Schwarz, je nachdem was auf [rgb] besser lesbar ist. */
+    /** White or a warm almost-black, whichever is easier to read on [rgb]. */
     fun onColor(rgb: Int): Int = if (contrast(rgb, 0xFFFFFF) >= contrast(rgb, 0x1F1A17)) 0xFFFFFF else 0x1F1A17
 }

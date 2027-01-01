@@ -149,8 +149,8 @@ private val FULL_DATE = DateTimeFormatter.ofPattern("EEEE, d. MMMM yyyy, HH:mm",
 private const val SLIDE_MS = 4000L
 
 /**
- * Vollbild wie in Google Fotos: oben Zurück, Datum, Stern und ⋮; unten Teilen, Bearbeiten (andere App),
- * Details und Löschen. Nach oben wischen = Details, nach unten wischen = schließen. Tippen blendet alles aus.
+ * Full screen as in Google Photos: back, date, star and ⋮ at the top; share, edit (another app),
+ * details and delete at the bottom. Swipe up = details, swipe down = close. Tapping hides everything.
  */
 @kotlin.OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -165,7 +165,7 @@ fun ViewerScreen(
     placeOf: (Photo) -> de.bcc.fotos.data.Place? = { null },
     /** Town for a place that only the file on the phone knows (not called on the main thread). */
     placeAt: (Double, Double) -> de.bcc.fotos.data.Place? = { _, _ -> null },
-    /** Ich (für „Geteilt von …“ in geteilten Alben). */
+    /** Me (for "Geteilt von …" in shared albums). */
     me: String? = null,
     /** The pictures lie in the trash: bring back or delete for good, nothing else. */
     trash: TrashActions? = null,
@@ -186,7 +186,7 @@ fun ViewerScreen(
     var infoEdit by remember { mutableStateOf(false) }
     var menu by remember { mutableStateOf(false) }
     var slideshow by remember { mutableStateOf(false) }
-    // Beim Runterwischen wird der schwarze Hintergrund durchsichtig (man sieht schon das Raster).
+    // When swiping down the black background becomes transparent (one already sees the grid).
     var dim by remember { mutableFloatStateOf(0f) }
     val current = photos.getOrNull(pager.currentPage.coerceIn(0, photos.lastIndex))
     // The list changes while it is open (a photo turns out to be on the NAS too, others come in): stay with the same picture.
@@ -204,17 +204,17 @@ fun ViewerScreen(
         val i = photos.indexOfFirst { it.key == p.key || p.onPhone != null && it.onPhone?.id == p.onPhone?.id }
         if (i >= 0) { pager.animateScrollToPage(i); onRevealed() }
     }
-    // Foto, dessen Original schon hier liegt – erst daraus lässt sich lesen, ob es ein Bewegungsfoto ist.
+    // Photo whose original already is here – only from that can one tell whether it is a motion photo.
     var original by remember { mutableStateOf<String?>(null) }
     val motion = rememberMotion(current?.takeIf { it.nas == null || it.key == original })
-    /** Laufendes Video der sichtbaren Seite. */
+    /** Running video of the visible page. */
     var video by remember { mutableStateOf<VideoState?>(null) }
     var moving by remember(current?.key) { mutableStateOf(false) }
     val inShared = current?.nas != null && !de.bcc.fotos.data.photoTools(current.nas)
     /** Handed over by another app, not from the phone's own library. */
     val foreign = current?.local?.link != null
 
-    // Diashow: alle 4 s weiter, am Ende stoppen. Bildschirm bleibt so lange an.
+    // Slide show: on every 4 s, stop at the end. The screen stays on for that long.
     val view = LocalView.current
     val awake = slideshow || video?.playing == true
     DisposableEffect(awake) {
@@ -226,7 +226,7 @@ fun ViewerScreen(
         delay(SLIDE_MS)
         if (pager.currentPage < photos.lastIndex) pager.animateScrollToPage(pager.currentPage + 1) else slideshow = false
     }
-    // Uhr und Akku hell: hier ist der Hintergrund immer dunkel
+    // Clock and battery light: the background is always dark here
     DisposableEffect(view) {
         val bars = (view.context as? android.app.Activity)?.window?.let { androidx.core.view.WindowCompat.getInsetsController(it, view) }
         val before = bars?.isAppearanceLightStatusBars
@@ -236,24 +236,24 @@ fun ViewerScreen(
     val showChrome = chrome && !slideshow
     /** The usual buttons: not in the trash and not when it is only for looking. */
     val tools = trash == null && !only
-    // Beim Abspielen verschwindet die Bedienung von selbst; danach (oder beim Weiterwischen) ist sie wieder da.
+    // While playing the controls disappear by themselves; after that (or when swiping on) they are back.
     val busy = video?.let { it.playing && it.drag == null } == true
     LaunchedEffect(busy, chrome, video?.speed) { if (busy && chrome) { delay(3000); chrome = false } }
     LaunchedEffect(video == null) { if (video == null) chrome = true }
-    // Das sichtbare Foto trägt beim Schließen die Flugbahn zurück zu seiner Kachel
+    // When closing, the visible photo carries the flight path back to its tile
     val flight = LocalFlight.current
     LaunchedEffect(current?.key) { flight.key = current?.key }
     PreloadNeighbours(photos, pager, thumbUrl)
     val onTap = { if (slideshow) slideshow = false else chrome = !chrome }
 
-    // Hintergrund im dunklen Ton des Fotos, weicher Übergang beim Blättern
+    // Background in the dark tone of the photo, soft transition when paging
     val appC = androidx.compose.ui.platform.LocalContext.current.applicationContext as de.bcc.fotos.App
-    val learnedVer by appC.colors.version.collectAsState()       // neu gelernte Farbe → neu zeichnen
+    val learnedVer by appC.colors.version.collectAsState()       // newly learned colour → draw again
     val bg by androidx.compose.animation.animateColorAsState(
         viewerBackground(current?.let { it.nas?.color ?: appC.colors.get(it.key).also { learnedVer } }), androidx.compose.animation.core.tween(400), label = "viewer-bg",
     )
     Box(Modifier.fillMaxSize().background(bg.copy(alpha = 1f - dim))) {
-        // Nachbarn schon mit der 1024er-Vorschau bereithalten: beim Wischen ist das nächste Foto sofort da
+        // Keep the neighbours ready with the 1024 preview: when swiping the next photo is there at once
         HorizontalPager(pager, userScrollEnabled = !zoomed, beyondViewportPageCount = 1, key = { photos[it].key }) { page ->
             val photo = photos[page]
             if (photo.video) {
@@ -261,10 +261,10 @@ fun ViewerScreen(
             } else {
                 ZoomImage(
                     photo, thumbUrl,
-                    // Nur das sichtbare Foto fliegt zurück ins Raster (sonst fliegen die Nachbarn mit).
+                    // Only the visible photo flies back into the grid (otherwise the neighbours fly along).
                     shared = page == pager.currentPage,
                     active = page == pager.settledPage,
-                    // Ist das sichtbare Foto scharf, holt das Nachbarfoto seine scharfe Fassung: beim Wischen ist sie schon da.
+                    // Once the visible photo is sharp, the neighbouring photo gets its sharp version: when swiping it is already there.
                     near = page != pager.settledPage && original != null && original == photos.getOrNull(pager.settledPage)?.key,
                     onOriginal = { original = photo.key },
                     onZoom = { zoomed = it }, onTap = onTap, onSwipeUp = { if (!only) info = true },
@@ -297,7 +297,7 @@ fun ViewerScreen(
                 val nas = current?.nas
                 if (nas != null && tools) {
                     val fav = nas.favorite
-                    // Favorisieren: Stern hüpft kurz (nur beim Einschalten)
+                    // Favourite: the star hops shortly (only when switching on)
                     val hop = rememberHop(current.key, fav)
                     IconButton(onClick = { actions.favorite(listOf(current), !fav) }) {
                         Icon(
@@ -405,7 +405,7 @@ fun ViewerScreen(
                     BarButton(Modifier.weight(1f), Icons.Outlined.DeleteForever, stringResource(R.string.delete_forever), !trash.busy) { trash.purge(current) }
                 } else if (current != null && tools) {
                     BarButton(Modifier.weight(1f), Icons.Outlined.Share, stringResource(R.string.share)) { actions.share(listOf(current)) }
-                    // Fotos im geteilten Album: herausnehmen geht über die Auswahl im Album, nicht hier
+                    // Photos in the shared album: taking them out works through the selection in the album, not here
                     if (!inShared) BarButton(Modifier.weight(1f), Icons.Outlined.Edit, stringResource(R.string.edit)) { actions.edit(current) }
                     BarButton(Modifier.weight(1f), Icons.Outlined.Info, stringResource(R.string.info)) { info = true }
                     if (!inShared && !foreign) BarButton(Modifier.weight(1f), Icons.Outlined.Delete, stringResource(R.string.delete)) { actions.delete(listOf(current)) {} }
@@ -444,10 +444,10 @@ class TrashActions(
 /** Room for the row of buttons at the bottom; messages appear above it. */
 val VIEWER_BAR = 80.dp
 
-/** Knopf der unteren Leiste: Symbol mit kleiner Beschriftung darunter. */
+/** Button of the bottom bar: symbol with a small label below it. */
 @Composable
 private fun BarButton(modifier: Modifier, icon: ImageVector, label: String, enabled: Boolean = true, onClick: () -> Unit) {
-    // Symbol und Wort sind zusammen ein Knopf
+    // Symbol and word together are one button
     val tint = if (enabled) Color.White else Color.White.copy(alpha = 0.4f)
     Column(
         modifier.clip(androidx.compose.foundation.shape.RoundedCornerShape(16.dp))
@@ -468,17 +468,17 @@ internal fun picture(page: IntSize, ratio: Float): Rect {
 }
 
 /**
- * Bild mit Zoom (zwei Finger, Doppeltippen). Ohne Zoom: senkrechtes Wischen nach oben öffnet die Details,
- * nach unten schließt; waagerechtes Wischen bleibt beim Pager (blättern).
+ * Picture with zoom (two fingers, double tap). Without zoom: a vertical swipe up opens the details,
+ * down closes; a horizontal swipe stays with the pager (paging).
  */
 @Composable
 private fun ZoomImage(
     photo: Photo,
     thumbUrl: (Long, Int) -> String,
     shared: Boolean,
-    /** Die Seite, auf der das Wischen zur Ruhe kam. */
+    /** The page where the swiping came to rest. */
     active: Boolean,
-    /** Nachbarseite, die schon vorladen darf. */
+    /** Neighbouring page that may already load ahead. */
     near: Boolean,
     onOriginal: () -> Unit,
     onZoom: (Boolean) -> Unit,
@@ -488,11 +488,11 @@ private fun ZoomImage(
     onSwipeDown: () -> Unit,
 ) {
     var view by remember { mutableStateOf(ZoomView()) }
-    // Bild-Rahmen = echtes Seitenverhältnis → beim Öffnen/Schließen verwandelt sich der Rahmen sauber ins Quadrat des Rasters.
+    // Frame of the picture = real aspect ratio → when opening/closing the frame turns cleanly into the square of the grid.
     var ratio by remember(photo.key) { mutableFloatStateOf(photo.ratio ?: 0f) }
     val scope = rememberCoroutineScope()
     val glide = remember { arrayOfNulls<kotlinx.coroutines.Job>(1) }
-    val roll = remember { arrayOfNulls<kotlinx.coroutines.Job>(1) }      // Ausrollen nach dem Anschieben
+    val roll = remember { arrayOfNulls<kotlinx.coroutines.Job>(1) }      // Rolling out after a push
     var drag by remember { mutableFloatStateOf(0f) }
     val slop = LocalViewConfiguration.current.touchSlop
     Box(
@@ -501,7 +501,7 @@ private fun ZoomImage(
             .pointerInput(photo.key) {
                 detectTapGestures(
                     onTap = { onTap() },
-                    // Weich dorthin, wo getippt wurde, und wieder zurück
+                    // Softly to where one tapped, and back again
                     onDoubleTap = { p ->
                         val from = view
                         val to = if (from.s > 1f) ZoomView() else picture(size, ratio).let { ZoomView().zoomAt(2.5f, p.x - it.left, p.y - it.top, it.width, it.height) }
@@ -527,7 +527,7 @@ private fun ZoomImage(
                         val pressed = event.changes.filter { it.pressed }
                         if (pressed.isEmpty()) break
                         if (pressed.size >= 2 || view.s > 1f) {
-                            // Zoomen bzw. im gezoomten Bild verschieben.
+                            // Zoom, or move within the zoomed picture.
                             transform = true
                             if (pressed.size == 1) speed.addPointerInputChange(pressed[0]) else speed.resetTracking()
                             val zoom = event.calculateZoom()
@@ -546,7 +546,7 @@ private fun ZoomImage(
                         val pan = event.calculatePan()
                         total += pan
                         if (!vertical && abs(total.y) > slop && abs(total.y) > abs(total.x) * 1.5f) vertical = true
-                        if (!vertical && abs(total.x) > slop) break // gehört dem Pager
+                        if (!vertical && abs(total.x) > slop) break // belongs to the pager
                         if (vertical) {
                             drag = total.y.coerceAtLeast(0f)
                             onDrag((drag / size.height * 2.5f).coerceIn(0f, 1f))
@@ -566,7 +566,7 @@ private fun ZoomImage(
                         }
                     }
                     if (vertical && total.y > dismiss) {
-                        // Position behalten: das Foto fliegt von hier zurück ins Raster.
+                        // Keep the position: the photo flies back into the grid from here.
                         onSwipeDown()
                     } else {
                         if (vertical && total.y < -dismiss / 2) onSwipeUp()
@@ -579,7 +579,7 @@ private fun ZoomImage(
     ) {
         val frame = Modifier
             .graphicsLayer {
-                // ZoomView rechnet von der Ecke des Bildes aus, die Ebene von seiner Mitte
+                // ZoomView counts from the corner of the picture, the layer from its centre
                 scaleX = view.s * (1f - (drag / size.height).coerceIn(0f, 0.3f))
                 scaleY = scaleX
                 translationX = view.x + size.width * (view.s - 1f) / 2
@@ -588,8 +588,8 @@ private fun ZoomImage(
             .then(if (shared) Modifier.sharedPhoto(photo.key) else Modifier)
             .then(if (ratio > 0f) Modifier.aspectRatio(ratio) else Modifier.fillMaxSize())
         val context = LocalContext.current
-        // Stufen: 256 aus dem Raster (sofort) → 1024 → Original, für den Bildschirm passend entpackt. 1024 Punkte sind auf
-        // heutigen Handys sichtbar unscharf: das Foto, bei dem man stehen bleibt, wird deshalb immer aus dem Original gezeigt.
+        // Steps: 256 from the grid (at once) → 1024 → original, unpacked to fit the screen. 1024 pixels are visibly
+        // blurry on today's phones: the photo at which one stops is therefore always shown from the original.
         val zoomed by remember { derivedStateOf { view.s > 1.01f } }
         var twin by remember(photo.key, photo.twin) { mutableStateOf(photo.twin != null) }
         val shot = if (twin || photo.twin == null) photo else photo.copy(twin = null)
@@ -601,7 +601,7 @@ private fun ZoomImage(
                 else -> { delay(w); full = true }
             }
         }
-        // Liegt die Datei auf dem Handy, ist die erste Stufe schon die scharfe
+        // If the file is on the phone, the first step is the sharp one already
         LaunchedEffect(photo.key, active, twin) { if (active && shot.nas != null && shot.onPhone != null) onOriginal() }
         val scaling = if (ratio > 0f) ContentScale.Crop else ContentScale.Fit
         val size = { sz: androidx.compose.ui.geometry.Size -> if (sz.width > 0f && sz.height > 0f) ratio = sz.width / sz.height }
@@ -611,18 +611,18 @@ private fun ZoomImage(
             if (!shown) Thumb(photo, 1024, thumbUrl, Modifier.fillMaxSize(), contentScale = scaling, onSize = size, onTwinGone = { twin = false }, onMissing = { missing = it })
             if (full) FullPicture(shot, thumbUrl, false, Modifier.fillMaxSize(), scaling, active || near) { size(it); shown = true }
             if (shown && active) LaunchedEffect(photo.key) { onOriginal() }
-            // Beim Zoomen noch einmal feiner entpackt (liegt dann schon auf dem Handy)
+            // Unpacked once more in finer detail when zooming (is on the phone by then)
             if (zoomed && (shown || shot.onPhone != null)) FullPicture(shot, thumbUrl, true, Modifier.fillMaxSize(), scaling, active) { }
         }
     }
 }
 
 /**
- * So viele ms bleibt ein Foto stehen, bevor sein Original geholt wird; null = gar nicht. Beim schnellen Blättern wird so
- * nichts umsonst geladen. Unterwegs (begrenztes Datenvolumen) etwas länger, und Nachbarn werden dann nicht vorgeladen.
+ * A photo stays for this many ms before its original is fetched; null = not at all. This way nothing is loaded
+ * in vain when paging fast. On the go (limited data) a little longer, and neighbours are not loaded ahead then.
  */
 internal fun originalWanted(photo: Photo, active: Boolean, near: Boolean, zoomed: Boolean, metered: () -> Boolean): Long? = when {
-    // Fotos auf dem Handy zeigt schon die erste Stufe aus der Datei selbst
+    // For photos on the phone the first step already shows them from the file itself
     photo.nas == null || photo.onPhone != null -> null
     active && (zoomed || moves(photo)) -> 0
     active -> if (metered()) 500 else 120
@@ -630,15 +630,15 @@ internal fun originalWanted(photo: Photo, active: Boolean, near: Boolean, zoomed
     else -> null
 }
 
-/** Größere Originale werden nicht auf Verdacht vorgeladen. */
+/** Larger originals are not loaded ahead on suspicion. */
 private const val NEAR_MAX = 15L * 1024 * 1024
 
-/** GIF und WebP können sich bewegen; die Vorschau ist ein Standbild. */
+/** GIF and WebP can move; the preview is a still. */
 private fun moves(p: Photo) = p.nas?.mime in setOf("image/gif", "image/webp") || p.name.substringAfterLast('.', "").lowercase() in setOf("gif", "webp")
 
 internal fun metered(c: Context) = c.getSystemService(android.net.ConnectivityManager::class.java)?.isActiveNetworkMetered != false
 
-/** Das Original, passend zum Bildschirm oder ([zoom]) bis 4096 Punkte fein. Klappt es nicht, wird es weiter versucht, solange man hinschaut ([retry]). */
+/** The original, fitting the screen or ([zoom]) up to 4096 pixels fine. If it fails, it is tried again as long as one is looking ([retry]). */
 @Composable
 internal fun FullPicture(
     photo: Photo, thumbUrl: (Long, Int) -> String, zoom: Boolean, modifier: Modifier, scale: ContentScale, retry: Boolean,
@@ -655,7 +655,7 @@ internal fun FullPicture(
                 val key = ThumbKeys.key(nas.id, nas.mtime, ThumbKeys.FULL)
                 data(thumbUrl(nas.id, ThumbKeys.FULL)).diskCacheKey(key).memoryCacheKey(key)
             } else data(photo.onPhone?.uri)
-            // so groß, dass es im Speicher alle Kacheln verdrängen würde
+            // so large that it would push all tiles out of memory
             if (zoom) size(4096).memoryCachePolicy(coil3.request.CachePolicy.DISABLED)
         }.build()
     }
@@ -668,7 +668,7 @@ internal fun FullPicture(
     }
 }
 
-/** Zwei Fotos weiter in beide Richtungen schon auf die Platte holen (nur Vorschauen, nur ohne begrenztes Datenvolumen). */
+/** Fetch two photos further in both directions to the disk ahead of time (only previews, only without limited data). */
 @Composable
 private fun PreloadNeighbours(photos: List<Photo>, pager: androidx.compose.foundation.pager.PagerState, thumbUrl: (Long, Int) -> String) {
     val context = LocalContext.current
@@ -686,10 +686,10 @@ private fun PreloadNeighbours(photos: List<Photo>, pager: androidx.compose.found
     }
 }
 
-/** Video-Ansicht mit TextureView (siehe video_player.xml). */
+/** Video view with a TextureView (see video_player.xml). */
 @OptIn(UnstableApi::class)
 internal fun videoView(c: Context): PlayerView = (LayoutInflater.from(c).inflate(R.layout.video_player, FrameLayout(c), false) as PlayerView).apply {
-    // Media3 lässt für Meldungen nur Platz für eine Zeile, und der Knopf in der Mitte läge darauf
+    // Media3 only leaves room for one line for messages, and the button in the centre would lie on top of it
     findViewById<TextView>(androidx.media3.ui.R.id.exo_error_message)?.run {
         val dp = resources.displayMetrics.density
         layoutParams = (layoutParams as FrameLayout.LayoutParams).apply {
@@ -700,7 +700,7 @@ internal fun videoView(c: Context): PlayerView = (LayoutInflater.from(c).inflate
     }
 }
 
-/** Was der Person hilft: Netz (2xxx), kaputte Datei, nicht abspielbares Format (3xxx Datei, 4xxx Decoder) oder sonst etwas. */
+/** What helps the person: network (2xxx), broken file, format that cannot be played (3xxx file, 4xxx decoder) or something else. */
 internal fun videoError(code: Int): Int = when (code) {
     PlaybackException.ERROR_CODE_PARSING_CONTAINER_MALFORMED -> R.string.video_error_broken
     in 2000..2999 -> R.string.video_error_net
@@ -708,17 +708,17 @@ internal fun videoError(code: Int): Int = when (code) {
     else -> R.string.video_error
 }
 
-/** Dasselbe als Text; bei AVI-Dateien ist bekannt, welches Format darin steckt. */
+/** The same as text; for AVI files it is known which format is in them. */
 @OptIn(UnstableApi::class)
 internal fun videoError(c: Context, e: PlaybackException): String {
     val why = generateSequence<Throwable>(e) { it.cause }.take(20).toList()
     why.firstNotNullOfOrNull { it as? AviFormatException }?.let { return c.getString(R.string.video_error_codec, it.format) }
-    // Die Datei hört mittendrin auf: das meldet der Player wie einen Netzfehler. Bei einem echten steht noch eine DataSourceException dabei
+    // The file ends in the middle: the player reports that like a network error. A real one also has a DataSourceException with it
     if (why.any { it is EOFException } && why.none { it is DataSourceException }) return c.getString(R.string.video_error_broken)
     return c.getString(videoError(e.errorCode))
 }
 
-/** Beim Drehen des Handys entsteht die Ansicht neu. So lange steht hier, welches Video wo war, damit es dort weitergeht. */
+/** When the phone is turned the view is created anew. Until then this says which video was where, so that it goes on there. */
 private class TurnedVideo(val key: String, val at: Long, val plays: Boolean)
 private var turnedVideo: TurnedVideo? = null
 
@@ -731,7 +731,7 @@ private fun VideoPage(
     active: Boolean,
     chrome: Boolean,
     onTap: () -> Unit,
-    /** Das laufende Video (null = beendet); seine Bedienung steckt in der Leiste der Ansicht. */
+    /** The running video (null = ended); its controls are in the bar of the view. */
     onVideo: (VideoState?) -> Unit,
 ) {
     val turned = remember(photo.key) { turnedVideo?.takeIf { it.key == photo.key }?.also { turnedVideo = null } }
@@ -748,9 +748,9 @@ private fun VideoPage(
             val context = LocalContext.current
             val player = remember(photo.key) {
                 val app = context.applicationContext as App
-                // Liegt es auch auf dem Handy, von dort (geht ohne Netz); klappt das nicht, vom NAS.
+                // If it also is on the phone, from there (works without a network); if that fails, from the NAS.
                 val sources = listOfNotNull(photo.onPhone?.uri?.toString(), photo.nas?.let { fileUrl(it.id) })
-                // OkHttp mit BCC-CA und Token (nur für das eigene NAS); content:// geht über DefaultDataSource.
+                // OkHttp with the BCC CA and token (only for one's own NAS); content:// goes through DefaultDataSource.
                 val data = DefaultDataSource.Factory(context, OkHttpDataSource.Factory(app.authed))
                 videoPlayer(context, data).apply {
                     var at = 0; val from = start?.at ?: 0L
@@ -774,14 +774,14 @@ private fun VideoPage(
                     player.release()
                 }
             }
-            // App verlassen: anhalten, sonst liefe der Ton im Hintergrund weiter. Beim Drehen geht es gleich danach weiter
+            // App left: pause, otherwise the sound would go on in the background. When turning it goes on right after that
             LifecycleEventEffect(Lifecycle.Event.ON_STOP) { if ((context as? Activity)?.isChangingConfigurations != true) player.pause() }
             AndroidView({ c ->
                 videoView(c).apply {
                     useController = false
                     this.player = player
                     setErrorMessageProvider { e -> android.util.Pair(e.errorCode, videoError(c, e)) }
-                    // Der Ton läuft, aber das Bild kann hier niemand zeigen: das sagen, statt schwarz zu bleiben
+                    // The sound runs, but nobody here can show the picture: say so instead of staying black
                     player.addListener(object : Player.Listener {
                         override fun onTracksChanged(tracks: Tracks) = setCustomErrorMessage(
                             if (tracks.containsType(C.TRACK_TYPE_VIDEO) && !tracks.isTypeSupported(C.TRACK_TYPE_VIDEO, true)) c.getString(R.string.video_error_format) else null,
@@ -789,7 +789,7 @@ private fun VideoPage(
                     })
                 }
             }, Modifier.fillMaxSize())
-            // Tippen blendet die Bedienung ein und aus, doppelt links/rechts springt 10 s
+            // Tapping shows and hides the controls, a double tap left/right jumps 10 s
             Box(Modifier.fillMaxSize().pointerInput(player) {
                 detectTapGestures(onTap = { onTap() }, onDoubleTap = { state.skip(if (it.x < size.width / 2) -10_000 else 10_000) })
             })

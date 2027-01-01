@@ -14,7 +14,7 @@ class SearchTest {
     private val zone = ZoneId.of("Europe/Berlin")
     private val spots = listOf(Place("Berlin", "Berlin", "Deutschland"), Place("Köln", "Nordrhein-Westfalen", "Deutschland"), Place("", "Kreta", "Griechenland"))
 
-    /** So stand der ganze Suchtext früher bei jedem Foto: das Verzeichnis muss dieselben Treffer liefern. */
+    /** This is how the whole search text used to be at every photo: the index must give the same matches. */
     private fun plain(p: Photo, w: Place?): String = buildString {
         append(p.name).append(' ')
         p.nas?.let { append(it.path).append(' ').append(it.camera.orEmpty()).append(' ') }
@@ -57,7 +57,7 @@ class SearchTest {
         assertEquals(all.filterIndexed { i, p -> p.nas!!.favorite && p.video && p.nas!!.lat != null && "sommer" in text[i] }, none)
     }
 
-    /** Sommerzeit, Schalttag und Jahreswechsel: Tag und Stunde wie im Kalender dieser Zeitzone. */
+    /** Summer time, leap day and the turn of the year: day and hour as in the calendar of this time zone. */
     @Test
     fun usesTheLocalDayAndHour() {
         fun at(s: String) = Photo("x", Instant.parse(s).epochSecond, "a.jpg", false)

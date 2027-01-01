@@ -8,8 +8,8 @@ import kotlin.math.sin
 import kotlin.math.sqrt
 
 /**
- * Rückblicke (memories), computed on the phone from the decrypted library (the NAS never sees dates or places).
- * Same rules as the website's memories.ts; both are checked against bcc-platform's memories-vectors.json.
+ * Memories, computed on the phone from the decrypted library (the NAS never sees dates or places).
+ * Same rules as the website's memories.ts; both are checked against the website's memories-vectors.json.
  */
 data class MemPhoto(val id: String, val day: LocalDate, val lat: Double?, val lon: Double?, val fav: Boolean)
 data class Memory(val kind: String, val title: String, val ids: List<String>, val cover: String)
@@ -118,5 +118,5 @@ fun shareName(days: List<LocalDate>): String {
     }
 }
 
-/** Rückblicke for `today`: year in review, then "on this day" by years ago, then trips. */
+/** Memories for `today`: year in review, then "on this day" by years ago, then trips. */
 fun memories(list: List<MemPhoto>, today: LocalDate): List<Memory> = year(list, today) + onThisDay(list, today) + trips(list, today)

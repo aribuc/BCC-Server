@@ -16,7 +16,7 @@ import de.bcc.fotos.data.withEdits
 import org.junit.Assert.assertEquals
 import org.junit.Test
 
-/** Same cases as bcc-platform/web/apps/nas/src/photos/gallery.test.ts ("edit: …"). */
+/** Same cases as platform/web/apps/nas/src/photos/gallery.test.ts ("edit: …"). */
 class SaveTest {
     private fun p(id: Long, orig: Long? = null, hiddenBy: Long? = null) = NasMedia(id = id, name = "$id.jpg", orig = orig, hiddenBy = hiddenBy)
 
@@ -42,7 +42,7 @@ class SaveTest {
         assertEquals(false, canEditVideoHere(v(space = "locked:anna")))
         assertEquals(false, canEditVideoHere(NasMedia(id = 2, name = "f.jpg", space = SPACE_GALLERY, kind = "photo", mime = "image/jpeg")))
         assertEquals(false, canEditVideoHere(null))
-        assertEquals(false, canFrameHere(v(space = "locked:anna")))     // gesperrter Ordner: nur ansehen und verschieben
+        assertEquals(false, canFrameHere(v(space = "locked:anna")))     // locked folder: only viewing and moving
         assertEquals(true, canFrameHere(v()))
         assertEquals(false, canFrameHere(v(space = SPACE_FAMILY)))
         assertEquals(false, canFrameHere(NasMedia(id = 2, name = "f.jpg", space = SPACE_GALLERY, kind = "photo", mime = "image/jpeg")))
@@ -96,13 +96,13 @@ class SaveTest {
         assertEquals(false, canEditHere(null))
     }
 
-    /** Fotos in einem geteilten Album gehören dem Album: hier nicht bearbeiten (Server sagt sonst 403). */
+    /** Photos in a shared album belong to the album: do not edit them here (the server says 403 otherwise). */
     @Test fun sharedAlbumPhotosAreNotEditedHere() {
         val shared = NasMedia(id = 9, name = "a.jpg", kind = "image", mime = "image/jpeg", space = SPACE_SHARED)
         assertEquals(false, canEditHere(shared))
         assertEquals(false, canEditVideoHere(shared.copy(kind = "video", mime = "video/mp4")))
         assertEquals(false, canFrameHere(shared.copy(kind = "video", mime = "video/mp4")))
-        // Album, Archiv, Sperren, Löschen: nur für eigene Fotos, nicht im geteilten Album und nicht ohne NAS
+        // Album, archive, locking, deleting: only for own photos, not in the shared album and not without the NAS
         assertEquals(false, photoTools(shared))
         assertEquals(true, photoTools(shared.copy(space = SPACE_GALLERY)))
         assertEquals(false, photoTools(null))

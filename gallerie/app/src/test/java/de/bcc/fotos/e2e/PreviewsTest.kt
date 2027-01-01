@@ -22,7 +22,7 @@ class PreviewsTest {
     private val own = SpaceKey.create("own:anna").first
     private val srv = FakeStore()
 
-    /** Kopf eines JPEG mit dieser Größe; das letzte Byte steht hier für die Helligkeit. */
+    /** Header of a JPEG with this size; the last byte stands for the brightness here. */
     private fun jpeg(w: Int, h: Int, light: Int, bytes: Int = 1200): ByteArray {
         val head = byteArrayOf(-1, 0xD8.toByte(), -1, 0xE0.toByte(), 0, 4, 1, 2, -1, 0xC4.toByte(), 0, 3, 9,
             -1, 0xC0.toByte(), 0, 17, 8, (h shr 8).toByte(), h.toByte(), (w shr 8).toByte(), w.toByte(), 3, 1, 2, 3)
@@ -41,7 +41,7 @@ class PreviewsTest {
         return fs to fs.find(name)!!
     }
 
-    /** Dieselben Stellen wie auf der Website (still.ts). */
+    /** The same places as on the website (still.ts). */
     @Test fun placesToLookFor() {
         assertEquals(listOf(1.0, 2.5, 6.25, 12.5), Still.places(25.0).map { Math.round(it * 100) / 100.0 })
         assertEquals(listOf(1.0, 6.0, 15.0, 30.0), Still.places(60.0))
@@ -63,20 +63,20 @@ class PreviewsTest {
         assertArrayEquals(both(200)[256], fs.thumb(n, 256)); assertArrayEquals(both(200)[1024], fs.thumb(n, 1024))
     }
 
-    /** Die Website speicherte einen schwarzen Punkt, wenn der Browser das Video nicht zeigen konnte: das ist keins. */
+    /** The website stored a black pixel when the browser could not show the video: that is not one. */
     @Test fun oneDotOnAVideoCountsAsNone() {
         val dot = mapOf(256 to jpeg(1, 1, 0, 631), 1024 to jpeg(1, 1, 0, 631))
         val (fs, n) = file("a.mp4", dot); val m = maker()
         assertTrue(Still.none(n, dot[256]!!))
         assertEquals(256 to 144, Still.size(m.get(fs, n, 256)!!)); assertEquals(256 to 144, Still.size(fs.thumb(n, 256)!!)); assertEquals(1024 to 576, Still.size(fs.thumb(n, 1024)!!))
-        // ein Foto aus einem Punkt ist eben so
+        // a photo of one pixel is just like that
         val (fs2, p) = file("p.png", dot, "image/png")
         assertEquals(1 to 1, Still.size(m.get(fs2, p, 256)!!)); assertEquals(1, drawn)
     }
 
     @Test fun blackOneIsReplaced() {
         val (fs, n) = file("a.mp4", both(3)); val m = maker()
-        assertEquals(3, light(m.get(fs, n, 256, mend = false)!!)); assertEquals(0, drawn)        // unterwegs nicht
+        assertEquals(3, light(m.get(fs, n, 256, mend = false)!!)); assertEquals(0, drawn)        // not on the go
         assertEquals(200, light(m.get(fs, n, 256)!!)); assertEquals(200, light(fs.thumb(n, 1024)!!)); assertEquals(1, drawn)
     }
 
@@ -89,12 +89,12 @@ class PreviewsTest {
     @Test fun onlyBlackVideosAreLookedAtAgain() {
         val m = maker(); val (_, n) = file("a.mp4", emptyMap()); val (_, p) = file("p.jpg", emptyMap(), "image/jpeg")
         assertTrue(m.black(n, 256, jpeg(256, 144, 16))); assertFalse(m.black(n, 256, jpeg(256, 144, 17)))
-        assertFalse(m.black(p, 256, jpeg(256, 144, 0)))                         // ein Nachtfoto ist so gewollt
-        assertFalse(m.black(n, 256, jpeg(256, 144, 0, 9_000)))                  // so groß ist kein schwarzes
+        assertFalse(m.black(p, 256, jpeg(256, 144, 0)))                         // a photo at night is meant to be like that
+        assertFalse(m.black(n, 256, jpeg(256, 144, 0, 9_000)))                  // no black one is that large
         assertTrue(m.black(n, 1024, jpeg(1024, 576, 0, 17_000)))
     }
 
-    /** Nicht lesbar: nach dem nächsten Start noch ein Versuch, dann erst mit einer neuen App wieder. */
+    /** Cannot be read: one more try after the next start, then only with a new app again. */
     @Test fun unreadableVideoIsNotLoadedAgainAndAgain() {
         val (fs, n) = file("a.mp4", emptyMap()); val f = tmp.newFile(); draw = { emptyMap() }
         fun start(by: String) = maker().also { it.given = GivenUp(f, by) }
@@ -111,12 +111,12 @@ class PreviewsTest {
         assertEquals(listOf("n1", "n2"), (1..5).map { "n$it" }.filterNot { GivenUp(f, "x").has(it) })
     }
 
-    /** Kein Netz heißt nicht, dass es kein Bild gibt. */
+    /** No network does not mean that there is no picture. */
     @Test fun lostNetworkIsNotRemembered() {
         val m = maker(); draw = { throw IOException("weg") }
         val (fs, n) = file("a.mp4", emptyMap()); val (fs2, b) = file("b.mp4", both(0))
         repeat(2) { try { m.get(fs, n, 256); fail() } catch (e: IOException) { } }
-        assertEquals(0, light(m.get(fs2, b, 256)!!))                              // dann bleibt das alte stehen
+        assertEquals(0, light(m.get(fs2, b, 256)!!))                              // then the old one stays
         assertFalse(m.given.has(n.id)); assertFalse(m.given.has(b.id))
         draw = { both(90) }
         assertEquals(90, light(m.get(fs, n, 256)!!)); assertEquals(90, light(m.get(fs2, b, 256)!!))

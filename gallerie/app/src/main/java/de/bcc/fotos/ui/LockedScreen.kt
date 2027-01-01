@@ -89,8 +89,8 @@ import de.bcc.fotos.e2e.lockedRemoveBlocked
 import de.bcc.fotos.findActivity
 
 /**
- * Der gesperrte Ordner. Bilder kommen nur aus dem Speicher-Cache des ViewModels (nie Coil, nie Platte); solange dieser
- * Bildschirm zu sehen ist, setzt MainActivity FLAG_SECURE (keine Bildschirmfotos, schwarz in „Zuletzt verwendet“).
+ * The locked folder. Pictures only come from the ViewModel's cache in memory (never Coil, never the disk); as long as this
+ * screen is visible, MainActivity sets FLAG_SECURE (no screenshots, black in the recent apps).
  */
 @OptIn(ExperimentalMaterial3Api::class, ExperimentalFoundationApi::class)
 @Composable
@@ -100,14 +100,14 @@ fun LockedScreen(vm: MainViewModel, onBack: () -> Unit) {
     var viewing by remember { mutableStateOf<Int?>(null) }
     var devices by remember { mutableStateOf(false) }
     var setup by remember { mutableStateOf(false) }
-    var anew by remember { mutableStateOf(false) }                // „Neu einrichten“ statt „Einrichten“
+    var anew by remember { mutableStateOf(false) }                // "Neu einrichten" instead of "Einrichten"
     var codeFor by remember { mutableStateOf<String?>(null) }      // "recover" | "save"
     var removing by remember { mutableStateOf<LockedDeviceInfo?>(null) }
     var approving by remember { mutableStateOf<LockedDeviceInfo?>(null) }
     var autoUnlock by remember { mutableStateOf(true) }
 
     LaunchedEffect(Unit) { vm.lockedCheck() }
-    // einmal beim Öffnen gleich nach Fingerabdruck/PIN fragen
+    // ask for fingerprint/PIN once right when opening
     LaunchedEffect(vm.lockedState, vm.lockedOpen) {
         if (autoUnlock && !vm.lockedOpen && vm.lockedState == LockedApi.State.READY) {
             autoUnlock = false
@@ -206,8 +206,8 @@ fun LockedScreen(vm: MainViewModel, onBack: () -> Unit) {
                 }
                 else -> BoxWithConstraints(Modifier.fillMaxSize()) {
                     val pending = vm.lockedState == LockedApi.State.PENDING
-                    val code = vm.lockedHasRecovery                    // ohne Notfallkopie hilft kein Code
-                    val full = maxHeight                               // große Schrift: lieber scrollen als abschneiden
+                    val code = vm.lockedHasRecovery                    // without an emergency copy no code helps
+                    val full = maxHeight                               // large font: rather scroll than cut off
                     Column(Modifier.verticalScroll(rememberScrollState())) {
                         EmptyState(Icons.Outlined.Lock, stringResource(R.string.locked_closed_title), stringResource(when {
                             pending -> if (code) R.string.locked_pending_text else R.string.locked_pending_text_plain
@@ -388,7 +388,7 @@ fun LockedScreen(vm: MainViewModel, onBack: () -> Unit) {
     }
 }
 
-/** Ein gesperrtes Foto groß: erst die Vorschau, dann das ganze Bild (beides nur im Speicher). Videos: nur Vorschau. */
+/** A locked photo large: first the preview, then the whole picture (both only in memory). Videos: only the preview. */
 @Composable
 private fun LockedViewer(vm: MainViewModel, photo: Photo, onClose: () -> Unit, onTakeOut: (Photo) -> Unit) {
     BackHandler(onBack = onClose)

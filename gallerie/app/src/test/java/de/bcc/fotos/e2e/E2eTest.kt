@@ -1,4 +1,4 @@
-// Kopie aus bcc-platform/android (net.bcc.app/E2eTest.kt) - dort ändern und mit tools/port-e2e.py übernehmen.
+// Copy from platform/android (net.bcc.app/E2eTest.kt) - change it there first, then copy it here.
 package de.bcc.fotos.e2e
 
 import org.json.JSONObject
@@ -10,7 +10,7 @@ import java.io.File
 
 /** Checks the Kotlin code against the Python reference (server/tests/vectors/store.json). */
 class E2eTest {
-    private val v = JSONObject(File("../../../bcc-platform/server/tests/vectors/store.json").readText())
+    private val v = JSONObject(File("../../platform/server/tests/vectors/store.json").readText())
     private fun o(k: String) = v.getJSONObject(k)
     private fun b(o: JSONObject, k: String) = E2e.unb64(o.getString(k))
 

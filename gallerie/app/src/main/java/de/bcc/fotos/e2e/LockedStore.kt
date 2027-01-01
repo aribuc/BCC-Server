@@ -9,11 +9,11 @@ import java.time.Instant
 import java.time.ZoneId
 
 /**
- * Der geöffnete gesperrte Ordner: sein Schlüssel und die entschlüsselten Einträge – nur im Speicher, nie in einer Datei
- * oder im Index. [close] überschreibt Schlüssel und Dateischlüssel; danach ist die Sitzung unbrauchbar.
+ * The opened locked folder: its key and the decrypted entries – only in memory, never in a file
+ * or in the index. [close] overwrites the key and the file keys; after that the session cannot be used any more.
  */
 class LockedSession(val key: SpaceKey) {
-    /** Geht mit jedem gesperrten Foto mit: Der Server nimmt es nur, wenn es für den Ordner von heute verschlüsselt ist. */
+    /** Goes along with every locked photo: the server only takes it if it is encrypted for the folder of today. */
     internal val pub: String by lazy { E2e.b64(E2e.publicFromScalar(key.d)) }
     private val nodes = LinkedHashMap<String, Node>()
     internal var seq = 0L
@@ -35,14 +35,14 @@ class LockedSession(val key: SpaceKey) {
 }
 
 /**
- * Lesen und Verschieben im gesperrten Ordner `locked:<person>` (Kotlin-Gegenstück zu store.ts: openLocked/syncLocked,
- * moveToLocked, moveFromLocked). Der normale Feed (ohne locked=1) bekommt gesperrte Fotos nur als leere Grabsteine;
- * diese Klasse holt sie mit `locked=1` in eine [LockedSession].
+ * Reading and moving in the locked folder `locked:<person>` (Kotlin counterpart of store.ts: openLocked/syncLocked,
+ * moveToLocked, moveFromLocked). The normal feed (without locked=1) gets locked photos only as empty tombstones;
+ * this class gets them with `locked=1` into a [LockedSession].
  */
 class LockedStore(private val http: StoreHttp, private val me: String) {
     private val api = LockedApi(http, me)
 
-    /** Holt die Änderungen des gesperrten Ordners in die Sitzung (beim Öffnen von 0 an). */
+    /** Gets the changes of the locked folder into the session (from 0 on when opening). */
     suspend fun sync(s: LockedSession) {
         val sk = s.key
         while (!s.closed) {
@@ -56,7 +56,7 @@ class LockedStore(private val http: StoreHttp, private val me: String) {
             for (i in 0 until a.length()) {
                 val x = a.getJSONObject(i)
                 val id = x.getString("id")
-                if (x.optString("space") != sk.id) { s.drop(id); continue }          // herausgeholt
+                if (x.optString("space") != sk.id) { s.drop(id); continue }          // taken out
                 val n = decrypt(x, sk)
                 if (n != null && n.deletedAt == null && !n.dir) s.put(n) else s.drop(id)
             }
@@ -66,22 +66,22 @@ class LockedStore(private val http: StoreHttp, private val me: String) {
     }
 
     /**
-     * Eigene Fotos in den gesperrten Ordner. Zuerst kommt ihr SHA-256 in „backup-skip“ (die Sicherung lädt sie nicht
-     * wieder hoch), erst danach werden sie verschoben (gleicher Inhalt, Schlüssel und Name neu verpackt).
+     * Own photos into the locked folder. First their SHA-256 goes into "backup-skip" (the backup does not upload them
+     * again), only then are they moved (same content, key and name wrapped again).
      */
     suspend fun moveIn(s: LockedSession, own: SpaceKey, list: List<Node>) {
         if (s.closed) throw E2eException(0, "Bitte zuerst den gesperrten Ordner öffnen.")
         if (list.any { it.dir || it.space != own.id }) throw E2eException(400, "Nur eigene Fotos lassen sich sperren.")
         val pub = s.pub
-        val shas = LockedApi.lockShas(list)          // ohne Prüfsumme fände die Sicherung das Foto nicht in „backup-skip“
+        val shas = LockedApi.lockShas(list)          // without a checksum the backup would not find the photo in "backup-skip"
         if (shas.isNotEmpty()) api.updateBackupSkip(own, add = shas)
         for (n in list) http.put("/api/store/nodes/${n.id}", body(n, s.key, null, n.name).put("skey", pub))
         sync(s)
     }
 
     /**
-     * Zurück nach Galerie/JJJJ/MM des Aufnahmedatums (freier Name dort). Danach verlässt der SHA „backup-skip“, wenn kein
-     * anderes gesperrtes Foto denselben Inhalt hat. [fs] = die normale Bibliothek (Zielordner).
+     * Back to Galerie/YYYY/MM of the date taken (a free name there). After that the SHA leaves "backup-skip" if no
+     * other locked photo has the same content. [fs] = the normal library (target folder).
      */
     suspend fun moveOut(s: LockedSession, own: SpaceKey, ids: List<String>, fs: StoreFs) {
         if (s.closed) throw E2eException(0, "Bitte zuerst den gesperrten Ordner öffnen.")
@@ -103,12 +103,12 @@ class LockedStore(private val http: StoreHttp, private val me: String) {
         sync(s)
     }
 
-    /** Vorschaubild (entschlüsselt, nur für den Speicher-Cache des Bildschirms); null = gibt es nicht. */
+    /** Preview (decrypted, only for the screen's cache in memory); null = does not exist. */
     fun thumb(n: Node, size: Int): ByteArray? = try {
         E2e.openRaw(n.fk, http.getBytes("/api/store/nodes/${n.id}/thumbs/$size"), "thumb:${n.id}:$size")
     } catch (e: E2eException) { if (e.code == 404) null else throw e }
 
-    /** Der ganze Inhalt, Stück für Stück entschlüsselt (nichts bleibt zwischengespeichert). */
+    /** The whole content, decrypted piece by piece (nothing stays cached). */
     fun openStream(n: Node): InputStream = object : InputStream() {
         private var next = 0
         private var buf = ByteArray(0)
@@ -153,13 +153,13 @@ class LockedStore(private val http: StoreHttp, private val me: String) {
     } catch (e: Exception) { null }
 
     companion object {
-        /** Aufnahmezeit in Unix-Sekunden: Fotodaten, sonst die Zeit aus dem Namen-Eintrag, sonst die Änderungszeit. */
+        /** Time taken in Unix seconds: photo data, otherwise the time from the name entry, otherwise the time of change. */
         fun taken(n: Node): Long = n.meta.optJSONObject("x")?.optLong("taken")?.takeIf { it > 0 } ?: n.taken ?: n.mtime
 
         fun dirFor(n: Node, zone: ZoneId = ZoneId.systemDefault()): String =
             Instant.ofEpochSecond(taken(n)).atZone(zone).let { uploadDir(it.year, it.monthValue) }
 
-        /** „bild.jpg“, sonst „bild (2).jpg“, „bild (3).jpg“ … ([used] klein geschrieben). */
+        /** "bild.jpg", otherwise "bild (2).jpg", "bild (3).jpg" … ([used] in lower case). */
         fun freeName(name: String, used: Set<String>): String {
             val dot = name.lastIndexOf('.')
             val stem = if (dot > 0) name.substring(0, dot) else name

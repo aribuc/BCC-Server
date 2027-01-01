@@ -5,7 +5,7 @@ import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
-/** Android-Fotoauswahl: nur Neues/Geändertes seit der letzten Abfrage, gelöschte Fotos als „weg“. */
+/** Android's photo picker: only what is new/changed since the last request, deleted photos as "gone". */
 class CloudSyncTest {
     @Test fun firstListGetsGenerationOne() {
         val s = CloudSync().update(mapOf("a" to 10L, "b" to 20L))

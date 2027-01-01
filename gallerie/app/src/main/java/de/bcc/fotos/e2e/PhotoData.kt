@@ -16,8 +16,8 @@ import java.time.ZoneOffset
 import java.time.format.DateTimeFormatter
 
 /**
- * Fotodaten (Feld "x" der verschlüsselten Metadaten): w, h, lat, lon, cam, dur (Sekunden), tz ("+02:00"),
- * taken (UTC-Sekunden). Früher las sie der Server aus den Dateien – jetzt nur noch das Handy.
+ * Photo data (field "x" of the encrypted metadata): w, h, lat, lon, cam, dur (seconds), tz ("+02:00"),
+ * taken (UTC seconds). The server used to read it from the files – now only the phone does.
  */
 object PhotoData {
     fun image(open: () -> InputStream): JSONObject? = try { all(open().use { ExifInterface(it) }, open) } catch (e: Exception) { null }
@@ -36,8 +36,8 @@ object PhotoData {
     } catch (e: Exception) { null }
 
     /**
-     * Dazu die Fotofarbe (`col`, 0xRRGGBB) aus einer winzigen Fassung (≤ 64 px); klappt das nicht, bleibt sie weg. PNG, WebP und
-     * GIF haben ihre Größe nicht in den Kameradaten, sie steht im Bild selbst.
+     * Plus the photo colour (`col`, 0xRRGGBB) from a tiny version (≤ 64 px); if that fails it is left out. PNG, WebP and
+     * GIF do not have their size in the camera data, it is in the picture itself.
      */
     private fun all(e: ExifInterface, open: () -> InputStream): JSONObject = exif(e).apply {
         try {
@@ -54,7 +54,7 @@ object PhotoData {
             val px = IntArray(bmp.width * bmp.height).also { bmp.getPixels(it, 0, bmp.width, 0, 0, bmp.width, bmp.height) }
             bmp.recycle()
             put("col", de.bcc.fotos.ui.PhotoColor.of(px))
-        } catch (e: Throwable) { /* ohne Farbe */ }
+        } catch (e: Throwable) { /* without a colour */ }
     }
 
     private fun exif(e: ExifInterface): JSONObject {
@@ -78,14 +78,14 @@ object PhotoData {
 
     fun video(fs: StoreFs, n: Node): JSONObject? = retrieve { it.setDataSource(NodeDataSource(fs, n)) }.orAvi { AviStill.facts(n.size, parts(fs, n)) }
 
-    /** AVI-Dateien liest Android nicht: Größe und Länge selbst nachsehen. */
+    /** Android does not read AVI files: look up size and length ourselves. */
     private fun JSONObject?.orAvi(facts: () -> AviStill.Facts?): JSONObject? {
         if (this != null && optInt("w") > 0) return this
         val f = try { facts() } catch (e: Exception) { null } ?: return this
         return (this ?: JSONObject()).put("w", f.width).put("h", f.height).apply { f.seconds?.let { put("dur", it) } }
     }
 
-    /** Ein verschlüsselter Eintrag, stückweise (für AVI-Dateien). */
+    /** An encrypted entry, piece by piece (for AVI files). */
     fun parts(fs: StoreFs, n: Node) = AviStill.Source { from, to ->
         ByteArrayOutputStream((to - from).toInt()).also { out -> fs.read(n, from, to - 1) { b, o, l -> out.write(b, o, l) } }.toByteArray()
     }
@@ -112,21 +112,21 @@ object PhotoData {
         } catch (e: Exception) { null } finally { r.release() }
     }
 
-    /** "20240512T101015.000Z" (UTC) -> Sekunden; 1904/1970 (leer gesetzte Kameras) -> null. */
+    /** "20240512T101015.000Z" (UTC) -> seconds; 1904/1970 (cameras whose clock was never set) -> null. */
     fun videoDate(s: String): Long? = try {
         val t = LocalDateTime.parse(s.substringBefore('.').removeSuffix("Z"), DateTimeFormatter.ofPattern("yyyyMMdd'T'HHmmss"))
         if (t.year < 1990) null else t.toEpochSecond(ZoneOffset.UTC)
     } catch (e: Exception) { null }
 
-    /** Ein Bild des Videos bei `tUs` (Quellzeit), wie angezeigt (Drehung aus dem Container schon drin); null = geht nicht. */
+    /** A frame of the video at `tUs` (source time), as shown (rotation from the container already in it); null = not possible. */
     fun videoFrame(fs: StoreFs, n: Node, tUs: Long): android.graphics.Bitmap? =
         frame(tUs) { it.setDataSource(NodeDataSource(fs, n)) } ?: AviStill.frame(n.size, parts(fs, n), tUs / 1e6)
 
-    /** Das Bild, das für dieses Video steht. null = es geht keins; IOException = das NAS ist gerade nicht erreichbar. */
+    /** The picture that stands for this video. null = there is none; IOException = the NAS cannot be reached at the moment. */
     fun still(fs: StoreFs, n: Node, most: Int): android.graphics.Bitmap? {
         val source = NodeDataSource(fs, n)
         val b = Still.picture(most) { it.setDataSource(source) }
-        // ein dunkles kann auch heißen, dass die nächsten Stellen nicht mehr zu lesen waren
+        // a dark one can also mean that the next places could no longer be read
         if (b == null || Still.light(b) < Still.DIM) source.failed?.let { throw it }
         return b
     }
@@ -139,11 +139,11 @@ object PhotoData {
         } catch (e: Exception) { null } finally { r.release() }
     }
 
-    /** Liest einen verschlüsselten Eintrag stückweise (für MediaMetadataRetriever). */
+    /** Reads an encrypted entry piece by piece (for MediaMetadataRetriever). */
     private class NodeDataSource(private val fs: StoreFs, private val n: Node) : MediaDataSource() {
-        /** Gelesen wird in einem Thread von Android: der wüsste sonst nichts davon, dass niemand mehr hinsieht. */
+        /** Reading happens in a thread of Android's: otherwise it would not know that nobody is looking any more. */
         private val cancel = Cancel.now()
-        /** Kein Netz: MediaMetadataRetriever verschluckt das und sieht nur eine kaputte Datei. */
+        /** No network: MediaMetadataRetriever swallows that and only sees a broken file. */
         @Volatile var failed: IOException? = null; private set
 
         override fun readAt(position: Long, buffer: ByteArray, offset: Int, size: Int): Int {

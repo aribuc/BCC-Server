@@ -3,7 +3,7 @@
     <style name="Theme.BccGallerie" parent="android:Theme.Material.Light.NoActionBar">
         <item name="android:windowBackground">@color/window_bg</item>
     </style>
-    <!-- Bild für eine andere App: von Anfang an schwarz wie die große Ansicht -->
+    <!-- Picture for another app: black from the start like the large view -->
     <style name="Theme.BccGallerie.View">
         <item name="android:windowBackground">@android:color/black</item>
     </style>

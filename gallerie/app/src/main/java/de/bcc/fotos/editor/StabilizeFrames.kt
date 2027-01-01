@@ -14,15 +14,15 @@ import kotlin.math.max
 import kotlin.math.roundToInt
 import kotlin.math.roundToLong
 
-/** Wie gemessen wurde: Korrektur je Bild, Zeit des Bildes in µs der Quelle, Größe des kleinen Bildes. */
+/** How it was measured: correction per frame, time of the frame in µs of the source, size of the small picture. */
 class StabPlan(val corr: List<Correction>, val timesUs: LongArray, val w: Int, val h: Int)
 
 private const val LUMA_W = 256
 
 /**
- * Liest das Video über `http` in Stücken (Range), wie media3 beim Bearbeiten. Ein Stück wird behalten,
- * MediaExtractor springt sonst für jede Probe neu ins Netz. Ohne Range-Antwort (206) gibt es einen Fehler,
- * damit nie ein ganzes Video im Speicher landet.
+ * Reads the video through `http` in pieces (Range), like media3 when editing. One piece is kept,
+ * otherwise MediaExtractor goes to the network anew for every sample. Without a Range answer (206) there is an error,
+ * so that a whole video never ends up in memory.
  */
 internal class RangeReader(private val http: OkHttpClient, private val url: String, private val chunk: Long = 2L shl 20) {
     private var size = -1L
@@ -33,7 +33,7 @@ internal class RangeReader(private val http: OkHttpClient, private val url: Stri
         val req = Request.Builder().url(url).header("Range", "bytes=$pos-${pos + chunk - 1}").build()
         http.newCall(req).execute().use { r ->
             if (!r.isSuccessful) throw java.io.IOException("HTTP ${r.code}")
-            // ohne Range käme das ganze Video: nicht in den Speicher laden
+            // without Range the whole video would come: do not load it into memory
             if (r.code != 206) throw java.io.IOException("kein Range")
             r.header("Content-Range")?.substringAfter('/')?.toLongOrNull()?.let { size = it }
             val body = r.body.bytes()
@@ -65,7 +65,7 @@ private class HttpSource(http: OkHttpClient, url: String) : MediaDataSource() {
     override fun close() {}
 }
 
-/** Y-Ebene eines Bildes auf LUMA_W Breite verkleinern (je Zielpunkt Mittel aus 3 x 3 Proben). */
+/** Scale the Y plane of a frame down to the width LUMA_W (per target pixel the mean of 3 x 3 samples). */
 private fun shrink(img: android.media.Image, w: Int, h: Int): Luma {
     val p = img.planes[0]
     val b = p.buffer
@@ -94,8 +94,8 @@ private fun shrink(img: android.media.Image, w: Int, h: Int): Luma {
 }
 
 /**
- * Durchgang 1 beim Stabilisieren: das Video im gekürzten Bereich dekodieren, Bewegung von Bild zu Bild messen und
- * glätten. `onProgress` 0..1. Abbrechen = Coroutine abbrechen.
+ * Pass 1 of stabilising: decode the video in the trimmed range, measure the motion from frame to frame and
+ * smooth it. `onProgress` 0..1. Cancelling = cancel the coroutine.
  */
 suspend fun measureShake(http: OkHttpClient, srcUrl: String, r: VideoRecipe, onProgress: (Float) -> Unit): StabPlan =
     withContext(Dispatchers.IO) {

@@ -10,7 +10,7 @@ import org.junit.Test
 import java.io.File
 import kotlin.math.hypot
 
-/** Same checks as bcc-platform/web/apps/nas/src/photos/editor/ai.test.ts, against the same frozen vectors. */
+/** Same checks as platform/web/apps/nas/src/photos/editor/ai.test.ts, against the same frozen vectors. */
 class AiTest {
     private fun ai(json: String) = parseAi(JSONArray(json))
     private fun r(json: String) = Recipe.parse(JSONObject(json))

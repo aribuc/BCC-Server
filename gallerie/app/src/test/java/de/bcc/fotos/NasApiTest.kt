@@ -110,7 +110,7 @@ class NasApiTest {
         assertNull(login.headers["Authorization"])
         assertEquals("1", login.headers["X-BCC-Request"])
         assertEquals(JsonPrimitive("1234"), NasJson.parseToJsonElement(login.body!!.utf8()).jsonObject["password"])
-        // die PIN-Prüfdaten gehen mit dem neuen Token, die PIN selbst nicht
+        // the data for checking the PIN goes with the new token, the PIN itself does not
         val reg = requests[2]
         assertEquals("Bearer t0k", reg.headers["Authorization"])
         val regBody = reg.body!!.utf8()
@@ -131,7 +131,7 @@ class NasApiTest {
             api.login("Mia", "1234", device = "d1")
             fail()
         } catch (e: ApiException) {
-            assertEquals(0, e.status)       // falsche Server-Antwort -> nicht angemeldet
+            assertEquals(0, e.status)       // wrong answer from the server -> not signed in
         }
         assertNull(api.token)
         assertEquals(listOf("/api/auth/srp/start", "/api/auth/srp/finish"), requests.map { it.url.encodedPath })
@@ -176,7 +176,7 @@ class NasApiTest {
 
     @Test
     fun pinnedClientRejectsOtherCas() {
-        // Fremde CA (wie ein öffentliches oder untergeschobenes Zertifikat) → Handshake muss scheitern.
+        // Foreign CA (like a public or planted certificate) → the handshake must fail.
         val ca = HeldCertificate.Builder().certificateAuthority(0).build()
         val leaf = HeldCertificate.Builder().signedBy(ca).addSubjectAlternativeName("127.0.0.1").build()
         server.useHttps(HandshakeCertificates.Builder().heldCertificate(leaf, ca.certificate).build().sslSocketFactory())
@@ -188,7 +188,7 @@ class NasApiTest {
             fail("fremde CA akzeptiert")
         } catch (_: SSLException) {
         }
-        // Mit der richtigen CA klappt es (Hostname-Prüfung inklusive).
+        // With the right CA it works (checking the host name included).
         val trusting = NasApi("https://127.0.0.1:${server.port}", pinnedClient(ca.certificatePem().byteInputStream()), "t")
         assertEquals(5L, trusting.info().used)
     }

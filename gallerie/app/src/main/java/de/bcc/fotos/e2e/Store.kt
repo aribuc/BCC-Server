@@ -1,4 +1,4 @@
-// Kopie aus bcc-platform/android (net.bcc.app/Store.kt) - dort ändern und mit tools/port-e2e.py übernehmen.
+// Copy from platform/android (net.bcc.app/Store.kt) - change it there first, then copy it here.
 package de.bcc.fotos.e2e
 
 import android.content.ContentValues
@@ -43,9 +43,9 @@ object BccStore {
                 val app = c.applicationContext
                 fs = StoreFs(GalleryKeys.http ?: return null, { km.spaces }, km.me, SqlIndex(app), VaultPending(app), VaultNodeCache(app), AndroidThumbs())
                     .apply {
-                        sharedAlbums = true   // geteilte Alben (v=2)
-                        albumList = { km.albumsAt.let { at -> if (at == 0L) null else AlbumList(km.albumSpaces.keys, at) } }   // Zeit zuerst: nie eine alte Liste mit neuer Zeit
-                        // Fotos geteilter Alben, die das Gerät verlassen: entschlüsselte Vorschaubilder/Kopien mit weg
+                        sharedAlbums = true   // shared albums (v=2)
+                        albumList = { km.albumsAt.let { at -> if (at == 0L) null else AlbumList(km.albumSpaces.keys, at) } }   // Time first: never an old list with a new time
+                        // Photos of shared albums that leave the device: decrypted previews/copies go too
                         onGone = { g -> try { de.bcc.fotos.ThumbCache.forget(app, g.map { StoreApi.lid(it.id) to it.mtime }) } catch (e: Exception) { } }
                     }
                 owner = km
@@ -178,7 +178,7 @@ open class AndroidThumbs : Thumbnailer {
         fun jpegs(b: Bitmap): Map<Int, ByteArray> = SIZES.associateWith { s ->
             val f = minOf(1f, s.toFloat() / maxOf(b.width, b.height))
             val sc = if (f < 1f) Bitmap.createScaledBitmap(b, maxOf(1, (b.width * f).toInt()), maxOf(1, (b.height * f).toInt()), true) else b
-            // JPG kennt keine Durchsicht: durchsichtige Stellen (GIF-Sticker, PNG) sonst schwarz -> auf Weiß legen
+            // JPG knows no transparency: transparent places (GIF stickers, PNG) would turn black -> put them on white
             val flat = if (sc.hasAlpha()) {
                 val px = IntArray(sc.width * sc.height).also { sc.getPixels(it, 0, sc.width, 0, 0, sc.width, sc.height) }
                 for (i in px.indices) px[i] = flattenOnWhite(px[i])
@@ -212,7 +212,7 @@ open class AndroidThumbs : Thumbnailer {
         if (isImage(name, mime)) image(open)?.let { jpegs(it) } ?: emptyMap() else emptyMap()
 }
 
-/** Ein Pixel (ARGB) auf weißem Grund, voll deckend – für JPG-Vorschauen. */
+/** A pixel (ARGB) on a white ground, fully opaque – for JPG previews. */
 fun flattenOnWhite(argb: Int): Int {
     val a = argb ushr 24
     fun ch(c: Int) = (c * a + 255 * (255 - a) + 127) / 255
@@ -224,7 +224,7 @@ class UriThumbs(private val c: Context, private val uri: Uri) : AndroidThumbs() 
     override fun make(open: () -> InputStream, name: String, mime: String?): Map<Int, ByteArray> {
         if (!isVideo(name, mime)) return super.make(open, name, mime)
         return try {
-            // AVI kann Android nicht
+            // Android cannot do AVI
             (AviStill.picture(c.contentResolver, uri, 1024) ?: Still.picture(1024) { it.setDataSource(c, uri) })?.let { jpegs(it) }
         } catch (e: Exception) { null } ?: emptyMap()
     }
@@ -254,7 +254,7 @@ object StoreWeb {
             val size = seg.getOrNull(2) ?: "256"
             // full view of a picture: the original (decoded and scaled by Coil), very large ones as 1024 preview
             if (size == "full" && AndroidThumbs.isImage(n.name, n.mime) && n.size in 1..40L * 1024 * 1024) return file(req, fs, n)
-            val b = Previews.get(fs, n, if (size == "256") 256 else 1024, mend = !metered(c)) ?: return missing(req)   // IOException = später noch einmal
+            val b = Previews.get(fs, n, if (size == "256") 256 else 1024, mend = !metered(c)) ?: return missing(req)   // IOException = again later
             return res(req, 200, b.toResponseBody("image/jpeg".toMediaTypeOrNull()), "Cache-Control" to "max-age=31536000")
         }
         return file(req, fs, n)
@@ -271,7 +271,7 @@ object StoreWeb {
             if (from >= total || from > to) return res(req, 416, "".toResponseBody(null), "Content-Range" to "bytes */$total")
             return res(req, 206, NodeBody(fs, n, from, to, type), "Accept-Ranges" to "bytes", "Content-Range" to "bytes $from-$to/$total", "Content-Length" to "${to - from + 1}")
         }
-        // Der Player liest die Länge nur aus dieser Zeile; ohne sie weiß er nicht, wo ein Video zu Ende ist
+        // The player reads the length only from this line; without it, it does not know where a video ends
         return res(req, 200, NodeBody(fs, n, 0, total - 1, type), "Accept-Ranges" to "bytes", "Content-Length" to "$total")
     }
 

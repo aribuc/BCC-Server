@@ -30,9 +30,9 @@ import java.io.File
 import java.io.FileNotFoundException
 
 /**
- * Die NAS-Fotos in der Android-Fotoauswahl (WhatsApp, Signal, … → „Fotos auswählen“), wie sonst Google Fotos.
- * Entschlüsselt wird nur hier auf dem Handy; die Auswahl bekommt einzelne Bilder erst, wenn man sie antippt.
- * Android erlaubt das nur Apps auf seiner Freigabeliste (einmal per adb, siehe Einstellungen › Fotoauswahl).
+ * The NAS photos in Android's photo picker (WhatsApp, Signal, … → "select photos"), as Google Photos does otherwise.
+ * They are only decrypted here on the phone; the picker gets single pictures only when they are tapped.
+ * Android allows this only to apps on its list (once through adb, see Einstellungen › Fotoauswahl).
  */
 @RequiresApi(Build.VERSION_CODES.TIRAMISU)
 class BccCloudMediaProvider : CloudMediaProvider() {
@@ -113,12 +113,12 @@ class BccCloudMediaProvider : CloudMediaProvider() {
     }
 
     /**
-     * Holt die entschlüsselten Bytes (der Store-Abfänger in App.authed liefert sie lokal) in eine Datei, öffnet sie und
-     * löscht sie sofort wieder: der offene Zugriff bleibt lesbar (auch springen bei Videos), auf der Platte bleibt nichts.
+     * Gets the decrypted bytes (the store interceptor in App.authed delivers them locally) into a file, opens it and
+     * deletes it again at once: the open access can still be read (also jumping in videos), nothing stays on the disk.
      */
     private fun fetch(url: String, signal: CancellationSignal?): ParcelFileDescriptor {
         val dir = File(app.cacheDir, "cloudmedia").apply { mkdirs() }
-        val f = File.createTempFile("bcc-cloud", null, dir)   // Android: Vorsilbe mindestens 3 Zeichen
+        val f = File.createTempFile("bcc-cloud", null, dir)   // Android: a prefix of at least 3 characters
         try {
             val call = app.authed.newCall(Request.Builder().url(url).build())
             signal?.setOnCancelListener { call.cancel() }
@@ -145,7 +145,7 @@ class BccCloudMediaProvider : CloudMediaProvider() {
     private fun mime(m: NasMedia) = m.mime.takeIf { it.contains('/') } ?: if (video(m)) "video/mp4" else "image/jpeg"
 }
 
-/** Die Foto-Liste für die Fotoauswahl: höchstens einmal pro Minute vom NAS, sonst die letzte. */
+/** The list of photos for the picker: from the NAS at most once a minute, otherwise the last one. */
 object CloudLibrary {
     class Lib(val media: List<NasMedia>, val sync: CloudSync)
 
@@ -153,7 +153,7 @@ object CloudLibrary {
     @Volatile private var lib: Lib? = null
     @Volatile private var at = 0L
 
-    /** Eigene Sammlung je Person: bei anderer Anmeldung fängt die Auswahl neu an. */
+    /** A collection of its own per person: with another sign-in the picker starts anew. */
     fun collectionId(c: Context): String {
         val user = (c.applicationContext as App).prefs.user
         return "bcc-" + E2e.sha256(user.toByteArray()).take(8).joinToString("") { "%02x".format(it) }
@@ -171,16 +171,16 @@ object CloudLibrary {
         return Lib(media, sync).also { lib = it; at = System.currentTimeMillis() }
     }
 
-    /** Abmelden: nichts von der Person behalten. */
+    /** Signing out: keep nothing of the person. */
     fun forget(c: Context) {
         synchronized(this) { lib = null; at = 0 }
         File(c.filesDir, STATE).delete()
     }
 
-    /** Fotos ohne Archiv und ohne ersetzte Originale (wie die Zeitleiste); null = (noch) nicht erreichbar. */
+    /** Photos without the archive and without replaced originals (like the timeline); null = not reachable (yet). */
     private fun load(app: App): List<NasMedia>? {
         val api = app.api() ?: run {
-            // kalt gestartet (nur die Auswahl ist offen): Schlüssel wie beim App-Start laden, höchstens 20 s warten
+            // started cold (only the picker is open): load the key as at the start of the app, wait 20 s at most
             runBlocking {
                 withTimeoutOrNull(20_000) {
                     app.ensureKeys()
@@ -194,7 +194,7 @@ object CloudLibrary {
         } catch (e: Exception) { null }
     }
 
-    /** Sagt der Fotoauswahl, dass sich etwas geändert hat (nur wenn die Gallerie gerade gewählt ist). */
+    /** Tells the photo picker that something has changed (only if the Gallerie is chosen at the moment). */
     fun changed(c: Context) {
         if (Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU) return
         synchronized(this) { at = 0 }

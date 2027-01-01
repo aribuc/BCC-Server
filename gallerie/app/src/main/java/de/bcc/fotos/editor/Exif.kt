@@ -1,6 +1,6 @@
 package de.bcc.fotos.editor
 
-// Same as bcc-platform/web/apps/nas/src/photos/editor/exif.ts: read the orientation, carry the original's EXIF into the
+// Same as platform/web/apps/nas/src/photos/editor/exif.ts: read the orientation, carry the original's EXIF into the
 // edited JPEG (all in memory).
 
 private class Seg(val start: Int, val end: Int, val marker: Int)

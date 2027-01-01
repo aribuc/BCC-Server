@@ -1140,7 +1140,7 @@ private fun CropOverlay(r: Recipe, persp: Boolean, aspect: Double?, frame: () ->
     }
 }
 
-/** „Wie speichern?“ wie auf der Website: Ersetzen (Original bleibt versteckt) oder als Kopie. */
+/** "Wie speichern?" as on the website: replace (the original stays, hidden) or as a copy. */
 @Composable
 fun SaveEditDialog(onReplace: () -> Unit, onCopy: () -> Unit, onDismiss: () -> Unit, videos: Boolean = false) {
     AlertDialog(

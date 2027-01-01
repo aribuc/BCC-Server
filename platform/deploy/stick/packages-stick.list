@@ -35,7 +35,7 @@ firmware-amd-graphics
 firmware-bnx2
 firmware-bnx2x
 
-# WLAN (bcc-wlan)
+# Wi-Fi (bcc-wlan)
 wpasupplicant
 iw
 wireless-regdb

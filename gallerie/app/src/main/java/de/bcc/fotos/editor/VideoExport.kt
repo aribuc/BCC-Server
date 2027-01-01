@@ -42,32 +42,32 @@ import kotlin.math.roundToInt
 import kotlin.math.roundToLong
 
 /**
- * Video bearbeiten in der App (Stufe 3) mit media3 Transformer: liest das Video entschlüsselt über https://store.bcc/n/..
- * (StoreWeb, nur auf dem Handy), schreibt H.264/AAC-MP4 in eine Datei unter cacheDir/video-edit, die nach dem Hochladen
- * oder Abbrechen gleich wieder gelöscht wird (übrig gebliebene räumt [clearVideoTemp] nach einer Stunde weg).
+ * Editing videos in the app (stage 3) with the media3 Transformer: reads the video decrypted through https://store.bcc/n/..
+ * (StoreWeb, only on the phone), writes H.264/AAC MP4 into a file under cacheDir/video-edit, which is deleted right after
+ * uploading or cancelling (any left over are cleaned up by [clearVideoTemp] after an hour).
  */
 const val VIDEO_NOPE = "Dieses Video kann das Handy nicht bearbeiten."
 
-/** Fehler beim Video-Rechnen: die Meldung kann so angezeigt werden. */
+/** Error when computing a video: the message can be shown like this. */
 class VideoEditException(message: String, cause: Throwable? = null) : Exception(message, cause)
 
 fun videoTempDir(c: Context): File = File(c.cacheDir, "video-edit").apply { mkdirs() }
 
-/** Reste älter als `maxAgeMs` löschen (eine laufende Bearbeitung ist jünger). */
+/** Delete leftovers older than `maxAgeMs` (a running edit is younger). */
 fun clearVideoTemp(c: Context, maxAgeMs: Long = 3_600_000L, now: Long = System.currentTimeMillis()) {
     File(c.cacheDir, "video-edit").listFiles()?.forEach { if (now - it.lastModified() > maxAgeMs) it.deleteRecursively() }
 }
 
 /**
- * Effekte in dieser Reihenfolge: stabilisieren (wenn `stab` gemessen), drehen (im Uhrzeigersinn), zuschneiden
- * (am gedrehten Bild), auf gerade Größe, Tempo.
+ * Effects in this order: stabilise (if `stab` was measured), turn (clockwise), crop
+ * (on the turned picture), to an even size, speed.
  */
 internal fun videoEffects(r: VideoRecipe, srcW: Int, srcH: Int, stab: StabPlan? = null): List<Effect> {
     val (w, h) = videoOut(r, srcW, srcH)
     val (x0, y0, x1, y1) = r.crop.map { it.toFloat() }
     return buildList {
         if (stab != null) add(stabEffect(stab, ((r.trim?.get(0) ?: 0.0) * 1e6).roundToLong()))
-        // media3 dreht gegen den Uhrzeigersinn
+        // media3 turns anticlockwise
         if (r.rot != 0) add(ScaleAndRotateTransformation.Builder().setRotationDegrees((360 - r.rot).toFloat()).build())
         if (!(x0 == 0f && y0 == 0f && x1 == 1f && y1 == 1f)) add(Crop(2 * x0 - 1, 2 * x1 - 1, 1 - 2 * y1, 1 - 2 * y0))
         add(Presentation.createForWidthAndHeight(w, h, Presentation.LAYOUT_STRETCH_TO_FIT))
@@ -75,7 +75,7 @@ internal fun videoEffects(r: VideoRecipe, srcW: Int, srcH: Int, stab: StabPlan? 
     }
 }
 
-/** Je Bild die gemessene Korrektur als Matrix. media3 zählt die Zeit ab dem Anfang des gekürzten Stücks. */
+/** The measured correction as a matrix per frame. media3 counts the time from the start of the trimmed piece. */
 private fun stabEffect(p: StabPlan, fromUs: Long): MatrixTransformation {
     val m = Matrix()
     return MatrixTransformation { t ->
@@ -85,9 +85,9 @@ private fun stabEffect(p: StabPlan, fromUs: Long): MatrixTransformation {
 }
 
 /**
- * Macht das bearbeitete Video. `srcW`/`srcH` = Größe wie angezeigt (x.w/x.h). `onProgress` 0..1 (auf dem Hauptthread).
- * Abbrechen = Coroutine abbrechen: der Transformer hört auf und die Datei wird gelöscht. Mit `r.stab` wird vorher die
- * Bewegung gemessen (Fortschritt 0..0,45), dann gerechnet (0,45..1).
+ * Makes the edited video. `srcW`/`srcH` = size as shown (x.w/x.h). `onProgress` 0..1 (on the main thread).
+ * Cancelling = cancel the coroutine: the transformer stops and the file is deleted. With `r.stab` the motion is
+ * measured first (progress 0..0.45), then it computes (0.45..1).
  */
 suspend fun exportVideo(ctx: Context, http: OkHttpClient, srcUrl: String, srcW: Int, srcH: Int, r: VideoRecipe,
                         onProgress: (Float) -> Unit): File = withContext(Dispatchers.Main) {
@@ -140,7 +140,7 @@ private const val STAB_PART = 0.45f
 
 private fun main(f: (Float) -> Unit, p: Float) = Handler(Looper.getMainLooper()).post { f(p) }
 
-/** Ein Bild wie angezeigt `b` nach dem Rezept drehen und zuschneiden; `maxSide` verkleinert. */
+/** Turn and crop a frame as shown `b` by the recipe; `maxSide` scales down. */
 fun applyToFrame(b: Bitmap, r: VideoRecipe, maxSide: Int? = null): Bitmap {
     val turned = if (r.rot == 0) b else Bitmap.createBitmap(b, 0, 0, b.width, b.height, Matrix().apply { postRotate(r.rot.toFloat()) }, true)
     val w = turned.width

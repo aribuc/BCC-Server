@@ -1,5 +1,5 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- Nur der Cache-Ordner für Teilen/Bearbeiten wird an andere Apps weitergegeben. -->
+<!-- Only the cache folder for sharing/editing is passed on to other apps. -->
 <paths>
     <cache-path name="share" path="share/" />
     <cache-path name="updates" path="updates/" />

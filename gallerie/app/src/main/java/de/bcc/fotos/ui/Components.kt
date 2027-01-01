@@ -41,7 +41,7 @@ import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 
-/** Kurzes Einblenden + leichtes Hochrutschen. Federn schießen über → Alpha begrenzen (design.md §3). */
+/** Short fade-in + slight move up. Springs overshoot → limit alpha (design.md §3). */
 @Composable
 fun Modifier.enterAnim(): Modifier {
     val progress = remember { Animatable(0f) }
@@ -53,7 +53,7 @@ fun Modifier.enterAnim(): Modifier {
     }
 }
 
-/** Leerer Zustand: großes Icon im primaryContainer-Kreis, Titel, kurzer Satz, alles mittig. */
+/** Empty state: large icon in a primaryContainer circle, title, short sentence, everything centred. */
 @Composable
 fun EmptyState(icon: ImageVector, title: String, text: String, modifier: Modifier = Modifier, action: @Composable () -> Unit = {}) {
     Column(
@@ -87,7 +87,7 @@ fun Loading(modifier: Modifier = Modifier) {
     Box(modifier.fillMaxSize(), contentAlignment = Alignment.Center) { LoadingIndicator() }
 }
 
-/** Profilbild ohne Foto: Kreis in primary mit erstem Buchstaben. */
+/** Profile picture without a photo: circle in primary with the first letter. */
 @Composable
 fun Avatar(name: String, size: Int = 32) {
     Box(
@@ -104,7 +104,7 @@ fun Avatar(name: String, size: Int = 32) {
     }
 }
 
-/** Gruppentitel (titleSmall, primary, 20dp Abstand oben) + Zeilen in abgerundeter Fläche. */
+/** Title of a group (titleSmall, primary, 20dp above) + rows in a rounded area. */
 @Composable
 fun SettingsGroup(title: String, content: @Composable () -> Unit) {
     Column(Modifier.fillMaxWidth().padding(horizontal = 16.dp).enterAnim()) {
@@ -120,7 +120,7 @@ fun SettingsGroup(title: String, content: @Composable () -> Unit) {
     }
 }
 
-/** Icon im 40dp-Kreis (primaryContainer). */
+/** Icon in a 40dp circle (primaryContainer). */
 @Composable
 fun RowIcon(icon: ImageVector) {
     Box(
@@ -131,7 +131,7 @@ fun RowIcon(icon: ImageVector) {
     }
 }
 
-/** Einstellungszeile: links Icon, Titel + Untertitel, rechts optional etwas. Ganze Zeile klickbar. */
+/** Settings row: icon on the left, title + subtitle, something on the right if wanted. The whole row can be clicked. */
 @Composable
 fun SettingRow(
     title: String,
@@ -181,14 +181,14 @@ fun SwitchRow(title: String, subtitle: String, icon: ImageVector, checked: Boole
     }
 }
 
-// ------------------------------------------------------------------ Bewegung
+// ------------------------------------------------------------------ motion
 
-/** Bereich für „gemeinsame Elemente“ (Foto zoomt vom Raster ins Vollbild) und die gerade sichtbare Seite. */
+/** Scope for "shared elements" (the photo zooms from the grid to full screen) and the page visible at the moment. */
 @OptIn(androidx.compose.animation.ExperimentalSharedTransitionApi::class)
 val LocalSharedScope = androidx.compose.runtime.staticCompositionLocalOf<androidx.compose.animation.SharedTransitionScope?> { null }
 val LocalPageScope = androidx.compose.runtime.compositionLocalOf<androidx.compose.animation.AnimatedVisibilityScope?> { null }
 
-/** Markiert ein Foto, damit es beim Öffnen/Schließen zwischen Raster und Vollbild fliegt. */
+/** Marks a photo, so that it flies between grid and full screen when opening/closing. */
 @OptIn(androidx.compose.animation.ExperimentalSharedTransitionApi::class)
 @Composable
 fun Modifier.sharedPhoto(key: String): Modifier {
@@ -199,11 +199,11 @@ fun Modifier.sharedPhoto(key: String): Modifier {
     }
 }
 
-/** Schlüssel des Fotos, das gerade zwischen Raster und Vollbild fliegt. Nur diese Kachel ist ein „gemeinsames Element“: bei allen wäre das Scrollen zäh. */
+/** Key of the photo that is flying between grid and full screen at the moment. Only this tile is a "shared element": with all of them scrolling would be sluggish. */
 class Flight { var key by androidx.compose.runtime.mutableStateOf<String?>(null) }
 val LocalFlight = androidx.compose.runtime.staticCompositionLocalOf { Flight() }
 
-/** Drück-Feedback wie in Googles Apps (und der BCC-App): Element sinkt leicht ein und federt zurück. Kostet nichts, solange niemand drückt. */
+/** Press feedback as in Google's apps (and the BCC app): the element sinks in slightly and springs back. Costs nothing as long as nobody presses. */
 fun Modifier.pressScale(source: androidx.compose.foundation.interaction.InteractionSource, pressed: Float = 0.96f): Modifier =
     this then PressScale(source, pressed)
 

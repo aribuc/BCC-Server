@@ -33,17 +33,17 @@ import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 
-// Gleich in der BCC-App (net/bcc/app/PillBar.kt): Änderungen bitte in beiden.
+// The same in the BCC app (net/bcc/app/PillBar.kt): please make changes in both.
 
-/** Freier Platz am unteren Rand einer Seite (Gestenleiste und, auf den drei Hauptseiten, die schwebende Leiste). Listen laufen darunter durch. */
+/** Free room at the bottom edge of a page (gesture bar and, on the three main pages, the floating bar). Lists run through below it. */
 val LocalBottomSpace = compositionLocalOf { 0.dp }
 
-/** So viel Platz braucht die schwebende Leiste über der Gestenleiste. */
+/** This much room the floating bar needs above the gesture bar. */
 val PILL_SPACE = 88.dp
 
 class PillItem(val label: String, val icon: ImageVector, val selectedIcon: ImageVector)
 
-/** Schwebende Leiste: eine lange Pille über dem Inhalt; die Markierung gleitet zum gewählten Eintrag. [selected] -1 = keiner. */
+/** Floating bar: a long pill above the content; the marker glides to the chosen entry. [selected] -1 = none. */
 @Composable
 fun PillBar(items: List<PillItem>, selected: Int, onSelect: (Int) -> Unit, modifier: Modifier = Modifier) {
     val colors = MaterialTheme.colorScheme

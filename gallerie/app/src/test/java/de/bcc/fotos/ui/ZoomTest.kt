@@ -3,7 +3,7 @@ package de.bcc.fotos.ui
 import org.junit.Assert.assertEquals
 import org.junit.Test
 
-/** Same checks as bcc-platform/web/apps/nas/src/photos/editor/zoom.test.ts. */
+/** Same checks as platform/web/apps/nas/src/photos/editor/zoom.test.ts. */
 class ZoomTest {
     private val one = ZoomView()
 

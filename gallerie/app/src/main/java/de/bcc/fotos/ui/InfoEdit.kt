@@ -21,7 +21,7 @@ import de.bcc.fotos.data.Photo
 import de.bcc.fotos.e2e.PhotoInfo
 import java.time.ZoneId
 
-/** Infos bearbeiten: Datum, Ort, Beschreibung (wie auf der Website). [onSave]: Datum (null = unverändert), Ort, Beschreibung. */
+/** Editing info: date, place, description (as on the website). [onSave]: date (null = unchanged), place, description. */
 @Composable
 fun InfoEditDialog(photo: Photo, onDismiss: () -> Unit, onSave: (Long?, String, String) -> Unit) {
     val zone = ZoneId.systemDefault()

@@ -26,21 +26,21 @@ import kotlin.math.roundToInt
 import kotlinx.coroutines.runInterruptible
 import okio.ByteString.Companion.encodeUtf8
 
-/** Vorschaubilder und Angaben von AVI-Dateien; Android selbst liest sie nicht. */
+/** Previews and details of AVI files; Android itself does not read them. */
 object AviStill {
-    /** Bytes `from` bis `to` (ohne dieses) der Datei; am Ende der Datei weniger. */
+    /** Bytes `from` to `to` (without this one) of the file; fewer at the end of the file. */
     fun interface Source { fun read(from: Long, to: Long): ByteArray }
     class Facts(val width: Int, val height: Int, val seconds: Double?)
 
     fun picture(c: ContentResolver, uri: Uri, most: Int): Bitmap? = phone(c, uri) { size, s -> picture(size, s, most) }
     fun facts(c: ContentResolver, uri: Uri): Facts? = phone(c, uri, ::facts)
 
-    /** Das erste Bild, das etwas zeigt, höchstens `most` Punkte lang. null = keine AVI-Datei, oder sie enthält keins, das hier geht. */
+    /** The first frame that shows something, at most `most` pixels long. null = not an AVI file, or it contains none that works here. */
     fun picture(size: Long, s: Source, most: Int): Bitmap? = quiet {
         val v = open(size, s)?.video ?: return@quiet null
         if (v.kind == null) return@quiet null
         val keys = (0 until v.count).filter { v.key[it] && v.len[it] > 0 }.ifEmpty { (0 until v.count).filter { v.len[it] > 0 }.take(1) }
-        // Filme fangen oft schwarz an: dann eins der nächsten
+        // Films often start black: then one of the next
         val tries = if (keys.size <= TRIES) keys else List(TRIES) { keys[it * (keys.size - 1) / (TRIES - 1)] }
         val look = Look(v)
         try {
@@ -55,7 +55,7 @@ object AviStill {
         } finally { look.close() }
     }
 
-    /** Das Bild, das `seconds` nach dem Anfang zu sehen ist, in voller Größe. */
+    /** The frame that can be seen `seconds` after the start, in full size. */
     fun frame(size: Long, s: Source, seconds: Double): Bitmap? = quiet {
         if (size < 12 || !AviFormat.startsAsAvi(s.read(0, 12))) return@quiet null
         val r = AviReader(size)
@@ -67,9 +67,9 @@ object AviStill {
             var before = at; var b: Bitmap?
             while (true) {
                 for (n in r.stepsForKey(v, before)) r.give(n.from, s.read(n.from, n.to))
-                // ein Bild kann noch auf ein paar spätere warten
+                // a frame can still wait for a few later ones
                 b = look.at((r.key..min(v.count - 1, at + 17)).filter { v.len[it] > 0 }, at) { s.read(v.at[it], v.at[it] + v.len[it]) }
-                // Ein ganzes Bild kann in der Datei vor den zwei, drei Bildern stehen, die vor ihm zu sehen sind: die brauchen das davor
+                // In the file a whole frame can come before the two or three frames that are seen before it: those need the one before
                 if (r.key == 0 || at - r.key > 4 || b != null && look.place <= at) break
                 before = r.key - 1
             }
@@ -77,7 +77,7 @@ object AviStill {
         } finally { look.close() }
     }
 
-    /** Größe und Länge, wie sie im Kopf der Datei stehen. */
+    /** Size and length as they are in the header of the file. */
     fun facts(size: Long, s: Source): Facts? = quiet {
         val v = open(size, s)?.video ?: return@quiet null
         Facts(v.width, v.height, if (v.told in 1..100_000_000) v.told * v.tick else null)
@@ -89,7 +89,7 @@ object AviStill {
         for (n in r.stepsForStill()) r.give(n.from, s.read(n.from, n.to))
         return r.avi
     }
-    /** Eine kaputte Datei hat eben kein Bild. Andere Fehler (Netz) gehen weiter: später noch einmal. */
+    /** A broken file just has no picture. Other errors (network) go on: again later. */
     private fun <T> quiet(block: () -> T?): T? =
         try { block() } catch (e: BrokenFile) { null } catch (e: UnknownFormat) { null } catch (e: RuntimeException) { null } catch (e: OutOfMemoryError) { null }
 
@@ -97,30 +97,30 @@ object AviStill {
         val file = FileInputStream(fd.fileDescriptor).channel
         use(if (fd.statSize > 0) fd.statSize else file.size()) { from, to ->
             val b = ByteBuffer.allocate((to - from).toInt())
-            while (b.hasRemaining() && file.read(b, from + b.position()) >= 0) { /* weiter */ }
+            while (b.hasRemaining() && file.read(b, from + b.position()) >= 0) { /* on */ }
             if (b.hasRemaining()) b.array().copyOf(b.position()) else b.array()
         }
     }
 
     private fun fit(b: Bitmap, shape: Double, most: Int): Bitmap {
         var w = b.width.toDouble(); var h = b.height.toDouble()
-        if (shape > 0) { if (shape * h >= w) w = shape * h else h = w / shape }     // nie kleiner machen als nötig
+        if (shape > 0) { if (shape * h >= w) w = shape * h else h = w / shape }     // never make it smaller than needed
         val f = min(1.0, most / max(w, h))
         val to = max(1, (w * f).roundToInt()); val high = max(1, (h * f).roundToInt())
         return if (to == b.width && high == b.height) b else Bitmap.createScaledBitmap(b, to, high, true)
     }
 
-    /** Decodiert einzelne Bilder. */
+    /** Decodes single frames. */
     private class Look(private val v: VideoTrack) {
         private val film = if (v.kind == VideoKind.MPEG4) FilmOrder(v) else null
-        /** Breite : Höhe, wie es aussehen soll; 0 = wie die Punkte */
+        /** Width : height, how it should look; 0 = like the pixels */
         var shape = 0.0; private set
-        /** Der Platz des Bildes, das [at] gefunden hat. */
+        /** The slot of the frame that [at] found. */
         var place = 0; private set
 
         /**
-         * Das Bild am Platz `wanted` (ist es kaputt, das letzte davor; kommt das erste erst danach dran, dieses). `places` fängt mit
-         * einem Schlüsselbild an; [packet] holt die Daten.
+         * The frame at the slot `wanted` (if it is broken, the last one before; if the first one only comes after it, that one). `places` starts with
+         * a key frame; [packet] gets the data.
          */
         fun at(places: List<Int>, wanted: Int, packet: (Int) -> ByteArray): Bitmap? = when (v.kind.also { place = wanted }) {
             VideoKind.MPEG4 -> mpeg4(film!!, places, wanted, packet)
@@ -142,11 +142,11 @@ object AviStill {
             return best
         }
 
-        /** Das kann nur der Decoder des Handys. */
+        /** Only the phone's decoder can do that. */
         private fun avc(places: List<Int>, wanted: Int, packet: (Int) -> ByteArray): Bitmap? {
             val first = packet(places.first()); val a = Avc(v, first); val i = a.info
             val send = ArrayDeque<Pair<ByteArray, Int>>(); var next = 0; var best: Bitmap? = null
-            fun more() {                                    // mit dem Platz, zu dem jedes zu sehen ist
+            fun more() {                                    // with the slot at which each can be seen
                 val on = { b: ByteArray, place: Int, _: Boolean -> send += b to place; Unit }
                 while (send.isEmpty() && next <= places.size) { if (next == places.size) a.end(on) else places[next].let { a.put(if (next == 0) first else packet(it), it, next == 0, on) }; next++ }
             }
@@ -195,7 +195,7 @@ object AviStill {
     private const val TRIES = 6
 }
 
-/** Coil: das Bild einer AVI-Datei auf dem Handy (große Ansicht, bevor das Video läuft). */
+/** Coil: the picture of an AVI file on the phone (large view, before the video runs). */
 class AviStillDecoder private constructor(private val resolver: ContentResolver, private val uri: Uri) : Decoder {
     override suspend fun decode(): DecodeResult = runInterruptible {
         val b = AviStill.picture(resolver, uri, 1600) ?: throw IOException("Kein Bild in der AVI-Datei.")

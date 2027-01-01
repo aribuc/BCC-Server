@@ -7,27 +7,27 @@ import kotlin.math.abs
 import kotlin.math.max
 import kotlin.math.min
 
-/** Wie der Ton beim Player ankommt: als fertige Zahlen mit 16 Bit, oder noch gepackt. */
+/** How the sound arrives at the player: as finished numbers with 16 bits, or still packed. */
 internal enum class SoundKind { PCM, MPEG, AC3, AAC }
 
 /**
- * Zerlegt den Ton einer AVI-Datei in Rahmen, wie der Player sie braucht (in der Datei sind die Stücke irgendwo abgeschnitten).
- * Die einfachen Formate der Kameras werden hier gleich zu Zahlen. MP3 und AAC kann jedes Handy, AC-3 der eigene Decoder.
+ * Takes the sound of an AVI file apart into frames as the player needs them (in the file the pieces are cut anywhere).
+ * The simple formats of the cameras become numbers right here. Every phone can do MP3 and AAC, our own decoder AC-3.
  */
 internal abstract class SoundCutter(protected val s: SoundTrack, val kind: SoundKind) {
     var rate = s.rate; protected set
     var channels = s.channels; protected set
-    /** Erst ein Blick in den Ton zeigt, ob es wirklich dieses Format ist. */
+    /** Only a look into the sound shows whether it really is this format. */
     open val unsure = false
     private var rest = ByteArray(0)
     private var at = Double.NaN
 
-    /** Das nächste Stück kommt von woanders. */
+    /** The next piece comes from somewhere else. */
     fun reset() { rest = ByteArray(0); at = Double.NaN }
 
-    /** Das Stück `k` der Datei. Jeder vollständige Rahmen geht an [on], mit der Zeit in Sekunden; der Rest wartet auf das nächste Stück. */
+    /** The piece `k` of the file. Every complete frame goes to [on], with the time in seconds; the rest waits for the next piece. */
     fun put(k: Int, b: ByteArray, on: (data: ByteArray, from: Int, size: Int, time: Double) -> Unit) {
-        // Eine Lücke in der Aufnahme, oder ihre Uhr geht anders: mit der Datei gehen
+        // A gap in the recording, or its clock runs differently: go with the file
         val t = s.time[k]
         if (at.isNaN() || abs(t - at) > (if (kind == SoundKind.AAC) 0.0 else 0.3)) at = t
         val all = if (rest.isEmpty()) b else rest + b
@@ -35,11 +35,11 @@ internal abstract class SoundCutter(protected val s: SoundTrack, val kind: Sound
         rest = if (left < all.size) all.copyOfRange(left, all.size) else ByteArray(0)
     }
 
-    /** Gibt alles Vollständige weiter (mit der Zahl der Tonwerte je Kanal) und sagt, wo der Rest anfängt. */
+    /** Passes on everything that is complete (with the number of sound values per channel) and says where the rest starts. */
     protected abstract fun cut(b: ByteArray, on: (data: ByteArray, from: Int, size: Int, samples: Int) -> Unit): Int
 
     companion object {
-        /** null = dieses Format kann hier niemand, das Video läuft ohne Ton. */
+        /** null = nobody here can do this format, the video runs without sound. */
         fun of(s: SoundTrack): SoundCutter? {
             val n = s.channels; val bits = s.bits; val align = s.align
             if (s.rate !in 1000..192_000 || n > 8) return null
@@ -85,12 +85,12 @@ internal abstract class SoundCutter(protected val s: SoundTrack, val kind: Sound
     }
 }
 
-/** Blöcke fester Größe, aus denen Zahlen mit 16 Bit werden. */
+/** Blocks of a fixed size that become numbers with 16 bits. */
 private class Plain(s: SoundTrack, private val block: Int, private val make: (ByteArray, Int) -> ByteArray) : SoundCutter(s, SoundKind.PCM) {
     override fun cut(b: ByteArray, on: (ByteArray, Int, Int, Int) -> Unit): Int {
         val whole = b.size / block * block
         if (whole == 0) return 0
-        // In kleinen Portionen: beim Springen fängt der Ton dann genau genug an
+        // In small portions: the sound then starts precisely enough when jumping
         val out = make(b, whole); val one = 2 * channels; val step = max(1, rate / 20) * one
         var i = 0
         while (i < out.size) { val n = min(step, out.size - i); on(out, i, n, n / one); i += n }
@@ -104,7 +104,7 @@ private val STEP = intArrayOf(7, 8, 9, 10, 11, 12, 13, 14, 16, 17, 19, 21, 23, 2
 private val MOVE = intArrayOf(-1, -1, -1, -1, 2, 4, 6, 8)
 private fun ByteArray.put16(i: Int, v: Int) { this[i] = v.toByte(); this[i + 1] = (v shr 8).toByte() }
 
-/** IMA ADPCM: 4 Bit je Wert, der Unterschied zum vorigen. Jeder Block fängt neu an. */
+/** IMA ADPCM: 4 bits per value, the difference from the one before. Every block starts anew. */
 internal fun ima(b: ByteArray, size: Int, channels: Int, align: Int): ByteArray {
     val rows = (align - 4 * channels) / (4 * channels); val each = 1 + rows * 8; val blocks = size / align
     val out = ByteArray(blocks * each * channels * 2)
@@ -134,7 +134,7 @@ private fun pairs(extra: ByteArray): IntArray {
     return if (own.size >= 14) own else PAIRS
 }
 
-/** Microsoft ADPCM: 4 Bit je Wert, geraten aus den letzten beiden. */
+/** Microsoft ADPCM: 4 bits per value, guessed from the last two. */
 internal fun ms(b: ByteArray, size: Int, channels: Int, align: Int, pairs: IntArray): ByteArray {
     val each = 2 + (align - 7 * channels) * 2 / channels; val blocks = size / align
     val out = ByteArray(blocks * each * channels * 2)
@@ -159,7 +159,7 @@ internal fun ms(b: ByteArray, size: Int, channels: Int, align: Int, pairs: IntAr
     return out
 }
 
-/** MP3: jeder Rahmen für sich. */
+/** MP3: every frame on its own. */
 @OptIn(UnstableApi::class)
 internal class Mpeg(s: SoundTrack) : SoundCutter(s, SoundKind.MPEG) {
     override val unsure = true
@@ -174,7 +174,7 @@ internal class Mpeg(s: SoundTrack) : SoundCutter(s, SoundKind.MPEG) {
             if (!h.setForHeaderData(w) || h.frameSize < 8) { i++; continue }
             val next = i + h.frameSize
             if (next > b.size) return i
-            // zufällig dieselben Bits wie ein Anfang? Dann passt der nächste nicht dazu
+            // by chance the same bits as a start? Then the next one does not fit
             if (next + 4 <= b.size && (word(b, next) xor w) and 0xfffe0c00.toInt() != 0) { i++; continue }
             rate = h.sampleRate; channels = h.channels; mime = h.mimeType ?: ""
             on(b, i, h.frameSize, h.samplesPerFrame)
@@ -184,7 +184,7 @@ internal class Mpeg(s: SoundTrack) : SoundCutter(s, SoundKind.MPEG) {
     }
 }
 
-/** AC-3 („Dolby Digital“): jeder Rahmen für sich, der eigene Decoder macht Stereo daraus. */
+/** AC-3 ("Dolby Digital"): every frame on its own, our own decoder turns it into stereo. */
 internal class Ac3(s: SoundTrack) : SoundCutter(s, SoundKind.AC3) {
     override val unsure = true
     init { channels = 2 }
@@ -204,9 +204,9 @@ internal class Ac3(s: SoundTrack) : SoundCutter(s, SoundKind.AC3) {
 
     companion object {
         private val RATE = intArrayOf(32, 40, 48, 56, 64, 80, 96, 112, 128, 160, 192, 224, 256, 320, 384, 448, 512, 576, 640)
-        /** Tonwerte je Sekunde; steht im fünften Byte eines Rahmens. */
+        /** Sound values per second; is in the fifth byte of a frame. */
         fun rateOf(b: Int) = when (b shr 6) { 0 -> 48000; 1 -> 44100; else -> 32000 }
-        /** Länge des Rahmens, der bei `i` anfängt; 0 = hier fängt keiner an. */
+        /** Length of the frame that starts at `i`; 0 = none starts here. */
         fun length(b: ByteArray, i: Int): Int {
             if (b.u8(i) != 0x0b || b.u8(i + 1) != 0x77 || b.u8(i + 5) shr 3 > 10) return 0
             val code = b.u8(i + 4) and 63; val k = RATE.getOrNull(code shr 1) ?: return 0
@@ -215,7 +215,7 @@ internal class Ac3(s: SoundTrack) : SoundCutter(s, SoundKind.AC3) {
     }
 }
 
-/** AAC: jedes Stück der Datei ist ein Rahmen, manchmal mit eigenem Kopf (ADTS). */
+/** AAC: every piece of the file is a frame, sometimes with a header of its own (ADTS). */
 internal class Aac(s: SoundTrack) : SoundCutter(s, SoundKind.AAC) {
     override fun cut(b: ByteArray, on: (ByteArray, Int, Int, Int) -> Unit): Int {
         var i = 0

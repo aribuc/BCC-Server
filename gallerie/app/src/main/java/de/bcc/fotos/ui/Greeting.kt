@@ -28,7 +28,7 @@ import java.time.Instant
 import java.time.LocalDate
 import java.time.ZoneId
 
-/** „Guten Morgen/Tag/Abend, <Vorname>“; Morgen 5–10, Tag 11–17, Abend 18–4. Gleiche Regeln wie die Website (greeting.ts). */
+/** "Guten Morgen/Tag/Abend, <first name>"; morning 5–10, day 11–17, evening 18–4. Same rules as the website (greeting.ts). */
 fun greeting(hour: Int, displayName: String?): String {
     val g = when (hour) { in 5..10 -> "Guten Morgen"; in 11..17 -> "Guten Tag"; else -> "Guten Abend" }
     val first = displayName?.trim()?.split(Regex("\\s+"))?.firstOrNull().orEmpty()
@@ -41,7 +41,7 @@ private fun fits(p: Photo): Boolean {
         p.local?.folder?.contains("screenshot", ignoreCase = true) != true
 }
 
-/** Ein Foto für heute, den ganzen Tag dasselbe: „heute vor X Jahren“ zuerst, dann Favoriten, dann alle. */
+/** One photo for today, the same all day: "today X years ago" first, then favourites, then all. */
 fun photoOfDay(photos: List<Photo>, today: LocalDate, zone: ZoneId): Photo? {
     val ok = photos.filter(::fits)
     val sameDay = ok.filter {
@@ -55,22 +55,22 @@ fun photoOfDay(photos: List<Photo>, today: LocalDate, zone: ZoneId): Photo? {
 }
 
 /**
- * Kopf der Fotos-Seite: Gruß und Foto des Tages. Der Hintergrund nimmt den Ton des Fotos an (weicher Übergang);
- * ohne Farbe bleibt er warm-neutral. Antippen öffnet das Foto.
+ * Header of the photos page: greeting and photo of the day. The background takes on the tone of the photo (soft transition);
+ * without a colour it stays warm and neutral. Tapping opens the photo.
  */
 @Composable
 fun GreetingHeader(photos: List<Photo>, thumbUrl: (Long, Int) -> String, onOpen: (Int) -> Unit) {
     val app = LocalContext.current.applicationContext as App
     val text = remember { greeting(LocalTime.now().hour, app.prefs.user) }
     val today = remember { LocalDate.now() }
-    // 100 000 Fotos durchsehen: nicht auf dem Bildschirm-Thread
-    // gemerkt pro Liste: nach dem Schließen der Ansicht ist der Kopf sofort gleich hoch (Raster springt nicht)
+    // look through 100,000 photos: not on the main thread
+    // remembered per list: after closing the view the header has the same height at once (the grid does not jump)
     val pod by produceState(PodMemo.peek(photos, today), photos, today) {
         value = PodMemo.peek(photos, today) ?: kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.Default) {
             photoOfDay(photos, today, ZoneId.systemDefault())
         }.also { PodMemo.keep(photos, today, it) }
     }
-    val learnedVer by app.colors.version.collectAsState()       // Farbe gelernt → Kopf blendet über
+    val learnedVer by app.colors.version.collectAsState()       // Colour learned → the header fades over
     val dark = isSystemInDarkTheme()
     val neutral = MaterialTheme.colorScheme.surfaceContainer
     val rgb = pod?.let { it.nas?.color ?: app.colors.get(it.key).also { learnedVer } }
@@ -94,7 +94,7 @@ fun GreetingHeader(photos: List<Photo>, thumbUrl: (Long, Int) -> String, onOpen:
     }
 }
 
-/** Foto des Tages pro Liste (gleiche Liste = gleiches Objekt) und Tag gemerkt, wie GridMemo. */
+/** Photo of the day remembered per list (same list = same object) and day, like GridMemo. */
 internal object PodMemo {
     private var photos: List<Photo>? = null
     private var day: LocalDate? = null

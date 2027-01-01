@@ -4,19 +4,19 @@ import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.Json
 
 /**
- * Was die Android-Fotoauswahl schon kennt: jede Foto-Kennung mit ihrem Stand (mtime) und der „Generation“, in der sie
- * neu oder geändert war. Die Auswahl fragt nur nach Änderungen seit ihrer letzten Generation.
- * Enthält nur Kennungen (Prüfsummen-Nummern) und Zahlen – keine Namen, nichts aus den verschlüsselten Fotos.
+ * What Android's photo picker already knows: every photo id with its state (mtime) and the "generation" in which it
+ * was new or changed. The picker only asks for changes since its last generation.
+ * Contains only ids (checksum numbers) and numbers – no names, nothing from the encrypted photos.
  */
 @Serializable
 data class CloudSync(
     val gen: Long = 0,
     /** id -> [stand, generation] */
     val items: Map<String, LongArray> = emptyMap(),
-    /** id -> Generation, in der es verschwand */
+    /** id -> generation in which it disappeared */
     val deleted: Map<String, Long> = emptyMap(),
 ) {
-    /** Neue Liste (id -> Stand): erhöht die Generation nur, wenn sich etwas geändert hat. */
+    /** New list (id -> state): raises the generation only if something has changed. */
     fun update(now: Map<String, Long>): CloudSync {
         val next = gen + 1
         var changed = false

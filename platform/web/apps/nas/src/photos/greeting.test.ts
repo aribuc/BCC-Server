@@ -1,4 +1,4 @@
-/* Greeting + Foto des Tages (npm test) – same cases as the app's GreetingTest. */
+/* Greeting + photo of the day (npm test) – same cases as the app's GreetingTest. */
 import { greeting, photoOfDay } from "./greeting";
 import type { Photo } from "./gallery";
 

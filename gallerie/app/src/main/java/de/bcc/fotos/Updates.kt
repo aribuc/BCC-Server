@@ -37,7 +37,7 @@ import okhttp3.Request
 import java.io.File
 import java.security.MessageDigest
 
-/** Update-Info vom BCC-Server: `/updates/apps/fotos-android.json` (siehe docs/photo-api.md im BCC-Repo). */
+/** Update info from the BCC server: `/updates/apps/fotos-android.json` (see docs/photo-api.md in the BCC repo). */
 @Serializable
 data class UpdateInfo(
     val version: String = "",
@@ -49,13 +49,13 @@ data class UpdateInfo(
 )
 
 /**
- * Updates wie bei der BCC-App: beim Start nachsehen, Hinweis zeigen, APK über die vertrauenswürdige Verbindung laden,
- * SHA-256 prüfen, Android-Installer öffnen. Geladene Dateien werden beim nächsten Start gelöscht.
+ * Updates as in the BCC app: look at the start, show a note, load the APK over the trusted connection,
+ * check SHA-256, open Android's installer. Loaded files are deleted at the next start.
  */
 object AppUpdate {
     private const val MANIFEST = "/updates/apps/fotos-android.json"
 
-    /** Startseite des Servers (Port 443) zur NAS-Adresse (Port 8443). */
+    /** Start page of the server (port 443) for the NAS address (port 8443). */
     fun site(base: String): String = base.toHttpUrl().newBuilder().port(if (base.startsWith("https")) de.bcc.fotos.data.SITE_PORT else base.toHttpUrl().port)
         .encodedPath("/").build().toString().trimEnd('/')
 
@@ -65,7 +65,7 @@ object AppUpdate {
         dir(c).listFiles()?.forEach { it.delete() }
     }
 
-    /** Mit installiertem BCC Store macht der Store die Updates - die App fragt dann nicht selbst. */
+    /** With the BCC Store installed, the store does the updates - the app then does not ask itself. */
     fun storeInstalled(c: Context): Boolean = runCatching { c.packageManager.getPackageInfo("de.bccfamilie.store", 0) }.isSuccess
 
     suspend fun check(c: Context, http: OkHttpClient, base: String): UpdateInfo? = withContext(Dispatchers.IO) {
@@ -110,7 +110,7 @@ object AppUpdate {
             f
         }
 
-    /** Öffnet Androids Installer (fragt einmal nach „Unbekannte Apps installieren“). */
+    /** Opens Android's installer (asks once for permission to install unknown apps). */
     fun install(c: Context, f: File) {
         if (Build.VERSION.SDK_INT >= 26 && !c.packageManager.canRequestPackageInstalls()) {
             c.startActivity(Intent(Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES, "package:${c.packageName}".toUri()).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
@@ -124,7 +124,7 @@ object AppUpdate {
     }
 }
 
-/** Hinweis beim Start, wenn auf dem Server eine neuere Version liegt. */
+/** Note at the start if there is a newer version on the server. */
 @OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
 fun UpdateDialog(http: OkHttpClient, base: String) {

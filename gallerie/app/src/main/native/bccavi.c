@@ -1,6 +1,6 @@
 /*
  * What the app calls (Native.kt): pictures of DivX and Xvid videos (mpeg4.c) and AC-3 sound (ac3.c).
- * Built by bauen.sh with clang alone: no NDK, no libc, no imports; memory comes straight from the kernel.
+ * Built by build.sh with clang alone: no NDK, no libc, no imports; memory comes straight from the kernel.
  *
  * mpeg4.c is the same file as on the NAS website and keeps its state in global variables, because there every video has an
  * instance of its own. Here several videos share them: the state of the video that is not in use is put aside (see `use`).

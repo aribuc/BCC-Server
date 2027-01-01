@@ -57,13 +57,13 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.withContext
 
-/** Was gesucht wird: getippter Text, gewählte Vorschläge (je Zeile einer) und die drei Filter. */
+/** What is searched for: typed text, chosen suggestions (one per line) and the three filters. */
 internal data class SearchAsk(val query: String, val picked: String, val favorites: Boolean, val videos: Boolean, val place: Boolean) {
     val active get() = query.isNotBlank() || favorites || videos || place || picked.isNotBlank()
     fun findIn(index: SearchIndex) = index.find(picked.replace('\n', ' ') + " " + query, favorites, videos, place)
 }
 
-/** Verzeichnis und Vorschläge für genau diese Bibliothek. */
+/** Index and suggestions for exactly this library. */
 internal class SearchReady(private val photos: List<Photo>, private val places: Map<Long, Place>) {
     val index = SearchIndex(photos, { p -> p.nas?.id?.let(places::get) })
     val suggestions: SearchSuggestions = searchSuggestions(index, photos, places.values)
@@ -73,8 +73,8 @@ internal class SearchReady(private val photos: List<Photo>, private val places: 
 internal class SearchFound(val ask: SearchAsk, val ready: SearchReady, val photos: List<Photo>)
 
 /**
- * Verzeichnis und letzte Antwort, gehalten vom ViewModel: zurück aus der Fotoansicht steht beides sofort wieder da.
- * Vorher wurde das Verzeichnis nach jedem Foto neu gebaut.
+ * Index and last answer, held by the ViewModel: back from the photo view both are there again at once.
+ * Before, the index was built anew after every photo.
  */
 class SearchMemo {
     internal var ready: SearchReady? = null
@@ -82,7 +82,7 @@ class SearchMemo {
     fun clear() { ready = null; found = null }
 }
 
-/** So lange muss das Tippen ruhen, bis sich die Fotos darunter ändern: zwischen zwei Buchstaben arbeitet dann nur die Tastatur. */
+/** Typing must rest this long until the photos below change: between two letters only the keyboard works then. */
 private const val TYPING_MS = 280L
 
 @OptIn(ExperimentalMaterial3Api::class, androidx.compose.foundation.ExperimentalFoundationApi::class)
@@ -98,13 +98,13 @@ fun SearchScreen(
     val favorites = rememberSaveable { mutableStateOf(false) }
     val videos = rememberSaveable { mutableStateOf(false) }
     val place = rememberSaveable { mutableStateOf(false) }
-    // Gewählte Vorschläge (Ort, Jahr, Zeit, Kamera) als Filter; Zeilen getrennt gespeichert.
+    // Chosen suggestions (place, year, time, camera) as filters; rows stored separately.
     val picked = rememberSaveable { mutableStateOf("") }
     val columns = rememberSaveable { mutableIntStateOf(4) }
     val grid = rememberLazyGridState(cacheWindow = LazyLayoutCacheWindow(ahead = 800.dp, behind = 300.dp))
     val ask = remember { { SearchAsk(query.value, picked.value, favorites.value, videos.value, place.value) } }
 
-    // Alles Rechnen läuft im Hintergrund. Bis das neue Verzeichnis steht (neue Fotos kamen dazu), gilt das bisherige.
+    // All computing runs in the background. Until the new index is ready (new photos were added), the previous one is valid.
     val ready by produceState(memo.ready, photos, places) {
         value = memo.ready?.takeIf { it.fits(photos, places) }
             ?: withContext(Dispatchers.Default) { SearchReady(photos, places) }.also { memo.ready = it }
@@ -118,13 +118,13 @@ fun SearchScreen(
             if (a.active && last?.ask == a && last.ready === now) return@collectLatest
             if (a.active && last?.ask?.query.orEmpty() != a.query) delay(TYPING_MS)
             found = if (!a.active) {
-                if (last != null) grid.requestScrollToItem(0) // die nächste Suche beginnt oben
+                if (last != null) grid.requestScrollToItem(0) // the next search starts at the top
                 null
             } else {
                 val list = withContext(Dispatchers.Default) {
                     a.findIn(now.index).let { l -> if (l == last?.photos) last.photos else l.also { prepareGrid(it, columns.intValue) } }
                 }
-                // neue Suche: von oben; kamen nur Fotos dazu, bleibt die Stelle
+                // new search: from the top; if only photos were added, the position stays
                 if (last != null && last.ask != a && list !== last.photos) grid.requestScrollToItem(0)
                 SearchFound(a, now, list)
             }
@@ -150,7 +150,7 @@ fun SearchScreen(
 private fun lines(raw: String) = raw.split('\n').filter(String::isNotBlank)
 private fun toggled(raw: String, v: String) = lines(raw).let { if (v in it) it - v else it + v }.joinToString("\n")
 
-/** Das Suchfeld für sich: beim Tippen wird nur dieses Feld neu gezeichnet. */
+/** The search field on its own: when typing only this field is drawn again. */
 @Composable
 private fun SearchField(query: MutableState<String>) {
     OutlinedTextField(
@@ -177,7 +177,7 @@ private fun SearchFilters(picked: MutableState<String>, favorites: MutableState<
     }
 }
 
-/** [results] = null: noch nichts gesucht, dann die Vorschläge. [fresh] = gerade gefunden, nicht nur wieder gezeigt. */
+/** [results] = null: nothing searched yet, then the suggestions. [fresh] = just found, not only shown again. */
 @Composable
 private fun SearchBody(
     results: List<Photo>?,
@@ -203,7 +203,7 @@ private fun SearchBody(
     }
 }
 
-/** Eine Zeile Vorschläge; nur die sichtbaren Chips werden gebaut. */
+/** A row of suggestions; only the visible chips are built. */
 @Composable
 private fun ChipGroup(title: String, values: List<String>, onPick: (String) -> Unit) {
     if (values.isEmpty()) return
@@ -218,7 +218,7 @@ private fun ChipGroup(title: String, values: List<String>, onPick: (String) -> U
     }
 }
 
-/** Filter-Chip wie in der BCC-App: abgerundet (12 dp), gewählt mit Haken. */
+/** Filter chip as in the BCC app: rounded (12 dp), with a check mark when chosen. */
 @Composable
 private fun BccFilter(selected: Boolean, label: String, onClick: () -> Unit) {
     FilterChip(

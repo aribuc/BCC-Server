@@ -28,7 +28,7 @@ import java.io.InputStream
 import java.util.concurrent.TimeUnit
 import javax.net.ssl.SSLContext
 
-/** Client für die BCC Foto-API (docs/photo-api.md im MediaSorter-Repo). */
+/** Client for the BCC photo API (docs/photo-api.md in the MediaSorter repo). */
 
 /** Address of the first BCC server. Only for phones that signed in there before the app kept the address, see [Prefs.base]. */
 const val DEFAULT_URL = "https://192.168.178.89:8443"
@@ -36,13 +36,13 @@ const val GALLERY_ROOT = "Galerie"
 const val SPACE_FAMILY = "family"
 const val SPACE_OWN = "own"
 const val SPACE_PHONE = "phone"
-/** In einem mit Personen geteilten Album (gehört dem Album, nicht der eigenen Zeitleiste). */
+/** In an album shared with people (belongs to the album, not to one's own timeline). */
 const val SPACE_SHARED = "shared"
 
-/** Album, Archiv, Sperren, Löschen usw.: nur für NAS-Fotos außerhalb geteilter Alben (dort: „Aus Album entfernen“). */
+/** Album, archive, locking, deleting and so on: only for NAS photos outside shared albums (there: "Aus Album entfernen"). */
 fun photoTools(m: NasMedia?): Boolean = m != null && m.space != SPACE_SHARED
 
-/** `null` vom NAS wird wie ein fehlendes Feld behandelt (Standardwert). */
+/** `null` from the NAS is treated like a missing field (default value). */
 val NasJson = Json {
     ignoreUnknownKeys = true
     coerceInputValues = true
@@ -50,7 +50,7 @@ val NasJson = Json {
     explicitNulls = false
 }
 
-/** Fehlerantwort `{"detail": "..."}`; `detail` ist deutsch und darf angezeigt werden. */
+/** Error answer `{"detail": "..."}`; `detail` is German and may be shown. */
 class ApiException(val status: Int, val detail: String) : Exception(detail)
 
 @Serializable
@@ -64,7 +64,7 @@ data class NasMedia(
     val sha256: String? = null,
     val kind: String = "",
     val mime: String = "",
-    /** UTC-Sekunden der Aufnahme. */
+    /** UTC seconds of the time taken. */
     val taken: Long? = null,
     val tz: String? = null,
     val width: Int? = null,
@@ -76,24 +76,24 @@ data class NasMedia(
     val added: Long = 0,
     val favorite: Boolean = false,
     val archived: Boolean = false,
-    /** Bearbeitete Fassung: Store-Id (lokal) des Originals, sonst null. */
+    /** Edited version: store id (local) of the original, otherwise null. */
     val orig: Long? = null,
-    /** Original, das von dieser Fassung ersetzt wurde (versteckt, solange es sie gibt). */
+    /** Original that was replaced by this version (hidden as long as it exists). */
     val hiddenBy: Long? = null,
-    /** Rezept der Bearbeitung (JSON), zum erneuten Bearbeiten. */
+    /** Recipe of the edit (JSON), for editing again. */
     val edit: String? = null,
-    /** Original ist noch da → „Original wiederherstellen“ (von [withEdits] gesetzt). */
+    /** The original still exists → "Original wiederherstellen" (set by [withEdits]). */
     val canRevert: Boolean = false,
-    /** Geteiltes Album: wer das Foto hineingelegt hat („Geteilt von …“). */
+    /** Shared album: who put the photo in ("Geteilt von …"). */
     val by: String? = null,
-    /** Infos bearbeiten: Ort (Text) und Beschreibung. */
+    /** Editing info: place (text) and description. */
     val place: String? = null,
     val desc: String? = null,
-    /** Fotofarbe (x.col, 0xRRGGBB) – nur bei neueren Uploads; sonst rechnet das Gerät sie (App.colors). */
+    /** Photo colour (x.col, 0xRRGGBB) – only with newer uploads; otherwise the device computes it (App.colors). */
     val color: Int? = null,
 )
 
-/** Speicher laut `/api/photos/info` (Bytes). */
+/** Storage according to `/api/photos/info` (bytes). */
 @Serializable
 data class Usage(
     val used: Long = 0,
@@ -120,9 +120,9 @@ data class Album(
     val count: Long = 0,
     val owner: String = "",
     val updated: JsonElement = JsonNull,
-    /** PEOPLE = mit einzelnen Familienmitgliedern geteilt (eigener Schlüssel), sonst privat bzw. Familie ([shared]). */
+    /** PEOPLE = shared with single family members (a key of its own), otherwise private or family ([shared]). */
     val kind: String = PRIVATE,
-    /** Geteiltes Album: wer außer dem Besitzer drin ist. */
+    /** Shared album: who is in it besides the owner. */
     val members: List<String> = emptyList(),
 ) {
     val people get() = kind == PEOPLE
@@ -135,7 +135,7 @@ data class Album(
 @Serializable
 private data class LoginReply(val user: JsonElement = JsonNull, val token: String = "")
 
-/** Nur https; Klartext-HTTP ausschließlich für Test-Attrappen auf 127.0.0.1/localhost. */
+/** Only https; plain HTTP exclusively for test dummies on 127.0.0.1/localhost. */
 fun isAllowedBase(base: String): Boolean {
     if (base.startsWith("https://")) return true
     val host = base.removePrefix("http://").takeIf { it != base }?.split('/', ':')?.firstOrNull()
@@ -150,8 +150,8 @@ fun fullBase(typed: String): String {
 }
 
 /**
- * OkHttp-Client, der ausschließlich der BCC-CA vertraut (keine System-CAs).
- * Hostname-Prüfung bleibt aktiv; Weiterleitungen werden nicht verfolgt.
+ * OkHttp client that trusts only the BCC CA (no system CAs).
+ * Checking the host name stays active; redirects are not followed.
  */
 fun pinnedClient(caPem: InputStream): OkHttpClient = pinnedClient(ServerTrust(readCerts(caPem)))
 
@@ -162,17 +162,17 @@ fun pinnedClient(trust: ServerTrust): OkHttpClient {
         .followRedirects(false)
         .followSslRedirects(false)
         .connectTimeout(4, TimeUnit.SECONDS)
-        // viele Vorschaubilder gleichzeitig: Verbindungen offen halten statt jedes Mal neu verschlüsseln (TLS-Aufbau)
+        // many previews at the same time: keep connections open instead of encrypting anew every time (TLS handshake)
         .connectionPool(okhttp3.ConnectionPool(16, 5, TimeUnit.MINUTES))
         .readTimeout(120, TimeUnit.SECONDS)
         .writeTimeout(120, TimeUnit.SECONDS)
         .build()
 }
 
-/** Upload-Ordner der Galerie für ein Aufnahmedatum: `Galerie/JJJJ/MM`. */
+/** Upload folder of the gallery for a date taken: `Galerie/YYYY/MM`. */
 fun uploadDir(year: Int, month: Int): String = "%s/%04d/%02d".format(GALLERY_ROOT, year, month)
 
-/** Dateiname vom Server ohne Pfadanteile. */
+/** File name from the server without parts of a path. */
 fun safeName(name: String): String {
     val base = name.substringAfterLast('/').substringAfterLast('\\')
     return if (base.isEmpty() || base == "." || base == "..") "datei" else base
@@ -209,9 +209,9 @@ class NasApi(base: String, private val http: OkHttpClient, @Volatile var token: 
     )
 
     /**
-     * Anmeldung, ohne dass die PIN das Handy verlässt (SRP): Handy und Server beweisen sich gegenseitig, dass sie
-     * dasselbe wissen. Konten ohne SRP-Daten melden sich ein letztes Mal auf die alte Art an; gleich danach legt die
-     * Gallerie die SRP-Daten für diese PIN an. Merkt sich das Token und liefert den Nutzernamen.
+     * Signing in without the PIN leaving the phone (SRP): phone and server prove to each other that they
+     * know the same thing. Accounts without SRP data sign in the old way one last time; right after that the
+     * Gallerie creates the SRP data for this PIN. Remembers the token and returns the user name.
      */
     fun login(name: String, pin: String, device: String? = null): String {
         val j = de.bcc.fotos.e2e.JsonHttp(base, http, null)
@@ -220,7 +220,7 @@ class NasApi(base: String, private val http: OkHttpClient, @Volatile var token: 
         }
         val start = try { j.postSync("/api/auth/srp/start", org.json.JSONObject().put("name", name).put("app", "photos")) }
             catch (e: de.bcc.fotos.e2e.E2eException) {
-                if (e.code == 404) org.json.JSONObject().put("mode", "legacy")      // Server noch ohne SRP
+                if (e.code == 404) org.json.JSONObject().put("mode", "legacy")      // Server still without SRP
                 else throw ApiException(e.code, e.message ?: "Das NAS antwortet mit Fehler ${e.code}.")
             }
         if (start.optString("mode") == "srp") {
@@ -230,7 +230,7 @@ class NasApi(base: String, private val http: OkHttpClient, @Volatile var token: 
                 j.postSync("/api/auth/srp/finish", org.json.JSONObject().put("sid", start.getString("sid"))
                     .put("A", de.bcc.fotos.e2e.Srp.b64(p.A)).put("M1", de.bcc.fotos.e2e.E2e.b64(p.m1)).apply { device?.let { put("device", it) } })
             }
-            // auch der Server beweist, dass er die PIN-Prüfdaten kennt (schützt vor einem falschen Server dazwischen)
+            // the server proves too that it knows the data for checking the PIN (protects from a wrong server in between)
             if (!java.security.MessageDigest.isEqual(de.bcc.fotos.e2e.E2e.unb64(o.getString("M2")), p.expectedM2()))
                 throw ApiException(0, "Die Antwort des NAS ist ungültig.")
             token = o.getString("token")
@@ -250,7 +250,7 @@ class NasApi(base: String, private val http: OkHttpClient, @Volatile var token: 
             val (salt, iter, v) = de.bcc.fotos.e2e.Srp.registration(who, pin)
             de.bcc.fotos.e2e.JsonHttp(base, http, token).postSync("/api/auth/srp/register",
                 org.json.JSONObject().put("salt", salt).put("iter", iter).put("v", v))
-        } catch (e: Exception) { }   // nächste Anmeldung versucht es wieder
+        } catch (e: Exception) { }   // the next sign-in tries it again
         return who
     }
 
@@ -278,6 +278,6 @@ class NasApi(base: String, private val http: OkHttpClient, @Volatile var token: 
     }
 }
 
-/** Zwischenstand der NAS-Bibliothek (wird als Datei gespeichert). */
+/** State of the NAS library (is stored as a file). */
 @Serializable
 data class LibraryCache(val cursor: JsonElement = JsonPrimitive(0), val items: List<NasMedia> = emptyList())

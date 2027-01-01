@@ -9,7 +9,7 @@ import org.junit.Test
 import java.io.File
 import kotlin.math.abs
 
-/** Same checks as bcc-platform/web/apps/nas/src/photos/editor/recipe.test.ts, against the same frozen vectors. */
+/** Same checks as platform/web/apps/nas/src/photos/editor/recipe.test.ts, against the same frozen vectors. */
 class RecipeTest {
     private fun r(json: String) = Recipe.parse(JSONObject(json))
     private val id = r("{}")
@@ -177,7 +177,7 @@ class RecipeTest {
     private fun color(s: String) = (0xFF000000 or s.substring(1).toLong(16)).toInt()
 
     @Test fun frozenVectorsMatchTheWebsite() {
-        val vs = JSONArray(File("../../../bcc-platform/web/apps/nas/src/photos/editor/vectors/recipe-vectors.json").readText())
+        val vs = JSONArray(File("../../platform/web/apps/nas/src/photos/editor/vectors/recipe-vectors.json").readText())
         assertTrue(vs.length() >= 20)
         for (i in 0 until vs.length()) {
             val v = vs.getJSONObject(i)

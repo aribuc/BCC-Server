@@ -6,7 +6,7 @@ import org.junit.Test
 import org.junit.rules.TemporaryFolder
 import java.io.File
 
-/** Reste, die sonst für immer auf dem Handy blieben. */
+/** Leftovers that would otherwise stay on the phone for ever. */
 class CleanCacheTest {
     @get:Rule val tmp = TemporaryFolder()
 
@@ -15,7 +15,7 @@ class CleanCacheTest {
         val all = listOf("share/7/alt.jpg", "share/8/neu.jpg", "share/edit/5/alt.jpg", "share/edit/6/neu.jpg", "cloudmedia/alt.tmp", "cloudmedia/neu.tmp", "motion/alt.mp4", "motion/neu.mp4").map { File(cache, it) } +
             listOf("models/lama-alt.onnx.part", "models/sky-neu.onnx.part", "models/modnet-alt.onnx").map { File(files, it) }
         all.forEach { it.parentFile!!.mkdirs(); it.writeText("x") }
-        // der Ordner zählt, bei losen Dateien die Datei selbst
+        // the folder counts, for loose files the file itself
         all.filter { "alt" in it.name }.forEach { (if (it.parentFile!!.name in setOf("5", "7")) it.parentFile!! else it).setLastModified(1_000_000) }
 
         Handoff.cleanOld(cache, files, limit = 2_000_000)

@@ -78,7 +78,7 @@ fun LoginScreen(
     var base by rememberSaveable { mutableStateOf(initialBase) }
     var code by rememberSaveable { mutableStateOf("") }      // from the QR code
     var user by rememberSaveable { mutableStateOf(initialUser) }
-    // Passwort nur im Speicher dieses Bildschirms, nie gespeichert (rememberSaveable schriebe es in den Zustand der App).
+    // Password only in the memory of this screen, never stored (rememberSaveable would write it into the app's state).
     var pin by remember { mutableStateOf("") }
     var showPin by rememberSaveable { mutableStateOf(false) }
     val canLogin = !busy && base.isNotBlank() && user.isNotBlank() && pin.isNotEmpty()
@@ -210,7 +210,7 @@ fun ServerCodeDialog(wrong: Boolean, onCode: (String) -> Unit, onDismiss: () -> 
 
 @Composable
 private fun LoginIcon() {
-    // wie das App-Symbol: vom 108-dp-Bild ist die Mitte (72 dp) zu sehen
+    // like the app icon: of the 108 dp picture the centre (72 dp) can be seen
     Box(
         Modifier.padding(top = 24.dp).size(88.dp).clip(MaterialTheme.shapes.extraLarge)
             .background(Brush.verticalGradient(listOf(Color(0xFF2A0F6B), Color(0xFF5B21D6)))),

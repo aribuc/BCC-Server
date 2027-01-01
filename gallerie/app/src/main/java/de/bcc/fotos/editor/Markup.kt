@@ -10,7 +10,7 @@ import kotlin.math.roundToInt
 
 /*
  * Draws "Markieren" (Stift, Textmarker, Text) from markupOps: the editor overlay and the saved JPEG use the same code.
- * Same look as bcc-platform/web/apps/nas/src/photos/editor/markup.ts (round ends, bold sans-serif, text centred on x/y).
+ * Same look as platform/web/apps/nas/src/photos/editor/markup.ts (round ends, bold sans-serif, text centred on x/y).
  */
 fun drawMarkup(canvas: Canvas, ops: List<MarkOp>) {
     val line = Paint(Paint.ANTI_ALIAS_FLAG).apply { style = Paint.Style.STROKE; strokeCap = Paint.Cap.ROUND; strokeJoin = Paint.Join.ROUND }

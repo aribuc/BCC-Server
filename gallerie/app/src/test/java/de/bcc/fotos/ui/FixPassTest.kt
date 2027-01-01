@@ -9,7 +9,7 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 import java.time.LocalDate
 
-/** Funde aus dem Abschluss-Review. */
+/** Findings from the final review. */
 class FixPassTest {
     @Test fun learnQueueTakesEachPhotoOnce() {
         val q = LearnQueue()

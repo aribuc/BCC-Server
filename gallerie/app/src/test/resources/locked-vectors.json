@@ -1,5 +1,5 @@
 {
-  "_source": "bcc-platform server/tests/vectors/store.json (Abschnitt locked + space für prefs); Kopie, dort ändern",
+  "_source": "platform/server/tests/vectors/store.json (section locked + space for prefs); a copy, change it there",
   "locked": {
     "person": "anna",
     "device_id": "dev-7",

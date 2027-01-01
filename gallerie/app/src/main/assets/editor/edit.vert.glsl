@@ -1,5 +1,5 @@
 #version 300 es
-// Kopie aus bcc-platform/web/apps/nas/src/photos/editor/shaders/edit.vert.glsl - dort ändern und mit tools/port-editor.py übernehmen.
+// Copy from platform/web/apps/nas/src/photos/editor/shaders/edit.vert.glsl - change it there first, then copy it here.
 // BCC editor: one full-screen triangle. Same file on the website (WebGL2) and in the Gallerie app (GLES 3.0).
 void main() {
   vec2 p = vec2(float((gl_VertexID << 1) & 2), float(gl_VertexID & 2));

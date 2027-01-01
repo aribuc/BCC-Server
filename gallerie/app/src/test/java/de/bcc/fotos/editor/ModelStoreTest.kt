@@ -18,7 +18,7 @@ import java.net.InetAddress
 import java.nio.file.Files
 import java.security.MessageDigest
 
-/** Stufe 4: KI-Modelle kommen nur vom eigenen Server und werden nur mit passender Prüfsumme benutzt. */
+/** Stage 4: AI models only come from one's own server and are only used with a matching checksum. */
 class ModelStoreTest {
     private val server = MockWebServer()
     private val dir: File = Files.createTempDirectory("models").toFile()

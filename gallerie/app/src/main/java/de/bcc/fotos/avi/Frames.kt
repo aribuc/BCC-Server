@@ -7,11 +7,11 @@ import androidx.media3.container.ParsableNalUnitBitArray
 import kotlin.math.max
 import kotlin.math.min
 
-/** Ein Stück eines Feldes, ohne es zu kopieren. */
+/** A piece of an array without copying it. */
 internal class Part(val data: ByteArray, val from: Int, val size: Int)
 
 internal object Jpeg {
-    /** Die Tabellen, die jeder kennt; Kameras lassen sie weg. */
+    /** The tables that everybody knows; cameras leave them out. */
     private val DHT: ByteArray = (
         "0000010501010101010100000000000000000102030405060708090a0b" +
         "100002010303020403050504040000017d01020300041105122131410613516107227114328191a1082342b1c11552d1f02433627282090a161718191a25262728292a3435363738393a43" +
@@ -24,8 +24,8 @@ internal object Jpeg {
         ).chunked(2).map { it.toInt(16).toByte() }.toByteArray().let { byteArrayOf(-1, 0xc4.toByte(), ((it.size + 2) shr 8).toByte(), (it.size + 2).toByte()) + it }
 
     /**
-     * Ein vollständiges JPEG aus einem Bild der Datei: mit Tabellen, und bei Bildern in zwei Hälften (jede zweite Zeile) nur die erste
-     * Hälfte. null = da ist kein Bild.
+     * A complete JPEG from a frame of the file: with tables, and for frames in two halves (every other line) only the first
+     * half. null = there is no picture.
      */
     fun whole(b: ByteArray, size: Int = b.size): Part? {
         var i = 0
@@ -51,9 +51,9 @@ internal object Jpeg {
     }
 }
 
-/** Bilder, die gar nicht gepackt sind (oder nur ihre Farben auf je zwei Punkte zusammenlegen). */
+/** Frames that are not packed at all (or only merge their colours for two pixels each). */
 internal class RawPicture private constructor(private val v: VideoTrack, private val need: Int, private val paint: RawPicture.(ByteArray, IntArray) -> Unit) {
-    /** Schreibt das Bild als 0xAARRGGBB nach `out` (Breite × Höhe); false = es ist unvollständig. */
+    /** Writes the frame as 0xAARRGGBB to `out` (width × height); false = it is incomplete. */
     fun read(b: ByteArray, size: Int, out: IntArray): Boolean { if (size < need) return false; paint(b, out); return true }
 
     companion object {
@@ -65,7 +65,7 @@ internal class RawPicture private constructor(private val v: VideoTrack, private
             return rgb(c8(l + 409 * b shr 8), c8(l - 100 * a - 208 * b shr 8), c8(l + 516 * a shr 8))
         }
 
-        /** null = diese Art kennt er nicht. */
+        /** null = it does not know this kind. */
         fun of(v: VideoTrack): RawPicture? {
             val w = v.width; val h = v.height; val bits = v.bits; val c = v.codec.uppercase()
             if (w <= 0 || h <= 0 || w.toLong() * h > MOST) return null
@@ -85,14 +85,14 @@ internal class RawPicture private constructor(private val v: VideoTrack, private
             if (c in setOf("Y800", "Y8  ", "GREY")) return RawPicture(v, w * h) { b, out -> for (i in 0 until w * h) { val g = b.u8(i); out[i] = rgb(g, g, g) } }
             if (bits !in setOf(8, 16, 24, 32)) return null
             val row = (w * bits + 31 shr 5) * 4
-            // Bei 16 Bit steht manchmal dabei, welche davon rot, grün und blau sind
+            // With 16 bits it sometimes says which of them are red, green and blue
             val own = v.codec[0] == '\u0003' && v.extra.size >= 12
             val masks = if (own) IntArray(3) { v.extra.i32(4 * it) } else intArrayOf(0x7c00, 0x3e0, 0x1f)
             val low = IntArray(3) { if (masks[it] == 0) 0 else masks[it].countTrailingZeroBits() }; val top = IntArray(3) { max(1, masks[it] ushr low[it]) }
             val colours = IntArray(256) { i -> if (4 * i + 2 < v.palette.size) rgb(v.palette.u8(4 * i + 2), v.palette.u8(4 * i + 1), v.palette.u8(4 * i)) else rgb(0, 0, 0) }
             return RawPicture(v, row * h) { b, out ->
                 for (y in 0 until h) {
-                    val from = (if (v.upright) y else h - 1 - y) * row; val to = y * w     // die unterste Zeile kommt meist zuerst
+                    val from = (if (v.upright) y else h - 1 - y) * row; val to = y * w     // the bottom line mostly comes first
                     when (bits) {
                         8 -> for (x in 0 until w) out[to + x] = colours[b.u8(from + x)]
                         16 -> for (x in 0 until w) {
@@ -109,16 +109,16 @@ internal class RawPicture private constructor(private val v: VideoTrack, private
 }
 
 /**
- * H.264 aus einer AVI-Datei, so wie der Decoder des Handys es braucht: mit Startzeichen, und jedes Bild mit der Zeit, zu der es zu
- * sehen ist. In der Datei steht nur die Reihenfolge, und Bilder, die ein späteres brauchen, stehen hinter ihm.
+ * H.264 from an AVI file the way the phone's decoder needs it: with start codes, and every frame with the time at which it can
+ * be seen. The file only has the order, and frames that need a later one come after it.
  */
 @OptIn(UnstableApi::class)
 internal class Avc(v: VideoTrack, first: ByteArray) {
     val sps: ByteArray; val pps: ByteArray?
     val info: NalUnitUtil.SpsData
-    /** So viele Bytes sagen vor jedem Teil, wie lang er ist; 0 = Startzeichen trennen sie. */
+    /** This many bytes before every part say how long it is; 0 = start codes separate them. */
     private val lengths: Int
-    /** So viele Bilder können höchstens auf ein späteres warten. */
+    /** At most this many frames can wait for a later one. */
     private val depth: Int
 
     init {
@@ -140,29 +140,29 @@ internal class Avc(v: VideoTrack, first: ByteArray) {
     }
 
     private class Picture(val data: ByteArray, val key: Boolean, val order: Int) { var place = -1 }
-    /** In der Reihenfolge der Datei, bis ihre Zeit feststeht. */
+    /** In the order of the file, until their time is certain. */
     private val held = ArrayDeque<Picture>()
-    /** Noch nicht drangekommen. */
+    /** Not their turn yet. */
     private val coming = ArrayList<Picture>()
-    /** Die Plätze dieser Bilder: das nächste, das drankommt, bekommt den ersten. */
+    /** The slots of these frames: the next one whose turn it is gets the first. */
     private val places = ArrayDeque<Int>()
     private var high = 0; private var low = 0
 
     fun reset() { held.clear(); coming.clear(); places.clear(); high = 0; low = 0 }
 
-    /** Das Bild am Platz `place`. Fertige gehen in der Reihenfolge der Datei an [on], mit dem Platz, zu dem sie zu sehen sind. */
+    /** The frame at the slot `place`. Finished ones go to [on] in the order of the file, with the slot at which they can be seen. */
     fun put(b: ByteArray, place: Int, marked: Boolean, on: (data: ByteArray, place: Int, key: Boolean) -> Unit) {
         val data = coded(b)
         val slice = parts(data).firstOrNull { (i, e) -> e > i && data[i].toInt() and 31 in setOf(1, 5) }
         val whole = slice != null && data[slice.first].toInt() and 31 == 5
-        if (whole) { while (coming.isNotEmpty()) next(); high = 0; low = 0 }          // hier fängt alles neu an
+        if (whole) { while (coming.isNotEmpty()) next(); high = 0; low = 0 }          // everything starts anew here
         val p = Picture(data, whole || marked, if (slice == null || depth == 0) 0 else orderOf(data, slice.first, slice.second, whole))
         held += p; coming += p; places += place
         while (coming.size > depth) next()
         while (held.isNotEmpty() && held.first().place >= 0) held.removeFirst().let { on(it.data, it.place, it.key) }
     }
 
-    /** Es kommt keins mehr. */
+    /** No more are coming. */
     fun end(on: (data: ByteArray, place: Int, key: Boolean) -> Unit) {
         while (coming.isNotEmpty()) next()
         while (held.isNotEmpty()) held.removeFirst().let { on(it.data, it.place, it.key) }
@@ -170,7 +170,7 @@ internal class Avc(v: VideoTrack, first: ByteArray) {
 
     private fun next() { val p = coming.minBy { it.order }; coming.remove(p); p.place = places.removeFirst() }
 
-    /** Die Nummer in der Reihenfolge des Zeigens („picture order count“, H.264 Abschnitt 8.2.1.1). */
+    /** The number in the order of showing ("picture order count", H.264 section 8.2.1.1). */
     private fun orderOf(b: ByteArray, from: Int, to: Int, whole: Boolean): Int = try {
         val r = ParsableNalUnitBitArray(b, from, min(to, from + 64))
         r.skipBits(1); val used = r.readBits(2) != 0; r.skipBits(5)
@@ -185,7 +185,7 @@ internal class Avc(v: VideoTrack, first: ByteArray) {
         h + l
     } catch (e: RuntimeException) { high + low }
 
-    /** Das Bild mit Startzeichen statt Längen. */
+    /** The frame with start codes instead of lengths. */
     fun coded(b: ByteArray): ByteArray {
         if (lengths == 0) return b
         val out = java.io.ByteArrayOutputStream(b.size + 16)
@@ -203,7 +203,7 @@ internal class Avc(v: VideoTrack, first: ByteArray) {
     companion object {
         val CODE = byteArrayOf(0, 0, 0, 1)
         private fun starts(b: ByteArray) = b.size > 3 && b[0].toInt() == 0 && b[1].toInt() == 0 && (b[2].toInt() == 1 || b[2].toInt() == 0 && b[3].toInt() == 1)
-        /** Die Teile zwischen den Startzeichen: erstes Byte und das hinter dem letzten. */
+        /** The parts between the start codes: first byte and the one after the last. */
         fun parts(b: ByteArray): List<Pair<Int, Int>> {
             val out = ArrayList<Pair<Int, Int>>(); var i = 0; var open = -1
             while (i + 3 < b.size) {

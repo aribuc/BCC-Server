@@ -12,8 +12,8 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.unit.dp
 
-// Feste BCC-Farben (docs/design.md, „Schmetterling“): kühles Weiß, nachts Violettgrau, Violett als Akzent.
-// Nur hier feste Werte – UI-Code nutzt MaterialTheme.colorScheme. Material You (Hintergrundbild-Farben) ist bewusst aus.
+// Fixed BCC colours (docs/design.md, "Schmetterling"): cool white, violet grey at night, violet as the accent.
+// Fixed values only here – UI code uses MaterialTheme.colorScheme. Material You (wallpaper colours) is off on purpose.
 internal val BccLight = lightColorScheme(
     primary = Color(0xFF6231DD),
     onPrimary = Color(0xFFFFFFFF),
@@ -94,7 +94,7 @@ private val AppShapes = Shapes(
     extraLarge = RoundedCornerShape(36.dp),
 )
 
-/** Feste BCC-Farben (design.md); hell/dunkel folgt dem System. */
+/** Fixed BCC colours (design.md); light/dark follows the system. */
 @OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
 fun BccTheme(content: @Composable () -> Unit) {
