@@ -789,8 +789,8 @@ def raid() -> None:
     check(v.ask(IN_STEP, 700)[0] == 0, "raid: the new disk is filled", v.run(RAID))
     say(f"raid: after the restart in {v.restart(240):.0f} s, without {gone['serial']}")
     v.run("for i in $(seq 90); do mountpoint -q /srv/nas && break; sleep 2; done")
+    no_failed(v, "with the new disk")                    # also waits until everything has started
     check(v.ask("sha256sum -c /root/sum && systemctl start bcc-healthcheck && ! grep RAID /var/lib/bcc/health.state")[0] == 0, "raid: files and self-check are fine with the new disk", v.run(RAID))
-    no_failed(v, "with the new disk")
     server_ok(v, sheet, {}, False)
     v.off()
     for i in range(5):
@@ -801,8 +801,10 @@ def raid() -> None:
     out = m.run(RAID)
     check(out.splitlines()[-1].startswith("raid1 2 0 "), "mirror: the other disk holds a second copy of the files", out)
     m.run("echo Sonnencreme > /srv/nas/familie/Liste.txt; sha256sum /srv/nas/familie/Liste.txt > /root/sum; sync")
+    system = m.run("lsblk -snro SERIAL $(findmnt -no SOURCE /) | xargs")      # the one with the system has to stay
     m.off()
-    m.disks.pop()
+    m.disks = [d for d in m.disks if d["serial"] in system]
+    check(len(m.disks) == 1, "mirror: one of the two disks carries the system", system)
     m.start(); m.ready = 0; m.wait_ready(0, 240)
     check(m.ask("for i in $(seq 90); do mountpoint -q /srv/nas && exec sha256sum -c /root/sum; sleep 2; done; exit 1", 200)[0] == 0, "mirror: the files are there without the other disk", m.run(RAID, check=False))
     m.off()

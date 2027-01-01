@@ -344,7 +344,7 @@ fun TextDialog(title: String, initial: String, confirm: String, onDismiss: () ->
                 OutlinedTextField(value, { value = it }, singleLine = true, modifier = Modifier.fillMaxWidth(), isError = error != null, shape = RoundedCornerShape(16.dp),
                     visualTransformation = if (password) androidx.compose.ui.text.input.PasswordVisualTransformation() else androidx.compose.ui.text.input.VisualTransformation.None,
                     keyboardOptions = if (password) androidx.compose.foundation.text.KeyboardOptions(keyboardType = androidx.compose.ui.text.input.KeyboardType.Password)
-                        else androidx.compose.foundation.text.KeyboardOptions.Default,
+                        else androidx.compose.foundation.text.KeyboardOptions(autoCorrectEnabled = false),      // codes and file names
                     label = if (password) ({ Text("Admin password") }) else null)
                 error?.let { Text(it, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall, modifier = Modifier.padding(top = 6.dp)) }
             }

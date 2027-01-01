@@ -38,6 +38,7 @@ export class Drive {
     await this.b.go(url); await this.b.wait("What should your server be able to do?", 60000); await this.ready(); await this.b.click("Replace the broken disk"); await this.b.wait("New disk for the RAID"); await this.ready(); await sleep(3000); await this.shot("replace");
     await this.b.js(`document.querySelector(".sheet .pick:not([disabled])").click()`); await sleep(500); await this.b.click("Next"); await this.b.wait("What changes"); await this.shot("check");
     await this.b.js(`document.querySelectorAll(".tick").forEach((x) => x.click())`); await this.b.click("Apply"); await this.b.wait("Everything is changed", 1500000); await this.shot("changed");
+    await this.b.click("Done"); await this.b.wait("You can close this page");
   }
   /* sets every tick and starts; says which disks the page wants to erase */
   async confirm() {

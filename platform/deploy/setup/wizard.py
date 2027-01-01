@@ -20,6 +20,7 @@ import web  # noqa: E402
 from engine import Engine  # noqa: E402
 
 IDLE = 3600                                               # own Debian: nobody came for an hour -> stop again
+CLOSED = 600                                              # something was changed and the page was just closed -> tidy up without "Done"
 
 
 def the_machine(folder: str):
@@ -97,6 +98,8 @@ def main() -> None:
             m.log("nobody came - the wizard stops, nothing was changed")
             m.leave()
             time.sleep(60)
+        if engine.s["mode"] == "change" and v["stage"] == "finish" and time.time() - engine.contact > CLOSED:
+            engine.done()
         time.sleep(1)
 
 
