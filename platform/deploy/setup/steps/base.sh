@@ -11,7 +11,7 @@ if [ "$SETUP_KIND" != change ]; then
   id bccsysusr >/dev/null 2>&1 || useradd -m -s /bin/bash -G sudo -c "BCC-Server" bccsysusr
   id nas >/dev/null 2>&1 || useradd --system --home-dir /var/lib/bcc --no-create-home --shell /usr/sbin/nologin nas
   install -d -m 755 /srv /srv/stacks /srv/www /etc/bcc
-  install -d -o nas -g nas -m 2770 /var/lib/bcc
+  install -d -o nas -g nas -m 2700 /var/lib/bcc
   install -d -m 755 /srv/nas
 
   # own Debian: only bccsysusr may sign in by SSH from now on (harden.sh). Whoever is setting this up keeps the way in with the same keys.

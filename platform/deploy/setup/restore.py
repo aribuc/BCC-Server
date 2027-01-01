@@ -919,7 +919,7 @@ def databases(drive, saved):
     if os.path.exists(f"{top}/bcc.db.backup"):
         renew_database(f"{top}/bcc.db.backup", drive)
         os.chown(f"{top}/bcc.db.backup", os.stat(top).st_uid, os.stat(top).st_gid)
-        os.chmod(f"{top}/bcc.db.backup", 0o660)
+        os.chmod(f"{top}/bcc.db.backup", 0o600)
         for f in ("bcc.db-wal", "bcc.db-shm"):
             remove(f"{top}/{f}")
         os.replace(f"{top}/bcc.db.backup", f"{top}/bcc.db")

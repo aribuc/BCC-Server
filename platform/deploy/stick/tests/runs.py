@@ -226,6 +226,8 @@ def server_ok(v: VM, sheet: dict, parts: dict, backup: bool, admin: str | None =
     check(sign_in(v, ca, "nas", *person), f"{v.name}: sign-in with name and PIN")
     check(not sign_in(v, ca, "nas", person[0], "falsch-1234"), f"{v.name}: a wrong PIN is refused")
 
+    check(v.run(f"runuser -u {person[0]} -- cat /var/lib/bcc/bcc.db /etc/bcc/vpn-key /etc/bcc/alerts-key 2>/dev/null | wc -c", check=False).strip() == "0",
+          f"{v.name}: an account of the family cannot read the database and the keys")
     facts = v.run(r"""
 echo "encrypted $(findmnt -no SOURCE /srv/nas)"
 echo "nasstate $(python3 -c 'import json; print(json.load(open("/var/lib/bcc/encrypt-nas.json"))["status"])' 2>&1)"

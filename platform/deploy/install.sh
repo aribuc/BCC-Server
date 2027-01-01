@@ -37,7 +37,8 @@ nas ALL=(root) NOPASSWD: /usr/local/sbin/bcc-priv
 EOF
 chmod 440 /etc/sudoers.d/bcc-api
 visudo -cq
-install -d -o nas -g nas -m 2770 /var/lib/bcc /srv/nas/trash
+install -d -o nas -g nas -m 2770 /srv/nas/trash
+install -d -o nas -g nas -m 2700 /var/lib/bcc          # the database: every account of the family is in group nas, they must not read it
 # previews: pictures (Pillow, HEIC/AVIF via libheif), still pictures of videos (ffmpeg), office files -> PDF (LibreOffice without screen)
 # photo library: capture date, place, camera of photos and videos (exiftool)
 # python3-onnxruntime + numpy: the eraser service bcc-inpaint (LaMa), Debian packages only
@@ -67,7 +68,7 @@ c = db.conn()
 users = [tuple(r) for r in c.execute("SELECT name, role, pw_hash IS NOT NULL FROM users")]
 print("accounts:", ", ".join(f"{n} ({r}{'' if h else ', NO PIN'})" for n, r, h in users))
 PY
-chmod 660 /var/lib/bcc/bcc.db*
+chmod 600 /var/lib/bcc/bcc.db*
 
 echo "== web =="
 for app in home admin nas; do
@@ -102,11 +103,11 @@ dpkg -s wireguard-tools >/dev/null 2>&1 && DEBIAN_FRONTEND=noninteractive apt-ge
 echo "== VPN profiles for the BCC app (encrypted while waiting) =="
 install -d -m 755 /etc/bcc
 [ -s /etc/bcc/vpn-key ] || ( umask 027; head -c 48 /dev/urandom | base64 | tr -d '/+=\n' > /etc/bcc/vpn-key )
-chown root:nas /etc/bcc/vpn-key && chmod 640 /etc/bcc/vpn-key
+chown nas:root /etc/bcc/vpn-key && chmod 400 /etc/bcc/vpn-key
 
 echo "== server messages (own service in bcc-api; ntfy removed) =="
-[ -s /etc/bcc/alerts-key ] || { head -c 32 /dev/urandom | base64 | tr -dc 'A-Za-z0-9' > /etc/bcc/alerts-key; }
-chown root:nas /etc/bcc/alerts-key && chmod 640 /etc/bcc/alerts-key
+[ -s /etc/bcc/alerts-key ] || ( umask 027; head -c 32 /dev/urandom | base64 | tr -dc 'A-Za-z0-9' > /etc/bcc/alerts-key )
+chown nas:root /etc/bcc/alerts-key && chmod 400 /etc/bcc/alerts-key
 install -m 755 "$SRC/deploy/bcc-notify" /usr/local/sbin/bcc-notify
 install -m 755 "$SRC/deploy/bcc-remind" /usr/local/sbin/bcc-remind      # calendar reminders before the server switches itself off
 if [ -d /srv/stacks/ntfy ]; then
@@ -377,7 +378,7 @@ install -d -m 755 /etc/bcc
 if [ ! -s /etc/bcc/vaultwarden.token ]; then
   ( umask 027; openssl rand -base64 48 | tr -d '/+=\n' > /etc/bcc/vaultwarden.token )
 fi
-chown root:nas /etc/bcc/vaultwarden.token && chmod 640 /etc/bcc/vaultwarden.token
+chown nas:root /etc/bcc/vaultwarden.token && chmod 400 /etc/bcc/vaultwarden.token
 install -m 644 "$SRC/deploy/vaultwarden-compose.yml" $VW/docker-compose.yml
 ( umask 077; cat > $VW/vaultwarden.env <<EOF2
 DOMAIN=https://$BCC_IP:8445
@@ -577,7 +578,7 @@ echo "== smart home (Home Assistant) =="
 HA=/srv/stacks/homeassistant
 install -d -m 750 $HA $HA/config $HA/config/bcc $HA/config/themes
 [ -s /etc/bcc/ha-key ] || ( umask 027; openssl rand -base64 48 | tr -d '/+=\n' > /etc/bcc/ha-key )
-chown root:nas /etc/bcc/ha-key && chmod 640 /etc/bcc/ha-key
+chown nas:root /etc/bcc/ha-key && chmod 400 /etc/bcc/ha-key
 install -m 600 /etc/bcc/ha-key $HA/config/bcc/auth-key
 install -m 755 "$SRC/deploy/homeassistant/bcc-auth.py" $HA/config/bcc/bcc-auth.py
 install -m 644 "$SRC/deploy/homeassistant-compose.yml" $HA/docker-compose.yml
