@@ -194,7 +194,7 @@ def server_ok(v: VM, sheet: dict, parts: dict, backup: bool, admin: str | None =
     places = {"start page": "/", "NAS": ":8443/", "administration": ":8444/", "programs": "/updates/apps.json", "BCC app": "/updates/android.json"}
     # a copy of the repository has no apps, a stick only once they are released
     if not parts.get("apps", True) or v.run("grep -ac 'no apps in this payload' /var/log/bcc-setup.log", check=False).strip() not in ("", "0"):
-        del places["Programme"], places["BCC-App"]
+        del places["programs"], places["BCC app"]
     if parts.get("vaultwarden", True):
         places["password manager"] = ":8445/alive"
     r = subprocess.run(["curl", "-si", "--max-time", "10", "--cacert", ca, f"https://{v.ip}/geraet-ok"], capture_output=True, text=True).stdout.lower()
@@ -202,7 +202,7 @@ def server_ok(v: VM, sheet: dict, parts: dict, backup: bool, admin: str | None =
     for what, where in places.items():
         code, body = curl(ca, f"https://{v.ip}{where}")
         check(code == 200, f"{v.name}: {what} answers with the new certificate", (code, body[:300]))
-        if what == "Programme" and code == 200:
+        if what == "programs" and code == 200:
             have = {(a["id"], p) for a in json.loads(body)["apps"] for p in a["platforms"]}
             check({("fotos", "android"), ("kalender", "android"), ("store", "android"), ("browser-sync", "browser"), ("mediasorter", "windows"), ("mediasorter", "linux")} <= have and not any(a == "bcc-vpn" for a, _ in have),
                   f"{v.name}: all apps are offered", have or v.run("grep -a -A40 '=== apps' /var/log/bcc-setup.log", check=False))

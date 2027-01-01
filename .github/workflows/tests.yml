@@ -1,0 +1,39 @@
+# Runs on every change and on every pull request, also on the security updates from Dependabot.
+name: Tests
+on:
+  push:
+    branches: [main]
+    paths: [platform/**, .github/workflows/tests.yml]
+  pull_request:
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: tests-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  server:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    container: debian:13                                   # the same Python packages as on a real server
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - run: |
+          apt-get update -q && apt-get install -y -q --no-install-recommends openssh-client openssl python3-pytest python3-httpx \
+            $(grep -oE '^python3-[a-z0-9]+' platform/deploy/stick/packages-server.list) > /dev/null
+          useradd -m tester; chown -R tester .
+      # As an ordinary user: root may write everywhere, and then some tests are wrong
+      - run: cd platform/server && runuser -u tester -- python3 -m pytest -q
+      - run: cd platform && runuser -u tester -- python3 -m pytest -q deploy/setup/tests
+  websites:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    container: node:22-alpine                              # the same one a server builds its websites with
+    defaults:
+      run:
+        working-directory: platform/web
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - run: npm ci --no-audit --no-fund --loglevel=error
+      - run: npm run build                                 # with the type check and all tests
+      - run: npm audit --audit-level=high

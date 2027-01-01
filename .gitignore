@@ -15,8 +15,6 @@ __pycache__/
 .idea/
 *.iml
 # never commit
-web/package-lock.json
-platform/web/package-lock.json
 *.jks
 *.keystore
 .env

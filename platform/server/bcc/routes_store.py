@@ -39,11 +39,11 @@ FEED_LIMIT = 2000
 HALF_UPLOAD_TTL = 24 * 3600
 AHEAD = 10_000_000               # a device can be this far ahead of the change numbers (database from a backup)
 PURGE_STEP = 500                 # items deleted for good per transaction
-NODE_RE = re.compile(r"^[A-Za-z0-9_-]{16,64}$")
-B64_RE = re.compile(r"^[A-Za-z0-9_-]+={0,2}$")
-FP_RE = re.compile(r"^[A-Za-z0-9_-]{16,88}$")
-DEVICE_RE = re.compile(r"^[A-Za-z0-9_-]{4,64}$")
-PREF_RE = re.compile(r"^[a-z0-9-]{1,40}$")
+NODE_RE = re.compile(r"^[A-Za-z0-9_-]{16,64}\Z")
+B64_RE = re.compile(r"^[A-Za-z0-9_-]+={0,2}\Z")
+FP_RE = re.compile(r"^[A-Za-z0-9_-]{16,88}\Z")
+DEVICE_RE = re.compile(r"^[A-Za-z0-9_-]{4,64}\Z")
+PREF_RE = re.compile(r"^[a-z0-9-]{1,40}\Z")
 MAX_PREF = 1024 * 1024  # "backup-skip" of the Gallerie: one SHA-256 per locked photo, sealed
 
 SCHEMA = """

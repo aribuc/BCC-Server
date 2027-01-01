@@ -27,7 +27,7 @@ router = APIRouter(prefix="/api/nas/vpn", tags=["vpn"])
 ADMIN = auth.session_for("admin")
 NAS = auth.session_for("nas")
 HOME_NET = netconf.LAN
-B64KEY = re.compile(r"^[A-Za-z0-9+/]{42}[AEIMQUYcgkosw048]=$")
+B64KEY = re.compile(r"^[A-Za-z0-9+/]{42}[AEIMQUYcgkosw048]=\Z")
 
 
 # ---------------------------------------------------------------- encryption at rest

@@ -50,7 +50,7 @@ USERS = "/srv/nas/users"
 FAMILY = "/srv/nas/familie"
 TRASH = "/srv/nas/trash"
 BACKUPS = "/srv/nas/backups"
-NAME_RE = re.compile(r"^[a-z][a-z0-9-]{1,30}$")
+NAME_RE = re.compile(r"^[a-z][a-z0-9-]{1,30}\Z")
 RESERVED = {"root", "nas", "admin", "fbadmin", "bccsysusr", "users", "familie", "trash"}
 
 
@@ -415,7 +415,7 @@ SCHEDULE_CONF = "/etc/bcc/power-schedule.json"
 SCHEDULE_STATE = "/var/lib/bcc/power-schedule-state.json"
 WAKEALARM = "/sys/class/rtc/rtc0/wakealarm"
 DAY_NAMES = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"]
-TIME_RE = re.compile(r"^([01]\d|2[0-3]):[0-5]\d$")
+TIME_RE = re.compile(r"^([01]\d|2[0-3]):[0-5]\d\Z")
 
 
 def _read_schedule():
@@ -627,7 +627,7 @@ def cmd_notify_test(argv):
 SSH_USER = "bccsysusr"
 KEY_TYPES = ("ssh-ed25519", "ecdsa-sha2-nistp256", "ecdsa-sha2-nistp384", "ecdsa-sha2-nistp521",
              "sk-ssh-ed25519@openssh.com", "sk-ecdsa-sha2-nistp256@openssh.com", "ssh-rsa")
-FP_RE = re.compile(r"^SHA256:[A-Za-z0-9+/]{43}$")
+FP_RE = re.compile(r"^SHA256:[A-Za-z0-9+/]{43}\Z")
 
 
 def auth_keys_path():
@@ -697,7 +697,7 @@ def cmd_ssh_info(argv):
 
 
 def cmd_ssh_key_add(argv):
-    if len(argv) != 1 or not re.match(r"^[A-Za-z0-9][A-Za-z0-9._@-]{0,39}$", argv[0]):
+    if len(argv) != 1 or not re.match(r"^[A-Za-z0-9][A-Za-z0-9._@-]{0,39}\Z", argv[0]):
         die("invalid name")
     raw = sys.stdin.read().strip()
     if "\n" in raw or "\r" in raw or len(raw) > 16000:
@@ -776,7 +776,7 @@ def cmd_devkey_info(argv):
 
 
 def cmd_devkey_add(argv):
-    if len(argv) != 1 or not re.match(r"^[A-Za-z0-9][A-Za-z0-9._@-]{0,39}$", argv[0]):
+    if len(argv) != 1 or not re.match(r"^[A-Za-z0-9][A-Za-z0-9._@-]{0,39}\Z", argv[0]):
         die("invalid name")
     raw = sys.stdin.read().strip()
     parts = raw.split()
@@ -840,7 +840,7 @@ def cmd_nas_key(argv):
 
 
 def cmd_deploy(argv, what):
-    if len(argv) != 2 or not re.match(r"^\d{8}-\d{6}-[a-z0-9]{4}$", argv[0]) or not re.match(r"^[a-z][a-z0-9-]{1,30}$", argv[1]):
+    if len(argv) != 2 or not re.match(r"^\d{8}-\d{6}-[a-z0-9]{4}\Z", argv[0]) or not re.match(r"^[a-z][a-z0-9-]{1,30}\Z", argv[1]):
         die("usage: deploy-approve|deploy-reject <id> <admin>")
     bcc_dev(what, argv[0], argv[1])
 

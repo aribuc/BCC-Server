@@ -14,7 +14,7 @@ from . import auth, config, db, priv
 
 router = APIRouter(prefix="/api/admin", tags=["deploy"])
 ADMIN = auth.session_for("admin")
-ID_RE = re.compile(r"^\d{8}-\d{6}-[a-z0-9]{4}$")
+ID_RE = re.compile(r"^\d{8}-\d{6}-[a-z0-9]{4}\Z")
 
 
 def _requests() -> list[dict]:
@@ -141,7 +141,7 @@ def devkey_add(body: KeyIn, request: Request, s: auth.Session = ADMIN):
 
 @router.post("/devkeys/remove")
 def devkey_remove(body: KeyRemoveIn, request: Request, s: auth.Session = ADMIN):
-    if not re.match(r"^SHA256:[A-Za-z0-9+/]{43}$", body.fingerprint or ""):
+    if not re.match(r"^SHA256:[A-Za-z0-9+/]{43}\Z", body.fingerprint or ""):
         raise HTTPException(400, "Ungültiger Fingerabdruck.")
     try:
         priv.run("devkey-remove", body.fingerprint)

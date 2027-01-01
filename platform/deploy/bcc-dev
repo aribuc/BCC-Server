@@ -60,8 +60,8 @@ SIGNERS = f"{SHARE}/update-signers"  # whose signature counts (deploy/update-sig
 TEST_SERVER = "/etc/bcc/update-test"  # this file exists: also take releases that are still being tried out
 INSTALLED = "/opt/bcc/src"           # the release that runs here (deploy/install.sh keeps it)
 DB = "/var/lib/bcc/bcc.db"
-ID_RE = re.compile(r"^\d{8}-\d{6}-[a-z0-9]{4}$")
-REF_RE = re.compile(r"^(?!-)[A-Za-z0-9._/-]{1,100}$")
+ID_RE = re.compile(r"^\d{8}-\d{6}-[a-z0-9]{4}\Z")
+REF_RE = re.compile(r"^(?!-)[A-Za-z0-9._/-]{1,100}\Z")
 UNITS = {"bcc-api", "bcc-cleanup", "smbd", "bcc-backup", "bcc-encrypt-nas", "bcc-container-update", "bcc-healthcheck", "fail2ban",
          "usbguard", "bcc-autooff@0", "bcc-autooff@1", "bcc-autooff@2", "bcc-autooff@3", "bcc-nas-heal", "bcc-autoreboot"}
 CONTAINERS = {"caddy", "homeassistant", "vaultwarden"}

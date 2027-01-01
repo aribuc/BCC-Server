@@ -37,8 +37,8 @@ SITE = "/srv/stacks/caddy/site"
 APPS = f"{SITE}/apps"
 MANIFESTS = f"{SITE}/updates/apps"
 INDEX = f"{SITE}/updates/apps.json"
-ID_RE = re.compile(r"^[a-z][a-z0-9-]{1,30}$")
-VERSION_RE = re.compile(r"^[0-9][0-9A-Za-z.+-]{0,39}$")
+ID_RE = re.compile(r"^[a-z][a-z0-9-]{1,30}\Z")
+VERSION_RE = re.compile(r"^[0-9][0-9A-Za-z.+-]{0,39}\Z")
 RESERVED = {"bcc", "bcc-app", "bcc-sync", "updates", "apps"}
 EXT = {"android": (".apk",), "windows": (".exe", ".msi"), "linux": (".appimage", ".deb", ".pkg.tar.zst", ".pkg.tar.gz", ".tar.gz"),
        "browser": (".zip",), "firefox": (".xpi",)}
@@ -48,11 +48,11 @@ KEEP = 2                  # versions kept per app and platform
 UPLOADS = "/var/lib/bcc-deploy/uploads"
 MODELS = f"{SITE}/updates/models"            # KI models for the Gallerie editor (Stufe 4), served like app updates
 MODELS_INDEX = f"{SITE}/updates/models.json"
-MODEL_RE = re.compile(r"^[a-z][a-z0-9-]{1,30}$")
+MODEL_RE = re.compile(r"^[a-z][a-z0-9-]{1,30}\Z")
 MAX_MODEL = 200 * 1024 ** 2
 BROWSER = f"{SITE}/updates/browser"          # lists of new versions in the formats of the browsers
 KEYS = "/var/lib/bcc-deploy/keys/browser"    # signing keys of the extensions, in the backup like the Android key
-NUMBERS_RE = re.compile(r"^(0|[1-9][0-9]{0,4})(\.(0|[1-9][0-9]{0,4})){0,3}$")      # what browsers take as a version
+NUMBERS_RE = re.compile(r"^(0|[1-9][0-9]{0,4})(\.(0|[1-9][0-9]{0,4})){0,3}\Z")      # what browsers take as a version
 MAX_EXTENSION = 50 * 1024 ** 2               # unpacked
 TRUSTED = False
 

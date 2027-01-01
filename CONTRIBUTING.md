@@ -4,7 +4,7 @@
 
 | Part | What you need | Command |
 |---|---|---|
-| Server (`platform/server`) | Python 3.13 | Tests: `python -m pytest` |
+| Server (`platform/server`) | Python 3.13 | Tests: `python -m pytest` (GitHub runs them on every change) |
 | Websites (`platform/web`) | Node.js 22 | `npm install && npm run build`, tests: `npm test` |
 | Android apps (`gallerie`, `platform/android`, `platform/calendar-android`, `platform/store-android`) | JDK 21, Android SDK 36 | `./gradlew assembleRelease testDebugUnitTest` |
 | MediaSorter (`mediasorter`) | Rust, on Windows also the Visual Studio Build Tools (C++) | `cargo build --release` |

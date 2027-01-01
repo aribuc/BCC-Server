@@ -4,7 +4,7 @@ import re
 import disks as dk
 
 PARTS = {"samba": ("samba",), "vaultwarden": ("vaultwarden",), "homeassistant": ("homeassistant",), "night": ("nightmode", "dnsfilter")}
-NAME = re.compile(r"^[a-z][a-z0-9-]{1,30}$")                       # the rules of server/bcc/auth.py and helper/bcc-priv
+NAME = re.compile(r"^[a-z][a-z0-9-]{1,30}\Z")                       # the rules of server/bcc/auth.py and helper/bcc-priv
 TAKEN = {"root", "nas", "admin", "fbadmin", "bccsysusr", "users", "familie", "trash"}
 MIN_PIN = 4
 SERIOUS = {"bcc-backup", "bcc-data", "bcc-system"}                 # erased only after a second, separate yes

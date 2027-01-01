@@ -14,7 +14,7 @@ from fastapi import Depends, HTTPException, Request, Response
 from . import config, db
 from .safety import say
 
-NAME_RE = re.compile(r"^[a-z][a-z0-9-]{1,30}$")
+NAME_RE = re.compile(r"^[a-z][a-z0-9-]{1,30}\Z")
 _ph = PasswordHasher()
 
 # "dev" = family device (e.g. family laptop) in the PC sync program: may only sync into its own family folder

@@ -115,7 +115,7 @@ async def stream(since: str = "", wait: bool = True, s: auth.Session = ALERTS):
     (id, time, title, message, priority 1-5) and a "keepalive" about every 45 s.
     since = id of the last message the phone has -> everything after it comes first.
     wait=false: only what is there, then the answer ends (for polling)."""
-    if since and not re.match(r"^[A-Za-z0-9]{1,32}$", since):
+    if since and not re.match(r"^[A-Za-z0-9]{1,32}\Z", since):
         raise HTTPException(400, "Ungültiger Wert für since.")
     c = _c()
     newest = c.execute("SELECT coalesce(max(id), 0) FROM alerts").fetchone()[0]

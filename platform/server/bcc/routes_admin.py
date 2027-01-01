@@ -482,7 +482,7 @@ def ssh_add(body: SshKeyIn, request: Request, s: auth.Session = ADMIN):
 
 @router.post("/ssh/keys/remove")
 def ssh_remove(body: SshRemoveIn, request: Request, s: auth.Session = ADMIN):
-    if not re.match(r"^SHA256:[A-Za-z0-9+/]{43}$", body.fingerprint or ""):
+    if not re.match(r"^SHA256:[A-Za-z0-9+/]{43}\Z", body.fingerprint or ""):
         raise HTTPException(400, "Ungültiger Fingerabdruck.")
     try:
         priv.run("ssh-key-remove", body.fingerprint)

@@ -20,7 +20,7 @@ from .routes_store import _b64, tx
 router = APIRouter(prefix="/api/browser", tags=["browser"])
 BROWSER = auth.session_for("browser")
 
-ID_RE = re.compile(r"^[bht]:[A-Za-z0-9_-]{1,64}$")
+ID_RE = re.compile(r"^[bht]:[A-Za-z0-9_-]{1,64}\Z")
 MAX_BLOB = {"b": 64 * 1024, "h": 16 * 1024, "t": 1024 * 1024}
 MAX_ITEMS = 150_000                 # per person
 MAX_PUSH = 500

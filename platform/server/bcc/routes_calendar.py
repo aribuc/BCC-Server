@@ -27,8 +27,8 @@ TRASH_DAYS = 30
 MAX_BLOB = 64 * 1024            # one encrypted event / calendar block (base64url text)
 MAX_WRAP = 1024                 # wrapped keys
 MAX_CALENDARS = 200             # calendars a person can own
-ID_RE = re.compile(r"^[A-Za-z0-9_-]{8,64}$")
-B64_RE = re.compile(r"^[A-Za-z0-9_-]+={0,2}$")
+ID_RE = re.compile(r"^[A-Za-z0-9_-]{8,64}\Z")
+B64_RE = re.compile(r"^[A-Za-z0-9_-]+={0,2}\Z")
 ROLES = ("reader", "editor")
 
 SCHEMA = """
