@@ -37,3 +37,11 @@ jobs:
       - run: npm ci --no-audit --no-fund --loglevel=error
       - run: npm run build                                 # with the type check and all tests
       - run: npm audit --audit-level=high
+  sync:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    container: mcr.microsoft.com/dotnet/sdk:8.0            # the same one a server builds BCC-Sync with
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      # Does it still build? The certificate of a server is not in the repo, an empty file is enough for that
+      - run: cd platform/windows && touch bcc_root.crt && dotnet build -c Release -nologo -v q -o /tmp/out
