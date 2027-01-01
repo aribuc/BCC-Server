@@ -525,7 +525,7 @@ internal fun CalendarScreen(askFlow: MutableStateFlow<Ask?>, onLoggedOut: () -> 
     }
     if (settings) SettingsSheet({ settings = false }, { settingsVer++ },
         onImport = { settings = false; importTarget = null; openFile.launch(arrayOf("text/calendar", "application/zip", "application/octet-stream", "*/*")) },
-        onExportAll = { settings = false; saveZip.launch("BCC-Kalender-${LocalDate.now()}.zip") })
+        onExportAll = { settings = false; saveZip.launch("BCC-Calendar-${LocalDate.now()}.zip") })
     if (trash) WithState { s -> TrashSheet(s) { trash = false } }
     if (newCal) TextDialog("New calendar", "", "Create", { newCal = false }, label = "Name") { name ->
         Store.createCalendar(name, PALETTE[(d.cals.size * 3) % PALETTE.size].second)

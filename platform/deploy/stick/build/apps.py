@@ -23,7 +23,7 @@ import sys
 APPS = [
     ("bcc", "android", "BCC", r"BCC-App-([\d.]+)\.apk"),
     ("fotos", "android", "BCC Gallerie", r"BCC-Gallerie-([\d.]+)\.apk"),
-    ("kalender", "android", "BCC Calendar", r"BCC-Kalender-([\d.]+)\.apk"),
+    ("kalender", "android", "BCC Calendar", r"BCC-(?:Calendar|Kalender)-([\d.]+)\.apk"),
     ("store", "android", "BCC Store", r"BCC-Store-([\d.]+)\.apk"),
     ("browser-sync", "browser", "BCC Browser-Sync", r"BCC-Browser-Sync-([\d.]+)-chromium\.zip"),
     ("mediasorter", "windows", "MediaSorter", r"MediaSorter-Setup-([\d.]+)\.exe"),

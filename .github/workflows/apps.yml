@@ -41,7 +41,7 @@ jobs:
           apk=app/build/outputs/apk/release/app-release-unsigned.apk
           cp platform/android/$apk done/BCC-App-1.0.$code.apk
           cp gallerie/$apk "done/BCC-Gallerie-$(name gallerie).apk"
-          cp platform/calendar-android/$apk "done/BCC-Kalender-$(name platform/calendar-android).apk"
+          cp platform/calendar-android/$apk "done/BCC-Calendar-$(name platform/calendar-android).apk"
           cp platform/store-android/$apk "done/BCC-Store-$(name platform/store-android).apk"
           cp platform/web/dist/browser/BCC-Browser-Sync-*-chromium.zip done/
           ls -l done; platform/deploy/for-everyone.sh check done/*
