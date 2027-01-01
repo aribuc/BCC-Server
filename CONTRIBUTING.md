@@ -36,6 +36,15 @@ The workflow “Server-Stick” on GitHub builds the installation stick and uses
 
 Connecting your own apps: [`platform/docs/own-apps.md`](platform/docs/own-apps.md)
 
+## Security checks
+
+GitHub checks the code by itself: CodeQL on every change and once a week, Dependabot for known holes in libraries, and a search for secrets that
+were committed by mistake. The results are under “Security and quality” (only for people with write access).
+
+- **A real hole:** fix it, with a test if possible. The alert closes by itself after the next run.
+- **A false alarm:** dismiss it with a reason, so that new alerts stand out.
+- **A pull request from Dependabot:** merge it when the workflow “Tests” is green. It tests the server, the setup and the websites, not the apps.
+
 ## Releasing a server update
 
 The servers only accept updates that are signed with the owner's key. It is only on the owner's computer, never on GitHub.

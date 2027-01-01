@@ -19,7 +19,7 @@ jobs:
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - run: |
-          apt-get update -q && apt-get install -y -q --no-install-recommends openssh-client openssl qrencode python3-pytest python3-httpx \
+          apt-get update -q && apt-get install -y -q --no-install-recommends openssh-client openssl procps qrencode python3-pytest python3-httpx \
             $(grep -oE '^python3-[a-z0-9]+' platform/deploy/stick/packages-server.list) > /dev/null
           useradd -m tester; chown -R tester .
       # As an ordinary user: root may write everywhere, and then some tests are wrong
