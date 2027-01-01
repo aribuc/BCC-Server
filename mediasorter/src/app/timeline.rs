@@ -9,13 +9,13 @@ use chrono::{Datelike, NaiveDate};
 
 use super::model::Item;
 
-const WEEKDAYS: [&str; 7] = ["Mo.", "Di.", "Mi.", "Do.", "Fr.", "Sa.", "So."];
+const WEEKDAYS: [&str; 7] = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"];
 const MONTHS: [&str; 12] = [
-    "Januar", "Februar", "März", "April", "Mai", "Juni", "Juli", "August", "September", "Oktober", "November",
-    "Dezember",
+    "January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November",
+    "December",
 ];
 const SHORT_MONTHS: [&str; 12] =
-    ["Jan.", "Feb.", "März", "Apr.", "Mai", "Juni", "Juli", "Aug.", "Sept.", "Okt.", "Nov.", "Dez."];
+    ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Grouping {
@@ -51,10 +51,10 @@ pub(super) fn place_of(item: &Item) -> Option<String> {
     }
 }
 
-/// "So., 14. Juli", in years other than this one with the year.
+/// "Sun 14 Jul", in years other than this one with the year.
 pub fn day_title(date: NaiveDate, this_year: i32) -> String {
     let day = format!(
-        "{}, {}. {}",
+        "{} {} {}",
         WEEKDAYS[date.weekday().num_days_from_monday() as usize],
         date.day(),
         SHORT_MONTHS[date.month0() as usize]
@@ -62,7 +62,7 @@ pub fn day_title(date: NaiveDate, this_year: i32) -> String {
     if date.year() == this_year { day } else { format!("{day} {}", date.year()) }
 }
 
-/// "Juli 2019" for the year bar.
+/// "July 2019" for the year bar.
 pub fn month_label(section: &Section) -> String {
     match section.month {
         0 => String::new(),
@@ -102,7 +102,7 @@ pub fn sections(items: &[Item], visible: &[usize], grouping: Grouping, this_year
         }
         let place = places.into_iter().max_by(|a, b| a.1.cmp(&b.1).then_with(|| b.0.cmp(&a.0))).map(|(p, _)| p);
         let title = match current {
-            None => "Ohne Aufnahmedatum".to_owned(),
+            None => "Without a date".to_owned(),
             Some(date) if grouping == Grouping::Month => format!("{} {}", MONTHS[date.month0() as usize], date.year()),
             Some(date) => day_title(date, this_year),
         };
@@ -560,19 +560,19 @@ mod tests {
         assert_eq!(
             titles,
             vec![
-                ("So., 14. Juli", "Rom, Italien", 3),
-                ("Di., 2. Juli", "", 1),
-                ("Mo., 24. Dez. 2018", "", 1),
-                ("Ohne Aufnahmedatum", "", 1),
+                ("Sun 14 Jul", "Rom, Italien", 3),
+                ("Tue 2 Jul", "", 1),
+                ("Mon 24 Dec 2018", "", 1),
+                ("Without a date", "", 1),
             ]
         );
         assert_eq!((days[0].year, days[0].month, days[3].year, days[3].month), (2019, 7, 0, 0));
-        assert_eq!((month_label(&days[2]), month_label(&days[3])), ("Dezember 2018".to_owned(), String::new()));
+        assert_eq!((month_label(&days[2]), month_label(&days[3])), ("December 2018".to_owned(), String::new()));
         let months = sections(&items, &visible, Grouping::Month, 2019);
         assert_eq!(months.iter().map(|s| s.title.as_str()).collect::<Vec<_>>(), vec![
-            "Juli 2019",
-            "Dezember 2018",
-            "Ohne Aufnahmedatum"
+            "July 2019",
+            "December 2018",
+            "Without a date"
         ]);
         assert_eq!(months[0].len, 4);
         let flat = sections(&items, &visible, Grouping::Flat, 2019);

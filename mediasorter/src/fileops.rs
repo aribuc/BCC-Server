@@ -101,29 +101,29 @@ pub struct SortItem {
 }
 
 /// Folder for media without a date.
-pub const NO_DATE_FOLDER: &str = "Ohne Datum";
+pub const NO_DATE_FOLDER: &str = "Without a date";
 /// Reason for files that the sorting plan leaves out because there is nothing to do.
-pub const ALREADY_THERE: &str = "Liegt bereits am Ziel";
-/// Folder name if `{ort}` makes up a folder alone and no place is known.
-pub const NO_PLACE_FOLDER: &str = "Ohne Ort";
-/// Folder name if `{kamera}` makes up a folder alone and no camera is known.
-pub const NO_CAMERA_FOLDER: &str = "Unbekannte Kamera";
-/// Suggestion for the template: `2023/2023-07 Juli`.
-pub const DEFAULT_TEMPLATE: &str = "{jahr}/{jahr}-{monat} {monatsname}";
+pub const ALREADY_THERE: &str = "Already at the target";
+/// Folder name if `{place}` makes up a folder alone and no place is known.
+pub const NO_PLACE_FOLDER: &str = "No place";
+/// Folder name if `{camera}` makes up a folder alone and no camera is known.
+pub const NO_CAMERA_FOLDER: &str = "Unknown camera";
+/// Suggestion for the template: `2023/2023-07 July`.
+pub const DEFAULT_TEMPLATE: &str = "{year}/{year}-{month} {monthname}";
 
 pub const MONTH_NAMES: [&str; 12] = [
-    "Januar",
-    "Februar",
-    "März",
+    "January",
+    "February",
+    "March",
     "April",
-    "Mai",
-    "Juni",
-    "Juli",
+    "May",
+    "June",
+    "July",
     "August",
     "September",
-    "Oktober",
+    "October",
     "November",
-    "Dezember",
+    "December",
 ];
 
 const MAX_NAME_BYTES: usize = 255;
@@ -192,7 +192,7 @@ pub fn transfer(
             for (rest, _) in &jobs[index..] {
                 report
                     .skipped
-                    .push((rest.clone(), "Abgebrochen".to_owned()));
+                    .push((rest.clone(), "Cancelled".to_owned()));
             }
             break;
         }
@@ -253,7 +253,7 @@ fn remove_files(files: &[PathBuf], forever: impl Fn(&Path) -> bool) -> Result<Tr
         if forever(path) {
             fs::remove_file(path).map_err(|error| describe_io(&error))
         } else {
-            trash::delete(path).map_err(|error| format!("Papierkorb fehlgeschlagen: {error}"))
+            trash::delete(path).map_err(|error| format!("The trash did not work: {error}"))
         }
     };
     let mut report = TrashReport::default();
@@ -263,7 +263,7 @@ fn remove_files(files: &[PathBuf], forever: impl Fn(&Path) -> bool) -> Result<Tr
             Ok(meta) if meta.is_dir() => {
                 report.failed.push((
                     file.clone(),
-                    "Ordner können hier nicht gelöscht werden.".to_owned(),
+                    "Folders cannot be deleted here.".to_owned(),
                 ));
                 continue;
             }
@@ -307,7 +307,7 @@ pub fn rename_file(file: &Path, new_name: &str) -> Result<PathBuf> {
     let meta = fs::metadata(file)
         .map_err(|error| anyhow::anyhow!("„{}“: {}", file.display(), describe_io(&error)))?;
     if !meta.is_file() {
-        bail!("„{}“ ist keine Datei.", file.display());
+        bail!("“{}” is not a file.", file.display());
     }
     let final_name = name_with_extension(new_name, file);
     validate_file_name(&final_name)?;
@@ -321,14 +321,14 @@ pub fn rename_file(file: &Path, new_name: &str) -> Result<PathBuf> {
     let case_only = path_exists(&dest)
         && (same_file(file, &dest) || target_key(file) == target_key(&dest) && one_file(file, &dest));
     if path_exists(&dest) && !case_only {
-        bail!("Eine Datei namens „{final_name}“ existiert bereits.");
+        bail!("A file named “{final_name}” already exists.");
     }
     let sidecars = find_sidecars(file);
     for sidecar in &sidecars {
         let sidecar_dest = sidecar.dest_for(&dest);
         if path_exists(&sidecar_dest) && !one_file(&sidecar.path, &sidecar_dest) {
             bail!(
-                "Die Begleitdatei „{}“ existiert bereits.",
+                "The companion file “{}” already exists.",
                 sidecar_dest
                     .file_name()
                     .unwrap_or_default()
@@ -344,7 +344,7 @@ pub fn rename_file(file: &Path, new_name: &str) -> Result<PathBuf> {
     } else {
         move_no_clobber(file, &dest)
     };
-    main.map_err(|error| anyhow::anyhow!("Umbenennen fehlgeschlagen: {}", describe_io(&error)))?;
+    main.map_err(|error| anyhow::anyhow!("Renaming did not work: {}", describe_io(&error)))?;
     done.push((file.to_path_buf(), dest.clone(), false));
 
     for sidecar in &sidecars {
@@ -368,7 +368,7 @@ pub fn rename_file(file: &Path, new_name: &str) -> Result<PathBuf> {
                     }
                 }
                 bail!(
-                    "Begleitdatei „{}“ konnte nicht umbenannt werden: {}",
+                    "The companion file “{}” could not be renamed: {}",
                     sidecar
                         .path
                         .file_name()
@@ -403,22 +403,22 @@ fn rename_case(from: &Path, to: &Path) -> io::Result<()> {
 /// Error messages are German and meant for the UI.
 pub fn validate_file_name(name: &str) -> Result<()> {
     if name.trim().is_empty() {
-        bail!("Der Name darf nicht leer sein.");
+        bail!("The name must not be empty.");
     }
     if name == "." || name == ".." {
-        bail!("„{name}“ ist kein gültiger Dateiname.");
+        bail!("“{name}” is not a valid file name.");
     }
     if name.chars().any(is_forbidden_char) {
-        bail!("Der Name darf keines der Zeichen < > : \" / \\ | ? * und keine Steuerzeichen enthalten.");
+        bail!("The name must not contain any of the characters < > : \" / \\ | ? * and no control characters.");
     }
     if name.ends_with('.') || name.ends_with(' ') {
-        bail!("Der Name darf nicht mit einem Punkt oder Leerzeichen enden.");
+        bail!("The name must not end with a dot or a space.");
     }
     if is_reserved_name(name) {
-        bail!("„{name}“ ist unter Windows ein reservierter Name.");
+        bail!("“{name}” is a reserved name in Windows.");
     }
     if name.len() > MAX_NAME_BYTES {
-        bail!("Der Name ist zu lang (höchstens {MAX_NAME_BYTES} Bytes).");
+        bail!("The name is too long (at most {MAX_NAME_BYTES} bytes).");
     }
     Ok(())
 }
@@ -516,7 +516,7 @@ fn name_with_extension(name: &str, original: &Path) -> String {
 }
 
 /// Combines maker and model into a camera name without doubling
-/// (`"Canon"` + `"Canon EOS 5D"` → `"Canon EOS 5D"`), e.g. for `{kamera}`.
+/// (`"Canon"` + `"Canon EOS 5D"` → `"Canon EOS 5D"`), e.g. for `{camera}`.
 pub fn camera_label(make: Option<&str>, model: Option<&str>) -> Option<String> {
     let make = make.map(str::trim).filter(|s| !s.is_empty());
     let model = model.map(str::trim).filter(|s| !s.is_empty());
@@ -543,7 +543,7 @@ pub fn camera_label(make: Option<&str>, model: Option<&str>) -> Option<String> {
 // ---------------------------------------------------------------------------------------------
 
 /// Plans the automatic sorting into `target_root/<template>/<file name>`. Pure (no file access).
-/// Tuple: (path, time taken, place). For `{kamera}` see [`plan_auto_sort_items`].
+/// Tuple: (path, time taken, place). For `{camera}` see [`plan_auto_sort_items`].
 pub fn plan_auto_sort(
     items: &[(PathBuf, Option<NaiveDateTime>, Option<String>)],
     target_root: &Path,
@@ -561,15 +561,15 @@ pub fn plan_auto_sort(
     plan_auto_sort_items(&items, target_root, template)
 }
 
-/// Like [`plan_auto_sort`], with the camera. Placeholders (ignoring case, English
-/// aliases in brackets): `{jahr}` (year), `{monat}` 01–12 (month), `{monatsname}` Januar…
-/// (monthname), `{tag}` 01–31 (day), `{ort}` (place), `{kamera}` (camera). `/` or `\` separate
+/// Like [`plan_auto_sort`], with the camera. Placeholders (ignoring case; the
+/// German names still work): `{year}`, `{month}` 01–12, `{monthname}` January…, `{day}` 01–31,
+/// `{place}`, `{camera}`. `/` or `\` separate
 /// levels of folders. Unknown `{…}` stay as they are.
 ///
-/// - Without a date every level with a date placeholder becomes "Ohne Datum" (equal levels that
-///   follow each other are merged): `{jahr}/{jahr}-{monat}` → `Ohne Datum`.
+/// - Without a date every level with a date placeholder becomes "Without a date" (equal levels that
+///   follow each other are merged): `{year}/{year}-{month}` → `Without a date`.
 /// - A missing place/camera is filled in as empty (leftover separators removed); if the level stays
-///   empty, it is called "Ohne Ort" or "Unbekannte Kamera".
+///   empty, it is called "No place" or "Unknown camera".
 /// - Levels are cleaned with [`sanitize_component`]; `..` cannot lead out of `target_root`.
 /// - Files that already are at the target end up in `skipped`. Equal targets within the plan
 ///   (ignoring case) get `name (2).jpg`.
@@ -583,7 +583,7 @@ pub fn plan_auto_sort_items(items: &[SortItem], target_root: &Path, template: &s
     for item in items {
         let Some(name) = item.path.file_name() else {
             plan.skipped
-                .push((item.path.clone(), "Ungültiger Pfad".to_owned()));
+                .push((item.path.clone(), "The path is not valid".to_owned()));
             continue;
         };
         let folder = render_template(
@@ -802,11 +802,11 @@ fn files_to_dir(
     progress: &mut dyn FnMut(usize, usize),
 ) -> Result<FileOpReport> {
     if path_exists(target_dir) && !target_dir.is_dir() {
-        bail!("Das Ziel „{}“ ist kein Ordner.", target_dir.display());
+        bail!("The target “{}” is not a folder.", target_dir.display());
     }
     fs::create_dir_all(target_dir).with_context(|| {
         format!(
-            "Zielordner „{}“ konnte nicht angelegt werden",
+            "The target folder “{}” could not be created",
             target_dir.display()
         )
     })?;
@@ -815,7 +815,7 @@ fn files_to_dir(
     for file in files {
         match file.file_name() {
             Some(name) => jobs.push((file.clone(), target_dir.join(name))),
-            None => invalid.push((file.clone(), "Ungültiger Pfad".to_owned())),
+            None => invalid.push((file.clone(), "The path is not valid".to_owned())),
         }
     }
     let never = AtomicBool::new(false);
@@ -845,7 +845,7 @@ fn transfer_one(
         return;
     }
     match fs::metadata(source) {
-        Ok(meta) if !meta.is_file() => return fail(report, "Keine Datei".to_owned()),
+        Ok(meta) if !meta.is_file() => return fail(report, "Not a file".to_owned()),
         Ok(_) => {}
         Err(error) => return fail(report, describe_io(&error)),
     }
@@ -854,7 +854,7 @@ fn transfer_one(
             return fail(
                 report,
                 format!(
-                    "Zielordner konnte nicht angelegt werden: {}",
+                    "The target folder could not be created: {}",
                     describe_io(&error)
                 ),
             );
@@ -864,9 +864,9 @@ fn transfer_one(
     let identical = path_exists(dest) && one_file(source, dest);
     if identical && (mode == TransferMode::Move || conflict != Conflict::Rename) {
         let reason = if mode == TransferMode::Move {
-            "Liegt bereits am Ziel"
+            "Already at the target"
         } else {
-            "Quelle und Ziel sind identisch"
+            "Source and target are identical"
         };
         report
             .skipped
@@ -893,12 +893,12 @@ fn transfer_one(
             if conflict == Conflict::Skip {
                 report
                     .skipped
-                    .push((source.to_path_buf(), "Ziel existiert bereits".to_owned()));
+                    .push((source.to_path_buf(), "The target already exists".to_owned()));
                 return;
             }
             attempt += 1;
             if attempt > MAX_RENAME_ATTEMPTS {
-                return fail(report, "Kein freier Dateiname gefunden".to_owned());
+                return fail(report, "No free file name found".to_owned());
             }
             candidate = next_free_name(dest, attempt);
             continue;
@@ -956,7 +956,7 @@ fn transfer_one(
             }
             Err(error) => report.failed.push((
                 sidecar.path,
-                format!("Begleitdatei: {}", describe_io(&error)),
+                format!("Companion file: {}", describe_io(&error)),
             )),
         }
     }
@@ -1056,7 +1056,7 @@ fn move_no_clobber(source: &Path, dest: &Path) -> io::Result<()> {
     if path_exists(dest) {
         return Err(io::Error::new(
             io::ErrorKind::AlreadyExists,
-            "Ziel existiert bereits",
+            "The target already exists",
         ));
     }
     match fs::rename(source, dest) {
@@ -1099,7 +1099,7 @@ fn move_by_copy(source: &Path, dest: &Path, overwrite: bool) -> io::Result<()> {
         // The old target was the source itself, only through another drive: deleting would hit the only copy.
         let _ = fs::remove_file(&temp);
         restore();
-        return Err(io::Error::other("Quelle und Ziel sind dieselbe Datei"));
+        return Err(io::Error::other("Source and target are the same file"));
     }
     if let Err(error) = fs::rename(&temp, dest) {
         let _ = fs::remove_file(&temp);
@@ -1155,7 +1155,7 @@ fn write_copy(source: &Path, dest: &Path) -> io::Result<()> {
         let written = output.metadata()?.len();
         if written != meta.len() {
             return Err(io::Error::other(format!(
-                "Kopie unvollständig ({written} von {} Bytes)",
+                "Incomplete copy ({written} of {} bytes)",
                 meta.len()
             )));
         }
@@ -1223,24 +1223,24 @@ pub fn is_spare_copy(copy: &Path, kept: &Path) -> bool {
 
 fn describe_io(error: &io::Error) -> String {
     match error.kind() {
-        io::ErrorKind::NotFound => "Datei nicht gefunden".to_owned(),
-        io::ErrorKind::PermissionDenied => format!("Keine Berechtigung ({error})"),
-        io::ErrorKind::AlreadyExists => "Ziel existiert bereits".to_owned(),
-        io::ErrorKind::StorageFull => "Kein Speicherplatz mehr auf dem Ziellaufwerk".to_owned(),
-        io::ErrorKind::ReadOnlyFilesystem => "Das Laufwerk ist schreibgeschützt".to_owned(),
+        io::ErrorKind::NotFound => "File not found".to_owned(),
+        io::ErrorKind::PermissionDenied => format!("No permission ({error})"),
+        io::ErrorKind::AlreadyExists => "The target already exists".to_owned(),
+        io::ErrorKind::StorageFull => "No space left on the target drive".to_owned(),
+        io::ErrorKind::ReadOnlyFilesystem => "The drive is write-protected".to_owned(),
         io::ErrorKind::FileTooLarge => {
-            "Datei zu groß für das Ziel-Dateisystem (FAT32: höchstens 4 GB)".to_owned()
+            "The file is too big for the target file system (FAT32: at most 4 GB)".to_owned()
         }
         io::ErrorKind::InvalidFilename => {
-            "Der Dateiname ist auf dem Ziellaufwerk ungültig oder zu lang".to_owned()
+            "The file name is not valid or too long on the target drive".to_owned()
         }
-        io::ErrorKind::IsADirectory => "Am Ziel liegt ein Ordner gleichen Namens".to_owned(),
+        io::ErrorKind::IsADirectory => "There is a folder with the same name at the target".to_owned(),
         io::ErrorKind::ResourceBusy | io::ErrorKind::ExecutableFileBusy => {
-            "Die Datei wird gerade von einem anderen Programm verwendet".to_owned()
+            "Another program is using the file right now".to_owned()
         }
         // ERROR_SHARING_VIOLATION / ERROR_LOCK_VIOLATION: the file is open in another program.
         _ if cfg!(windows) && matches!(error.raw_os_error(), Some(32 | 33)) => {
-            "Die Datei wird gerade von einem anderen Programm verwendet".to_owned()
+            "Another program is using the file right now".to_owned()
         }
         _ => error.to_string(),
     }
@@ -1656,7 +1656,7 @@ mod tests {
             )
             .unwrap();
             assert!(r.done.is_empty());
-            assert_eq!(r.skipped[0].1, "Liegt bereits am Ziel");
+            assert_eq!(r.skipped[0].1, "Already at the target");
             assert_eq!(read(&f), "x");
         }
     }
@@ -1680,7 +1680,7 @@ mod tests {
         assert!(report
             .failed
             .iter()
-            .any(|(_, m)| m == "Datei nicht gefunden"));
+            .any(|(_, m)| m == "File not found"));
         assert_eq!(calls.first(), Some(&(1, 3)));
         assert_eq!(calls.last(), Some(&(3, 3)));
     }
@@ -1895,7 +1895,7 @@ mod tests {
         let t = dt(2023, 3, 7);
         assert_eq!(
             render_template(DEFAULT_TEMPLATE, t, None, None),
-            Path::new("2023/2023-03 März")
+            Path::new("2023/2023-03 March")
         );
         assert_eq!(
             render_template("{jahr}/{monat}/{tag}", t, None, None),
@@ -1903,7 +1903,7 @@ mod tests {
         );
         assert_eq!(
             render_template("{Year}\\{monthname}", dt(1999, 12, 31), None, None),
-            Path::new("1999/Dezember")
+            Path::new("1999/December")
         );
         assert_eq!(
             render_template(DEFAULT_TEMPLATE, None, None, None),
@@ -1911,7 +1911,7 @@ mod tests {
         );
         assert_eq!(
             render_template("{ort}/{jahr}", None, Some("Berlin"), None),
-            Path::new("Berlin/Ohne Datum")
+            Path::new("Berlin/Without a date")
         );
         assert_eq!(
             render_template("{jahr} - {ort}", t, None, None),
@@ -1923,7 +1923,7 @@ mod tests {
         );
         assert_eq!(
             render_template("{ort}/{kamera}", t, Some("  "), None),
-            Path::new("Ohne Ort/Unbekannte Kamera")
+            Path::new("No place/Unknown camera")
         );
         assert_eq!(
             render_template("{kamera}", t, None, Some("Canon EOS R5")),
@@ -1953,7 +1953,7 @@ mod tests {
         let root = Path::new("/fotos");
         let items = vec![
             (
-                PathBuf::from("/fotos/2023/2023-07 Juli/IMG_1.JPG"),
+                PathBuf::from("/fotos/2023/2023-07 July/IMG_1.JPG"),
                 dt(2023, 7, 1),
                 None,
             ),
@@ -1969,16 +1969,16 @@ mod tests {
         let plan = plan_auto_sort(&items, root, DEFAULT_TEMPLATE);
         assert_eq!(
             plan.skipped,
-            vec![(items[0].0.clone(), "Liegt bereits am Ziel".to_owned())]
+            vec![(items[0].0.clone(), "Already at the target".to_owned())]
         );
-        let d = Path::new("/fotos/2023/2023-07 Juli");
+        let d = Path::new("/fotos/2023/2023-07 July");
         assert_eq!(
             plan.moves,
             vec![
                 (items[1].0.clone(), d.join("IMG_1 (2).jpg")),
                 (items[2].0.clone(), d.join("IMG_2.JPG")),
                 (items[3].0.clone(), d.join("IMG_2 (2).JPG")),
-                (items[4].0.clone(), root.join("Ohne Datum/scan.png")),
+                (items[4].0.clone(), root.join("Without a date/scan.png")),
             ]
         );
         let with_camera = plan_auto_sort_items(
@@ -2005,20 +2005,20 @@ mod tests {
         write(&inbox.join("a.jpg"), "a");
         write(&inbox.join("a.xmp"), "ax");
         write(&inbox.join("b.jpg"), "b");
-        write(&root.join("2022/2022-05 Mai/c.jpg"), "c");
+        write(&root.join("2022/2022-05 May/c.jpg"), "c");
         let items = vec![
             (inbox.join("a.jpg"), dt(2022, 5, 14), None),
             (inbox.join("b.jpg"), None, None),
-            (root.join("2022/2022-05 Mai/c.jpg"), dt(2022, 5, 1), None),
+            (root.join("2022/2022-05 May/c.jpg"), dt(2022, 5, 1), None),
         ];
         let plan = plan_auto_sort(&items, &root, DEFAULT_TEMPLATE);
         assert_eq!(plan.moves.len(), 2);
         let report = execute_plan(&plan, Conflict::Rename, &mut no_progress()).unwrap();
         assert!(report.is_complete(), "{report:?}");
-        assert_eq!(read(&root.join("2022/2022-05 Mai/a.jpg")), "a");
-        assert_eq!(read(&root.join("2022/2022-05 Mai/a.xmp")), "ax");
-        assert_eq!(read(&root.join("Ohne Datum/b.jpg")), "b");
-        assert_eq!(read(&root.join("2022/2022-05 Mai/c.jpg")), "c");
+        assert_eq!(read(&root.join("2022/2022-05 May/a.jpg")), "a");
+        assert_eq!(read(&root.join("2022/2022-05 May/a.xmp")), "ax");
+        assert_eq!(read(&root.join("Without a date/b.jpg")), "b");
+        assert_eq!(read(&root.join("2022/2022-05 May/c.jpg")), "c");
     }
 
     #[test]

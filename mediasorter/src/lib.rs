@@ -34,11 +34,11 @@ use std::{
 /// is not installed.
 pub fn open_video(path: &Path) -> Result<(), String> {
     if std::env::var_os("MS_HARNESS").is_some() {
-        println!("[harness] würde Video öffnen: {}", path.display());
+        println!("[harness] would open the video: {}", path.display());
         return Ok(());
     }
     if !scanner::is_video(path) {
-        return Err("Die Datei ist kein unterstütztes Video.".to_owned());
+        return Err("The file is not a supported video.".to_owned());
     }
 
     for vlc in vlc_candidates() {
@@ -53,7 +53,7 @@ pub fn open_video(path: &Path) -> Result<(), String> {
         }
     }
 
-    open_with_default_app(path).map_err(|error| format!("Video konnte nicht geöffnet werden (VLC nicht gefunden): {error}"))
+    open_with_default_app(path).map_err(|error| format!("The video could not be opened (VLC not found): {error}"))
 }
 
 fn vlc_candidates() -> Vec<std::path::PathBuf> {

@@ -116,8 +116,8 @@ pub const MODEL_FILES: [ModelFile; 4] = [
 ];
 
 /// Note for the about/license page of the app.
-pub const ATTRIBUTION: &str = "Inhaltssuche: OpenAI CLIP ViT-B/32 (MIT-Lizenz, ONNX-Export von Xenova/clip-vit-base-patch32) \
-und sentence-transformers/clip-ViT-B-32-multilingual-v1 (Apache-2.0, N. Reimers & I. Gurevych).";
+pub const ATTRIBUTION: &str = "Content search: OpenAI CLIP ViT-B/32 (MIT licence, ONNX export by Xenova/clip-vit-base-patch32) \
+and sentence-transformers/clip-ViT-B-32-multilingual-v1 (Apache-2.0, N. Reimers & I. Gurevych).";
 
 // ------------------------------------------------------------------ download
 
@@ -158,7 +158,7 @@ pub fn download_with_cancel(dir: &Path, cancel: &AtomicBool, progress: &mut dyn 
 }
 
 fn download_files(files: &[ModelFile], dir: &Path, cancel: &AtomicBool, progress: &mut dyn FnMut(u64, u64)) -> Result<()> {
-    fs::create_dir_all(dir).with_context(|| format!("Modellordner kann nicht angelegt werden: {}", dir.display()))?;
+    fs::create_dir_all(dir).with_context(|| format!("The model folder cannot be created: {}", dir.display()))?;
     let total: u64 = files.iter().map(|file| file.size).sum();
     let agent: ureq::Agent = ureq::Agent::config_builder()
         .timeout_connect(Some(Duration::from_secs(30)))
@@ -171,7 +171,7 @@ fn download_files(files: &[ModelFile], dir: &Path, cancel: &AtomicBool, progress
     progress(0, total);
     for file in files {
         if cancel.load(Ordering::Relaxed) {
-            bail!("Download abgebrochen");
+            bail!("Download cancelled");
         }
         let target = dir.join(file.name);
         if fs::metadata(&target).map(|meta| meta.len() == file.size).unwrap_or(false) {
@@ -181,7 +181,7 @@ fn download_files(files: &[ModelFile], dir: &Path, cancel: &AtomicBool, progress
                 continue;
             }
             // Damaged: download again.
-            fs::remove_file(&target).with_context(|| format!("Beschädigte Modelldatei kann nicht gelöscht werden: {}", target.display()))?;
+            fs::remove_file(&target).with_context(|| format!("The damaged model file cannot be deleted: {}", target.display()))?;
         }
         download_one(&agent, file, &target, cancel, &mut |done| progress(finished + done, total))?;
         finished += file.size;
@@ -204,10 +204,10 @@ fn download_one(
     // Continue: read and hash the existing partial file.
     if let Ok(meta) = fs::metadata(&part) {
         if meta.len() > 0 && meta.len() < file.size {
-            let mut reader = File::open(&part).with_context(|| format!("Teildatei nicht lesbar: {}", part.display()))?;
+            let mut reader = File::open(&part).with_context(|| format!("The partial file cannot be read: {}", part.display()))?;
             offset = hash_reader(&mut reader, &mut hasher)?;
         } else {
-            fs::remove_file(&part).with_context(|| format!("Teildatei kann nicht gelöscht werden: {}", part.display()))?;
+            fs::remove_file(&part).with_context(|| format!("The partial file cannot be deleted: {}", part.display()))?;
         }
     }
 
@@ -215,7 +215,7 @@ fn download_one(
     if offset > 0 {
         request = request.header("Range", format!("bytes={offset}-"));
     }
-    let response = request.call().with_context(|| format!("Download von {} fehlgeschlagen", file.name))?;
+    let response = request.call().with_context(|| format!("Downloading {} did not work", file.name))?;
     let mut out = if offset > 0 && response.status().as_u16() == 206 {
         OpenOptions::new().append(true).open(&part)
     } else {
@@ -224,7 +224,7 @@ fn download_one(
         hasher = sha2::Sha256::new();
         File::create(&part)
     }
-    .with_context(|| format!("Datei kann nicht geschrieben werden: {}", part.display()))?;
+    .with_context(|| format!("The file cannot be written: {}", part.display()))?;
 
     let mut reader = response.into_body().into_reader();
     let mut buffer = vec![0u8; 256 * 1024];
@@ -233,21 +233,21 @@ fn download_one(
     loop {
         if cancel.load(Ordering::Relaxed) {
             out.flush().ok();
-            bail!("Download abgebrochen");
+            bail!("Download cancelled");
         }
         let n = match reader.read(&mut buffer) {
             Ok(0) => break,
             Ok(n) => n,
             Err(error) if error.kind() == std::io::ErrorKind::Interrupted => continue,
-            Err(error) => return Err(error).with_context(|| format!("Download von {} unterbrochen", file.name)),
+            Err(error) => return Err(error).with_context(|| format!("Downloading {} was interrupted", file.name)),
         };
         done += n as u64;
         if done > file.size {
             drop(out);
             fs::remove_file(&part).ok();
-            bail!("Download von {} ist größer als erwartet – Datei auf dem Server geändert?", file.name);
+            bail!("The download of {} is bigger than expected – was the file changed on the server?", file.name);
         }
-        out.write_all(&buffer[..n]).with_context(|| format!("Schreiben nach {} fehlgeschlagen (Speicher voll?)", part.display()))?;
+        out.write_all(&buffer[..n]).with_context(|| format!("Writing to {} did not work (storage full?)", part.display()))?;
         hasher.update(&buffer[..n]);
         progress(done);
     }
@@ -255,17 +255,17 @@ fn download_one(
     drop(out);
 
     if done != file.size {
-        bail!("Download von {} unvollständig ({done} von {} Bytes)", file.name, file.size);
+        bail!("The download of {} is incomplete ({done} of {} bytes)", file.name, file.size);
     }
     let digest = hex(&hasher.finalize());
     if digest != file.sha256 {
         fs::remove_file(&part).ok();
-        bail!("Prüfsumme von {} stimmt nicht (erwartet {}, erhalten {digest})", file.name, file.sha256);
+        bail!("The checksum of {} is wrong (expected {}, got {digest})", file.name, file.sha256);
     }
     if target.exists() {
         fs::remove_file(target).ok();
     }
-    fs::rename(&part, target).with_context(|| format!("Modelldatei kann nicht abgelegt werden: {}", target.display()))?;
+    fs::rename(&part, target).with_context(|| format!("The model file cannot be stored: {}", target.display()))?;
     Ok(())
 }
 
@@ -291,7 +291,7 @@ fn hash_reader(reader: &mut dyn Read, hasher: &mut sha2::Sha256) -> Result<u64> 
 }
 
 fn sha256_file(path: &Path) -> Result<String> {
-    let mut file = File::open(path).with_context(|| format!("Datei nicht lesbar: {}", path.display()))?;
+    let mut file = File::open(path).with_context(|| format!("The file cannot be read: {}", path.display()))?;
     let mut hasher = sha2::Sha256::new();
     hash_reader(&mut file, &mut hasher)?;
     Ok(hex(&hasher.finalize()))
@@ -340,12 +340,12 @@ impl ClipModel {
 
     /// Downloads the models to the default folder [`default_model_dir`].
     pub fn download(progress: &mut dyn FnMut(u64, u64)) -> Result<()> {
-        download(&default_model_dir().ok_or_else(|| anyhow!("Kein Datenordner gefunden"))?, progress)
+        download(&default_model_dir().ok_or_else(|| anyhow!("No data folder found"))?, progress)
     }
 
     /// Opens the model from the default folder.
     pub fn load() -> Result<Self> {
-        Self::open(&default_model_dir().ok_or_else(|| anyhow!("Kein Datenordner gefunden"))?)
+        Self::open(&default_model_dir().ok_or_else(|| anyhow!("No data folder found"))?)
     }
 
     /// Opens the model from `dir` with [`DEFAULT_THREADS`] threads.
@@ -365,13 +365,13 @@ impl ClipModel {
     pub fn open_with_env(dir: &Path, threads: usize, env: &Environment) -> Result<Self> {
         for file in &MODEL_FILES {
             if !dir.join(file.name).is_file() {
-                bail!("Modell für die Inhaltssuche fehlt ({}). Bitte zuerst herunterladen.", file.name);
+                bail!("The model for the content search is missing ({}). Please download it first.", file.name);
             }
         }
         let tokenizer = WordPiece::from_file(&dir.join(VOCAB_FILE))?;
         let (dense, out_dim, in_dim) = load_dense(&dir.join(DENSE_FILE))?;
         if out_dim != EMBEDDING_DIM {
-            bail!("Unerwartete Projektionsgröße {out_dim}×{in_dim} im Text-Modell");
+            bail!("Unexpected projection size {out_dim}×{in_dim} in the text model");
         }
         Ok(Self {
             dir: dir.to_path_buf(),
@@ -410,7 +410,7 @@ impl ClipModel {
 
     /// Embedding from an RGB buffer (`data.len() == width*height*3`).
     pub fn embed_rgb(&self, width: u32, height: u32, data: Vec<u8>) -> Result<Vec<f32>> {
-        let image = RgbImage::from_raw(width, height, data).ok_or_else(|| anyhow!("Ungültiger Bildpuffer ({width}×{height})"))?;
+        let image = RgbImage::from_raw(width, height, data).ok_or_else(|| anyhow!("Picture buffer not valid ({width}×{height})"))?;
         self.embed_image(&DynamicImage::ImageRgb8(image))
     }
 
@@ -418,7 +418,7 @@ impl ClipModel {
         let size = IMAGE_SIZE as usize;
         let input = Tensor::from_array(([1usize, 3, size, size], pixels)).map_err(ort_error)?;
         let mut guard = self.session(&self.vision, VISION_FILE)?;
-        let session = guard.as_mut().expect("Sitzung wurde eben geladen");
+        let session = guard.as_mut().expect("The session has just been loaded");
         let input_name = session.inputs().first().map(|input| input.name().to_owned()).unwrap_or_else(|| "pixel_values".into());
         let output_name = session
             .outputs()
@@ -430,7 +430,7 @@ impl ClipModel {
         let outputs = session.run(ort::inputs![input_name => input]).map_err(ort_error)?;
         let (_, values) = outputs[output_name.as_str()].try_extract_tensor::<f32>().map_err(ort_error)?;
         if values.len() != EMBEDDING_DIM {
-            bail!("Bild-Encoder lieferte {} statt {EMBEDDING_DIM} Werte", values.len());
+            bail!("The picture encoder gave {} instead of {EMBEDDING_DIM} values", values.len());
         }
         let mut embedding = values.to_vec();
         normalize(&mut embedding);
@@ -442,7 +442,7 @@ impl ClipModel {
     pub fn embed_text(&self, text: &str) -> Result<Vec<f32>> {
         let text = text.trim();
         if text.is_empty() {
-            bail!("Leerer Suchbegriff");
+            bail!("Empty search word");
         }
         let ids = self.tokenizer.encode(text, MAX_TOKENS);
         let len = ids.len();
@@ -450,7 +450,7 @@ impl ClipModel {
         let mask = Tensor::from_array(([1usize, len], vec![1i64; len])).map_err(ort_error)?;
 
         let mut guard = self.session(&self.text, TEXT_FILE)?;
-        let session = guard.as_mut().expect("Sitzung wurde eben geladen");
+        let session = guard.as_mut().expect("The session has just been loaded");
         let names: Vec<String> = session.inputs().iter().map(|input| input.name().to_owned()).collect();
         let mut inputs = ort::inputs!["input_ids" => input_ids, "attention_mask" => mask];
         if names.iter().any(|name| name == "token_type_ids") {
@@ -461,7 +461,7 @@ impl ClipModel {
         let (shape, hidden) = outputs[0].try_extract_tensor::<f32>().map_err(ort_error)?;
         let dim = shape.last().copied().unwrap_or(0) as usize;
         if dim != self.dense_in || hidden.len() != len * dim {
-            bail!("Text-Encoder lieferte unerwartete Form {shape:?}");
+            bail!("The text encoder gave an unexpected shape {shape:?}");
         }
 
         // Mean pooling (all tokens are masked = 1) and projection 768 → 512.
@@ -492,7 +492,7 @@ impl ClipModel {
                 .with_inter_threads(1)
                 .map_err(ort_error)?
                 .commit_from_file(&path)
-                .map_err(|error| anyhow!("Modell {} kann nicht geladen werden: {error}", path.display()))?;
+                .map_err(|error| anyhow!("The model {} cannot be loaded: {error}", path.display()))?;
             *guard = Some(session);
         }
         Ok(guard)
@@ -506,13 +506,13 @@ fn ort_error<E: std::fmt::Display>(error: E) -> anyhow::Error {
 /// Decodes a picture file and applies the EXIF orientation.
 fn decode_oriented(path: &Path) -> Result<DynamicImage> {
     let mut decoder = ImageReader::open(path)
-        .with_context(|| format!("Bild kann nicht geöffnet werden: {}", path.display()))?
+        .with_context(|| format!("The picture cannot be opened: {}", path.display()))?
         .with_guessed_format()
-        .with_context(|| format!("Bild kann nicht gelesen werden: {}", path.display()))?
+        .with_context(|| format!("The picture cannot be read: {}", path.display()))?
         .into_decoder()
-        .with_context(|| format!("Bildformat wird nicht unterstützt: {}", path.display()))?;
+        .with_context(|| format!("This picture format is not supported: {}", path.display()))?;
     let orientation = decoder.orientation().ok();
-    let mut image = DynamicImage::from_decoder(decoder).with_context(|| format!("Bild konnte nicht dekodiert werden: {}", path.display()))?;
+    let mut image = DynamicImage::from_decoder(decoder).with_context(|| format!("The picture could not be decoded: {}", path.display()))?;
     if let Some(orientation) = orientation {
         image.apply_orientation(orientation);
     }
@@ -526,7 +526,7 @@ fn decode_oriented(path: &Path) -> Result<DynamicImage> {
 pub fn preprocess(image: &DynamicImage) -> Result<Vec<f32>> {
     let (width, height) = (image.width(), image.height());
     if width == 0 || height == 0 {
-        bail!("Bild hat keine Pixel");
+        bail!("The picture has no pixels");
     }
     let target = IMAGE_SIZE;
     // Crop extremely narrow panoramas to their centre first, so that the scaled
@@ -575,34 +575,34 @@ pub fn preprocess(image: &DynamicImage) -> Result<Vec<f32>> {
 
 /// Reads the dense projection (safetensors, one F32 tensor `[out, in]`).
 fn load_dense(path: &Path) -> Result<(Vec<f32>, usize, usize)> {
-    let bytes = fs::read(path).with_context(|| format!("Datei nicht lesbar: {}", path.display()))?;
-    parse_dense(&bytes).with_context(|| format!("Ungültige Projektionsdatei: {}", path.display()))
+    let bytes = fs::read(path).with_context(|| format!("The file cannot be read: {}", path.display()))?;
+    parse_dense(&bytes).with_context(|| format!("Projection file not valid: {}", path.display()))
 }
 
 fn parse_dense(bytes: &[u8]) -> Result<(Vec<f32>, usize, usize)> {
-    let header_len = bytes.get(..8).ok_or_else(|| anyhow!("zu kurz"))?;
+    let header_len = bytes.get(..8).ok_or_else(|| anyhow!("too short"))?;
     let header_len = usize::try_from(u64::from_le_bytes(header_len.try_into().expect("8 Bytes")))?;
-    let header_end = header_len.checked_add(8).ok_or_else(|| anyhow!("Header zu groß"))?;
-    let header = bytes.get(8..header_end).ok_or_else(|| anyhow!("Header abgeschnitten"))?;
+    let header_end = header_len.checked_add(8).ok_or_else(|| anyhow!("Header too big"))?;
+    let header = bytes.get(8..header_end).ok_or_else(|| anyhow!("Header cut off"))?;
     let header: serde_json::Value = serde_json::from_slice(header)?;
     let data = &bytes[header_end..];
     let (_, tensor) = header
         .as_object()
         .and_then(|map| map.iter().find(|(key, _)| key.as_str() != "__metadata__"))
-        .ok_or_else(|| anyhow!("kein Tensor"))?;
+        .ok_or_else(|| anyhow!("not a tensor"))?;
     if tensor["dtype"] != "F32" {
-        bail!("Datentyp {} statt F32", tensor["dtype"]);
+        bail!("Data type {} instead of F32", tensor["dtype"]);
     }
     let numbers = |key: &str| -> Vec<usize> {
         tensor[key].as_array().into_iter().flatten().filter_map(|v| v.as_u64()).map(|v| v as usize).collect()
     };
     let (shape, offsets) = (numbers("shape"), numbers("data_offsets"));
     let (&[out_dim, in_dim], &[start, end]) = (shape.as_slice(), offsets.as_slice()) else {
-        bail!("unerwartete Tensorform {shape:?}");
+        bail!("unexpected tensor shape {shape:?}");
     };
-    let raw = data.get(start..end).ok_or_else(|| anyhow!("Daten abgeschnitten"))?;
+    let raw = data.get(start..end).ok_or_else(|| anyhow!("Data cut off"))?;
     if out_dim.checked_mul(in_dim).and_then(|n| n.checked_mul(4)) != Some(raw.len()) {
-        bail!("Datengröße passt nicht zur Form");
+        bail!("The size of the data does not fit the shape");
     }
     let values = raw.chunks_exact(4).map(|chunk| f32::from_le_bytes(chunk.try_into().expect("4 Bytes"))).collect();
     Ok((values, out_dim, in_dim))
@@ -622,10 +622,10 @@ struct WordPiece {
 
 impl WordPiece {
     fn from_file(path: &Path) -> Result<Self> {
-        let file = File::open(path).with_context(|| format!("Vokabular nicht lesbar: {}", path.display()))?;
+        let file = File::open(path).with_context(|| format!("The vocabulary cannot be read: {}", path.display()))?;
         let mut tokens = Vec::new();
         for line in BufReader::new(file).lines() {
-            tokens.push(line.with_context(|| format!("Vokabular beschädigt: {}", path.display()))?);
+            tokens.push(line.with_context(|| format!("The vocabulary is damaged: {}", path.display()))?);
         }
         Self::from_tokens(tokens)
     }
@@ -635,7 +635,7 @@ impl WordPiece {
         for (id, token) in tokens.into_iter().enumerate() {
             vocab.entry(token).or_insert(id as i64);
         }
-        let get = |token: &str| vocab.get(token).copied().ok_or_else(|| anyhow!("Vokabular ohne {token}"));
+        let get = |token: &str| vocab.get(token).copied().ok_or_else(|| anyhow!("Vocabulary without {token}"));
         let (unk, cls, sep) = (get("[UNK]")?, get("[CLS]")?, get("[SEP]")?);
         Ok(Self { vocab, unk, cls, sep })
     }
@@ -1143,7 +1143,7 @@ mod tests {
         let mut file = spec("c.bin", url.clone(), &body);
         file.sha256 = "0000000000000000000000000000000000000000000000000000000000000000";
         let error = download_files(&[file], &dir, &AtomicBool::new(false), &mut |_, _| {}).unwrap_err();
-        assert!(error.to_string().contains("Prüfsumme"), "{error}");
+        assert!(error.to_string().contains("checksum"), "{error}");
         assert!(!dir.join("c.bin").exists() && !dir.join("c.bin.part").exists());
 
         // Wrong size (the server returns more than expected).
@@ -1154,7 +1154,7 @@ mod tests {
 
         let cancel = AtomicBool::new(true);
         let error = download_files(&[spec("e.bin", url, &body)], &dir, &cancel, &mut |_, _| {}).unwrap_err();
-        assert!(error.to_string().contains("abgebrochen"));
+        assert!(error.to_string().contains("cancelled"));
         assert!(!dir.join("e.bin").exists());
     }
 
@@ -1171,7 +1171,7 @@ mod tests {
         let dir = temp_dir("missing");
         assert!(!is_downloaded(&dir));
         let error = ClipModel::open(&dir).unwrap_err().to_string();
-        assert!(error.contains("herunterladen"), "{error}");
+        assert!(error.contains("download"), "{error}");
     }
 
     #[test]

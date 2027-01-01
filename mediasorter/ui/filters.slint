@@ -163,7 +163,7 @@ component StarPicker inherits Rectangle {
 
     Text {
         x: 12px;
-        text: "Sterne";
+        text: "stars";
         color: Theme.on-surface-variant;
         font-size: 13px;
         font-weight: 500;
@@ -173,7 +173,7 @@ component StarPicker inherits Rectangle {
         x: 60px + i * 20px;
         width: 20px;
         accessible-role: button;
-        accessible-label: "Mindestens " + (i + 1) + " Sterne";
+        accessible-label: "At least " + (i + 1) + " stars";
         Icon {
             size: 14px;
             commands: Icons.star;
@@ -205,7 +205,7 @@ export component ZoomSlider inherits Rectangle {
     property <float> ratio: (value - minimum) / (maximum - minimum);
 
     accessible-role: slider;
-    accessible-label: "Kachelgröße";
+    accessible-label: "Size of the tiles";
     accessible-value: value;
 
     Rectangle {
@@ -260,35 +260,35 @@ export component SearchHelp inherits Popover {
     card-width: 440px;
 
     Text {
-        text: "So suchst du";
+        text: "How to search";
         color: Theme.text;
         font-size: 16px;
         font-weight: 600;
         height: 28px;
     }
     Text {
-        text: "Mehrere Begriffe gelten zusammen. Ein Klick übernimmt das Beispiel.";
+        text: "Several words count together. A click takes over the example.";
         color: Theme.on-surface-variant;
         font-size: 13px;
         wrap: word-wrap;
     }
     Rectangle { height: 8px; }
     for entry in [
-        { example: "rom strand", meaning: "beide Wörter (Name, Ort, Beschriftung …)" },
-        { example: "\"alte brücke\"", meaning: "genau diese Wortfolge" },
-        { example: "-scan", meaning: "ohne „scan“" },
-        { example: "#urlaub", meaning: "Schlagwort" },
-        { example: "kamera:canon", meaning: "aufgenommen mit" },
-        { example: "ort:rom", meaning: "aufgenommen in" },
-        { example: "ordner:2019", meaning: "Name des Ordners" },
-        { example: "2019", meaning: "Jahr – auch märz 2021 oder 14.07.2019" },
-        { example: "2019..2021", meaning: "Zeitraum – auch >=2020 oder vor:2018" },
-        { example: "juli", meaning: "Juli in jedem Jahr" },
-        { example: "letzte woche", meaning: "auch heute, gestern, letzte 7 tage" },
-        { example: "sterne:>=3", meaning: "Bewertung" },
-        { example: "favorit", meaning: "nur Favoriten" },
-        { example: "typ:video", meaning: "nur Videos (oder typ:foto)" },
-        { example: "gps:ja", meaning: "mit Standort (oder gps:nein)" },
+        { example: "rome beach", meaning: "both words (name, place, description …)" },
+        { example: "\"old bridge\"", meaning: "exactly these words" },
+        { example: "-scan", meaning: "without “scan”" },
+        { example: "#holiday", meaning: "Tag" },
+        { example: "camera:canon", meaning: "taken with" },
+        { example: "place:rome", meaning: "taken in" },
+        { example: "folder:2019", meaning: "Name of the folder" },
+        { example: "2019", meaning: "Year – also march 2021 or 14.07.2019" },
+        { example: "2019..2021", meaning: "Period – also >=2020 or before:2018" },
+        { example: "july", meaning: "July in every year" },
+        { example: "last week", meaning: "also today, yesterday, last 7 days" },
+        { example: "stars:>=3", meaning: "Rating" },
+        { example: "favourite", meaning: "only favourites" },
+        { example: "type:video", meaning: "only videos (or type:photo)" },
+        { example: "gps:yes", meaning: "with a place (or gps:no)" },
     ]: Rectangle {
         height: 28px;
         border-radius: Theme.r-xs;
@@ -330,7 +330,7 @@ export component ViewMenu inherits Popover {
     card-width: 300px;
 
     Segmented {
-        options: ["Zeitstrahl", "Raster"];
+        options: ["Timeline", "Grid"];
         current: Library.timeline ? 0 : 1;
         selected(index) => {
             Library.timeline = index == 0;
@@ -344,7 +344,7 @@ export component ViewMenu inherits Popover {
             y: (parent.height - self.height) / 2;
             size: 36px;
             icon: Icons.minus;
-            tooltip: "Kleinere Fotos (Strg + Minus)";
+            tooltip: "Smaller photos (Ctrl + minus)";
             clicked => { root.zoom(-20); }
         }
         ZoomSlider {
@@ -357,7 +357,7 @@ export component ViewMenu inherits Popover {
             y: (parent.height - self.height) / 2;
             size: 36px;
             icon: Icons.plus;
-            tooltip: "Größere Fotos (Strg + Plus)";
+            tooltip: "Bigger photos (Ctrl + plus)";
             clicked => { root.zoom(20); }
         }
     }
@@ -366,7 +366,7 @@ export component ViewMenu inherits Popover {
         HorizontalLayout {
             padding-left: 10px;
             Text {
-                text: "Dateinamen zeigen";
+                text: "Show file names";
                 color: Theme.text;
                 font-size: 14px;
                 vertical-alignment: center;
@@ -393,7 +393,7 @@ export component ViewMenu inherits Popover {
             background: Theme.line;
         }
     }
-    for label[index] in ["Neueste zuerst", "Älteste zuerst", "Name", "Größe", "Bewertung", "Zuletzt hinzugefügt"]: Rectangle {
+    for label[index] in ["Newest first", "Oldest first", "Name", "Size", "Rating", "Recently added"]: Rectangle {
         height: 36px;
         border-radius: Theme.r-xs;
         background: touch.has-hover ? Theme.on-surface.with-alpha(0.08) : transparent;
@@ -436,7 +436,7 @@ component DatePick inherits HorizontalLayout {
     in property <int> month;
     callback year-picked(year: int);
     callback month-picked(month: int);
-    property <[string]> months: ["ganzes Jahr", "Jan", "Feb", "Mär", "Apr", "Mai", "Jun", "Jul", "Aug", "Sep", "Okt", "Nov", "Dez"];
+    property <[string]> months: ["whole year", "Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
     spacing: 6px;
     Dropdown {
         width: 118px;
@@ -448,7 +448,7 @@ component DatePick inherits HorizontalLayout {
     if root.year != 0: Dropdown {
         width: 92px;
         menu-width: 130px;
-        text: root.month == 0 ? "Monat" : root.months[root.month];
+        text: root.month == 0 ? "Month" : root.months[root.month];
         highlighted: root.month != 0;
         options: root.months;
         current: root.month;
@@ -477,9 +477,9 @@ export component FilterBar inherits Rectangle {
 
         Dropdown {
             width: 112px;
-            text: ["Alle Typen", "Fotos", "Videos"][Filters.kind];
+            text: ["All types", "photos", "videos"][Filters.kind];
             highlighted: Filters.kind != 0;
-            options: ["Alle Typen", "Fotos", "Videos"];
+            options: ["All types", "photos", "videos"];
             current: Filters.kind;
             selected(index) => {
                 Filters.kind = index;
@@ -487,7 +487,7 @@ export component FilterBar inherits Rectangle {
             }
         }
         Chip {
-            label: "Favoriten";
+            label: "Favourites";
             icon: Icons.star;
             on: Filters.favorites;
             toggled => {
@@ -500,7 +500,7 @@ export component FilterBar inherits Rectangle {
             changed => { Filters.changed(); }
         }
         Chip {
-            label: "Mit Ort";
+            label: "With a place";
             icon: Icons.pin;
             on: Filters.gps;
             toggled => {
@@ -512,7 +512,7 @@ export component FilterBar inherits Rectangle {
             width: 148px;
             menu-width: 240px;
             icon: Icons.camera;
-            text: Filters.camera == "" ? "Alle Kameras" : Filters.camera;
+            text: Filters.camera == "" ? "All cameras" : Filters.camera;
             highlighted: Filters.camera != "";
             options: Filters.cameras;
             selected(index) => {
@@ -529,7 +529,7 @@ export component FilterBar inherits Rectangle {
         spacing: 8px;
         opacity: root.open;
         DatePick {
-            label: "Von";
+            label: "From";
             year: Filters.from-year;
             month: Filters.from-month;
             year-picked(year) => {
@@ -543,7 +543,7 @@ export component FilterBar inherits Rectangle {
             }
         }
         DatePick {
-            label: "Bis";
+            label: "Until";
             year: Filters.to-year;
             month: Filters.to-month;
             year-picked(year) => {
@@ -559,7 +559,7 @@ export component FilterBar inherits Rectangle {
         if Filters.active > 0: IconButton {
             size: 36px;
             icon: Icons.close;
-            tooltip: "Filter zurücksetzen";
+            tooltip: "Reset the filters";
             clicked => { Filters.reset(); }
         }
     }

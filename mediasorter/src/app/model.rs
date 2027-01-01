@@ -68,18 +68,18 @@ impl Source {
 
     pub fn title(&self) -> &'static str {
         match self {
-            Self::All => "Alle Medien",
-            Self::Photos => "Fotos",
-            Self::Videos => "Videos",
-            Self::Favorites => "Favoriten",
-            Self::Recent => "Zuletzt hinzugefügt",
-            Self::Folder(_) | Self::Root(..) => "Ordner",
+            Self::All => "All photos and videos",
+            Self::Photos => "photos",
+            Self::Videos => "videos",
+            Self::Favorites => "Favourites",
+            Self::Recent => "Recently added",
+            Self::Folder(_) | Self::Root(..) => "folder",
             Self::Album(_) => "Album",
-            Self::Duplicates => "Duplikate",
-            Self::Ids(_) => "Ähnliche Bilder",
-            Self::Map | Self::Place(..) | Self::Pick(..) => "Orte",
-            Self::People | Self::Person(_) => "Personen",
-            Self::Nas => "NAS",
+            Self::Duplicates => "Duplicates",
+            Self::Ids(_) => "Similar pictures",
+            Self::Map | Self::Place(..) | Self::Pick(..) => "Places",
+            Self::People | Self::Person(_) => "People",
+            Self::Nas => "Server",
         }
     }
 }
@@ -166,29 +166,29 @@ impl Filters {
     pub fn describe(&self) -> Vec<String> {
         let mut out = Vec::new();
         if self.favorites {
-            out.push("Favoriten".to_owned());
+            out.push("Favourites".to_owned());
         }
         if self.min_rating > 0 {
-            out.push(format!("ab {} {}", self.min_rating, if self.min_rating == 1 { "Stern" } else { "Sterne" }));
+            out.push(format!("from {} {}", self.min_rating, if self.min_rating == 1 { "star" } else { "stars" }));
         }
         if self.gps {
-            out.push("mit GPS".to_owned());
+            out.push("with GPS".to_owned());
         }
         if !self.camera.is_empty() {
-            out.push(format!("Kamera: {}", self.camera));
+            out.push(format!("Camera: {}", self.camera));
         }
         let period = |(year, month): (i32, u32)| {
             if month == 0 { year.to_string() } else { format!("{month:02}/{year}") }
         };
         match (self.from.0 > 0, self.to.0 > 0) {
             (true, true) => out.push(format!("{} – {}", period(self.from), period(self.to))),
-            (true, false) => out.push(format!("ab {}", period(self.from))),
-            (false, true) => out.push(format!("bis {}", period(self.to))),
+            (true, false) => out.push(format!("from {}", period(self.from))),
+            (false, true) => out.push(format!("until {}", period(self.to))),
             (false, false) => {}
         }
         match self.kind {
-            1 => out.push("nur Fotos".to_owned()),
-            2 => out.push("nur Videos".to_owned()),
+            1 => out.push("only photos".to_owned()),
+            2 => out.push("only videos".to_owned()),
             _ => {}
         }
         out
@@ -801,7 +801,7 @@ mod tests {
         assert_eq!(f(Filters { to: (2019, 1), ..Filters::default() }, ""), vec![1]);
         assert_eq!(f(Filters { from: (2019, 0), to: (2019, 0), ..Filters::default() }, "-a2"), vec![1]);
         let described = Filters { favorites: true, min_rating: 3, from: (2019, 0), to: (2020, 7), ..Filters::default() };
-        assert_eq!(described.describe(), vec!["Favoriten", "ab 3 Sterne", "2019 – 07/2020"]);
+        assert_eq!(described.describe(), vec!["Favourites", "from 3 stars", "2019 – 07/2020"]);
         let (cameras, years) = model.cameras_and_years();
         assert_eq!(cameras, vec!["Canon EOS"]);
         assert_eq!(years, vec![2020, 2019]);
@@ -812,7 +812,7 @@ mod tests {
         assert_eq!(folder_label(Path::new("/f/2026/03/14")), "2026/03/14");
         assert_eq!(folder_label(Path::new("/f/Urlaub/03")), "03");
         assert_eq!(folder_label(Path::new("/f/2019")), "2019");
-        assert_eq!(folder_label(Path::new("/f/Ohne Datum")), "Ohne Datum");
+        assert_eq!(folder_label(Path::new("/f/Without a date")), "Without a date");
     }
 
     #[test]

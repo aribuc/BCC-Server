@@ -86,7 +86,7 @@ def status(s: auth.Session = ADMIN):
     return out
 
 
-APP_LABEL = {"admin": "Administration", "nas": "NAS (Website / App)", "pcsync": "PC sync", "dev": "PC sync (family device)", "photos": "Photo app", "alerts": "Server messages (app)", "calendar": "Calendar app", "browser": "Browser-Erweiterung"}
+APP_LABEL = {"admin": "Administration", "nas": "NAS (Website / App)", "pcsync": "PC sync", "dev": "PC sync (family device)", "photos": "Photo app", "alerts": "Server messages (app)", "calendar": "Calendar app", "browser": "Browser extension"}
 
 
 def _agent_label(ua: str) -> str:

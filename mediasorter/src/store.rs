@@ -73,7 +73,7 @@ pub fn device_id() -> String {
 
 pub fn device_name() -> String {
     let host = std::env::var("COMPUTERNAME").or_else(|_| std::env::var("HOSTNAME")).unwrap_or_else(|_| "PC".into());
-    format!("MediaSorter auf {host}")
+    format!("MediaSorter on {host}")
 }
 
 fn device(pubkey: Option<String>) -> Value {
@@ -92,7 +92,7 @@ fn my_keys(api: &dyn Api) -> Result<Value> {
     let me = api.call("GET", "/api/keys/me", None)?;
     let keys = me["keys"].clone();
     if !keys.is_object() {
-        return Err(locked("Noch kein BCC-Schlüssel – bitte zuerst in der BCC-App einrichten."));
+        return Err(locked("No BCC key yet – please set it up in the BCC app first."));
     }
     Ok(json!({"keys": keys, "devices": me["devices"]}))
 }
@@ -106,7 +106,7 @@ fn person_scalar(mk: &[u8], keys: &Value) -> Result<[u8; 32]> {
 pub fn load_spaces(api: &dyn Api, mk: Option<&[u8]>) -> Result<HashMap<String, SpaceKey>> {
     let me = my_keys(api)?;
     let keys = &me["keys"];
-    let unlock = "Gesperrt – diesen PC einmal freigeben (Code in der BCC-App eintippen oder Wiederherstellungscode).";
+    let unlock = "Locked – approve this PC once (type the code in the BCC app, or use the recovery code).";
     let mk = mk.ok_or_else(|| locked(unlock))?;
     let d = person_scalar(mk, keys).map_err(|_| locked(unlock))?;
     let id = device_id();
@@ -163,7 +163,7 @@ fn key_from_bcc_sync(config: &str, account: &str, unprotect: impl Fn(&[u8]) -> O
 }
 
 /// The family space for a family device. Not let in yet: asks to be (the BCC-App then shows
-/// „Familiengerät freischalten?“) and fails with [`Locked`].
+/// „Approve the family device?“) and fails with [`Locked`].
 pub fn load_device_spaces(api: &dyn Api, d: &[u8]) -> Result<HashMap<String, SpaceKey>> {
     let out = unwrap_spaces(&api.call("GET", "/api/store/spaces", None)?, d);
     if !out.contains_key("family") {
@@ -171,11 +171,11 @@ pub fn load_device_spaces(api: &dyn Api, d: &[u8]) -> Result<HashMap<String, Spa
         let r = api.call("POST", "/api/store/devices/request", Some(&json!({"pub": pubk})))?;
         if r["member"].as_bool() == Some(true) {
             return Err(locked(
-                "Dieses Familiengerät ist schon mit einem anderen Schlüssel freigeschaltet (BCC-Sync auf einem anderen PC oder Windows-Benutzer). MediaSorter bitte im selben Windows-Benutzer wie BCC-Sync nutzen.",
+                "This family device is already approved with another key (BCC-Sync on another PC or for another Windows user). Please use MediaSorter as the same Windows user as BCC-Sync.",
             ));
         }
         return Err(locked(
-            "Wartet auf Freischaltung – in der BCC-App erscheint „Familiengerät freischalten?“. Danach hier „Abgleichen“.",
+            "Waiting for approval – in the BCC app “Approve the family device?” appears. After that “Synchronise” here.",
         ));
     }
     Ok(out)
@@ -187,7 +187,7 @@ pub fn load_mk() -> Option<Vec<u8>> {
 
 fn keep(api: &dyn Api, mk: &[u8]) -> Result<()> {
     let me = my_keys(api)?;
-    person_scalar(mk, &me["keys"]).map_err(|_| locked("Der Schlüssel passt nicht."))?;
+    person_scalar(mk, &me["keys"]).map_err(|_| locked("The key does not fit."))?;
     crate::nas::save_secret(MK_FILE, mk)
 }
 
@@ -196,12 +196,12 @@ pub struct Pairing {
     d: [u8; 32],
 }
 
-/// Shows a code that a paired phone types in (BCC-App › Konto › BCC-Schlüssel › Gerät koppeln).
+/// Shows a code that a paired phone types in (BCC-App › Konto › BCC key › Gerät koppeln).
 pub fn start_pairing(api: &dyn Api) -> Result<Pairing> {
     let d = e2e::new_scalar();
     let pubk = e2e::b64(&e2e::public_from_scalar(&d)?);
     let r = api.call("POST", "/api/keys/pair", Some(&json!({"device": device(Some(pubk))})))?;
-    Ok(Pairing { code: r["code"].as_str().context("Unerwartete Antwort vom NAS")?.to_string(), d })
+    Ok(Pairing { code: r["code"].as_str().context("Unexpected answer of the server")?.to_string(), d })
 }
 
 /// true once a paired device approved; the key is then kept on this PC.
@@ -217,19 +217,19 @@ pub fn unlock_with_code(api: &dyn Api, input: &str) -> Result<()> {
     let code = e2e::normalize_code(input);
     let me = my_keys(api)?;
     let keys = &me["keys"];
-    let (Some(rc_wrap), Some(kdf)) = (keys["mk_rc"].as_str(), keys["kdf"].as_str()) else { return Err(locked("Code ungültig.")) };
+    let (Some(rc_wrap), Some(kdf)) = (keys["mk_rc"].as_str(), keys["kdf"].as_str()) else { return Err(locked("The code is not valid.")) };
     if !e2e::valid_code(&code) {
-        return Err(locked("Code ungültig."));
+        return Err(locked("The code is not valid."));
     }
-    let kdf: Value = serde_json::from_str(kdf).map_err(|_| locked("Code ungültig."))?;
+    let kdf: Value = serde_json::from_str(kdf).map_err(|_| locked("The code is not valid."))?;
     let salt = e2e::unb64(kdf["rc"]["salt"].as_str().unwrap_or(""))?;
     let rounds = kdf["rc"]["rounds"].as_u64().unwrap_or(0) as u32;
     if rounds == 0 {
-        return Err(locked("Code ungültig."));
+        return Err(locked("The code is not valid."));
     }
     let mut key = [0u8; 32];
     pbkdf2::pbkdf2_hmac::<Sha256>(code.as_bytes(), &salt, rounds, &mut key);
-    let mk = e2e::open(&key, rc_wrap, "mk").map_err(|_| locked("Code falsch."))?;
+    let mk = e2e::open(&key, rc_wrap, "mk").map_err(|_| locked("Wrong code."))?;
     keep(api, &mk)?;
     api.call("PUT", "/api/keys", Some(&json!({"pub": keys["pub"], "priv": keys["priv"], "device": device(None)})))?;
     Ok(())
@@ -462,7 +462,7 @@ impl Store {
             parts.remove(0);
         }
         if !self.spaces.contains_key(&space) {
-            return Err(locked(if space == "family" { "Kein Zugang zum Familienordner." } else { "Kein Schlüssel für die eigenen Dateien." }));
+            return Err(locked(if space == "family" { "No access to the family folder." } else { "No key for your own files." }));
         }
         Ok((space, parts))
     }
@@ -476,7 +476,7 @@ impl Store {
     }
     #[allow(clippy::too_many_arguments)]
     fn body(&self, id: &str, space: &str, parent: &Option<String>, dir: bool, fk: &[u8], meta: &Value, size: u64, fp: Option<String>) -> Result<Value> {
-        let sk = self.spaces.get(space).ok_or_else(|| anyhow!("Kein Schlüssel"))?;
+        let sk = self.spaces.get(space).ok_or_else(|| anyhow!("No key"))?;
         let mut b = json!({
             "space": space, "parent": parent, "kind": if dir { "dir" } else { "file" },
             "meta": e2e::seal(fk, &serde_json::to_vec(meta)?, &format!("meta:{id}"))?,
@@ -570,11 +570,11 @@ impl Store {
         let mut buf = vec![0u8; CHUNK];
         for c in 0..chunks {
             let want = (size - c * CHUNK as u64).min(CHUNK as u64) as usize;
-            f.read_exact(&mut buf[..want]).context("Die Datei hat sich beim Hochladen geändert.")?;
+            f.read_exact(&mut buf[..want]).context("The file changed while it was uploaded.")?;
             h.update(&buf[..want]);
             let last = c + 1 == chunks;
             if last && h.clone().finalize().as_slice() != sha {
-                bail!("Die Datei hat sich beim Hochladen geändert.");
+                bail!("The file changed while it was uploaded.");
             }
             let sealed = e2e::chunk_seal(&fk, &prefix, &id, c as u32, last, &buf[..want])?;
             api.put_bytes(&format!("/api/store/nodes/{id}/chunks/{c}"), &sealed)?;
@@ -602,7 +602,7 @@ impl Store {
     }
 
     fn node(&self, id: &str) -> Result<&Node> {
-        self.nodes.get(id).ok_or_else(|| anyhow!("Nicht mehr auf dem NAS."))
+        self.nodes.get(id).ok_or_else(|| anyhow!("No longer on the server."))
     }
 
     /// Decrypted JPEG preview (256 or 1024).
@@ -633,7 +633,7 @@ impl Store {
             }
             f.flush()?;
             if !n.sha.is_empty() && e2e::hex(&h.finalize()) != n.sha {
-                bail!("Die Datei auf dem NAS ist beschädigt.");
+                bail!("The file on the server is damaged.");
             }
             Ok(())
         })();
@@ -937,7 +937,7 @@ mod tests {
         let api = DeviceServer { spaces: json!({"spaces": [], "creatable": []}), requests: Mutex::default() };
         let Err(err) = load_device_spaces(&api, &d) else { panic!("not locked") };
         assert!(is_locked(&err));
-        assert!(err.to_string().contains("Familiengerät freischalten"));
+        assert!(err.to_string().contains("Approve the family device"));
         let req = api.requests.lock().unwrap();
         assert_eq!(req.len(), 1);
         assert_eq!(req[0]["pub"], json!(e2e::b64(&e2e::public_from_scalar(&d).unwrap())));

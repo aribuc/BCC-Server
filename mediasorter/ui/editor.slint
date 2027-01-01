@@ -144,11 +144,11 @@ export component EditorBar inherits HorizontalLayout {
         y: (parent.height - self.height) / 2;
         night: true;
         icon: Icons.close;
-        tooltip: "Abbrechen (Esc)";
+        tooltip: "Cancel (Esc)";
         clicked => { Editor.leave(); }
     }
     Text {
-        text: Editor.before ? "Original" : "Bearbeiten";
+        text: Editor.before ? "Original" : "Edit";
         color: Theme.on-night;
         font-size: 15px;
         font-weight: 600;
@@ -167,7 +167,7 @@ export component EditorBar inherits HorizontalLayout {
         night: true;
         enabled: Editor.can-undo;
         icon: Icons.undo;
-        tooltip: "Rückgängig (Strg + Z)";
+        tooltip: "Undo (Ctrl + Z)";
         clicked => { Editor.undo(); }
     }
     IconButton {
@@ -175,7 +175,7 @@ export component EditorBar inherits HorizontalLayout {
         night: true;
         enabled: Editor.can-redo;
         icon: Icons.redo;
-        tooltip: "Wiederholen (Strg + Y)";
+        tooltip: "Redo (Ctrl + Y)";
         clicked => { Editor.redo(); }
     }
     IconButton {
@@ -184,7 +184,7 @@ export component EditorBar inherits HorizontalLayout {
         enabled: Editor.touched;
         icon: Icons.eye;
         active: Editor.before;
-        tooltip: "Gedrückt halten: Original";
+        tooltip: "Hold: original";
         down(on) => { Editor.before = on; }
     }
 }
@@ -446,9 +446,9 @@ export component EditorPanel inherits Rectangle {
             height: 76px;
             padding-left: 12px;
             padding-right: 12px;
-            TabButton { index: 0; icon: Icons.sparkles; label: "Verbessern"; }
-            TabButton { index: 1; icon: Icons.crop; label: "Zuschneiden"; }
-            TabButton { index: 2; icon: Icons.sliders; label: "Anpassen"; }
+            TabButton { index: 0; icon: Icons.sparkles; label: "Improve"; }
+            TabButton { index: 1; icon: Icons.crop; label: "Crop"; }
+            TabButton { index: 2; icon: Icons.sliders; label: "Adjust"; }
         }
         Rectangle {
             height: 1px;
@@ -489,13 +489,13 @@ export component EditorPanel inherits Rectangle {
                                 alignment: center;
                                 horizontal-stretch: 1;
                                 Text {
-                                    text: "Automatisch";
+                                    text: "Automatic";
                                     color: Theme.on-surface;
                                     font-size: 14px;
                                     font-weight: 600;
                                 }
                                 Text {
-                                    text: "Licht und Farben ausgleichen";
+                                    text: "Balance light and colours";
                                     color: Theme.on-surface-variant;
                                     font-size: 12px;
                                 }
@@ -530,7 +530,7 @@ export component EditorPanel inherits Rectangle {
                         }
                     }
                     if Editor.filter > 0: Adjust {
-                        label: "Stärke";
+                        label: "Strength";
                         value <=> Editor.filter-amount;
                         minimum: 0;
                     }
@@ -542,24 +542,24 @@ export component EditorPanel inherits Rectangle {
                         spacing: 8px;
                         ToolButton {
                             icon: Icons.rotate-ccw;
-                            label: "Links";
+                            label: "Left";
                             clicked => { Editor.turn(-90); }
                         }
                         ToolButton {
                             icon: Icons.rotate-cw;
-                            label: "Rechts";
+                            label: "Right";
                             clicked => { Editor.turn(90); }
                         }
                         ToolButton {
                             icon: Icons.flip;
-                            label: "Spiegeln";
+                            label: "Mirror";
                             on: Editor.flip;
                             clicked => { Editor.mirror(); }
                         }
                     }
                     Rectangle { height: 18px; }
                     Adjust {
-                        label: "Begradigen";
+                        label: "Straighten";
                         value <=> Editor.straighten;
                         minimum: -20;
                         maximum: 20;
@@ -571,9 +571,9 @@ export component EditorPanel inherits Rectangle {
                     FlexboxLayout {
                         spacing: 8px;
                         for preset in [
-                            { label: "Frei", ratio: 0 },
+                            { label: "Free", ratio: 0 },
                             { label: "Original", ratio: -1 },
-                            { label: "Quadrat", ratio: 1 },
+                            { label: "Square", ratio: 1 },
                             { label: "4 : 3", ratio: 4 / 3 },
                             { label: "3 : 4", ratio: 3 / 4 },
                             { label: "3 : 2", ratio: 3 / 2 },
@@ -601,22 +601,22 @@ export component EditorPanel inherits Rectangle {
 
                 // ---- Anpassen ----
                 if Editor.tab == 2: VerticalLayout {
-                    Adjust { label: "Helligkeit"; value <=> Editor.exposure; }
-                    Adjust { label: "Kontrast"; value <=> Editor.contrast; }
-                    Adjust { label: "Lichter"; value <=> Editor.highlights; }
-                    Adjust { label: "Schatten"; value <=> Editor.shadows; }
-                    Adjust { label: "Weiß"; value <=> Editor.white; }
-                    Adjust { label: "Schwarz"; value <=> Editor.black; }
-                    Heading { text: "Farbe"; }
+                    Adjust { label: "Brightness"; value <=> Editor.exposure; }
+                    Adjust { label: "Contrast"; value <=> Editor.contrast; }
+                    Adjust { label: "Highlights"; value <=> Editor.highlights; }
+                    Adjust { label: "Shadows"; value <=> Editor.shadows; }
+                    Adjust { label: "Whites"; value <=> Editor.white; }
+                    Adjust { label: "Blacks"; value <=> Editor.black; }
+                    Heading { text: "Colour"; }
                     Rectangle { height: 6px; }
-                    Adjust { label: "Sättigung"; value <=> Editor.saturation; }
-                    Adjust { label: "Wärme"; value <=> Editor.warmth; }
-                    Adjust { label: "Farbton"; value <=> Editor.tint; }
+                    Adjust { label: "Saturation"; value <=> Editor.saturation; }
+                    Adjust { label: "Warmth"; value <=> Editor.warmth; }
+                    Adjust { label: "Tint"; value <=> Editor.tint; }
                     Heading { text: "Details"; }
                     Rectangle { height: 6px; }
-                    Adjust { label: "Klarheit"; value <=> Editor.clarity; }
-                    Adjust { label: "Schärfe"; value <=> Editor.sharpen; minimum: 0; }
-                    Adjust { label: "Rauschen mindern"; value <=> Editor.denoise; minimum: 0; }
+                    Adjust { label: "Clarity"; value <=> Editor.clarity; }
+                    Adjust { label: "Sharpness"; value <=> Editor.sharpen; minimum: 0; }
+                    Adjust { label: "Reduce noise"; value <=> Editor.denoise; minimum: 0; }
                     Adjust { label: "Vignette"; value <=> Editor.vignette; }
                 }
             }
@@ -637,11 +637,11 @@ export component EditorPanel inherits Rectangle {
                 visible: Editor.touched;
                 text-only: true;
                 compact: true;
-                label: "Zurücksetzen";
+                label: "Reset";
                 clicked => { Editor.reset(); }
             }
             if Editor.asking: Text {
-                text: "Änderungen verwerfen?";
+                text: "Discard the changes?";
                 color: Theme.on-surface;
                 font-size: 13px;
                 font-weight: 600;
@@ -656,28 +656,28 @@ export component EditorPanel inherits Rectangle {
                 y: (parent.height - self.height) / 2;
                 enabled: Editor.touched && !Editor.copying;
                 icon: Icons.copy;
-                tooltip: "Als Kopie speichern";
+                tooltip: "Save as a copy";
                 clicked => { Editor.save-copy(); }
             }
             if !Editor.asking: Button {
                 y: (parent.height - self.height) / 2;
                 primary: true;
                 enabled: Editor.dirty && !Editor.copying;
-                label: "Speichern";
+                label: "Save";
                 clicked => { Editor.save(); }
             }
             if Editor.asking: Button {
                 y: (parent.height - self.height) / 2;
                 text-only: true;
                 compact: true;
-                label: "Zurück";
+                label: "Back";
                 clicked => { Editor.asking = false; }
             }
             if Editor.asking: Button {
                 y: (parent.height - self.height) / 2;
                 danger: true;
                 compact: true;
-                label: "Verwerfen";
+                label: "Discard";
                 clicked => { Editor.cancel(); }
             }
         }

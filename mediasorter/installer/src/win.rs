@@ -48,22 +48,22 @@ fn open(root: HKEY, key: &str, access: u32, create: bool) -> Option<HKEY> {
 }
 
 pub fn reg_set_str(key: &str, name: &str, value: &str) -> Result<()> {
-    let h = open(HKEY_CURRENT_USER, key, KEY_WRITE, true).context("Registry-Eintrag lässt sich nicht anlegen")?;
+    let h = open(HKEY_CURRENT_USER, key, KEY_WRITE, true).context("The registry entry cannot be created")?;
     let v = wide(value);
     let rc = unsafe { RegSetValueExW(h, wide(name).as_ptr(), 0, REG_SZ, v.as_ptr().cast(), (v.len() * 2) as u32) };
     unsafe { RegCloseKey(h) };
     if rc != ERROR_SUCCESS {
-        bail!("Registry-Wert {name} lässt sich nicht schreiben ({rc})");
+        bail!("The registry value {name} cannot be written ({rc})");
     }
     Ok(())
 }
 
 pub fn reg_set_dword(key: &str, name: &str, value: u32) -> Result<()> {
-    let h = open(HKEY_CURRENT_USER, key, KEY_WRITE, true).context("Registry-Eintrag lässt sich nicht anlegen")?;
+    let h = open(HKEY_CURRENT_USER, key, KEY_WRITE, true).context("The registry entry cannot be created")?;
     let rc = unsafe { RegSetValueExW(h, wide(name).as_ptr(), 0, REG_DWORD, (&value as *const u32).cast(), 4) };
     unsafe { RegCloseKey(h) };
     if rc != ERROR_SUCCESS {
-        bail!("Registry-Wert {name} lässt sich nicht schreiben ({rc})");
+        bail!("The registry value {name} cannot be written ({rc})");
     }
     Ok(())
 }
@@ -87,7 +87,7 @@ pub fn hklm_set_dword(key: &str, name: &str, value: u32) -> Result<()> {
     let rc = unsafe { RegSetValueExW(h, wide(name).as_ptr(), 0, REG_DWORD, (&value as *const u32).cast(), 4) };
     unsafe { RegCloseKey(h) };
     if rc != ERROR_SUCCESS {
-        bail!("Registry-Wert {name} ({rc})");
+        bail!("Registry value {name} ({rc})");
     }
     Ok(())
 }
@@ -111,7 +111,7 @@ pub fn hklm_exists(key: &str) -> bool {
 pub fn reg_delete(key: &str) -> Result<()> {
     let rc = unsafe { RegDeleteTreeW(HKEY_CURRENT_USER, wide(key).as_ptr()) };
     if rc != ERROR_SUCCESS && rc != ERROR_FILE_NOT_FOUND {
-        bail!("Registry-Eintrag lässt sich nicht entfernen ({rc})");
+        bail!("The registry entry cannot be removed ({rc})");
     }
     let _ = unsafe { windows_sys::Win32::System::Registry::RegDeleteKeyW(HKEY_CURRENT_USER, wide(key).as_ptr()) };
     Ok(())
@@ -143,14 +143,14 @@ pub fn create_shortcut(lnk: &Path, target: &Path, workdir: &Path, description: &
     }
     unsafe {
         let _ = CoInitializeEx(None, COINIT_APARTMENTTHREADED);
-        let link: IShellLinkW = CoCreateInstance(&ShellLink, None, CLSCTX_INPROC_SERVER).context("Verknüpfung")?;
-        link.SetPath(&HSTRING::from(target.as_os_str())).context("Verknüpfung")?;
-        link.SetWorkingDirectory(&HSTRING::from(workdir.as_os_str())).context("Verknüpfung")?;
-        link.SetDescription(&HSTRING::from(description)).context("Verknüpfung")?;
-        link.SetIconLocation(&HSTRING::from(target.as_os_str()), 0).context("Verknüpfung")?;
-        let file: IPersistFile = link.cast().context("Verknüpfung")?;
+        let link: IShellLinkW = CoCreateInstance(&ShellLink, None, CLSCTX_INPROC_SERVER).context("Shortcut")?;
+        link.SetPath(&HSTRING::from(target.as_os_str())).context("Shortcut")?;
+        link.SetWorkingDirectory(&HSTRING::from(workdir.as_os_str())).context("Shortcut")?;
+        link.SetDescription(&HSTRING::from(description)).context("Shortcut")?;
+        link.SetIconLocation(&HSTRING::from(target.as_os_str()), 0).context("Shortcut")?;
+        let file: IPersistFile = link.cast().context("Shortcut")?;
         file.Save(&HSTRING::from(lnk.as_os_str()), true)
-            .with_context(|| format!("Verknüpfung {} lässt sich nicht speichern", lnk.display()))?;
+            .with_context(|| format!("The shortcut {} cannot be saved", lnk.display()))?;
     }
     Ok(())
 }
@@ -171,7 +171,7 @@ pub fn run_elevated(exe: &Path, args: &str) -> Result<u32> {
     info.lpParameters = params.as_ptr();
     info.nShow = SW_HIDE;
     if unsafe { ShellExecuteExW(&mut info) } == 0 || info.hProcess.is_null() {
-        bail!("Die Windows-Abfrage wurde abgelehnt.");
+        bail!("The question of Windows was declined.");
     }
     let mut code = 1u32;
     unsafe {
@@ -195,7 +195,7 @@ pub fn is_running(image: &str) -> bool {
 
 /// Starts a program normally (without admin).
 pub fn launch(exe: &Path, workdir: &Path) -> Result<()> {
-    std::process::Command::new(exe).current_dir(workdir).spawn().context("Start fehlgeschlagen")?;
+    std::process::Command::new(exe).current_dir(workdir).spawn().context("Starting did not work")?;
     Ok(())
 }
 
@@ -234,7 +234,7 @@ pub fn add_cert_to_machine_root(der: &[u8]) -> Result<()> {
     unsafe {
         let store = CertOpenStore(CERT_STORE_PROV_SYSTEM_W, 0, 0, CERT_SYSTEM_STORE_LOCAL_MACHINE, wide("ROOT").as_ptr().cast());
         if store.is_null() {
-            bail!("Zertifikatsspeicher lässt sich nicht öffnen");
+            bail!("The certificate store cannot be opened");
         }
         let ok = CertAddEncodedCertificateToStore(
             store,
@@ -246,7 +246,7 @@ pub fn add_cert_to_machine_root(der: &[u8]) -> Result<()> {
         );
         CertCloseStore(store, 0);
         if ok == 0 {
-            bail!("Zertifikat lässt sich nicht eintragen");
+            bail!("The certificate cannot be added");
         }
     }
     Ok(())

@@ -20,19 +20,19 @@ pub fn sha256_hex(data: &[u8]) -> String {
 /// DER bytes from the PEM file.
 pub fn ca_der() -> Result<Vec<u8>> {
     use base64::Engine;
-    let text = std::str::from_utf8(CA_PEM).context("Zertifikat")?;
+    let text = std::str::from_utf8(CA_PEM).context("Certificate")?;
     let body: String = text
         .lines()
         .skip_while(|l| !l.starts_with("-----BEGIN CERTIFICATE"))
         .skip(1)
         .take_while(|l| !l.starts_with("-----END"))
         .collect();
-    base64::engine::general_purpose::STANDARD.decode(body.trim()).context("Zertifikat")
+    base64::engine::general_purpose::STANDARD.decode(body.trim()).context("Certificate")
 }
 
 /// Download path and SHA-256 from `windows.json` ({"version","sha256","url"}); only paths on our own server.
 pub fn parse_manifest(json: &str) -> Result<(String, String)> {
-    let v: serde_json::Value = serde_json::from_str(json).context("Antwort vom NAS ist ungültig")?;
+    let v: serde_json::Value = serde_json::from_str(json).context("The answer of the server is not valid")?;
     let url = v["url"].as_str().unwrap_or("");
     let sha = v["sha256"].as_str().unwrap_or("").to_ascii_lowercase();
     let path_ok = url.starts_with('/')
@@ -40,14 +40,14 @@ pub fn parse_manifest(json: &str) -> Result<(String, String)> {
         && !url.contains("..")
         && !url.contains(['\\', ':', '?', '#']);
     if !path_ok || sha.len() != 64 || !sha.bytes().all(|b| b.is_ascii_hexdigit()) {
-        bail!("Antwort vom NAS ist ungültig");
+        bail!("The answer of the server is not valid");
     }
     Ok((url.to_string(), sha))
 }
 
 pub fn check_sha(data: &[u8], want: &str) -> Result<()> {
     if sha256_hex(data) != want.to_ascii_lowercase() {
-        bail!("Die geladene BCC-Sync-Datei ist beschädigt (Prüfsumme passt nicht).");
+        bail!("The downloaded BCC-Sync file is damaged (the checksum does not fit).");
     }
     Ok(())
 }
@@ -81,7 +81,7 @@ pub fn ensure_ca(setup_exe: &Path) -> Result<()> {
     }
     let code = crate::win::run_elevated(setup_exe, "--admin-cert")?;
     if code != 0 {
-        bail!("Das BCC-Zertifikat ließ sich nicht einrichten (Fehler {code}).");
+        bail!("The BCC certificate could not be set up (error {code}).");
     }
     Ok(())
 }
@@ -112,7 +112,7 @@ fn agent() -> Result<ureq::Agent> {
         .into())
 }
 
-const OFFLINE: &str = "Das NAS ist nicht erreichbar – nur zuhause im WLAN oder mit eingeschaltetem VPN in der BCC-App.";
+const OFFLINE: &str = "The server cannot be reached – only at home in the Wi-Fi, or with the VPN of the BCC app switched on.";
 
 /// Downloads the BCC-Sync setup from the NAS, checks the checksum and stores it in the temp folder.
 pub fn download_sync(mut progress: impl FnMut(f32)) -> Result<PathBuf> {
@@ -141,7 +141,7 @@ pub fn download_sync(mut progress: impl FnMut(f32)) -> Result<PathBuf> {
     }
     check_sha(&data, &sha)?;
     let file = std::env::temp_dir().join("bcc-sync-setup.exe");
-    std::fs::write(&file, &data).context("BCC-Sync-Setup lässt sich nicht speichern")?;
+    std::fs::write(&file, &data).context("The BCC-Sync setup cannot be saved")?;
     Ok(file)
 }
 
@@ -151,7 +151,7 @@ pub fn install_sync(setup: &Path) -> Result<()> {
     let _ = std::fs::remove_file(setup);
     match code? {
         0 => Ok(()),
-        c => bail!("BCC-Sync ließ sich nicht installieren (Fehler {c})."),
+        c => bail!("BCC-Sync could not be installed (error {c})."),
     }
 }
 

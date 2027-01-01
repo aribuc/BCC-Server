@@ -103,11 +103,11 @@ fn is_heif_ftyp(head: &[u8]) -> bool {
 // ---------------------------------------------------------------------------------------------
 
 const NO_FFMPEG_HEIF: &str =
-    "HEIC/HEIF/AVIF-Bilder benötigen ffmpeg (Version 7.1 oder neuer), das nicht gefunden wurde.";
+    "HEIC/HEIF/AVIF pictures need ffmpeg (version 7.1 or newer), which was not found.";
 const NO_FFMPEG_VIDEO: &str =
-    "Für Video-Vorschaubilder wird ffmpeg benötigt, das nicht gefunden wurde.";
+    "Previews of videos need ffmpeg, which was not found.";
 const NO_FFPROBE: &str =
-    "Für Video-Metadaten wird ffprobe (Teil von ffmpeg) benötigt, das nicht gefunden wurde.";
+    "Details of videos need ffprobe (part of ffmpeg), which was not found.";
 
 /// Decodes a media file in the full resolution available, turned the right way
 /// (EXIF orientation or HEIF `irot`/video rotation applied).
@@ -143,7 +143,7 @@ const MAX_PIXEL_BYTES: u64 = 1 << 30;
 pub(crate) fn check_size(decoder: &impl ImageDecoder, path: &Path) -> Result<()> {
     if decoder.total_bytes() > MAX_PIXEL_BYTES {
         let (width, height) = decoder.dimensions();
-        bail!("Bild ist zu groß oder beschädigt ({width} × {height}): {}", path.display());
+        bail!("The picture is too big or damaged ({width} × {height}): {}", path.display());
     }
     Ok(())
 }
@@ -152,13 +152,13 @@ pub(crate) fn check_size(decoder: &impl ImageDecoder, path: &Path) -> Result<()>
 /// so that phone photos are not shown sideways.
 fn decode_raster(path: &Path, edge: u32) -> Result<DynamicImage> {
     let mut decoder = ImageReader::open(path)
-        .with_context(|| format!("Bild kann nicht geöffnet werden: {}", path.display()))?
+        .with_context(|| format!("The picture cannot be opened: {}", path.display()))?
         .with_guessed_format()?
         .into_decoder()
-        .context("Bildformat wird nicht unterstützt")?;
+        .context("This picture format is not supported")?;
     check_size(&decoder, path)?;
     let orientation = decoder.orientation().ok();
-    let image = DynamicImage::from_decoder(decoder).context("Bild konnte nicht dekodiert werden")?;
+    let image = DynamicImage::from_decoder(decoder).context("The picture could not be decoded")?;
     // Scale down first, then turn: that moves far fewer pixels.
     let mut image = crate::thumbnails::shrink(image, edge);
     if let Some(orientation) = orientation {
@@ -1009,7 +1009,7 @@ const CANON_PREVIEW_UUID: [u8; 16] = [
 
 fn inspect_raw(path: &Path) -> Result<RawInfo> {
     let file = File::open(path)
-        .with_context(|| format!("RAW-Datei kann nicht geöffnet werden: {}", path.display()))?;
+        .with_context(|| format!("The RAW file cannot be opened: {}", path.display()))?;
     let len = file.metadata()?.len();
     let src = Src::File(&file, len);
     let head = src.read_up_to(0, 128).unwrap_or_default();
@@ -1375,7 +1375,7 @@ fn decode_raw(path: &Path, edge: u32) -> Result<DynamicImage> {
         }
     }
     if previews.is_empty() {
-        bail!("Keine eingebettete Vorschau in der RAW-Datei gefunden: {}", path.display());
+        bail!("No embedded preview found in the RAW file: {}", path.display());
     }
 
     let mut last_error = None;
@@ -1409,7 +1409,7 @@ fn decode_raw(path: &Path, edge: u32) -> Result<DynamicImage> {
         }
     }
     Err(anyhow!(
-        "RAW-Vorschau konnte nicht dekodiert werden: {}{}",
+        "The RAW preview could not be decoded: {}{}",
         path.display(),
         last_error.map(|e| format!(" ({e})")).unwrap_or_default()
     ))
@@ -1421,9 +1421,9 @@ fn rgb_image(bytes: &[u8], width: u32, height: u32, stride: u32) -> Result<Dynam
     let mut pixels = Vec::with_capacity(row * height as usize);
     for y in 0..height as usize {
         let start = y * stride as usize;
-        pixels.extend_from_slice(bytes.get(start..start + row).context("RGB-Vorschau unvollständig")?);
+        pixels.extend_from_slice(bytes.get(start..start + row).context("Incomplete RGB preview")?);
     }
-    let image = image::RgbImage::from_raw(width, height, pixels).context("RGB-Vorschau ungültig")?;
+    let image = image::RgbImage::from_raw(width, height, pixels).context("RGB preview not valid")?;
     Ok(DynamicImage::ImageRgb8(image))
 }
 
@@ -1445,18 +1445,18 @@ pub struct HeifInfo {
 /// Reads size and rotation of the primary picture from the HEIF `meta` block (without decoding).
 pub fn heif_info(path: &Path) -> Result<HeifInfo> {
     let file = File::open(path)
-        .with_context(|| format!("Datei kann nicht geöffnet werden: {}", path.display()))?;
+        .with_context(|| format!("The file cannot be opened: {}", path.display()))?;
     let src = Src::File(&file, file.metadata()?.len());
     let (start, end) = bmff_boxes(src, 0, src.len())
         .into_iter()
         .take(64)
         .find(|(kind, _, _)| kind == b"meta")
         .map(|(_, s, e)| (s, e))
-        .context("Kein HEIF-meta-Block gefunden")?;
+        .context("No HEIF meta block found")?;
     let meta = src
         .read_at(start, (end - start).min(16 * 1024 * 1024) as usize)
-        .context("HEIF-meta-Block nicht lesbar")?;
-    parse_heif_meta(&meta).context("HEIF-Metadaten unvollständig")
+        .context("HEIF meta block cannot be read")?;
+    parse_heif_meta(&meta).context("Incomplete HEIF metadata")
 }
 
 fn parse_heif_meta(meta: &[u8]) -> Option<HeifInfo> {
@@ -1570,14 +1570,14 @@ fn decode_heif_with(ffmpeg: &Path, path: &Path, edge: u32) -> Result<DynamicImag
     args.extend(["-f", "image2pipe", "-c:v", "ppm", "-pix_fmt", "rgb24", "-"].map(OsString::from));
     run_tool(ffmpeg, &args, Duration::from_secs(120))
         .and_then(decode_ppm)
-        .with_context(|| format!("HEIF/AVIF konnte nicht dekodiert werden: {}", path.display()))
+        .with_context(|| format!("HEIF/AVIF could not be decoded: {}", path.display()))
 }
 
 /// Reads the PPM output (P6, 8 bits) of ffmpeg. PPM instead of BMP, because the BMP decoder of the
 /// `image` crate is very slow with large pictures.
 fn decode_ppm(mut data: Vec<u8>) -> Result<DynamicImage> {
     if data.is_empty() {
-        bail!("ffmpeg hat kein Bild geliefert");
+        bail!("ffmpeg gave no picture");
     }
     // Header: "P6" white space width white space height white space maximum value exactly one space.
     let mut fields = Vec::with_capacity(4);
@@ -1597,25 +1597,25 @@ fn decode_ppm(mut data: Vec<u8>) -> Result<DynamicImage> {
             position += 1;
         }
         if start == position {
-            bail!("ffmpeg-Ausgabe ist kein PPM-Bild");
+            bail!("The output of ffmpeg is not a PPM picture");
         }
         fields.push(std::str::from_utf8(&data[start..position]).unwrap_or(""));
     }
     let number = |text: &str| text.parse::<u32>().ok().filter(|&n| n > 0);
     let (Some(width), Some(height), Some(255)) = (number(fields[1]), number(fields[2]), number(fields[3])) else {
-        bail!("ffmpeg-Ausgabe ist kein 8-Bit-PPM-Bild");
+        bail!("The output of ffmpeg is not an 8-bit PPM picture");
     };
     if fields[0] != "P6" {
-        bail!("ffmpeg-Ausgabe ist kein PPM-Bild");
+        bail!("The output of ffmpeg is not a PPM picture");
     }
     let size = width as usize * height as usize * 3;
     let start = position + 1;
     if data.len() < start + size {
-        bail!("ffmpeg-Ausgabe unvollständig");
+        bail!("Incomplete output of ffmpeg");
     }
     data.truncate(start + size);
     data.drain(..start);
-    let image = image::RgbImage::from_raw(width, height, data).context("PPM-Bild ungültig")?;
+    let image = image::RgbImage::from_raw(width, height, data).context("PPM picture not valid")?;
     Ok(DynamicImage::ImageRgb8(image))
 }
 
@@ -1713,7 +1713,7 @@ fn run_tool(program: &Path, args: &[OsString], timeout: Duration) -> Result<Vec<
         const CREATE_NO_WINDOW: u32 = 0x0800_0000;
         command.creation_flags(CREATE_NO_WINDOW);
     }
-    let mut child = command.spawn().with_context(|| format!("{name} konnte nicht gestartet werden"))?;
+    let mut child = command.spawn().with_context(|| format!("{name} could not be started"))?;
     fn read_all(pipe: Option<impl Read + Send + 'static>) -> std::thread::JoinHandle<Vec<u8>> {
         std::thread::spawn(move || {
             let mut buffer = Vec::new();
@@ -1734,7 +1734,7 @@ fn run_tool(program: &Path, args: &[OsString], timeout: Duration) -> Result<Vec<
         if Instant::now() >= deadline {
             let _ = child.kill();
             let _ = child.wait();
-            bail!("{name} hat zu lange gebraucht und wurde abgebrochen");
+            bail!("{name} took too long and was stopped");
         }
         std::thread::sleep(Duration::from_millis(5));
     };
@@ -1743,7 +1743,7 @@ fn run_tool(program: &Path, args: &[OsString], timeout: Duration) -> Result<Vec<
     if !status.success() {
         let message = String::from_utf8_lossy(&errors);
         let message = message.lines().rev().find(|line| !line.trim().is_empty()).unwrap_or("").trim();
-        bail!("{name} ist fehlgeschlagen ({status}): {message}");
+        bail!("{name} failed ({status}): {message}");
     }
     Ok(output)
 }
@@ -1784,8 +1784,8 @@ fn probe_video_with(ffprobe: &Path, path: &Path) -> Result<VideoInfo> {
         .to_vec();
     args.push(path.as_os_str().to_owned());
     let output = run_tool(ffprobe, &args, Duration::from_secs(30))
-        .with_context(|| format!("Video kann nicht gelesen werden: {}", path.display()))?;
-    let json: serde_json::Value = serde_json::from_slice(&output).context("ffprobe-Ausgabe ungültig")?;
+        .with_context(|| format!("The video cannot be read: {}", path.display()))?;
+    let json: serde_json::Value = serde_json::from_slice(&output).context("The output of ffprobe is not valid")?;
     Ok(parse_probe(&json))
 }
 
@@ -1924,7 +1924,7 @@ fn video_frame_with(ffmpeg: &Path, ffprobe: Option<&Path>, path: &Path, max_edge
     extract_frame(ffmpeg, path, Some(thumbnail_time(duration)), max_edge)
         // Shorter than thought or seeking failed: take the first frame.
         .or_else(|_| extract_frame(ffmpeg, path, None, max_edge))
-        .with_context(|| format!("Video-Vorschaubild konnte nicht erzeugt werden: {}", path.display()))
+        .with_context(|| format!("The preview of the video could not be made: {}", path.display()))
 }
 
 fn extract_frame(ffmpeg: &Path, path: &Path, time: Option<f64>, max_edge: u32) -> Result<DynamicImage> {

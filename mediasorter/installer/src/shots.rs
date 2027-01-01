@@ -24,10 +24,10 @@ pub fn run(dir: PathBuf) {
     ui.show().unwrap();
     ui.set_version(crate::install::VERSION.into());
     ui.set_location(r"C:\Users\Name\AppData\Local\Programs\MediaSorter".into());
-    ui.set_status("Programmdateien werden kopiert …".into());
+    ui.set_status("Copying the program files …".into());
     ui.set_progress(0.62);
-    ui.set_error("MediaSorter ist noch geöffnet. Bitte schließen und erneut versuchen.".into());
-    ui.set_done_note("Du findest MediaSorter im Startmenü.".into());
+    ui.set_error("MediaSorter is still open. Please close it and try again.".into());
+    ui.set_done_note("You find MediaSorter in the start menu.".into());
     for (theme, force) in [("hell", 1), ("dunkel", 2)] {
         ui.global::<crate::Theme>().set_force(force);
         for page in [0, 1, 2, 3, 4, 5, 10, 11] {

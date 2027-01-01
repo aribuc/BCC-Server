@@ -190,7 +190,7 @@ struct NotMigrated;
 
 impl fmt::Display for NotMigrated {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        f.write_str("Dieses Konto ist noch nicht umgestellt.")
+        f.write_str("This account has not been converted yet.")
     }
 }
 
@@ -221,7 +221,7 @@ pub fn parse_ca(pem: &[u8]) -> Result<Vec<Certificate<'static>>> {
         })
         .collect();
     if certs.is_empty() {
-        bail!("Die Datei enthält kein Zertifikat im PEM-Format.");
+        bail!("The file contains no certificate in PEM format.");
     }
     Ok(certs)
 }
@@ -244,11 +244,11 @@ impl Client {
             .http_status_as_error(false)
             .max_redirects(0);
         if base.starts_with("https://") {
-            let pem = ca_pem.context("Für die NAS-Verbindung fehlt das BCC-Root-Zertifikat (bcc-root-ca.crt).")?;
+            let pem = ca_pem.context("The connection to the server needs the BCC root certificate (bcc-root-ca.crt).")?;
             let roots = RootCerts::Specific(Arc::new(parse_ca(pem)?));
             config = config.tls_config(TlsConfig::builder().root_certs(roots).build());
         } else if !loopback_http(&base) {
-            bail!("Die NAS-Adresse muss mit https:// beginnen.");
+            bail!("The address of the server must begin with https://.");
         }
         Ok(Self { agent: config.build().into(), base, token: None, device: None, store: Arc::default() })
     }
@@ -309,7 +309,7 @@ impl Client {
             Err(error) => return Err(error),
         };
         if r["kind"].as_str() == Some("device") {
-            let folder = r["folder"].as_str().context("Unerwartete Antwort vom NAS")?.to_owned();
+            let folder = r["folder"].as_str().context("Unexpected answer of the server")?.to_owned();
             self.device = Some(FamilyDevice { name: r["user"].as_str().unwrap_or(name).to_owned(), folder });
         }
         Ok(r["user"].as_str().unwrap_or(name).to_owned())
@@ -319,7 +319,7 @@ impl Client {
     /// from then on the PIN never leaves the PC again.
     fn login_old(&mut self, name: &str, pin: &str, device: &str) -> Result<Value> {
         let r = self.call("POST", "/api/sync/login", Some(&json!({"name": name, "password": pin})))?;
-        self.token = Some(r["token"].as_str().context("Unerwartete Antwort vom NAS")?.to_owned());
+        self.token = Some(r["token"].as_str().context("Unexpected answer of the server")?.to_owned());
         let user = r["user"].as_str().unwrap_or(name).to_owned();
         // if it does not work, again the next time
         let _ = self.call("POST", "/api/auth/srp/register", Some(&crate::srp::registration(&user, pin)));
@@ -371,7 +371,7 @@ impl Client {
         } else if fresh {
             guard.as_mut().map(|st| st.sync(self)).transpose()?;
         }
-        let st = guard.as_mut().context("Speicher nicht geöffnet")?;
+        let st = guard.as_mut().context("Store not opened")?;
         let out = f(st)?;
         if fresh {
             if let Some(file) = feed_path() {
@@ -397,7 +397,7 @@ impl Client {
     }
 
     fn node_id(st: &crate::store::Store, id: i64) -> Result<String> {
-        st.nodes.keys().find(|k| num_id(k) == id).cloned().context("Nicht mehr auf dem NAS.")
+        st.nodes.keys().find(|k| num_id(k) == id).cloned().context("No longer on the server.")
     }
 
     /// Which of these SHA-256 (hex) does the gallery already have?
@@ -658,7 +658,7 @@ impl Client {
         if bytes.is_empty() {
             return Ok(Value::Null);
         }
-        serde_json::from_slice(&bytes).context("Unerwartete Antwort vom NAS")
+        serde_json::from_slice(&bytes).context("Unexpected answer of the server")
     }
 
     pub fn put_bytes(&self, path: &str, data: &[u8]) -> Result<()> {
@@ -683,9 +683,9 @@ impl Client {
         if st["mode"].as_str() != Some("srp") {
             return Err(NotMigrated.into());
         }
-        let text = |k: &str| st[k].as_str().map(str::to_owned).context("Unerwartete Antwort vom NAS");
+        let text = |k: &str| st[k].as_str().map(str::to_owned).context("Unexpected answer of the server");
         let salt = crate::e2e::unb64(&text("salt")?)?;
-        let iter = st["iter"].as_u64().context("Unerwartete Antwort vom NAS")? as u32;
+        let iter = st["iter"].as_u64().context("Unexpected answer of the server")? as u32;
         let b = num_bigint::BigUint::from_bytes_be(&crate::e2e::unb64(&text("B")?)?);
         let proof = crate::srp::make(name, pin, &salt, iter, &b, None)?;
         let r = self.call(
@@ -698,16 +698,16 @@ impl Client {
         )?;
         let m2 = crate::e2e::unb64(r["M2"].as_str().unwrap_or(""))?;
         if !crate::srp::check_m2(&proof, &m2) {
-            bail!("Der Server konnte sich nicht ausweisen – Anmeldung abgebrochen.");
+            bail!("The server could not prove who it is – sign-in stopped.");
         }
-        self.token = Some(r["token"].as_str().context("Unerwartete Antwort vom NAS")?.to_owned());
+        self.token = Some(r["token"].as_str().context("Unexpected answer of the server")?.to_owned());
         Ok(r)
     }
 }
 
 /// Stores a secret (e.g. the BCC key) like the token: Windows DPAPI, otherwise a 0600 file.
 pub fn save_secret(file: &str, data: &[u8]) -> Result<()> {
-    let dir = paths::data_dir().context("Kein Datenordner")?;
+    let dir = paths::data_dir().context("No data folder")?;
     std::fs::create_dir_all(&dir)?;
     write_private(&dir.join(file), &protect(data)?)
 }
@@ -740,7 +740,7 @@ fn check(mut response: Response<Body>) -> Result<Response<Body>> {
         .ok()
         .and_then(|bytes| serde_json::from_slice::<Value>(&bytes).ok())
         .and_then(|body| body.get("detail").and_then(Value::as_str).map(str::to_owned))
-        .unwrap_or_else(|| format!("Das NAS antwortet mit Fehler {status}."));
+        .unwrap_or_else(|| format!("The server answers with error {status}."));
     Err(ApiError { status, detail }.into())
 }
 
@@ -807,7 +807,7 @@ fn token_path() -> Option<PathBuf> {
 // shortcut: Linux uses no keyring (Secret Service), only a 0600 file in the data folder;
 // switch to libsecret if needed.
 pub fn save_token(token: &str) -> Result<()> {
-    let path = token_path().context("Kein Datenordner")?;
+    let path = token_path().context("No data folder")?;
     if let Some(parent) = path.parent() {
         std::fs::create_dir_all(parent)?;
     }
@@ -844,7 +844,7 @@ fn write_private(path: &Path, data: &[u8]) -> Result<()> {
 
 #[cfg(windows)]
 fn protect(data: &[u8]) -> Result<Vec<u8>> {
-    dpapi::run(data, true).context("Token konnte nicht verschlüsselt werden (DPAPI)")
+    dpapi::run(data, true).context("The token could not be encrypted (DPAPI)")
 }
 
 #[cfg(windows)]

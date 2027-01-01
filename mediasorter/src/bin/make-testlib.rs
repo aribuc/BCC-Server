@@ -103,7 +103,7 @@ fn exif_block(date: &str, camera: (&str, &str), gps: Option<(f64, f64)>, orienta
         writer.push_field(field);
     }
     let mut buffer = Cursor::new(Vec::new());
-    writer.write(&mut buffer, false).expect("EXIF schreiben");
+    writer.write(&mut buffer, false).expect("write EXIF");
     buffer.into_inner()
 }
 
@@ -178,12 +178,12 @@ fn write_jpeg(path: &Path, image: &RgbImage, exif: Option<&[u8]>, quality: u8) {
         out.extend_from_slice(exif);
     }
     out.extend_from_slice(&jpeg[2..]);
-    fs::write(path, out).expect("Datei schreiben");
+    fs::write(path, out).expect("write the file");
 }
 
 fn main() {
     let mut args = std::env::args().skip(1);
-    let root = PathBuf::from(args.next().expect("Zielordner angeben"));
+    let root = PathBuf::from(args.next().expect("name a target folder"));
     let count: u32 = args.next().and_then(|n| n.parse().ok()).unwrap_or(240);
     let mut rng = Rng(0x9E37_79B9_7F4A_7C15);
     let mut written = 0;
@@ -192,7 +192,7 @@ fn main() {
     for n in 0..count {
         let event = &EVENTS[(n as usize) % EVENTS.len()];
         let dir = root.join(event.folder);
-        fs::create_dir_all(&dir).expect("Ordner");
+        fs::create_dir_all(&dir).expect("folder");
         let camera = CAMERAS[rng.range(CAMERAS.len() as u64) as usize];
         let portrait = rng.range(5) == 0;
         let (width, height) = if portrait { (900, 1200) } else if rng.range(4) == 0 { (1600, 900) } else { (1200, 800) };
@@ -223,7 +223,7 @@ fn main() {
 
     // Pictures without EXIF
     let scans = root.join("Scans");
-    fs::create_dir_all(&scans).expect("Ordner");
+    fs::create_dir_all(&scans).expect("folder");
     for n in 0..8 {
         let image = paint(&mut rng, 1000, 1400, 900 + n);
         write_jpeg(&scans.join(format!("Scan {:02}.jpg", n + 1)), &image, None, 85);
@@ -231,8 +231,8 @@ fn main() {
     }
 
     // Duplicates: exact copy + scaled-down version, compressed again
-    let dupes = root.join("Duplikate");
-    fs::create_dir_all(&dupes).expect("Ordner");
+    let dupes = root.join("Duplicates");
+    fs::create_dir_all(&dupes).expect("folder");
     for (i, (path, image)) in first_paths.iter().enumerate().take(4) {
         let name = path.file_name().map(|n| n.to_string_lossy().to_string()).unwrap_or_default();
         fs::copy(path, dupes.join(format!("Kopie von {name}"))).expect("Kopie");
@@ -242,8 +242,8 @@ fn main() {
     }
 
     // Videos
-    let videos = root.join("Videos");
-    fs::create_dir_all(&videos).expect("Ordner");
+    let videos = root.join("videos");
+    fs::create_dir_all(&videos).expect("folder");
     let mut made_videos = 0;
     for (i, pattern) in ["testsrc2", "mandelbrot", "smptebars"].iter().enumerate() {
         let target = videos.join(format!("Clip {}.mp4", i + 1));
@@ -257,5 +257,5 @@ fn main() {
             made_videos += 1;
         }
     }
-    println!("{written} Bilder und {made_videos} Videos in {} erzeugt", root.display());
+    println!("{written} pictures and {made_videos} videos made in {}", root.display());
 }

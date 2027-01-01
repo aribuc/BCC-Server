@@ -35,12 +35,12 @@ $folder = "$env:LOCALAPPDATA\Programs\MediaSorter"
 
 # 1. install
 $p = Start-Process $New -PassThru; $f = Window $p.Id; Start-Sleep 2; Shot 'setup-1'
-Press $f 'Installieren'; Press $f 'Schließen' 120; $p.WaitForExit(20000) | Out-Null
+Press $f 'Install'; Press $f 'Close' 120; $p.WaitForExit(20000) | Out-Null
 "installed: $(Installed)"
 
 # 2. once more over it, like an update, and start it
 $p = Start-Process $New -PassThru; $f = Window $p.Id; Start-Sleep 2; Shot 'setup-2'
-Press $f 'Aktualisieren'; Start-Sleep 2; Press $f 'MediaSorter starten' 120; Shot 'setup-3'; $p.WaitForExit(20000) | Out-Null
+Press $f 'Update'; Start-Sleep 2; Press $f 'Start MediaSorter' 120; Shot 'setup-3'; $p.WaitForExit(20000) | Out-Null
 if ((Installed) -ne $Version) { throw "Windows says version $(Installed) instead of $Version" }
 "updated: $(Installed)"
 $m = WaitFor 'running program' { Get-Process MediaSorter -ErrorAction SilentlyContinue | Select-Object -First 1 }
@@ -106,6 +106,6 @@ if (Test-Path $net) {
 # 5. remove
 $p = Start-Process "$folder\Deinstallieren.exe" '--uninstall' -PassThru; Start-Sleep 3
 $q = Get-Process | Where-Object { $_.MainWindowTitle -like '*MediaSorter*' } | Select-Object -First 1
-$f = Window $q.Id; Shot 'remove'; Press $f 'Entfernen'; Start-Sleep 5; Press $f 'Schließen'; Start-Sleep 6
+$f = Window $q.Id; Shot 'remove'; Press $f 'Remove'; Start-Sleep 5; Press $f 'Close'; Start-Sleep 6
 if ((Installed) -or (Test-Path "$folder\MediaSorter.exe")) { throw 'Something is left after removing it' }
 'removed, everything all right'

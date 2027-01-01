@@ -21,7 +21,7 @@ use sha2::{Digest, Sha256};
 /// SHA-256 of the file content as lowercase hex (64 characters). Streams the file.
 pub fn content_hash(path: &Path) -> Result<String> {
     let mut file = File::open(path)
-        .with_context(|| format!("Datei konnte nicht geöffnet werden: {}", path.display()))?;
+        .with_context(|| format!("The file could not be opened: {}", path.display()))?;
     let mut hasher = Sha256::new();
     let mut buffer = vec![0u8; 256 * 1024];
     loop {
@@ -31,7 +31,7 @@ pub fn content_hash(path: &Path) -> Result<String> {
             Err(error) if error.kind() == std::io::ErrorKind::Interrupted => continue,
             Err(error) => {
                 return Err(error).with_context(|| {
-                    format!("Datei konnte nicht gelesen werden: {}", path.display())
+                    format!("The file could not be read: {}", path.display())
                 })
             }
         };

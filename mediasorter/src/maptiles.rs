@@ -372,9 +372,9 @@ impl TileFetcher {
         }
 
         let network_error = if !allow_network || !self.network_enabled.load(Ordering::Relaxed) {
-            anyhow!("Kartenkachel nicht im Cache und Netzwerkzugriff deaktiviert.")
+            anyhow!("Map tile not in the cache and the network is switched off.")
         } else if self.in_backoff() {
-            anyhow!("Kartenkacheln derzeit nicht erreichbar (offline?).")
+            anyhow!("Map tiles cannot be reached right now (offline?).")
         } else {
             match self.download(z, x, y, path.as_deref(), stale.as_ref().map(|(_, modified)| *modified)) {
                 Ok(Some(tile)) => {
@@ -388,7 +388,7 @@ impl TileFetcher {
                         lock(&self.memory).insert(key, Arc::clone(&tile));
                         return Ok(tile);
                     }
-                    anyhow!("Kartenkachel: unerwartete Antwort 304 ohne Cache-Datei.")
+                    anyhow!("Map tile: unexpected answer 304 without a cache file.")
                 }
                 Err(error) => error,
             }
@@ -418,7 +418,7 @@ impl TileFetcher {
         let _slot = NetworkSlot::acquire();
         // After waiting for a free slot: found out to be offline in the meantime?
         if self.in_backoff() {
-            bail!("Kartenkacheln derzeit nicht erreichbar (offline?).");
+            bail!("Map tiles cannot be reached right now (offline?).");
         }
         let mut request = self.agent.get(&url);
         if let Some(modified) = cached_modified {
@@ -430,7 +430,7 @@ impl TileFetcher {
             Ok(response) => response,
             Err(error) => {
                 self.set_backoff(OFFLINE_BACKOFF);
-                return Err(anyhow!(error).context("Kartenkachel konnte nicht geladen werden (offline?)."));
+                return Err(anyhow!(error).context("The map tile could not be loaded (offline?)."));
             }
         };
         let status = response.status().as_u16();
@@ -444,16 +444,16 @@ impl TileFetcher {
             }
             403 | 418 | 429 => {
                 self.set_backoff(BLOCKED_BACKOFF);
-                bail!("Kartenserver lehnt Anfragen ab (HTTP {status}). Bitte später erneut versuchen.");
+                bail!("The map server refuses requests (HTTP {status}). Please try again later.");
             }
-            _ => bail!("Kartenkachel konnte nicht geladen werden (HTTP {status})."),
+            _ => bail!("The map tile could not be loaded (HTTP {status})."),
         }
         let bytes = response
             .body_mut()
             .with_config()
             .limit(MAX_TILE_BYTES)
             .read_to_vec()
-            .map_err(|error| anyhow!(error).context("Kartenkachel unvollständig empfangen."))?;
+            .map_err(|error| anyhow!(error).context("Map tile received incompletely."))?;
         let tile = decode_tile(&bytes)?;
         if let Some(path) = path {
             // Cache errors (e.g. write-protected) are not fatal.
@@ -469,17 +469,17 @@ fn lock<T>(mutex: &Mutex<T>) -> MutexGuard<'_, T> {
 
 fn validate_tile(z: u32, x: u32, y: u32) -> Result<()> {
     if z > MAX_ZOOM {
-        bail!("Ungültige Kartenkachel: Zoomstufe {z} > {MAX_ZOOM}.");
+        bail!("Map tile not valid: zoom level {z} > {MAX_ZOOM}.");
     }
     let n = 1u32 << z;
     if x >= n || y >= n {
-        bail!("Ungültige Kartenkachel {z}/{x}/{y}.");
+        bail!("Map tile not valid {z}/{x}/{y}.");
     }
     Ok(())
 }
 
 fn decode_tile(bytes: &[u8]) -> Result<Pixels> {
-    let image = image::load_from_memory(bytes).context("Kartenkachel ist kein gültiges Bild.")?;
+    let image = image::load_from_memory(bytes).context("The map tile is not a valid picture.")?;
     let image = if image.width() != TILE_SIZE || image.height() != TILE_SIZE {
         image.resize_exact(TILE_SIZE, TILE_SIZE, image::imageops::FilterType::Triangle)
     } else {
@@ -490,7 +490,7 @@ fn decode_tile(bytes: &[u8]) -> Result<Pixels> {
 }
 
 fn write_atomically(path: &Path, bytes: &[u8]) -> Result<()> {
-    let dir = path.parent().context("Kachelpfad ohne Verzeichnis")?;
+    let dir = path.parent().context("Tile path without a folder")?;
     fs::create_dir_all(dir)?;
     static COUNTER: AtomicU64 = AtomicU64::new(0);
     let unique = COUNTER.fetch_add(1, Ordering::Relaxed);
@@ -541,10 +541,10 @@ pub fn render_map(
     height: u32,
 ) -> Result<Pixels> {
     if width == 0 || height == 0 || width > MAX_RENDER_EDGE || height > MAX_RENDER_EDGE {
-        bail!("Ungültige Kartengröße {width}×{height}.");
+        bail!("Map size not valid {width}×{height}.");
     }
     if !center_lat.is_finite() || !center_lon.is_finite() {
-        bail!("Ungültiger Kartenmittelpunkt.");
+        bail!("Centre of the map not valid.");
     }
     let zoom = clamp_zoom(zoom);
     let tile_zoom = (zoom.round() as u32).min(MAX_ZOOM);

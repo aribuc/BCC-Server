@@ -46,7 +46,7 @@ impl Writer {
             let catalog = match tasks::open_catalog() {
                 Ok(catalog) => catalog,
                 Err(error) => {
-                    let message = format!("Änderungen können nicht gespeichert werden: {error:#}");
+                    let message = format!("Changes cannot be saved: {error:#}");
                     ui(move |c| c.set_error(&message));
                     return;
                 }
@@ -84,51 +84,51 @@ fn ui(f: impl FnOnce(&Controller) + Send + 'static) {
 fn apply(catalog: &Catalog, write: Write, xmp: bool) -> Result<()> {
     let (meta, reload): (Vec<MediaId>, Vec<MediaId>) = match write {
         Write::Rating(ids, rating) => {
-            catalog.set_rating(&ids, rating).context("Bewertung nicht gespeichert")?;
+            catalog.set_rating(&ids, rating).context("Rating not saved")?;
             (ids, Vec::new())
         }
         Write::Favorite(ids, favorite) => {
-            catalog.set_favorite(&ids, favorite).context("Favorit nicht gespeichert")?;
+            catalog.set_favorite(&ids, favorite).context("Favourite not saved")?;
             (ids, Vec::new())
         }
         Write::AddTag(ids, tag) => {
-            catalog.add_tag(&ids, &tag).context("Tag nicht gespeichert")?;
+            catalog.add_tag(&ids, &tag).context("Tag not saved")?;
             (ids, Vec::new())
         }
         Write::RemoveTag(ids, tag) => {
-            catalog.remove_tag(&ids, &tag).context("Tag nicht entfernt")?;
+            catalog.remove_tag(&ids, &tag).context("Tag not removed")?;
             (ids, Vec::new())
         }
         Write::Edit(id, json) => {
-            catalog.set_edit(id, json.as_deref()).context("Bearbeitung nicht gespeichert")?;
+            catalog.set_edit(id, json.as_deref()).context("Edit not saved")?;
             (vec![id], Vec::new())
         }
         Write::Caption(id, caption) => {
-            catalog.set_caption(id, &caption).context("Beschriftung nicht gespeichert")?;
+            catalog.set_caption(id, &caption).context("Description not saved")?;
             (vec![id], Vec::new())
         }
         Write::CreateAlbum(name, ids) => {
-            let album = catalog.create_album(&name).context("Album konnte nicht angelegt werden")?;
+            let album = catalog.create_album(&name).context("The album could not be created")?;
             if !ids.is_empty() {
                 catalog.add_to_album(album, &ids)?;
             }
             (Vec::new(), ids)
         }
         Write::RenameAlbum(id, name) => {
-            catalog.rename_album(id, &name).context("Album konnte nicht umbenannt werden")?;
+            catalog.rename_album(id, &name).context("The album could not be renamed")?;
             (Vec::new(), Vec::new())
         }
         Write::DeleteAlbum(id) => {
             let ids = catalog.album_media(id)?;
-            catalog.delete_album(id).context("Album konnte nicht gelöscht werden")?;
+            catalog.delete_album(id).context("The album could not be deleted")?;
             (Vec::new(), ids)
         }
         Write::AddToAlbum(id, ids) => {
-            catalog.add_to_album(id, &ids).context("Zum Album hinzufügen fehlgeschlagen")?;
+            catalog.add_to_album(id, &ids).context("Adding to the album did not work")?;
             (Vec::new(), ids)
         }
         Write::RemoveFromAlbum(id, ids) => {
-            catalog.remove_from_album(id, &ids).context("Aus dem Album entfernen fehlgeschlagen")?;
+            catalog.remove_from_album(id, &ids).context("Removing from the album did not work")?;
             (Vec::new(), ids)
         }
     };
@@ -168,8 +168,8 @@ fn write_sidecars(catalog: &Catalog, ids: &[MediaId]) -> Result<()> {
     }
     match failed.as_slice() {
         [] => Ok(()),
-        [one] => anyhow::bail!("XMP nicht geschrieben – {one}"),
-        many => anyhow::bail!("{} XMP-Dateien konnten nicht geschrieben werden (z. B. {}).", many.len(), many[0]),
+        [one] => anyhow::bail!("XMP not written – {one}"),
+        many => anyhow::bail!("{} XMP files could not be written (for example {}).", many.len(), many[0]),
     }
 }
 
@@ -432,7 +432,7 @@ impl Controller {
     pub(super) fn set_xmp_write(&self, on: bool) {
         if let Some(catalog) = &self.catalog {
             if let Err(error) = catalog.set_setting(XMP_SETTING, if on { "1" } else { "0" }) {
-                eprintln!("Einstellung {XMP_SETTING} nicht gespeichert: {error:#}");
+                eprintln!("Setting {XMP_SETTING} not saved: {error:#}");
             }
         }
     }
@@ -533,7 +533,7 @@ impl Controller {
         };
         let Some(path) = path else { return };
         if std::env::var_os("MS_HARNESS").is_some() {
-            println!("Im Dateimanager zeigen: {}", path.display());
+            println!("Show in the file manager: {}", path.display());
             return;
         }
         #[cfg(target_os = "windows")]
@@ -544,13 +544,13 @@ impl Controller {
         };
         #[cfg(target_os = "windows")]
         if let Err(error) = spawned {
-            self.set_error(&format!("Dateimanager konnte nicht geöffnet werden: {error}"));
+            self.set_error(&format!("The file manager could not be opened: {error}"));
         }
         // Own thread: if the file manager has to start first, the answer takes a while.
         #[cfg(not(target_os = "windows"))]
         std::thread::spawn(move || {
             if let Err(error) = media_sorter_lib::show_in_file_manager(&path) {
-                let text = format!("Dateimanager konnte nicht geöffnet werden: {error}");
+                let text = format!("The file manager could not be opened: {error}");
                 let _ = slint::invoke_from_event_loop(move || super::with_controller(|c| c.set_error(&text)));
             }
         });

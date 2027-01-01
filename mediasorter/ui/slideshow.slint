@@ -170,14 +170,14 @@ export component Slideshow inherits Rectangle {
                 night: true;
                 y: (parent.height - self.height) / 2;
                 icon: Icons.chevron-left;
-                tooltip: "Zurück (←)";
+                tooltip: "Back (←)";
                 clicked => { root.advance(-1); }
             }
             IconButton {
                 night: true;
                 y: (parent.height - self.height) / 2;
                 icon: Show.paused ? Icons.play : Icons.pause;
-                tooltip: Show.paused ? "Fortsetzen (Leertaste)" : "Pause (Leertaste)";
+                tooltip: Show.paused ? "Go on (space bar)" : "Pause (space bar)";
                 active: Show.paused;
                 clicked => { Show.paused = !Show.paused; }
             }
@@ -185,7 +185,7 @@ export component Slideshow inherits Rectangle {
                 night: true;
                 y: (parent.height - self.height) / 2;
                 icon: Icons.chevron-right;
-                tooltip: "Weiter (→)";
+                tooltip: "Next (→)";
                 clicked => { root.advance(1); }
             }
             Rectangle { width: 10px; }
@@ -194,7 +194,7 @@ export component Slideshow inherits Rectangle {
                 y: (parent.height - self.height) / 2;
                 size: 28px;
                 icon: Icons.minus;
-                tooltip: "Kürzer (−)";
+                tooltip: "Shorter (−)";
                 clicked => { Show.interval = max(2, Show.interval - 1); }
             }
             Text {
@@ -211,7 +211,7 @@ export component Slideshow inherits Rectangle {
                 y: (parent.height - self.height) / 2;
                 size: 28px;
                 icon: Icons.plus;
-                tooltip: "Länger (+)";
+                tooltip: "Longer (+)";
                 clicked => { Show.interval = min(30, Show.interval + 1); }
             }
             Rectangle { width: 10px; }
@@ -219,7 +219,7 @@ export component Slideshow inherits Rectangle {
                 night: true;
                 y: (parent.height - self.height) / 2;
                 icon: Icons.close;
-                tooltip: "Beenden (Esc)";
+                tooltip: "Quit (Esc)";
                 clicked => { Show.stop(); }
             }
         }

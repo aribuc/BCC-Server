@@ -48,9 +48,9 @@ fn main() {
         files.push(("MediaSorter.exe".to_string(), std::fs::read(&exe).unwrap()));
         collect(&dist, &dist, &mut files);
     } else {
-        println!("cargo:warning=Keine Release-Exe: Setup ohne Inhalt (nur für Tests).");
+        println!("cargo:warning=No release exe: setup without content (only for tests).");
     }
-    let archive = pack::pack(&files).expect("Archiv");
+    let archive = pack::pack(&files).expect("Archive");
     let out = PathBuf::from(std::env::var("OUT_DIR").unwrap()).join("payload.bin");
     std::fs::write(out, archive).unwrap();
 

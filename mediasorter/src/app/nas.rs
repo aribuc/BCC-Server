@@ -38,7 +38,7 @@ static OFFLINE: AtomicBool = AtomicBool::new(false);
 static LOADING: Mutex<Option<HashSet<i64>>> = Mutex::new(None);
 /// NAS favourites at the last sync (to carry changes over to local copies).
 static FAVORITES: Mutex<Option<HashMap<i64, bool>>> = Mutex::new(None);
-/// Paths deleted last on the NAS (for "Rückgängig").
+/// Paths deleted last on the NAS (for "Undo").
 static UNDO: Mutex<Vec<i64>> = Mutex::new(Vec::new());
 const SYNC_INTERVAL: Duration = Duration::from_secs(300);
 const URL_SETTING: &str = "nas.url";
@@ -51,7 +51,7 @@ fn initial(name: &str) -> String {
 }
 
 /// Text when there is no connection to the NAS (given by docs/design.md).
-pub(super) const OFFLINE_TEXT: &str = "Server nicht erreichbar – zuhause im WLAN oder mit eingeschaltetem VPN in der BCC-App versuchen.";
+pub(super) const OFFLINE_TEXT: &str = "The server cannot be reached – try it at home in the Wi-Fi or with the VPN of the BCC app switched on.";
 
 pub(super) fn client() -> Option<Client> {
     CLIENT.read().ok()?.clone()
@@ -99,7 +99,7 @@ impl NasSync {
             let catalog = match tasks::open_catalog() {
                 Ok(catalog) => catalog,
                 Err(error) => {
-                    eprintln!("NAS-Abgleich nicht verfügbar: {error:#}");
+                    eprintln!("Synchronising with the server is not available: {error:#}");
                     return;
                 }
             };
@@ -162,7 +162,7 @@ fn round(catalog: &Catalog) {
     let (link, detail) = match client.sync(catalog) {
         Ok(_) => {
             if let Err(error) = sync_albums(&client, catalog) {
-                eprintln!("NAS-Alben: {error:#}");
+                eprintln!("Albums of the server: {error:#}");
             }
             (Link::Online, String::new())
         }
@@ -200,14 +200,14 @@ static PAIRING_RUN: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64:
 fn start_pairing() {
     let Some(client) = client() else { return };
     let run = PAIRING_RUN.fetch_add(1, Ordering::SeqCst) + 1;
-    unlock_info("Code wird erstellt …".into(), Some(String::new()));
+    unlock_info("Making a code …".into(), Some(String::new()));
     std::thread::spawn(move || {
         let pairing = match media_sorter_lib::store::start_pairing(&client) {
             Ok(p) => p,
             Err(error) => return unlock_info(format!("{error:#}"), None),
         };
         let shown = format!("{} {}", &pairing.code[..pairing.code.len().min(4)], &pairing.code[pairing.code.len().min(4)..]);
-        unlock_info("Wartet auf die Freigabe in der BCC-App … (der Code gilt 10 Minuten)".into(), Some(shown));
+        unlock_info("Waiting for the approval in the BCC app … (the code is valid for 10 minutes)".into(), Some(shown));
         let until = std::time::Instant::now() + Duration::from_secs(600);
         while std::time::Instant::now() < until && PAIRING_RUN.load(Ordering::SeqCst) == run {
             std::thread::sleep(Duration::from_millis(2500));
@@ -219,7 +219,7 @@ fn start_pairing() {
             }
         }
         if PAIRING_RUN.load(Ordering::SeqCst) == run {
-            unlock_info("Der Code ist abgelaufen – bitte einen neuen anzeigen.".into(), Some(String::new()));
+            unlock_info("The code has expired – please show a new one.".into(), Some(String::new()));
         }
     });
 }
@@ -227,7 +227,7 @@ fn start_pairing() {
 fn unlock_with_code(code: String) {
     let Some(client) = client() else { return };
     PAIRING_RUN.fetch_add(1, Ordering::SeqCst);
-    unlock_info("Prüfe den Code …".into(), None);
+    unlock_info("Checking the code …".into(), None);
     std::thread::spawn(move || match media_sorter_lib::store::unlock_with_code(&client, &code) {
         Ok(()) => unlocked(&client),
         Err(error) if media_sorter_lib::store::is_locked(&error) => unlock_info(format!("{error}"), None),
@@ -288,7 +288,7 @@ fn load_original(id: MediaId, path: PathBuf) {
                 prune_cache();
                 ui(move |c| c.nas_original_loaded(id));
             }
-            Err(error) => eprintln!("NAS-Original {}: {error:#}", -id),
+            Err(error) => eprintln!("Original of the server {}: {error:#}", -id),
         }
     });
 }
@@ -296,14 +296,14 @@ fn load_original(id: MediaId, path: PathBuf) {
 fn fetch_server_thumb(id: MediaId, preview: bool) -> Result<PathBuf, String> {
     let nas_id = -id;
     let size = if preview { PREVIEW_SIZE } else { THUMB_SIZE };
-    let path = nas::cache_dir().ok_or("Kein Cache-Ordner")?.join("thumbs").join(format!("{nas_id}-{size}.jpg"));
+    let path = nas::cache_dir().ok_or("No cache folder")?.join("thumbs").join(format!("{nas_id}-{size}.jpg"));
     if path.is_file() {
         return Ok(path);
     }
     if OFFLINE.load(Ordering::Relaxed) {
-        return Err("NAS offline".to_owned());
+        return Err("Server offline".to_owned());
     }
-    let client = client().ok_or("Nicht am NAS angemeldet")?;
+    let client = client().ok_or("Not signed in to the server")?;
     client.thumb(nas_id, size, &path).map_err(|error| {
         if nas::is_offline(&error) {
             OFFLINE.store(true, Ordering::Relaxed);
@@ -394,7 +394,7 @@ pub(super) fn connect(window: &crate::MainWindow) {
             let freed = nas::cache_dir().map_or(0, |dir| nas::prune_cache(&dir, 0));
             self::ui(move |c| {
                 if let Some(window) = c.window() {
-                    let text = format!("Zwischenspeicher geleert ({} MB frei).", freed / 1_000_000);
+                    let text = format!("Cache emptied ({} MB free).", freed / 1_000_000);
                     window.global::<Nas>().set_status(text.into());
                 }
             });
@@ -427,7 +427,7 @@ impl Controller {
         if let Some(token) = nas::load_token() {
             match new_client(&url) {
                 Ok(client) => set_client(Some(client.with_token(Some(token)).with_device(nas::load_family_device()))),
-                Err(error) => eprintln!("NAS: {error:#}"),
+                Err(error) => eprintln!("Server: {error:#}"),
             }
         }
         if let Some(window) = self.window() {
@@ -459,15 +459,15 @@ impl Controller {
         ui.set_online(matches!(link, Link::Online | Link::Connecting));
         ui.set_locked(link == Link::Locked);
         let text = match link {
-            Link::LoggedOut => "Nicht angemeldet. Die App funktioniert auch ohne NAS.".to_owned(),
-            Link::Connecting => format!("Verbinde als {user} …"),
-            Link::Online => format!("Angemeldet als {user} · {} Medien auf dem NAS", ui.get_count()),
+            Link::LoggedOut => "Not signed in. The app also works without a server.".to_owned(),
+            Link::Connecting => format!("Connecting as {user} …"),
+            Link::Online => format!("Signed in as {user} · {} photos and videos on the server", ui.get_count()),
             Link::Offline => OFFLINE_TEXT.to_owned(),
             Link::Certificate => format!(
-                "Zertifikat passt nicht (sichere Verbindung abgelehnt) – „Zertifikat …“ und Adresse prüfen. {detail}"
+                "The certificate does not fit (secure connection refused) – check “Certificate …” and the address. {detail}"
             ),
-            Link::Expired => "Anmeldung abgelaufen – bitte neu anmelden.".to_owned(),
-            Link::Locked => format!("Angemeldet als {user}. {detail}"),
+            Link::Expired => "Your sign-in has expired – please sign in again.".to_owned(),
+            Link::Locked => format!("Signed in as {user}. {detail}"),
             Link::Failed => detail.to_owned(),
         };
         ui.set_status(text.into());
@@ -555,11 +555,11 @@ impl Controller {
             Ok(fresh) => {
                 set_client(Some(fresh.with_token(old.token().map(str::to_owned)).with_device(old.device().cloned())));
                 OFFLINE.store(false, Ordering::Relaxed);
-                "Adresse geändert – „Abgleichen“ verbindet neu (Anmeldung bleibt, solange sie gültig ist)."
+                "Address changed – “Synchronise” connects again (you stay signed in as long as that is valid)."
                     .to_owned()
             }
             // Invalid input (e.g. in the middle of typing): the old client stays active.
-            Err(error) => format!("Adresse noch nicht gültig: {error:#}"),
+            Err(error) => format!("The address is not valid yet: {error:#}"),
         };
         if let Some(window) = self.window() {
             window.global::<Nas>().set_status(text.into());
@@ -573,8 +573,8 @@ impl Controller {
         }
         std::thread::spawn(|| {
             let picked = rfd::FileDialog::new()
-                .set_title("BCC-Root-Zertifikat wählen (bcc-root-ca.crt)")
-                .add_filter("Zertifikat", &["crt", "pem", "cer"])
+                .set_title("Choose the BCC root certificate (bcc-root-ca.crt)")
+                .add_filter("Certificate", &["crt", "pem", "cer"])
                 .pick_file();
             let Some(file) = picked else { return };
             let result = install_ca(&file);
@@ -655,19 +655,19 @@ impl Controller {
                     }
                 }
                 Err(error) => {
-                    c.set_error(&format!("NAS-Favorit nicht gespeichert: {error:#}"));
+                    c.set_error(&format!("Favourite not saved on the server: {error:#}"));
                     c.nas_sync.trigger();
                 }
             });
         });
     }
 
-    /// Deleted on the NAS (catalog already updated): out of the view at once, offer "Rückgängig".
+    /// Deleted on the NAS (catalog already updated): out of the view at once, offer "Undo".
     pub(super) fn nas_deleted(&self, nas_ids: Vec<i64>) {
         self.state.borrow_mut().model.drop_nas(&nas_ids);
         self.model_changed();
         let gone = nas_ids.len() as i32;
-        let text = format!("{} auf dem NAS gelöscht", if nas_ids.len() == 1 { "1 Datei".to_owned() } else { format!("{} Dateien", nas_ids.len()) });
+        let text = format!("{} deleted on the server", if nas_ids.len() == 1 { "1 file".to_owned() } else { format!("{} files", nas_ids.len()) });
         if let Ok(mut undo) = UNDO.lock() {
             *undo = nas_ids;
         }
@@ -678,7 +678,7 @@ impl Controller {
         }
     }
 
-    /// "Rückgängig": bring back the entries deleted last from the NAS trash, then sync.
+    /// "Undo": bring back the entries deleted last from the NAS trash, then sync.
     fn nas_undo_delete(&self) {
         let nas_ids = UNDO.lock().map(|mut undo| std::mem::take(&mut *undo)).unwrap_or_default();
         if let Some(window) = self.window() {
@@ -688,7 +688,7 @@ impl Controller {
             return;
         }
         let Some(client) = client() else {
-            self.set_error("Nicht am NAS angemeldet (Einstellungen → NAS).");
+            self.set_error("Not signed in to the server (Settings → Server).");
             return;
         };
         std::thread::spawn(move || {
@@ -701,11 +701,11 @@ impl Controller {
                             let _ = catalog.set_setting(nas::CURSOR_SETTING, "0");
                         }
                         if let Some(window) = c.window() {
-                            let text = format!("{restored} von {} aus dem NAS-Papierkorb wiederhergestellt", nas_ids.len());
+                            let text = format!("{restored} of {} restored from the trash of the server", nas_ids.len());
                             window.global::<Library>().set_notice(text.into());
                         }
                     }
-                    Err(error) => c.set_error(&format!("Wiederherstellen auf dem NAS fehlgeschlagen: {error:#}")),
+                    Err(error) => c.set_error(&format!("Restoring on the server did not work: {error:#}")),
                 }
                 c.nas_sync.trigger();
             });
@@ -716,16 +716,16 @@ impl Controller {
     pub(super) fn nas_open_video(&self, id: MediaId, path: PathBuf) {
         if !path.is_file() {
             let Some(client) = client() else {
-                self.set_error("Nicht am NAS angemeldet (Einstellungen → NAS).");
+                self.set_error("Not signed in to the server (Settings → Server).");
                 return;
             };
             if let Some(window) = self.window() {
-                window.global::<Library>().set_notice("Lade Original vom NAS …".into());
+                window.global::<Library>().set_notice("Loading the original from the server …".into());
             }
             std::thread::spawn(move || {
                 let result = client
                     .file(-id, &path)
-                    .map_err(|error| format!("Original vom NAS nicht geladen: {error:#}"))
+                    .map_err(|error| format!("Original not loaded from the server: {error:#}"))
                     .and_then(|()| media_sorter_lib::open_video(&path));
                 if let Err(error) = result {
                     ui(move |c| c.set_error(&error));
@@ -757,16 +757,16 @@ impl Controller {
         };
         if items.is_empty() {
             if let Some(window) = self.window() {
-                window.global::<Library>().set_notice("Die Auswahl liegt schon auf diesem Gerät.".into());
+                window.global::<Library>().set_notice("What you selected is already on this device.".into());
             }
             return;
         }
         let Some(root) = root else {
-            self.set_error("Erst einen Ordner zur Bibliothek hinzufügen (Strg+O).");
+            self.set_error("First add a folder to the library (Ctrl+O).");
             return;
         };
         if client().is_none() {
-            self.set_error("Nicht am NAS angemeldet (Einstellungen → NAS).");
+            self.set_error("Not signed in to the server (Settings → Server).");
             return;
         }
         self.files.save_from_nas(items, root);
@@ -790,7 +790,7 @@ impl Controller {
             return;
         }
         if client().is_none() {
-            self.set_error("Nicht am NAS angemeldet (Einstellungen → NAS).");
+            self.set_error("Not signed in to the server (Settings → Server).");
             return;
         }
         self.files.upload(items);
@@ -822,7 +822,7 @@ fn ui_login(name: String, result: Result<(Client, String)>) {
             }
             Err(error) => {
                 let text = if nas::is_tls_error(&error) {
-                    format!("Zertifikat passt nicht (sichere Verbindung abgelehnt): {error:#}")
+                    format!("The certificate does not fit (secure connection refused): {error:#}")
                 } else if nas::is_offline(&error) {
                     OFFLINE_TEXT.to_owned()
                 } else {
@@ -845,7 +845,7 @@ fn favorite_changes(previous: &HashMap<i64, bool>, items: &[NasMedia]) -> Vec<(i
 
 fn ca_label() -> String {
     match nas::ca_path() {
-        Some(path) if path.is_file() => "bcc-root-ca.crt (gespeichert)".to_owned(),
+        Some(path) if path.is_file() => "bcc-root-ca.crt (saved)".to_owned(),
         _ if nas::shipped_ca().is_some() => "bcc-root-ca.crt (mitgeliefert)".to_owned(),
         _ => String::new(),
     }
@@ -853,9 +853,9 @@ fn ca_label() -> String {
 
 /// Checks the chosen CA and copies it into the data folder.
 fn install_ca(file: &std::path::Path) -> Result<()> {
-    let pem = std::fs::read(file).with_context(|| format!("{} konnte nicht gelesen werden", file.display()))?;
+    let pem = std::fs::read(file).with_context(|| format!("{} could not be read", file.display()))?;
     nas::parse_ca(&pem)?;
-    let target = nas::ca_path().context("Kein Datenordner")?;
+    let target = nas::ca_path().context("No data folder")?;
     if let Some(parent) = target.parent() {
         std::fs::create_dir_all(parent)?;
     }

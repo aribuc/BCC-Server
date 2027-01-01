@@ -97,7 +97,7 @@ impl Stats {
     fn print(&self, name: &str) {
         let ms = |d: Duration| d.as_secs_f64() * 1000.0;
         println!(
-            "[messung] {name}: {:.0} ms, {} Bilder, Zeichnen {:.0} ms (max {:.1}), Arbeit {:.0} ms (max {:.1}, {} mal > 16 ms), CPU {:.0} ms, Speicher {} MB",
+            "[measure] {name}: {:.0} ms, {} frames, drawing {:.0} ms (max {:.1}), work {:.0} ms (max {:.1}, {} times > 16 ms), CPU {:.0} ms, memory {} MB",
             ms(self.since.elapsed()),
             self.frames,
             ms(self.render),
@@ -185,7 +185,7 @@ fn parse_script(text: &str, base: &Path) -> Result<Vec<Action>, String> {
             if nums.len() >= count {
                 Ok(())
             } else {
-                Err(format!("Zeile {}: '{command}' braucht {count} Zahlen", number + 1))
+                Err(format!("Line {}: '{command}' needs {count} numbers", number + 1))
             }
         };
         let action = match command {
@@ -226,15 +226,15 @@ fn parse_script(text: &str, base: &Path) -> Result<Vec<Action>, String> {
                 Action::Scroll(nums[0], nums[1], nums[2])
             }
             "key" => Action::Key(
-                parse_key(rest).ok_or_else(|| format!("Zeile {}: unbekannte Taste '{rest}'", number + 1))?,
+                parse_key(rest).ok_or_else(|| format!("Line {}: unknown key '{rest}'", number + 1))?,
                 None,
             ),
             "ctrl" | "shift" | "alt" => Action::Key(
-                parse_key(rest).ok_or_else(|| format!("Zeile {}: unbekannte Taste '{rest}'", number + 1))?,
+                parse_key(rest).ok_or_else(|| format!("Line {}: unknown key '{rest}'", number + 1))?,
                 parse_modifier(command),
             ),
             "hold" | "unhold" => Action::Hold(
-                parse_modifier(rest).ok_or_else(|| format!("Zeile {}: unbekannter Modifier '{rest}'", number + 1))?,
+                parse_modifier(rest).ok_or_else(|| format!("Line {}: unknown modifier '{rest}'", number + 1))?,
                 command == "hold",
             ),
             "type" => Action::Type(rest.to_string()),
@@ -249,7 +249,7 @@ fn parse_script(text: &str, base: &Path) -> Result<Vec<Action>, String> {
             "log" => Action::Log(rest.to_string()),
             "stat" => Action::Stat(rest.to_string()),
             "quit" => Action::Quit,
-            other => return Err(format!("Zeile {}: unbekannter Befehl '{other}'", number + 1)),
+            other => return Err(format!("Line {}: unknown command '{other}'", number + 1)),
         };
         actions.push(action);
     }
@@ -398,11 +398,11 @@ impl HarnessPlatform {
                         .map(|image| image.save(&path));
                         match saved {
                             Some(Ok(())) => println!("[harness] Screenshot: {}", path.display()),
-                            Some(Err(error)) => eprintln!("[harness] Screenshot fehlgeschlagen: {error}"),
-                            None => eprintln!("[harness] Screenshot: ungültiger Puffer"),
+                            Some(Err(error)) => eprintln!("[harness] screenshot did not work: {error}"),
+                            None => eprintln!("[harness] screenshot: buffer not valid"),
                         }
                     }
-                    Err(error) => eprintln!("[harness] Snapshot fehlgeschlagen: {error}"),
+                    Err(error) => eprintln!("[harness] snapshot did not work: {error}"),
                 }
             }
             Action::Log(text) => println!("[harness] {text}"),
@@ -444,7 +444,7 @@ impl Platform for HarnessPlatform {
 
             let jobs: Vec<_> = {
                 let (lock, _) = &*self.queue;
-                let mut guard = lock.lock().map_err(|_| PlatformError::Other("Queue vergiftet".into()))?;
+                let mut guard = lock.lock().map_err(|_| PlatformError::Other("queue poisoned".into()))?;
                 if guard.1 {
                     return Ok(());
                 }
@@ -465,7 +465,7 @@ impl Platform for HarnessPlatform {
                 }
             }
             if Instant::now() > deadline {
-                eprintln!("[harness] Zeitlimit erreicht");
+                eprintln!("[harness] time limit reached");
                 return Ok(());
             }
 
@@ -493,7 +493,7 @@ pub fn install_from_env() {
     let text = match std::fs::read_to_string(&script_path) {
         Ok(text) => text,
         Err(error) => {
-            eprintln!("[harness] Skript {} nicht lesbar: {error}", script_path.display());
+            eprintln!("[harness] script {} cannot be read: {error}", script_path.display());
             std::process::exit(2);
         }
     };
@@ -526,7 +526,7 @@ pub fn install_from_env() {
         stats: RefCell::new(Stats::new()),
     };
     if let Err(error) = slint::platform::set_platform(Box::new(platform)) {
-        eprintln!("[harness] Plattform konnte nicht gesetzt werden: {error}");
+        eprintln!("[harness] the platform could not be set: {error}");
         std::process::exit(2);
     }
     println!("[harness] aktiv, Fenster {}x{}", size.0, size.1);

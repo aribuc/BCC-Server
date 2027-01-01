@@ -132,14 +132,14 @@ impl Filter {
     pub fn label(self) -> &'static str {
         match self {
             Filter::None => "Original",
-            Filter::BlackWhite => "Schwarzweiß",
+            Filter::BlackWhite => "Black and white",
             Filter::Sepia => "Sepia",
             Filter::Warm => "Warm",
-            Filter::Cool => "Kühl",
+            Filter::Cool => "Cool",
             Filter::Vintage => "Vintage",
-            Filter::Vivid => "Lebhaft",
-            Filter::Fade => "Verblasst",
-            Filter::Drama => "Dramatisch",
+            Filter::Vivid => "Vivid",
+            Filter::Fade => "Faded",
+            Filter::Drama => "Dramatic",
         }
     }
 
@@ -435,7 +435,7 @@ pub fn from_json(json: &str) -> Result<EditStack> {
     }
     let mut edits = serde_json::from_str::<EditStack>(json)
         .map(|edits| edits.sanitized())
-        .context("Bearbeitungsdaten sind beschädigt")?;
+        .context("The data of the edit is damaged")?;
     // Without tone the curves do not matter: later changes may use the new ones.
     if !edits.has_tone() {
         edits.version = VERSION;
@@ -457,11 +457,11 @@ pub fn decode_oriented_with_icc(path: &Path) -> Result<(DynamicImage, Option<Vec
         return Ok((formats::decode(path)?, None));
     }
     let mut decoder = ImageReader::open(path)
-        .with_context(|| format!("Bild kann nicht geöffnet werden: {}", path.display()))?
+        .with_context(|| format!("The picture cannot be opened: {}", path.display()))?
         .with_guessed_format()
-        .with_context(|| format!("Bild kann nicht gelesen werden: {}", path.display()))?
+        .with_context(|| format!("The picture cannot be read: {}", path.display()))?
         .into_decoder()
-        .context("Bildformat wird nicht unterstützt")?;
+        .context("This picture format is not supported")?;
     crate::formats::check_size(&decoder, path)?;
     let icc = decoder
         .icc_profile()
@@ -470,7 +470,7 @@ pub fn decode_oriented_with_icc(path: &Path) -> Result<(DynamicImage, Option<Vec
         .filter(|icc| !icc.is_empty());
     let orientation = decoder.orientation().ok();
     let mut image =
-        DynamicImage::from_decoder(decoder).context("Bild konnte nicht dekodiert werden")?;
+        DynamicImage::from_decoder(decoder).context("The picture could not be decoded")?;
     if let Some(orientation) = orientation {
         image.apply_orientation(orientation);
     }

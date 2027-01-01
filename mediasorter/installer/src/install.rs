@@ -57,11 +57,11 @@ pub struct Options {
 pub fn install(archive: &[u8], target: &Target, setup_exe: &Path, options: Options, mut progress: impl FnMut(f32)) -> Result<()> {
     let total = pack::total_size(archive).map_err(anyhow::Error::msg)?;
     if total == 0 {
-        bail!("Dieses Setup enthält keine Programmdateien.");
+        bail!("This setup contains no program files.");
     }
     ensure_ours(&target.dir)?;
-    let parent = target.dir.parent().context("Ungültiger Speicherort")?;
-    std::fs::create_dir_all(parent).with_context(|| format!("{} lässt sich nicht anlegen", parent.display()))?;
+    let parent = target.dir.parent().context("This place is not valid")?;
+    std::fs::create_dir_all(parent).with_context(|| format!("{} cannot be created", parent.display()))?;
     let fresh = target.dir.with_extension("neu");
     let old = target.dir.with_extension("alt");
     let _ = std::fs::remove_dir_all(&fresh);
@@ -70,7 +70,7 @@ pub fn install(archive: &[u8], target: &Target, setup_exe: &Path, options: Optio
     // First unpack completely next to it, then swap: never half installed.
     let result = (|| -> Result<()> {
         pack::unpack(archive, &fresh, |n| progress(0.95 * n as f32 / total as f32)).map_err(anyhow::Error::msg)?;
-        std::fs::copy(setup_exe, fresh.join(UNINSTALLER)).context("Deinstallationsprogramm lässt sich nicht kopieren")?;
+        std::fs::copy(setup_exe, fresh.join(UNINSTALLER)).context("The uninstaller cannot be copied")?;
         Ok(())
     })();
     if let Err(e) = result {
@@ -80,20 +80,20 @@ pub fn install(archive: &[u8], target: &Target, setup_exe: &Path, options: Optio
     if target.dir.exists() {
         if let Err(e) = std::fs::rename(&target.dir, &old) {
             let _ = std::fs::remove_dir_all(&fresh);
-            return Err(anyhow::anyhow!("MediaSorter ist noch geöffnet. Bitte schließen und erneut versuchen. ({e})"));
+            return Err(anyhow::anyhow!("MediaSorter is still open. Please close it and try again. ({e})"));
         }
     }
     if let Err(e) = std::fs::rename(&fresh, &target.dir) {
         let _ = std::fs::rename(&old, &target.dir);
         let _ = std::fs::remove_dir_all(&fresh);
-        return Err(anyhow::anyhow!("Installieren fehlgeschlagen: {e}"));
+        return Err(anyhow::anyhow!("Installing did not work: {e}"));
     }
     let _ = std::fs::remove_dir_all(&old);
 
     let app = target.app();
-    win::create_shortcut(&target.start_menu, &app, &target.dir, "Fotos und Videos ordnen")?;
+    win::create_shortcut(&target.start_menu, &app, &target.dir, "Sort photos and videos")?;
     if options.desktop {
-        win::create_shortcut(&target.desktop, &app, &target.dir, "Fotos und Videos ordnen")?;
+        win::create_shortcut(&target.desktop, &app, &target.dir, "Sort photos and videos")?;
     } else {
         let _ = std::fs::remove_file(&target.desktop);
     }
@@ -101,7 +101,7 @@ pub fn install(archive: &[u8], target: &Target, setup_exe: &Path, options: Optio
     let k = &target.reg_key;
     win::reg_set_str(k, "DisplayName", "MediaSorter")?;
     win::reg_set_str(k, "DisplayVersion", VERSION)?;
-    win::reg_set_str(k, "Publisher", "BCC Familie")?;
+    win::reg_set_str(k, "Publisher", "BCC Server")?;
     win::reg_set_str(k, "DisplayIcon", &app.display().to_string())?;
     win::reg_set_str(k, "InstallLocation", &target.dir.display().to_string())?;
     win::reg_set_str(k, "UninstallString", &uninstall)?;
@@ -134,7 +134,7 @@ pub fn uninstall(target: &Target, keep_data: bool) -> Result<Vec<PathBuf>> {
 fn ensure_ours(dir: &Path) -> Result<()> {
     let empty = std::fs::read_dir(dir).map(|mut d| d.next().is_none()).unwrap_or(true);
     if !empty && !dir.join(APP_EXE).is_file() && !dir.join(UNINSTALLER).is_file() {
-        bail!("Am Speicherort {} liegt schon ein anderer Ordner. Bitte einen anderen Speicherort wählen.", dir.display());
+        bail!("There already is another folder at {}. Please choose another place.", dir.display());
     }
     Ok(())
 }

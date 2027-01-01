@@ -26,7 +26,7 @@ component EmptyState inherits Rectangle {
     in property <string> subtitle;
     in property <bool> loading;
     in property <bool> show-action;
-    in property <string> action-label: "Ordner hinzufügen";
+    in property <string> action-label: "Add a folder";
     in property <string> action-icon: Icons.folder;
     callback action();
 
@@ -149,7 +149,7 @@ component Toast inherits Rectangle {
             compact: true;
             text-only: true;
             inverse: true;
-            label: "Schließen";
+            label: "Close";
             clicked => { root.dismiss(); }
         }
     }
@@ -440,9 +440,9 @@ export component MainWindow inherits Window {
                         }
                         Text {
                             // Map, people and duplicates count something other than photos.
-                            property <string> count: Nav.source == 10 ? Discover.place-count + (Discover.place-count == 1 ? " Foto mit Ort" : " Fotos mit Ort")
-                                : Nav.source == 11 ? Discover.people.length + (Discover.people.length == 1 ? " Person" : " Personen")
-                                : Nav.source == 8 ? (Files.groups.length == 1 ? "1 Gruppe" : Files.groups.length + " Gruppen")
+                            property <string> count: Nav.source == 10 ? Discover.place-count + (Discover.place-count == 1 ? " photo with a place" : " photos with a place")
+                                : Nav.source == 11 ? Discover.people.length + (Discover.people.length == 1 ? " person" : " people")
+                                : Nav.source == 8 ? (Files.groups.length == 1 ? "1 group" : Files.groups.length + " groups")
                                 : Library.count-label;
                             property <string> extra: Library.filter-summary != "" && Nav.source != 8 ? Library.filter-summary : Library.view-path;
                             visible: Library.has-roots || Library.visible-count > 0;
@@ -460,7 +460,7 @@ export component MainWindow inherits Window {
                         horizontal-stretch: 1.4;
                         // Duplicates: search/filter have no effect there
                         visible: Nav.source != 8;
-                        placeholder: Nav.source == 5 || Nav.source == 6 ? "In diesem Ordner suchen" : (Nav.source == 7 ? "In diesem Album suchen" : "Fotos suchen");
+                        placeholder: Nav.source == 5 || Nav.source == 6 ? "Search in this folder" : (Nav.source == 7 ? "Search in this album" : "Search photos");
                         // in both directions: examples from the search help set the text from outside
                         text <=> Library.query;
                         covered: Organize.dialog != 0 || root.asking;
@@ -493,7 +493,7 @@ export component MainWindow inherits Window {
                         y: (parent.height - self.height) / 2;
                         icon: Icons.grid;
                         active: root.popover == 1;
-                        tooltip: "Ansicht";
+                        tooltip: "View";
                         clicked => {
                             root.show-popover(1, self.absolute-position.x + self.width, self.absolute-position.y + self.height);
                         }
@@ -502,7 +502,7 @@ export component MainWindow inherits Window {
                         y: (parent.height - self.height) / 2;
                         icon: Selection.mode ? Icons.close : Icons.select;
                         active: Selection.mode;
-                        tooltip: Selection.mode ? "Auswählen beenden (Esc)" : "Auswählen";
+                        tooltip: Selection.mode ? "Stop selecting (Esc)" : "Select";
                         clicked => {
                             Selection.mode = !Selection.mode;
                             if (!Selection.mode) {
@@ -525,15 +525,15 @@ export component MainWindow inherits Window {
 
                     if !self.special && !self.nas-off && root.loading-state(self.loading, Library.has-roots, Library.visible-count) == 1: EmptyState {
                         loading: true;
-                        title: "Bibliothek wird eingelesen";
+                        title: "Reading the library";
                         subtitle: Library.scan-progress > 0
-                            ? Library.scan-progress + (Library.scan-progress == 1 ? " Datei gefunden" : " Dateien gefunden")
+                            ? Library.scan-progress + (Library.scan-progress == 1 ? " file found" : " files found")
                             : Library.task-detail;
                     }
                     if !self.special && !self.nas-off && root.loading-state(self.loading, Library.has-roots, Library.visible-count) == 2: EmptyState {
                         icon: Icons.folder;
-                        title: "Deine Mediathek beginnt hier";
-                        subtitle: "Füge einen Ordner mit Fotos oder Videos hinzu (Strg + O).";
+                        title: "Your library begins here";
+                        subtitle: "Add a folder with photos or videos (Ctrl + O).";
                         show-action: true;
                         action => { Library.choose-folder(); }
                     }
@@ -541,10 +541,10 @@ export component MainWindow inherits Window {
                     property <bool> nas-off: Nav.source == 16 && !Nas.logged-in;
                     if self.nas-off && Library.visible-count == 0: EmptyState {
                         icon: Icons.cloud;
-                        title: "Noch nicht mit dem NAS verbunden";
-                        subtitle: "Melde dich an, dann siehst du hier auch die Fotos vom NAS.";
+                        title: "Not connected to the server yet";
+                        subtitle: "Sign in, then you also see the photos of the server here.";
                         show-action: true;
-                        action-label: "Anmelden";
+                        action-label: "Sign in";
                         action-icon: Icons.cloud;
                         action => {
                             // If the certificate is still missing, it goes on in the settings
@@ -557,15 +557,15 @@ export component MainWindow inherits Window {
                     }
                     if !self.special && !self.nas-off && root.loading-state(self.loading, Library.has-roots, Library.visible-count) == 3: EmptyState {
                         icon: Library.filter-summary != "" ? Icons.search : Icons.photo;
-                        title: Library.filter-summary != "" ? "Keine Treffer" : "Hier ist noch nichts";
+                        title: Library.filter-summary != "" ? "Nothing found" : "Nothing here yet";
                         subtitle: Library.filter-summary != ""
-                            ? "Passe Suchbegriff oder Filter an."
-                            : "In dieser Ansicht gibt es keine Medien.";
+                            ? "Change the search words or the filter."
+                            : "There are no photos or videos in this view.";
                     }
                     if Nav.source == 8 && Files.groups.length == 0: EmptyState {
                         loading: Files.dup-busy;
                         icon: Icons.copy;
-                        title: Files.dup-busy ? "Duplikate werden gesucht" : "Keine Duplikate gefunden";
+                        title: Files.dup-busy ? "Looking for duplicates" : "No duplicates found";
                         subtitle: Files.dup-status;
                     }
                     if Nav.source == 8 && Files.groups.length > 0: DuplicatesView { }
@@ -710,9 +710,9 @@ export component MainWindow inherits Window {
         width: root.width;
         height: root.height;
         open: Organize.confirm-album >= 0;
-        title: "Album löschen?";
-        message: "„" + Organize.confirm-name + "“ wird gelöscht. Die Fotos bleiben in der Bibliothek und auf der Festplatte.";
-        confirm-label: "Löschen";
+        title: "Delete the album?";
+        message: "„" + Organize.confirm-name + "” is deleted. The photos stay in the library and on the disk.";
+        confirm-label: "Delete";
         cancelled => { Organize.confirm-album = -1; }
         confirmed => {
             Organize.delete-album(Organize.confirm-album);
@@ -724,9 +724,9 @@ export component MainWindow inherits Window {
         width: root.width;
         height: root.height;
         open: Nav.confirm-root >= 0;
-        title: "Ordner aus der Bibliothek entfernen?";
-        message: "„" + Nav.confirm-name + "“ verschwindet aus MediaSorter. Die Dateien selbst bleiben, wo sie sind.";
-        confirm-label: "Entfernen";
+        title: "Remove the folder from the library?";
+        message: "„" + Nav.confirm-name + "” disappears from MediaSorter. The files themselves stay where they are.";
+        confirm-label: "Remove";
         cancelled => { Nav.confirm-root = -1; }
         confirmed => {
             Nav.remove-root(Nav.confirm-root);
@@ -740,7 +740,7 @@ export component MainWindow inherits Window {
         open: Organize.dialog == 12;
         title: Discover.consent-title;
         message: Discover.consent-text;
-        confirm-label: "Zustimmen";
+        confirm-label: "Agree";
         icon: Icons.info;
         danger: false;
         cancelled => { Organize.dialog = Discover.consent-return; }

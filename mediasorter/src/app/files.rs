@@ -108,7 +108,7 @@ impl FileOps {
             let catalog = match tasks::open_catalog() {
                 Ok(catalog) => catalog,
                 Err(error) => {
-                    let message = format!("Dateioperationen nicht verfügbar: {error:#}");
+                    let message = format!("File operations are not available: {error:#}");
                     ui(move |c| c.set_error(&message));
                     return;
                 }
@@ -157,17 +157,17 @@ impl FileOps {
     }
 }
 
-/// "noch ca. 3 Min." from the time and bytes so far; empty as long as too little is known.
+/// "about 3 min left" from the time and bytes so far; empty as long as too little is known.
 fn eta_text(elapsed: std::time::Duration, done: u64, total: u64) -> String {
     if done == 0 || total <= done || elapsed.as_secs_f64() < 2.0 {
         return String::new();
     }
     let rest = elapsed.as_secs_f64() * (total - done) as f64 / done as f64;
     match rest.round() as u64 {
-        0..=9 => "gleich fertig".to_owned(),
-        s @ 10..=59 => format!("noch ca. {} Sek.", s.div_ceil(5) * 5),
-        s @ 60..=3599 => format!("noch ca. {} Min.", (s + 30) / 60),
-        s => format!("noch ca. {} Std. {} Min.", s / 3600, (s % 3600 + 30) / 60),
+        0..=9 => "done in a moment".to_owned(),
+        s @ 10..=59 => format!("about {} s left", s.div_ceil(5) * 5),
+        s @ 60..=3599 => format!("about {} min left", (s + 30) / 60),
+        s => format!("about {} h {} min left", s / 3600, (s % 3600 + 30) / 60),
     }
 }
 
@@ -191,7 +191,7 @@ impl Worker {
     /// `/exists`, the rest one by one (`conflict=skip`, can be cancelled).
     fn upload(&self, items: Vec<(PathBuf, Option<String>, i64)>) -> Result<()> {
         use media_sorter_lib::nas;
-        let client = super::nas::client().context("Nicht am NAS angemeldet.")?;
+        let client = super::nas::client().context("Not signed in to the server.")?;
         let total = items.len();
         let mut hashed = Vec::with_capacity(total);
         for (index, (path, hash, taken)) in items.into_iter().enumerate() {
@@ -201,13 +201,13 @@ impl Worker {
             let hash = match hash {
                 Some(hash) => hash,
                 None => {
-                    progress("Dateien werden verglichen", &file_name(&path), index, total);
+                    progress("Comparing the files", &file_name(&path), index, total);
                     duplicates::content_hash(&path)?
                 }
             };
             hashed.push((path, hash, taken));
         }
-        progress("NAS prüft", &count(total), 0, 0);
+        progress("The server is checking", &count(total), 0, 0);
         let hashes: Vec<String> = hashed.iter().map(|(_, hash, _)| hash.clone()).collect();
         let known = client.exists(&hashes)?;
         // Safe on the NAS (already there or just uploaded successfully): may go from the PC afterwards.
@@ -227,7 +227,7 @@ impl Worker {
             let name = file_name(path);
             let eta = eta_text(started.elapsed(), done_bytes, total_bytes);
             let detail = if eta.is_empty() { name.clone() } else { format!("{name} · {eta}") };
-            progress("Auf das NAS hochladen", &detail, index, todo.len());
+            progress("Uploading to the server", &detail, index, todo.len());
             done_bytes += sizes[index];
             let mtime = super::nas::local_to_unix(*taken);
             match client.upload(path, &client.upload_dir_for(*taken, gallery), &name, mtime, hash) {
@@ -242,18 +242,18 @@ impl Worker {
         }
         let skipped = total - todo.len();
         let target = match client.device() {
-            Some(d) => format!("nach {}/Fotos", d.folder),
-            None if gallery => "in die Gallerie".to_owned(),
-            None => "in deine Dateien unter Fotos".to_owned(),
+            Some(d) => format!("to {}/Fotos", d.folder),
+            None if gallery => "to the Gallerie".to_owned(),
+            None => "to your files under Fotos".to_owned(),
         };
         let mut text = match (sent, skipped) {
-            (0, 1..) => format!("{} schon auf dem NAS", count(skipped)),
-            (_, 0) => format!("{} {target} hochgeladen", count(sent)),
-            _ => format!("{} {target} hochgeladen, {} schon auf dem NAS", count(sent), count(skipped)),
+            (0, 1..) => format!("{} already on the server", count(skipped)),
+            (_, 0) => format!("{} uploaded {target}", count(sent)),
+            _ => format!("{} uploaded {target}, {} already on the server", count(sent), count(skipped)),
         };
         let error = !failed.is_empty();
         if error {
-            text = format!("{text}, {} fehlgeschlagen ({})", failed.len(), failed[0]);
+            text = format!("{text}, {} did not work ({})", failed.len(), failed[0]);
         }
         // The original is on the NAS. What only MediaSorter knows would be gone with the file.
         let extras = safe.iter().filter(|path| self.has_own_work(path)).count();
@@ -265,14 +265,14 @@ impl Worker {
                 window.global::<Library>().set_notice(text.into());
             }
             if !safe.is_empty() {
-                let what = if safe.len() == 1 { "1 Datei ist".to_owned() } else { format!("{} Dateien sind", safe.len()) };
+                let what = if safe.len() == 1 { "1 file is".to_owned() } else { format!("{} files are", safe.len()) };
                 let warning = match extras {
                     0 => "",
-                    1 if safe.len() == 1 => " Deine Bearbeitung oder Beschreibung aus MediaSorter ist dort aber nicht dabei.",
-                    _ => " Deine Bearbeitungen und Beschreibungen aus MediaSorter sind dort aber nicht dabei.",
+                    1 if safe.len() == 1 => " But your edit or description from MediaSorter is not included there.",
+                    _ => " But your edits and descriptions from MediaSorter are not included there.",
                 };
-                let question = if safe.len() == 1 { "Soll sie" } else { "Sollen sie" };
-                c.offer_delete(safe, "Vom PC löschen?", format!("{what} sicher auf dem NAS.{warning} {question} auf diesem PC gelöscht werden, um Platz zu sparen?"));
+                let question = if safe.len() == 1 { "Delete it" } else { "Delete them" };
+                c.offer_delete(safe, "Delete from the PC?", format!("{what} safely on the server.{warning} {question} on this PC to save space?"));
             }
         });
         Ok(())
@@ -288,14 +288,14 @@ impl Worker {
     /// The watcher reads them in afterwards (not muted).
     fn save_from_nas(&self, items: Vec<(i64, String, i64, i64)>, root: &Path) -> Result<()> {
         use media_sorter_lib::nas;
-        let client = super::nas::client().context("Nicht am NAS angemeldet.")?;
+        let client = super::nas::client().context("Not signed in to the server.")?;
         let (mut saved, mut skipped, mut failed) = (0, 0, Vec::new());
         for (index, (id, name, taken, mtime)) in items.iter().enumerate() {
             if self.cancel.load(Ordering::Relaxed) {
                 break;
             }
             let name = nas::safe_name(name);
-            progress("Auf dem Gerät speichern", &name, index, items.len());
+            progress("Saving on the device", &name, index, items.len());
             let dest = root.join(nas::day_dir(*taken)).join(&name);
             if dest.exists() {
                 skipped += 1;
@@ -316,13 +316,13 @@ impl Worker {
                 Err(error) => failed.push(format!("{name}: {error:#}")),
             }
         }
-        let mut text = format!("{} auf dem Gerät gespeichert", count(saved));
+        let mut text = format!("{} saved on the device", count(saved));
         if skipped > 0 {
-            text += &format!(", {skipped} übersprungen (Name schon vorhanden)");
+            text += &format!(", {skipped} skipped (the name already exists)");
         }
         let error = !failed.is_empty();
         if error {
-            text = format!("{text}, {} fehlgeschlagen ({})", failed.len(), failed[0]);
+            text = format!("{text}, {} did not work ({})", failed.len(), failed[0]);
         }
         ui(move |c| {
             if error {
@@ -336,25 +336,25 @@ impl Worker {
 
     /// System trash. `text`: what happened before, `kept`: copies that stay because the other one is missing.
     fn trash_local(&self, paths: &[PathBuf], forever: bool, mut text: String, kept: usize) -> Result<()> {
-        progress("Papierkorb", &count(paths.len()), 0, 0);
+        progress("Trash", &count(paths.len()), 0, 0);
         self.mute(paths.iter(), MUTE_HOLD);
         let report = fileops::trash_files(paths, forever)?;
         let gone = report.trashed.iter().filter_map(|path| self.catalog.id_for_path(path).ok().flatten()).collect();
-        self.catalog.remove_paths(&report.trashed).context("Katalog nicht aktualisiert")?;
+        self.catalog.remove_paths(&report.trashed).context("The catalog was not updated")?;
         self.mute(paths.iter(), MUTE_GRACE);
         for (path, error) in &report.failed {
-            eprintln!("Papierkorb: {}: {error}", path.display());
+            eprintln!("Trash: {}: {error}", path.display());
         }
         text += &match (report.trashed.len(), report.forever) {
-            (all, 0) => format!("{} in den Papierkorb verschoben", count(all)),
-            (all, gone) if gone == all => format!("{} endgültig gelöscht", count(all)),
-            (all, gone) => format!("{} gelöscht, {gone} davon endgültig", count(all)),
+            (all, 0) => format!("{} moved to the trash", count(all)),
+            (all, gone) if gone == all => format!("{} deleted for good", count(all)),
+            (all, gone) => format!("{} deleted, {gone} of them for good", count(all)),
         };
         if kept > 0 {
-            text += &format!(" · {} behalten, weil das andere Exemplar fehlt", count(kept));
+            text += &format!(" · {} kept because the other copy is missing", count(kept));
         }
         if let Some((path, error)) = report.failed.first() {
-            text += &format!(" · {} fehlgeschlagen – {}: {error}", report.failed.len(), file_name(path));
+            text += &format!(" · {} did not work – {}: {error}", report.failed.len(), file_name(path));
         }
         let failed = !report.failed.is_empty();
         ui(move |c| c.files_changed(Changes { items: Vec::new(), gone }, text, failed));
@@ -364,15 +364,15 @@ impl Worker {
     /// NAS trash: first the API, then the catalog and the view (undo through the NAS ids).
     fn trash_on_nas(&self, nas_ids: Vec<i64>) -> Result<()> {
         use media_sorter_lib::nas;
-        let client = super::nas::client().context("Nicht am NAS angemeldet.")?;
-        progress("NAS-Papierkorb", &count(nas_ids.len()), 0, 0);
+        let client = super::nas::client().context("Not signed in to the server.")?;
+        progress("Trash of the server", &count(nas_ids.len()), 0, 0);
         if let Err(error) = client.delete(&nas_ids) {
             // Partly deleted (several packages)? The sync fetches the state of the server.
             ui(|c| c.nas_sync.trigger());
             let detail = if nas::is_offline(&error) { super::nas::OFFLINE_TEXT.to_owned() } else { format!("{error:#}") };
-            anyhow::bail!("Auf dem NAS nicht gelöscht: {detail}. Lokal wurde nichts gelöscht.");
+            anyhow::bail!("Not deleted on the server: {detail}. Nothing was deleted here.");
         }
-        self.catalog.nas_apply(&nas_ids, &[]).context("Katalog nicht aktualisiert")?;
+        self.catalog.nas_apply(&nas_ids, &[]).context("The catalog was not updated")?;
         ui(move |c| c.nas_deleted(nas_ids));
         Ok(())
     }
@@ -383,13 +383,13 @@ impl Worker {
             Job::SaveFromNas(items, root) => self.save_from_nas(items, &root)?,
             Job::Transfer { files, target, copy, conflict, inside } => {
                 std::fs::create_dir_all(&target)
-                    .with_context(|| format!("Zielordner „{}“ konnte nicht angelegt werden", display_path(&target)))?;
+                    .with_context(|| format!("The target folder “{}” could not be created", display_path(&target)))?;
                 let jobs: Vec<(PathBuf, PathBuf)> =
                     files.iter().filter_map(|file| Some((file.clone(), target.join(file.file_name()?)))).collect();
                 let (mode, label, verb) = if copy {
-                    (TransferMode::Copy, "Wird kopiert", "kopiert")
+                    (TransferMode::Copy, "Copying", "copied")
                 } else {
-                    (TransferMode::Move, "Wird verschoben", "verschoben")
+                    (TransferMode::Move, "Moving", "moved")
                 };
                 let report = self.transfer(&jobs, mode, conflict, label, &folder_name(&target));
                 let changes = match (copy, inside) {
@@ -407,8 +407,8 @@ impl Worker {
                     c.files_changed(changes, text, failed);
                     if !sources.is_empty() {
                         let (title, text) = match sources.len() {
-                            1 => ("Original löschen?", "Die kopierte Datei liegt jetzt am Ziel. Soll das Original am alten Ort weg?".to_owned()),
-                            n => ("Originale löschen?", format!("{n} kopierte Dateien liegen jetzt am Ziel. Sollen die Originale am alten Ort weg?")),
+                            1 => ("Delete the original?", "The copied file is now at the target. Should the original at the old place go?".to_owned()),
+                            n => ("Delete the originals?", format!("{n} copied files are now at the target. Should the originals at the old place go?")),
                         };
                         c.offer_delete(sources, title, text);
                     }
@@ -418,10 +418,10 @@ impl Worker {
                 let mut text = String::new();
                 if !nas_ids.is_empty() {
                     // First the NAS: if that fails, nothing is deleted locally either.
-                    text = format!("{} auf dem NAS gelöscht (30 Tage im NAS-Papierkorb)", count(nas_ids.len()));
+                    text = format!("{} deleted on the server (30 days in its trash)", count(nas_ids.len()));
                     self.trash_on_nas(nas_ids)?;
                     if paths.is_empty() {
-                        // The bar with "Rückgängig" already says that.
+                        // The bar with "Undo" already says that.
                         return Ok(());
                     }
                     text += " · ";
@@ -442,10 +442,10 @@ impl Worker {
                 }
                 self.mute([&path], MUTE_GRACE);
                 let new = result?;
-                self.catalog.rename_path(&path, &new).context("Katalog nicht aktualisiert")?;
+                self.catalog.rename_path(&path, &new).context("The catalog was not updated")?;
                 let ids: Vec<MediaId> = self.catalog.id_for_path(&new)?.into_iter().collect();
                 let items = self.catalog.load_many(&ids)?;
-                let text = format!("Umbenannt in „{}“", file_name(&new));
+                let text = format!("Renamed to “{}”", file_name(&new));
                 ui(move |c| c.files_changed(Changes { items, gone: Vec::new() }, text, false));
             }
             Job::Plan { items, root, template, generation } => {
@@ -454,13 +454,13 @@ impl Worker {
             }
             Job::Sort { plan, root } => {
                 let added = self.ensure_root(&root)?;
-                let report = self.transfer(&plan.moves, TransferMode::Move, Conflict::Rename, "Wird sortiert", &folder_name(&root));
+                let report = self.transfer(&plan.moves, TransferMode::Move, Conflict::Rename, "Sorting", &folder_name(&root));
                 let changes = self.moved(&report);
                 self.release(&plan.moves);
                 let failed = !report.failed.is_empty();
-                let mut text = summary("einsortiert", &report);
+                let mut text = summary("sorted", &report);
                 if added.is_some() {
-                    text += " · Ordner zur Bibliothek hinzugefügt";
+                    text += " · folder added to the library";
                 }
                 ui(move |c| {
                     c.files_changed(changes, text, failed);
@@ -477,18 +477,18 @@ impl Worker {
                 let report = export::export_detailed(&items, &target, &options, &self.cancel, &mut |done, total| {
                     if last.elapsed() >= Duration::from_millis(80) || done == total {
                         last = Instant::now();
-                        progress("Wird exportiert", &detail, done, total);
+                        progress("Exporting", &detail, done, total);
                     }
                 })?;
                 for (path, error) in &report.failed {
                     eprintln!("Export: {}: {error}", path.display());
                 }
-                let mut text = format!("{} exportiert nach „{detail}“", count(report.written.len()));
+                let mut text = format!("{} exported to “{detail}”", count(report.written.len()));
                 if report.cancelled {
-                    text += " · abgebrochen";
+                    text += " · cancelled";
                 }
                 if let Some((path, error)) = report.failed.first() {
-                    text += &format!(" · {} fehlgeschlagen – {}: {error}", report.failed.len(), file_name(path));
+                    text += &format!(" · {} did not work – {}: {error}", report.failed.len(), file_name(path));
                 }
                 let failed = !report.failed.is_empty();
                 ui(move |c| c.files_changed(Changes::default(), text, failed));
@@ -542,7 +542,7 @@ impl Worker {
                 gone.push(old);
             }
             if let Err(error) = self.catalog.rename_path(from, to) {
-                eprintln!("Katalog: {} → {}: {error:#}", from.display(), to.display());
+                eprintln!("Catalog: {} → {}: {error:#}", from.display(), to.display());
             }
             if let Ok(Some(id)) = self.catalog.id_for_path(to) {
                 ids.push(id);
@@ -575,8 +575,8 @@ impl Worker {
             return Ok(None);
         }
         std::fs::create_dir_all(root)
-            .with_context(|| format!("Zielordner „{}“ konnte nicht angelegt werden", display_path(root)))?;
-        let id = self.catalog.add_root(root).context("Ordner konnte nicht zur Bibliothek hinzugefügt werden")?;
+            .with_context(|| format!("The target folder “{}” could not be created", display_path(root)))?;
+        let id = self.catalog.add_root(root).context("The folder could not be added to the library")?;
         Ok(Some(id))
     }
 }
@@ -591,11 +591,11 @@ fn file_name(path: &Path) -> String {
 
 /// What happens to local files, as the end of a sentence: `gone` of `all` are on drives without a trash.
 fn trash_fate(all: usize, gone: usize) -> String {
-    let verb = if all == 1 { "wird" } else { "werden" };
+    let verb = if all == 1 { "is" } else { "are" };
     match gone {
-        0 => format!("{verb} in den Papierkorb verschoben."),
-        gone if gone == all => format!("{verb} endgültig gelöscht: Auf diesem Laufwerk gibt es keinen Papierkorb."),
-        gone => format!("{verb} gelöscht, {gone} davon endgültig: Auf ihrem Laufwerk gibt es keinen Papierkorb."),
+        0 => format!("{verb} moved to the trash."),
+        gone if gone == all => format!("{verb} deleted for good: there is no trash on this drive."),
+        gone => format!("{verb} deleted, {gone} for good: there is no trash on that drive."),
     }
 }
 
@@ -605,46 +605,46 @@ fn count_without_trash<'a>(paths: impl IntoIterator<Item = &'a PathBuf>) -> usiz
 
 /// Text of the confirmation if NAS media are involved. `gone` local files have no trash.
 fn trash_text(local: usize, nas: usize, both: usize, gone: usize) -> String {
-    let parts: Vec<String> = [(local, "nur auf diesem Gerät"), (nas, "nur auf dem NAS"), (both, "auf diesem Gerät und dem NAS")]
+    let parts: Vec<String> = [(local, "only on this device"), (nas, "only on the server"), (both, "on this device and on the server")]
         .into_iter()
         .filter(|(n, _)| *n > 0)
         .map(|(n, place)| format!("{} {place}", count(n)))
         .collect();
     let here = match gone {
-        0 => "gehen in den Papierkorb des Systems".to_owned(),
-        gone if gone == local + both => "werden endgültig gelöscht (ihr Laufwerk hat keinen Papierkorb)".to_owned(),
-        gone => format!("gehen in den Papierkorb des Systems ({gone} davon endgültig gelöscht, ihr Laufwerk hat keinen)"),
+        0 => "go to the trash of the system".to_owned(),
+        gone if gone == local + both => "are deleted for good (their drive has no trash)".to_owned(),
+        gone => format!("go to the trash of the system ({gone} of them are deleted for good, their drive has none)"),
     };
     let mut text = format!(
-        "{}. Dateien auf diesem Gerät {here}, Dateien auf dem NAS kommen 30 Tage in den NAS-Papierkorb.",
+        "{}. Files on this device {here}, files on the server go to its trash for 30 days.",
         parts.join(", ")
     );
     if both > 0 {
-        text += " Wo soll gelöscht werden?";
+        text += " Where should they be deleted?";
     }
     text
 }
 
 fn count(n: usize) -> String {
     if n == 1 {
-        "1 Datei".to_owned()
+        "1 file".to_owned()
     } else {
-        format!("{n} Dateien")
+        format!("{n} files")
     }
 }
 
-/// "12 Dateien verschoben · 2 übersprungen · 1 fehlgeschlagen – IMG_1.jpg: …"
+/// "12 files moved · 2 skipped · 1 did not work – IMG_1.jpg: …"
 fn summary(verb: &str, report: &FileOpReport) -> String {
     let mut parts = vec![format!("{} {verb}", count(report.done.len()))];
-    let skipped = report.skipped.iter().filter(|(_, reason)| reason != "Abgebrochen").count();
+    let skipped = report.skipped.iter().filter(|(_, reason)| reason != "Cancelled").count();
     if skipped > 0 {
-        parts.push(format!("{skipped} übersprungen"));
+        parts.push(format!("{skipped} skipped"));
     }
     if report.cancelled {
-        parts.push("abgebrochen".to_owned());
+        parts.push("cancelled".to_owned());
     }
     if !report.failed.is_empty() {
-        parts.push(format!("{} fehlgeschlagen", report.failed.len()));
+        parts.push(format!("{} did not work", report.failed.len()));
     }
     let mut text = parts.join(" · ");
     if let Some((path, reason)) = report.failed.first() {
@@ -674,17 +674,17 @@ fn plan_preview(plan: &SortPlan, root: &Path) -> PlanPreview {
         .map(|(path, reason)| format!("{}: {reason}", file_name(path)))
         .collect();
     let mut summary = if plan.moves.is_empty() {
-        "Nichts zu tun – alle Dateien liegen schon am richtigen Ort.".to_owned()
+        "Nothing to do – all files are already in the right place.".to_owned()
     } else {
-        let folder_word = if folders.len() == 1 { "Ordner" } else { "Ordnern" };
-        let verb = if plan.moves.len() == 1 { "wird" } else { "werden" };
-        format!("{} {verb} in {} {folder_word} einsortiert", count(plan.moves.len()), folders.len())
+        let folder_word = if folders.len() == 1 { "folder" } else { "folders" };
+        let verb = if plan.moves.len() == 1 { "is" } else { "are" };
+        format!("{} {verb} sorted into {} {folder_word}", count(plan.moves.len()), folders.len())
     };
     if done > 0 && !plan.moves.is_empty() {
-        summary += &format!(" · {done} {} schon richtig", if done == 1 { "liegt" } else { "liegen" });
+        summary += &format!(" · {done} {} already in the right place", if done == 1 { "is" } else { "are" });
     }
     if plan.skipped.len() > done {
-        summary += &format!(" · {} übersprungen", plan.skipped.len() - done);
+        summary += &format!(" · {} skipped", plan.skipped.len() - done);
     }
     (summary, folders.into_iter().collect(), skipped)
 }
@@ -840,7 +840,7 @@ impl Controller {
         }
         ui.set_picking(true);
         std::thread::spawn(move || {
-            let picked = pick_folder("Zielordner wählen", start);
+            let picked = pick_folder("Choose a target folder", start);
             ui_picked(picked);
         });
     }
@@ -922,7 +922,7 @@ impl Controller {
         let ids = self.all_targets();
         let (local, nas, both) = self.trash_counts(&ids);
         if nas > 0 && super::nas::client().is_none() {
-            self.set_error("Nicht am NAS angemeldet (Einstellungen → NAS) – NAS-Fotos können nicht gelöscht werden.");
+            self.set_error("Not signed in to the server (Settings → Server) – photos on the server cannot be deleted.");
             return;
         }
         let gone = {
@@ -937,7 +937,7 @@ impl Controller {
             ids => format!("{} {}", count(ids.len()), trash_fate(ids.len(), gone)),
         };
         if nas + both + gone == 0 {
-            text += " Von dort kannst du alles zurückholen.";
+            text += " You can bring everything back from there.";
         }
         if let Some(window) = self.window() {
             let ui = window.global::<Files>();
@@ -981,9 +981,9 @@ impl Controller {
         }
         let gone = count_without_trash(&files);
         let fate = match gone {
-            0 => "Das landet im Papierkorb des Systems und lässt sich dort wiederherstellen.".to_owned(),
-            gone if gone == files.len() => "Dort gibt es keinen Papierkorb, gelöscht wird endgültig.".to_owned(),
-            gone => format!("Endgültig gelöscht: {gone} davon, denn auf ihrem Laufwerk gibt es keinen Papierkorb."),
+            0 => "It goes to the trash of the system and can be restored there.".to_owned(),
+            gone if gone == files.len() => "There is no trash there, it is deleted for good.".to_owned(),
+            gone => format!("Deleted for good: {gone} of them, because there is no trash on their drive."),
         };
         self.state.borrow_mut().offer_delete = files;
         if let Some(window) = self.window() {
@@ -1096,7 +1096,7 @@ impl Controller {
                 .filter_map(|&id| state.model.index_of(id).and_then(|index| state.model.item(index)))
                 .map(|item| SortItem {
                     path: item.media.path.clone(),
-                    // Without a time taken → "Ohne Datum" (the date of the file often is only the date of copying).
+                    // Without a time taken → "Without a date" (the date of the file often is only the date of copying).
                     taken: item.dated.then(|| item.media.taken()).flatten(),
                     place: item.media.place.clone(),
                     camera: (!item.camera.is_empty()).then(|| item.camera.clone()),
@@ -1107,12 +1107,12 @@ impl Controller {
         ui.set_plan_count(0);
         let Some(root) = root else {
             ui.set_planning(false);
-            ui.set_plan_summary("Bitte einen Zielordner wählen.".into());
+            ui.set_plan_summary("Please choose a target folder.".into());
             return;
         };
         if template.trim().is_empty() {
             ui.set_planning(false);
-            ui.set_plan_summary("Bitte eine Vorlage eingeben, z. B. {jahr}/{monat}/{tag}.".into());
+            ui.set_plan_summary("Please enter a pattern, for example {year}/{month}/{day}.".into());
             return;
         }
         ui.set_planning(true);
@@ -1198,7 +1198,7 @@ impl Controller {
         };
         window.global::<Organize>().set_dialog(0);
         if items.is_empty() {
-            self.set_error("Videos können nicht exportiert werden.");
+            self.set_error("Videos cannot be exported.");
             return;
         }
         self.files.send(Job::Export { items, target, options });
@@ -1220,7 +1220,7 @@ impl Controller {
             })
         };
         let Some(found) = found else {
-            self.set_error("Für dieses Bild gibt es noch keinen Bildvergleich – bitte warten, bis er berechnet ist.");
+            self.set_error("This picture has not been compared yet – please wait until that is done.");
             return;
         };
         if let Some(window) = self.window() {
@@ -1346,13 +1346,13 @@ impl Controller {
         }
         let gone = count_without_trash(paths.iter().map(|(copy, _)| copy));
         let mut text = format!(
-            "{} ({}) {} Je Gruppe bleibt das Bild mit dem Haken.",
+            "{} ({}) {} In each group the picture with the check mark stays.",
             count(paths.len()),
             library::file_size(bytes),
             trash_fate(paths.len(), gone)
         );
         if similar > 0 {
-            text += &format!(" {similar} davon sind nur ähnlich, nicht identisch – bitte vorher prüfen.");
+            text += &format!(" {similar} of them are only similar, not identical – please check them first.");
         }
         self.state.borrow_mut().dup_trash = paths;
         window.global::<Files>().set_confirm_text(text.into());
@@ -1402,22 +1402,22 @@ impl Controller {
                         keep: id == dup.keep,
                     });
                 }
-                let title = format!("{} gleiche Dateien · {} werden frei", items.len(), library::file_size(freed));
+                let title = format!("{} identical files · {} become free", items.len(), library::file_size(freed));
                 rows.push((title, items));
             }
             let losers = Self::duplicate_losers(state).len();
             let mut summary = format!(
-                "{} {} doppelt. Je Gruppe bleibt das Bild mit dem Haken – klicke ein anderes an, um es zu behalten.",
+                "{} {} there twice. In each group the picture with the check mark stays – click another one to keep that instead.",
                 count(losers),
-                if losers == 1 { "ist" } else { "sind" }
+                if losers == 1 { "is" } else { "are" }
             );
             if state.dups.len() > MAX_GROUPS {
-                summary += &format!(" Zu sehen sind die ersten {MAX_GROUPS} Gruppen.");
+                summary += &format!(" You see the first {MAX_GROUPS} groups.");
             }
             let status = if state.hashing {
-                "Der Bildvergleich läuft noch im Hintergrund – die Liste füllt sich danach.".to_owned()
+                "The pictures are still being compared in the background – the list fills after that.".to_owned()
             } else {
-                "Alle Dateien sind einzigartig.".to_owned()
+                "All files are unique.".to_owned()
             };
             (rows, summary, status)
         };
@@ -1540,7 +1540,7 @@ mod tests {
         let mut moved = 0;
         for file in &files {
             let target = to.join(file.file_name().unwrap());
-            assert!(file.exists() != target.exists(), "halb verschoben: {}", file.display());
+            assert!(file.exists() != target.exists(), "half moved: {}", file.display());
             let now = if target.exists() { &target } else { file };
             assert_eq!(now.metadata().unwrap().len(), 150 << 20);
             assert!(catalog.id_for_path(now).unwrap().is_some(), "the catalog does not know {}", now.display());
@@ -1553,8 +1553,8 @@ mod tests {
     fn report() -> FileOpReport {
         FileOpReport {
             done: vec![(PathBuf::from("/a/1.jpg"), PathBuf::from("/b/1.jpg")); 3],
-            skipped: vec![(PathBuf::from("/a/2.jpg"), "Liegt bereits am Ziel".into())],
-            failed: vec![(PathBuf::from("/a/3.jpg"), "Zugriff verweigert".into())],
+            skipped: vec![(PathBuf::from("/a/2.jpg"), "Already at the target".into())],
+            failed: vec![(PathBuf::from("/a/3.jpg"), "no permission".into())],
             ..FileOpReport::default()
         }
     }
@@ -1562,26 +1562,26 @@ mod tests {
     #[test]
     fn trash_text_names_places_and_asks_only_for_both() {
         let text = trash_text(2, 1, 0, 0);
-        assert!(text.starts_with("2 Dateien nur auf diesem Gerät, 1 Datei nur auf dem NAS."), "{text}");
-        assert!(!text.contains("Wo soll"));
-        assert!(trash_text(0, 0, 3, 0).starts_with("3 Dateien auf diesem Gerät und dem NAS."));
-        assert!(trash_text(0, 0, 3, 0).ends_with("Wo soll gelöscht werden?"));
+        assert!(text.starts_with("2 files only on this device, 1 file only on the server."), "{text}");
+        assert!(!text.contains("Where should"));
+        assert!(trash_text(0, 0, 3, 0).starts_with("3 files on this device and on the server."));
+        assert!(trash_text(0, 0, 3, 0).ends_with("Where should they be deleted?"));
         // Network drive or memory card: no trash
-        assert!(trash_text(2, 1, 0, 2).contains("werden endgültig gelöscht"));
-        assert!(trash_text(2, 1, 0, 1).contains("(1 davon endgültig gelöscht"));
-        assert_eq!(trash_fate(1, 1), "wird endgültig gelöscht: Auf diesem Laufwerk gibt es keinen Papierkorb.");
-        assert_eq!(trash_fate(3, 0), "werden in den Papierkorb verschoben.");
-        assert!(trash_fate(3, 2).starts_with("werden gelöscht, 2 davon endgültig"));
+        assert!(trash_text(2, 1, 0, 2).contains("are deleted for good"));
+        assert!(trash_text(2, 1, 0, 1).contains("(1 of them are deleted for good"));
+        assert_eq!(trash_fate(1, 1), "is deleted for good: there is no trash on this drive.");
+        assert_eq!(trash_fate(3, 0), "are moved to the trash.");
+        assert!(trash_fate(3, 2).starts_with("are deleted, 2 for good"));
     }
 
     #[test]
     fn summary_counts_and_first_error() {
         assert_eq!(
-            summary("verschoben", &report()),
-            "3 Dateien verschoben · 1 übersprungen · 1 fehlgeschlagen – 3.jpg: Zugriff verweigert"
+            summary("moved", &report()),
+            "3 files moved · 1 skipped · 1 did not work – 3.jpg: no permission"
         );
         let one = FileOpReport { done: vec![(PathBuf::from("/a"), PathBuf::from("/b"))], ..FileOpReport::default() };
-        assert_eq!(summary("kopiert", &one), "1 Datei kopiert");
+        assert_eq!(summary("copied", &one), "1 file copied");
     }
 
     #[test]
@@ -1591,22 +1591,22 @@ mod tests {
             moves: vec![
                 (PathBuf::from("/q/a.jpg"), PathBuf::from("/ziel/2019/07/14/a.jpg")),
                 (PathBuf::from("/q/b.jpg"), PathBuf::from("/ziel/2019/07/14/b.jpg")),
-                (PathBuf::from("/q/c.jpg"), PathBuf::from("/ziel/Ohne Datum/c.jpg")),
+                (PathBuf::from("/q/c.jpg"), PathBuf::from("/ziel/Without a date/c.jpg")),
             ],
             skipped: vec![
                 (PathBuf::from("/ziel/2019/07/14/d.jpg"), fileops::ALREADY_THERE.into()),
-                (PathBuf::from("/"), "Ungültiger Pfad".into()),
+                (PathBuf::from("/"), "The path is not valid".into()),
             ],
         };
         let (summary, folders, skipped) = plan_preview(&plan, root);
-        assert_eq!(summary, "3 Dateien werden in 2 Ordnern einsortiert · 1 liegt schon richtig · 1 übersprungen");
-        assert_eq!(folders, vec![("2019/07/14".to_owned(), 2), ("Ohne Datum".to_owned(), 1)]);
+        assert_eq!(summary, "3 files are sorted into 2 folders · 1 is already in the right place · 1 skipped");
+        assert_eq!(folders, vec![("2019/07/14".to_owned(), 2), ("Without a date".to_owned(), 1)]);
         assert_eq!(skipped.len(), 1);
-        assert!(skipped[0].ends_with("Ungültiger Pfad"));
+        assert!(skipped[0].ends_with("The path is not valid"));
         let single = SortPlan { moves: plan.moves[..1].to_vec(), skipped: Vec::new() };
-        assert_eq!(plan_preview(&single, root).0, "1 Datei wird in 1 Ordner einsortiert");
+        assert_eq!(plan_preview(&single, root).0, "1 file is sorted into 1 folder");
         let (empty, ..) = plan_preview(&SortPlan::default(), root);
-        assert!(empty.starts_with("Nichts zu tun"));
+        assert!(empty.starts_with("Nothing to do"));
     }
 
     #[test]
@@ -1668,9 +1668,9 @@ mod eta_tests {
 
     #[test]
     fn eta_scales_with_remaining_bytes() {
-        assert_eq!(eta_text(Duration::from_secs(60), 50, 100), "noch ca. 1 Min.");
-        assert_eq!(eta_text(Duration::from_secs(20), 50, 100), "noch ca. 20 Sek.");
-        assert_eq!(eta_text(Duration::from_secs(600), 10, 100), "noch ca. 1 Std. 30 Min.");
-        assert_eq!(eta_text(Duration::from_secs(4), 90, 100), "gleich fertig");
+        assert_eq!(eta_text(Duration::from_secs(60), 50, 100), "about 1 min left");
+        assert_eq!(eta_text(Duration::from_secs(20), 50, 100), "about 20 s left");
+        assert_eq!(eta_text(Duration::from_secs(600), 10, 100), "about 1 h 30 min left");
+        assert_eq!(eta_text(Duration::from_secs(4), 90, 100), "done in a moment");
     }
 }

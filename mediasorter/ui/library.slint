@@ -399,7 +399,7 @@ export global Files {
     in-out property <string> rename-text;
     in property <string> rename-error;
     // Sort automatically
-    in-out property <string> template: "{jahr}/{monat}/{tag}";
+    in-out property <string> template: "{year}/{month}/{day}";
     // 0 selection, 1 current view
     in-out property <int> scope;
     in property <bool> planning;
@@ -423,8 +423,8 @@ export global Files {
     in property <string> confirm-text;
     // Some of it is on a drive without a trash (network drive, USB stick, memory card)
     in property <bool> forever;
-    out property <string> trash-label: root.forever ? "Endgültig löschen" : "In den Papierkorb";
-    out property <string> trash-title: root.forever ? "Endgültig löschen?" : "In den Papierkorb verschieben?";
+    out property <string> trash-label: root.forever ? "Delete for good" : "Move to trash";
+    out property <string> trash-title: root.forever ? "Delete for good?" : "Move to the trash?";
     // Offer after copying/uploading: originals to the trash (Organize.dialog 15)
     in property <string> offer-title;
     in property <string> offer-text;

@@ -1,4 +1,4 @@
-//! Offline reverse geocoding: GPS coordinates → place, region, country (German).
+//! Offline reverse geocoding: GPS coordinates → place, region, country.
 //!
 //! Data: GeoNames `cities1000` + `admin1CodesASCII` (+ German names), prepared by
 //! `tools/geo_preprocess.py` as `assets/geo/places.bin` and embedded with `include_bytes!`.
@@ -13,7 +13,7 @@
 use anyhow::{bail, Result};
 
 /// Attribution that must appear in the UI (e.g. "Über" dialog or where the place is shown).
-pub const ATTRIBUTION: &str = "Ortsdaten: GeoNames (geonames.org), CC BY 4.0";
+pub const ATTRIBUTION: &str = "Places: GeoNames (geonames.org), CC BY 4.0";
 
 /// Largest distance to the nearest place for it to count as the place of the picture.
 pub const MAX_DISTANCE_KM: f64 = 50.0;
@@ -38,12 +38,12 @@ pub struct Place {
     pub city: String,
     /// State / region / province (GeoNames admin1), German where available.
     pub region: String,
-    /// German name of the country, e.g. "Deutschland", "Vereinigte Staaten".
+    /// Name of the country, e.g. "Germany", "United States".
     pub country: String,
 }
 
 impl Place {
-    /// Text to show, e.g. "Berlin, Deutschland" or only "Frankreich".
+    /// Text to show, e.g. "Berlin, Germany" or only "France".
     pub fn label(&self) -> String {
         if self.city.is_empty() {
             self.country.clone()
@@ -77,7 +77,7 @@ impl Geocoder {
     /// Opens places in the format of `tools/geo_preprocess.py`.
     pub fn from_bytes(data: &'static [u8]) -> Result<Self> {
         if data.len() < HEADER_LEN || &data[..8] != MAGIC {
-            bail!("Ortsdatenbank ist beschädigt (unbekanntes Format).");
+            bail!("The database of places is damaged (unknown format).");
         }
         let header = |i: usize| read_u32(data, 8 + 4 * i).unwrap_or(0) as usize;
         let (n_places, n_admin1, n_countries, strings_len, n_runs) =
@@ -91,7 +91,7 @@ impl Geocoder {
                     rest = tail;
                     Ok(head)
                 }
-                _ => bail!("Ortsdatenbank ist beschädigt (Abschnitt zu kurz)."),
+                _ => bail!("The database of places is damaged (section too short)."),
             }
         };
         let cells = take(Some((CELL_ROWS * CELL_COLS + 1) * 4))?;
@@ -102,7 +102,7 @@ impl Geocoder {
         let raster_runs = take(n_runs.checked_mul(4))?;
         let strings = take(Some(strings_len))?;
         if !rest.is_empty() {
-            bail!("Ortsdatenbank ist beschädigt (unerwartete Länge).");
+            bail!("The database of places is damaged (unexpected length).");
         }
         Ok(Self { cells, places, admin1, countries, raster_rows, raster_runs, strings })
     }
@@ -133,7 +133,7 @@ impl Geocoder {
                 return Some((place, Some(distance)));
             }
         }
-        let country = country_name_de(self.raster_country(lat, lon)?)?;
+        let country = country_name(self.raster_country(lat, lon)?)?;
         Some((Place { city: String::new(), region: String::new(), country: country.to_owned() }, None))
     }
 
@@ -199,7 +199,7 @@ impl Geocoder {
         let admin = u16::from_le_bytes([record[16], record[17]]) as usize;
         let region = read_u32(self.admin1, admin * 4).map(|offset| self.string(offset)).unwrap_or("");
         let code = std::str::from_utf8(&record[18..20]).ok()?;
-        let country = country_name_de(code).unwrap_or(code);
+        let country = country_name(code).unwrap_or(code);
         Some(Place { city: city.to_owned(), region: region.to_owned(), country: country.to_owned() })
     }
 
@@ -276,271 +276,271 @@ pub fn haversine_km(lat1: f64, lon1: f64, lat2: f64, lon2: f64) -> f64 {
     2.0 * EARTH_RADIUS_KM * a.sqrt().min(1.0).asin()
 }
 
-/// German name for an ISO 3166-1 alpha-2 code (ignoring case), incl. `XK` (Kosovo).
-pub fn country_name_de(code: &str) -> Option<&'static str> {
+/// English name for an ISO 3166-1 alpha-2 code (ignoring case), incl. `XK` (Kosovo).
+pub fn country_name(code: &str) -> Option<&'static str> {
     let code = code.trim();
     if code.len() != 2 {
         return None;
     }
     let upper = code.to_ascii_uppercase();
-    COUNTRIES_DE
+    COUNTRIES
         .binary_search_by(|(c, _)| (*c).cmp(upper.as_str()))
         .ok()
-        .map(|index| COUNTRIES_DE[index].1)
+        .map(|index| COUNTRIES[index].1)
 }
 
 /// All ISO 3166-1 alpha-2 codes (249) + Kosovo (`XK`), sorted by code.
-pub const COUNTRIES_DE: &[(&str, &str)] = &[
+pub const COUNTRIES: &[(&str, &str)] = &[
     ("AD", "Andorra"),
-    ("AE", "Vereinigte Arabische Emirate"),
+    ("AE", "United Arab Emirates"),
     ("AF", "Afghanistan"),
-    ("AG", "Antigua und Barbuda"),
+    ("AG", "Antigua & Barbuda"),
     ("AI", "Anguilla"),
-    ("AL", "Albanien"),
-    ("AM", "Armenien"),
+    ("AL", "Albania"),
+    ("AM", "Armenia"),
     ("AO", "Angola"),
-    ("AQ", "Antarktis"),
-    ("AR", "Argentinien"),
-    ("AS", "Amerikanisch-Samoa"),
-    ("AT", "Österreich"),
-    ("AU", "Australien"),
+    ("AQ", "Antarctica"),
+    ("AR", "Argentina"),
+    ("AS", "American Samoa"),
+    ("AT", "Austria"),
+    ("AU", "Australia"),
     ("AW", "Aruba"),
-    ("AX", "Åland"),
-    ("AZ", "Aserbaidschan"),
-    ("BA", "Bosnien und Herzegowina"),
+    ("AX", "Åland Islands"),
+    ("AZ", "Azerbaijan"),
+    ("BA", "Bosnia & Herzegovina"),
     ("BB", "Barbados"),
-    ("BD", "Bangladesch"),
-    ("BE", "Belgien"),
+    ("BD", "Bangladesh"),
+    ("BE", "Belgium"),
     ("BF", "Burkina Faso"),
-    ("BG", "Bulgarien"),
+    ("BG", "Bulgaria"),
     ("BH", "Bahrain"),
     ("BI", "Burundi"),
     ("BJ", "Benin"),
-    ("BL", "Saint-Barthélemy"),
+    ("BL", "St. Barthélemy"),
     ("BM", "Bermuda"),
     ("BN", "Brunei"),
-    ("BO", "Bolivien"),
-    ("BQ", "Bonaire, Sint Eustatius und Saba"),
-    ("BR", "Brasilien"),
+    ("BO", "Bolivia"),
+    ("BQ", "Caribbean Netherlands"),
+    ("BR", "Brazil"),
     ("BS", "Bahamas"),
     ("BT", "Bhutan"),
-    ("BV", "Bouvetinsel"),
+    ("BV", "Bouvet Island"),
     ("BW", "Botswana"),
     ("BY", "Belarus"),
     ("BZ", "Belize"),
-    ("CA", "Kanada"),
-    ("CC", "Kokosinseln"),
-    ("CD", "Demokratische Republik Kongo"),
-    ("CF", "Zentralafrikanische Republik"),
-    ("CG", "Republik Kongo"),
-    ("CH", "Schweiz"),
-    ("CI", "Elfenbeinküste"),
-    ("CK", "Cookinseln"),
+    ("CA", "Canada"),
+    ("CC", "Cocos (Keeling) Islands"),
+    ("CD", "Congo - Kinshasa"),
+    ("CF", "Central African Republic"),
+    ("CG", "Congo - Brazzaville"),
+    ("CH", "Switzerland"),
+    ("CI", "Côte d'Ivoire"),
+    ("CK", "Cook Islands"),
     ("CL", "Chile"),
-    ("CM", "Kamerun"),
+    ("CM", "Cameroon"),
     ("CN", "China"),
-    ("CO", "Kolumbien"),
+    ("CO", "Colombia"),
     ("CR", "Costa Rica"),
-    ("CU", "Kuba"),
-    ("CV", "Kap Verde"),
+    ("CU", "Cuba"),
+    ("CV", "Cape Verde"),
     ("CW", "Curaçao"),
-    ("CX", "Weihnachtsinsel"),
-    ("CY", "Zypern"),
-    ("CZ", "Tschechien"),
-    ("DE", "Deutschland"),
-    ("DJ", "Dschibuti"),
-    ("DK", "Dänemark"),
+    ("CX", "Christmas Island"),
+    ("CY", "Cyprus"),
+    ("CZ", "Czechia"),
+    ("DE", "Germany"),
+    ("DJ", "Djibouti"),
+    ("DK", "Denmark"),
     ("DM", "Dominica"),
-    ("DO", "Dominikanische Republik"),
-    ("DZ", "Algerien"),
+    ("DO", "Dominican Republic"),
+    ("DZ", "Algeria"),
     ("EC", "Ecuador"),
-    ("EE", "Estland"),
-    ("EG", "Ägypten"),
-    ("EH", "Westsahara"),
+    ("EE", "Estonia"),
+    ("EG", "Egypt"),
+    ("EH", "Western Sahara"),
     ("ER", "Eritrea"),
-    ("ES", "Spanien"),
-    ("ET", "Äthiopien"),
-    ("FI", "Finnland"),
-    ("FJ", "Fidschi"),
-    ("FK", "Falklandinseln"),
-    ("FM", "Mikronesien"),
-    ("FO", "Färöer"),
-    ("FR", "Frankreich"),
-    ("GA", "Gabun"),
-    ("GB", "Vereinigtes Königreich"),
+    ("ES", "Spain"),
+    ("ET", "Ethiopia"),
+    ("FI", "Finland"),
+    ("FJ", "Fiji"),
+    ("FK", "Falkland Islands"),
+    ("FM", "Micronesia"),
+    ("FO", "Faroe Islands"),
+    ("FR", "France"),
+    ("GA", "Gabon"),
+    ("GB", "United Kingdom"),
     ("GD", "Grenada"),
-    ("GE", "Georgien"),
-    ("GF", "Französisch-Guayana"),
+    ("GE", "Georgia"),
+    ("GF", "French Guiana"),
     ("GG", "Guernsey"),
     ("GH", "Ghana"),
     ("GI", "Gibraltar"),
-    ("GL", "Grönland"),
+    ("GL", "Greenland"),
     ("GM", "Gambia"),
     ("GN", "Guinea"),
     ("GP", "Guadeloupe"),
-    ("GQ", "Äquatorialguinea"),
-    ("GR", "Griechenland"),
-    ("GS", "Südgeorgien und die Südlichen Sandwichinseln"),
+    ("GQ", "Equatorial Guinea"),
+    ("GR", "Greece"),
+    ("GS", "South Georgia & South Sandwich Islands"),
     ("GT", "Guatemala"),
     ("GU", "Guam"),
     ("GW", "Guinea-Bissau"),
     ("GY", "Guyana"),
-    ("HK", "Hongkong"),
-    ("HM", "Heard und McDonaldinseln"),
+    ("HK", "Hong Kong SAR China"),
+    ("HM", "Heard & McDonald Islands"),
     ("HN", "Honduras"),
-    ("HR", "Kroatien"),
+    ("HR", "Croatia"),
     ("HT", "Haiti"),
-    ("HU", "Ungarn"),
-    ("ID", "Indonesien"),
-    ("IE", "Irland"),
+    ("HU", "Hungary"),
+    ("ID", "Indonesia"),
+    ("IE", "Ireland"),
     ("IL", "Israel"),
     ("IM", "Isle of Man"),
-    ("IN", "Indien"),
-    ("IO", "Britisches Territorium im Indischen Ozean"),
-    ("IQ", "Irak"),
+    ("IN", "India"),
+    ("IO", "British Indian Ocean Territory"),
+    ("IQ", "Iraq"),
     ("IR", "Iran"),
-    ("IS", "Island"),
-    ("IT", "Italien"),
+    ("IS", "Iceland"),
+    ("IT", "Italy"),
     ("JE", "Jersey"),
-    ("JM", "Jamaika"),
-    ("JO", "Jordanien"),
+    ("JM", "Jamaica"),
+    ("JO", "Jordan"),
     ("JP", "Japan"),
-    ("KE", "Kenia"),
-    ("KG", "Kirgisistan"),
-    ("KH", "Kambodscha"),
+    ("KE", "Kenya"),
+    ("KG", "Kyrgyzstan"),
+    ("KH", "Cambodia"),
     ("KI", "Kiribati"),
-    ("KM", "Komoren"),
-    ("KN", "St. Kitts und Nevis"),
-    ("KP", "Nordkorea"),
-    ("KR", "Südkorea"),
+    ("KM", "Comoros"),
+    ("KN", "St. Kitts & Nevis"),
+    ("KP", "North Korea"),
+    ("KR", "South Korea"),
     ("KW", "Kuwait"),
-    ("KY", "Kaimaninseln"),
-    ("KZ", "Kasachstan"),
+    ("KY", "Cayman Islands"),
+    ("KZ", "Kazakhstan"),
     ("LA", "Laos"),
-    ("LB", "Libanon"),
+    ("LB", "Lebanon"),
     ("LC", "St. Lucia"),
     ("LI", "Liechtenstein"),
     ("LK", "Sri Lanka"),
     ("LR", "Liberia"),
     ("LS", "Lesotho"),
-    ("LT", "Litauen"),
-    ("LU", "Luxemburg"),
-    ("LV", "Lettland"),
-    ("LY", "Libyen"),
-    ("MA", "Marokko"),
+    ("LT", "Lithuania"),
+    ("LU", "Luxembourg"),
+    ("LV", "Latvia"),
+    ("LY", "Libya"),
+    ("MA", "Morocco"),
     ("MC", "Monaco"),
-    ("MD", "Moldau"),
+    ("MD", "Moldova"),
     ("ME", "Montenegro"),
-    ("MF", "Saint-Martin"),
-    ("MG", "Madagaskar"),
-    ("MH", "Marshallinseln"),
-    ("MK", "Nordmazedonien"),
+    ("MF", "St. Martin"),
+    ("MG", "Madagascar"),
+    ("MH", "Marshall Islands"),
+    ("MK", "North Macedonia"),
     ("ML", "Mali"),
-    ("MM", "Myanmar"),
-    ("MN", "Mongolei"),
-    ("MO", "Macau"),
-    ("MP", "Nördliche Marianen"),
+    ("MM", "Myanmar (Burma)"),
+    ("MN", "Mongolia"),
+    ("MO", "Macao SAR China"),
+    ("MP", "Northern Mariana Islands"),
     ("MQ", "Martinique"),
-    ("MR", "Mauretanien"),
+    ("MR", "Mauritania"),
     ("MS", "Montserrat"),
     ("MT", "Malta"),
     ("MU", "Mauritius"),
-    ("MV", "Malediven"),
+    ("MV", "Maldives"),
     ("MW", "Malawi"),
-    ("MX", "Mexiko"),
+    ("MX", "Mexico"),
     ("MY", "Malaysia"),
-    ("MZ", "Mosambik"),
+    ("MZ", "Mozambique"),
     ("NA", "Namibia"),
-    ("NC", "Neukaledonien"),
+    ("NC", "New Caledonia"),
     ("NE", "Niger"),
-    ("NF", "Norfolkinsel"),
+    ("NF", "Norfolk Island"),
     ("NG", "Nigeria"),
     ("NI", "Nicaragua"),
-    ("NL", "Niederlande"),
-    ("NO", "Norwegen"),
+    ("NL", "Netherlands"),
+    ("NO", "Norway"),
     ("NP", "Nepal"),
     ("NR", "Nauru"),
     ("NU", "Niue"),
-    ("NZ", "Neuseeland"),
+    ("NZ", "New Zealand"),
     ("OM", "Oman"),
     ("PA", "Panama"),
     ("PE", "Peru"),
-    ("PF", "Französisch-Polynesien"),
-    ("PG", "Papua-Neuguinea"),
-    ("PH", "Philippinen"),
+    ("PF", "French Polynesia"),
+    ("PG", "Papua New Guinea"),
+    ("PH", "Philippines"),
     ("PK", "Pakistan"),
-    ("PL", "Polen"),
-    ("PM", "Saint-Pierre und Miquelon"),
-    ("PN", "Pitcairninseln"),
+    ("PL", "Poland"),
+    ("PM", "St. Pierre & Miquelon"),
+    ("PN", "Pitcairn Islands"),
     ("PR", "Puerto Rico"),
-    ("PS", "Palästina"),
+    ("PS", "Palestinian Territories"),
     ("PT", "Portugal"),
     ("PW", "Palau"),
     ("PY", "Paraguay"),
-    ("QA", "Katar"),
+    ("QA", "Qatar"),
     ("RE", "Réunion"),
-    ("RO", "Rumänien"),
-    ("RS", "Serbien"),
-    ("RU", "Russland"),
-    ("RW", "Ruanda"),
-    ("SA", "Saudi-Arabien"),
-    ("SB", "Salomonen"),
-    ("SC", "Seychellen"),
+    ("RO", "Romania"),
+    ("RS", "Serbia"),
+    ("RU", "Russia"),
+    ("RW", "Rwanda"),
+    ("SA", "Saudi Arabia"),
+    ("SB", "Solomon Islands"),
+    ("SC", "Seychelles"),
     ("SD", "Sudan"),
-    ("SE", "Schweden"),
-    ("SG", "Singapur"),
-    ("SH", "St. Helena, Ascension und Tristan da Cunha"),
-    ("SI", "Slowenien"),
-    ("SJ", "Svalbard und Jan Mayen"),
-    ("SK", "Slowakei"),
+    ("SE", "Sweden"),
+    ("SG", "Singapore"),
+    ("SH", "St. Helena"),
+    ("SI", "Slovenia"),
+    ("SJ", "Svalbard & Jan Mayen"),
+    ("SK", "Slovakia"),
     ("SL", "Sierra Leone"),
     ("SM", "San Marino"),
     ("SN", "Senegal"),
     ("SO", "Somalia"),
     ("SR", "Suriname"),
-    ("SS", "Südsudan"),
-    ("ST", "São Tomé und Príncipe"),
+    ("SS", "South Sudan"),
+    ("ST", "São Tomé & Príncipe"),
     ("SV", "El Salvador"),
     ("SX", "Sint Maarten"),
-    ("SY", "Syrien"),
+    ("SY", "Syria"),
     ("SZ", "Eswatini"),
-    ("TC", "Turks- und Caicosinseln"),
-    ("TD", "Tschad"),
-    ("TF", "Französische Süd- und Antarktisgebiete"),
+    ("TC", "Turks & Caicos Islands"),
+    ("TD", "Chad"),
+    ("TF", "French Southern Territories"),
     ("TG", "Togo"),
     ("TH", "Thailand"),
-    ("TJ", "Tadschikistan"),
+    ("TJ", "Tajikistan"),
     ("TK", "Tokelau"),
-    ("TL", "Osttimor"),
+    ("TL", "Timor-Leste"),
     ("TM", "Turkmenistan"),
-    ("TN", "Tunesien"),
+    ("TN", "Tunisia"),
     ("TO", "Tonga"),
-    ("TR", "Türkei"),
-    ("TT", "Trinidad und Tobago"),
+    ("TR", "Türkiye"),
+    ("TT", "Trinidad & Tobago"),
     ("TV", "Tuvalu"),
     ("TW", "Taiwan"),
-    ("TZ", "Tansania"),
+    ("TZ", "Tanzania"),
     ("UA", "Ukraine"),
     ("UG", "Uganda"),
-    ("UM", "Kleinere Amerikanische Überseeinseln"),
-    ("US", "Vereinigte Staaten"),
+    ("UM", "U.S. Outlying Islands"),
+    ("US", "United States"),
     ("UY", "Uruguay"),
-    ("UZ", "Usbekistan"),
-    ("VA", "Vatikanstadt"),
-    ("VC", "St. Vincent und die Grenadinen"),
+    ("UZ", "Uzbekistan"),
+    ("VA", "Vatican City"),
+    ("VC", "St. Vincent & Grenadines"),
     ("VE", "Venezuela"),
-    ("VG", "Britische Jungferninseln"),
-    ("VI", "Amerikanische Jungferninseln"),
+    ("VG", "British Virgin Islands"),
+    ("VI", "U.S. Virgin Islands"),
     ("VN", "Vietnam"),
     ("VU", "Vanuatu"),
-    ("WF", "Wallis und Futuna"),
+    ("WF", "Wallis & Futuna"),
     ("WS", "Samoa"),
     ("XK", "Kosovo"),
-    ("YE", "Jemen"),
+    ("YE", "Yemen"),
     ("YT", "Mayotte"),
-    ("ZA", "Südafrika"),
-    ("ZM", "Sambia"),
-    ("ZW", "Simbabwe"),
+    ("ZA", "South Africa"),
+    ("ZM", "Zambia"),
+    ("ZW", "Zimbabwe"),
 ];
 
 #[cfg(test)]
@@ -554,22 +554,22 @@ mod tests {
 
     #[test]
     fn country_table_is_complete_and_sorted() {
-        assert_eq!(COUNTRIES_DE.len(), 250);
-        assert!(COUNTRIES_DE.windows(2).all(|w| w[0].0 < w[1].0));
-        assert_eq!(country_name_de("de"), Some("Deutschland"));
-        assert_eq!(country_name_de("US"), Some("Vereinigte Staaten"));
-        assert_eq!(country_name_de("ZZ"), None);
-        assert_eq!(country_name_de(""), None);
-        assert_eq!(country_name_de("DEU"), None);
-        assert_eq!(country_name_de("é"), None);
+        assert_eq!(COUNTRIES.len(), 250);
+        assert!(COUNTRIES.windows(2).all(|w| w[0].0 < w[1].0));
+        assert_eq!(country_name("de"), Some("Germany"));
+        assert_eq!(country_name("US"), Some("United States"));
+        assert_eq!(country_name("ZZ"), None);
+        assert_eq!(country_name(""), None);
+        assert_eq!(country_name("DEU"), None);
+        assert_eq!(country_name("é"), None);
     }
 
     #[test]
-    fn every_country_in_data_has_german_name() {
+    fn every_country_in_data_has_a_name() {
         let geo = geocoder();
         let missing: Vec<_> =
-            geo.all_country_codes().into_iter().filter(|code| country_name_de(code).is_none()).collect();
-        assert!(missing.is_empty(), "without a German name: {missing:?}");
+            geo.all_country_codes().into_iter().filter(|code| country_name(code).is_none()).collect();
+        assert!(missing.is_empty(), "without a name: {missing:?}");
     }
 
     #[test]
@@ -587,17 +587,17 @@ mod tests {
         let geo = geocoder();
         let berlin = geo.lookup(52.52, 13.405).unwrap();
         assert_eq!(berlin.city, "Berlin");
-        assert_eq!(berlin.country, "Deutschland");
-        assert_eq!(berlin.label(), "Berlin, Deutschland");
+        assert_eq!(berlin.country, "Germany");
+        assert_eq!(berlin.label(), "Berlin, Germany");
 
         let paris = geo.lookup(48.8566, 2.3522).unwrap();
         assert_eq!(paris.city, "Paris");
-        assert_eq!(paris.country, "Frankreich");
+        assert_eq!(paris.country, "France");
         assert!(!paris.region.is_empty());
 
         let new_york = geo.lookup(40.7128, -74.0060).unwrap();
         assert!(new_york.city.contains("New York"), "{new_york:?}");
-        assert_eq!(new_york.country, "Vereinigte Staaten");
+        assert_eq!(new_york.country, "United States");
 
         let munich = geo.lookup(48.137, 11.575).unwrap();
         assert_eq!(munich.city, "München");
@@ -605,13 +605,13 @@ mod tests {
 
         let vienna = geo.lookup(48.2082, 16.3738).unwrap();
         assert_eq!(vienna.city, "Wien");
-        assert_eq!(vienna.country, "Österreich");
+        assert_eq!(vienna.country, "Austria");
 
         let tokyo = geo.lookup(35.6895, 139.6917).unwrap();
         assert_eq!(tokyo.country, "Japan");
 
         let sydney = geo.lookup(-33.8688, 151.2093).unwrap();
-        assert_eq!(sydney.country, "Australien");
+        assert_eq!(sydney.country, "Australia");
 
         // Districts/arrondissements are assigned to their city, German exonyms.
         assert_eq!(geo.lookup(50.0755, 14.4378).unwrap().city, "Prag");
@@ -636,12 +636,12 @@ mod tests {
         let geo = geocoder();
         // In the middle of the Sahara (Algeria), far away from any place with 1000 inhabitants.
         let place = geo.lookup(24.0, 3.5).unwrap();
-        assert_eq!(place.country, "Algerien");
+        assert_eq!(place.country, "Algeria");
         assert!(place.city.is_empty());
-        assert_eq!(place.label(), "Algerien");
+        assert_eq!(place.label(), "Algeria");
         // Greenland ice sheet.
         let place = geo.lookup(75.0, -40.0).unwrap();
-        assert_eq!(place.country, "Grönland");
+        assert_eq!(place.country, "Greenland");
         assert!(place.city.is_empty());
         assert_eq!(geo.country_code_at(75.0, -40.0), Some("GL"));
         assert_eq!(geo.country_code_at(40.0, -40.0), None);
@@ -666,7 +666,7 @@ mod tests {
         let geo = geocoder();
         // Savusavu (Fiji, -16.78 / 179.34) is ~76 km away on the other side of the date line.
         let (index, distance) = geo.nearest(-16.78, -179.95, 100.0).unwrap();
-        assert_eq!(geo.place(index).unwrap().country, "Fidschi");
+        assert_eq!(geo.place(index).unwrap().country, "Fiji");
         assert!((60.0..90.0).contains(&distance), "{distance}");
         assert!(geo.nearest(-16.78, -179.95, 50.0).is_none());
     }

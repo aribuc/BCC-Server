@@ -18,7 +18,7 @@ slint::include_modules!();
 
 static PAYLOAD: &[u8] = include_bytes!(concat!(env!("OUT_DIR"), "/payload.bin"));
 
-const SYNC_NOTE_SKIPPED: &str = "Du findest MediaSorter im Startmenü.";
+const SYNC_NOTE_SKIPPED: &str = "You find MediaSorter in the start menu.";
 
 fn target() -> anyhow::Result<Target> {
     let mut t = Target::for_user()?;
@@ -53,10 +53,10 @@ fn fail(weak: &slint::Weak<SetupWindow>, e: anyhow::Error) {
 fn finish(weak: &slint::Weak<SetupWindow>, setup: PathBuf, note: String) {
     let weak = weak.clone();
     std::thread::spawn(move || {
-        set_ui(&weak, |w| w.set_status("BCC-Zertifikat wird eingerichtet …".into()));
+        set_ui(&weak, |w| w.set_status("Setting up the BCC certificate …".into()));
         let mut note = note;
         if let Err(e) = bcc::ensure_ca(&setup) {
-            note = format!("{note}\nHinweis: {e:#} Die BCC-Websites zeigen dann eine Warnung.");
+            note = format!("{note}\nNote: {e:#} The BCC websites then show a warning.");
         }
         set_ui(&weak, move |w| {
             w.set_done_note(note.into());
@@ -69,12 +69,12 @@ fn run_install(weak: &slint::Weak<SetupWindow>, t: Target, setup: PathBuf, optio
     let weak = weak.clone();
     set_ui(&weak, |w| {
         w.set_progress(0.0);
-        w.set_status("Programmdateien werden kopiert …".into());
+        w.set_status("Copying the program files …".into());
         w.set_page(1);
     });
     std::thread::spawn(move || {
         if win::is_running(install::APP_EXE) {
-            return fail(&weak, anyhow::anyhow!("MediaSorter ist noch geöffnet. Bitte schließen und erneut versuchen."));
+            return fail(&weak, anyhow::anyhow!("MediaSorter is still open. Please close it and try again."));
         }
         let w2 = weak.clone();
         let mut last = -1.0f32;
@@ -99,19 +99,19 @@ fn run_sync(weak: &slint::Weak<SetupWindow>, setup: PathBuf) {
     let weak = weak.clone();
     set_ui(&weak, |w| {
         w.set_progress(0.0);
-        w.set_status("BCC-Sync wird vom NAS geladen …".into());
+        w.set_status("Loading BCC-Sync from the server …".into());
         w.set_page(3);
     });
     std::thread::spawn(move || {
         let w2 = weak.clone();
         let result = bcc::download_sync(move |p| set_ui(&w2, move |w| w.set_progress(p * 0.9))).and_then(|file| {
-            set_ui(&weak, |w| w.set_status("BCC-Sync wird eingerichtet – bitte die Windows-Abfrage bestätigen.".into()));
+            set_ui(&weak, |w| w.set_status("Setting up BCC-Sync – please confirm the question of Windows.".into()));
             bcc::install_sync(&file)
         });
         match result {
             Ok(()) => {
                 set_ui(&weak, |w| w.set_progress(1.0));
-                finish(&weak, setup, "BCC-Sync ist auch installiert und läuft unten im Infobereich. MediaSorter findest du im Startmenü.".into());
+                finish(&weak, setup, "BCC-Sync is installed too and runs in the notification area at the bottom. You find MediaSorter in the start menu.".into());
             }
             Err(e) => fail(&weak, e),
         }
@@ -130,7 +130,7 @@ fn main() {
     let uninstall = args.iter().any(|a| a == "--uninstall");
     let setup = std::env::current_exe().unwrap_or_default();
 
-    let ui = SetupWindow::new().expect("Fenster");
+    let ui = SetupWindow::new().expect("Window");
     let mut t = match target() {
         Ok(t) => t,
         Err(e) => {
@@ -160,7 +160,7 @@ fn main() {
     {
         let (weak, t_cell) = (weak.clone(), t_cell.clone());
         ui.on_change_location(move || {
-            if let Some(dir) = rfd::FileDialog::new().set_title("Speicherort für MediaSorter").pick_folder() {
+            if let Some(dir) = rfd::FileDialog::new().set_title("Place for MediaSorter").pick_folder() {
                 let dir = dir.join("MediaSorter");
                 t_cell.borrow_mut().dir = dir.clone();
                 if let Some(w) = weak.upgrade() {
@@ -216,7 +216,7 @@ fn main() {
             w.set_busy(true);
             if win::is_running(install::APP_EXE) {
                 w.set_busy(false);
-                w.set_error("MediaSorter ist noch geöffnet. Bitte schließen und erneut versuchen.".into());
+                w.set_error("MediaSorter is still open. Please close it and try again.".into());
                 w.set_page(5);
                 return;
             }
@@ -224,7 +224,7 @@ fn main() {
                 Ok(left) => {
                     *leftover.borrow_mut() = left;
                     w.set_done_note(
-                        if w.get_keep_data() { "Deine Bibliothek ist noch da, falls du MediaSorter wieder installierst." } else { "Alles entfernt. Deine Fotos sind unverändert." }
+                        if w.get_keep_data() { "Your library is still there, in case you install MediaSorter again." } else { "Everything removed. Your photos are unchanged." }
                             .into(),
                     );
                     w.set_page(11);

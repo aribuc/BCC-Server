@@ -60,7 +60,7 @@ impl Renderer {
         let worker = shared.clone();
         let spawned = std::thread::Builder::new().name("bearbeiten".into()).spawn(move || render_loop(worker));
         if let Err(error) = spawned {
-            eprintln!("Bearbeitungs-Thread konnte nicht gestartet werden: {error}");
+            eprintln!("The thread for editing could not be started: {error}");
         }
         Self { shared }
     }
@@ -95,7 +95,7 @@ fn render_loop(shared: Arc<(Mutex<Pending>, Condvar)>) {
             let sent = slint::invoke_from_event_loop(move || {
                 with_controller(|c| match original {
                     Some(buffer) => c.edit_opened(&path, buffer),
-                    None => c.set_error(&format!("Bild kann nicht bearbeitet werden: {}", path.display())),
+                    None => c.set_error(&format!("The picture cannot be edited: {}", path.display())),
                 })
             });
             if sent.is_err() {
@@ -479,7 +479,7 @@ impl Controller {
             return;
         };
         if stack.is_identity() {
-            self.set_error("Keine Bearbeitung – es gibt nichts als Kopie zu speichern.");
+            self.set_error("No edit – there is nothing to save as a copy.");
             return;
         }
         ui.set_copying(true);
@@ -500,13 +500,13 @@ impl Controller {
                     self.edit_cancel();
                 }
                 let name = copy.file_name().map(|n| n.to_string_lossy().into_owned()).unwrap_or_default();
-                window.global::<Library>().set_notice(format!("Kopie gespeichert: {name}").into());
+                window.global::<Library>().set_notice(format!("Copy saved: {name}").into());
             }
             Err(error) => {
                 if waiting {
                     ui.set_copying(false);
                 }
-                self.set_error(&format!("Kopie konnte nicht gespeichert werden: {error:#}"));
+                self.set_error(&format!("The copy could not be saved: {error:#}"));
             }
         }
     }

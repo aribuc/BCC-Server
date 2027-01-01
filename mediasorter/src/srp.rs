@@ -60,7 +60,7 @@ pub struct Proof {
 pub fn make(name: &str, pin: &str, salt: &[u8], iter: u32, b_pub: &BigUint, a: Option<BigUint>) -> Result<Proof> {
     let n = n();
     if (b_pub % &n) == BigUint::default() {
-        bail!("Ungültige Server-Antwort");
+        bail!("The answer of the server is not valid");
     }
     let a = match a {
         Some(a) => a,
@@ -69,7 +69,7 @@ pub fn make(name: &str, pin: &str, salt: &[u8], iter: u32, b_pub: &BigUint, a: O
     let a_pub = g().modpow(&a, &n);
     let u = big(&h(&[&pad(&a_pub), &pad(b_pub)]));
     if u == BigUint::default() {
-        bail!("Ungültige Server-Antwort");
+        bail!("The answer of the server is not valid");
     }
     let x = x(name, pin, salt, iter);
     let kgx = (k() * g().modpow(&x, &n)) % &n;

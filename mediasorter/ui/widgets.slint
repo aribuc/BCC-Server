@@ -529,7 +529,7 @@ export component LineInput inherits Rectangle {
 // Search field: empty with "?" (search help), otherwise with × to clear it.
 export component SearchBox inherits Rectangle {
     in-out property <string> text;
-    in property <string> placeholder: "Suchen";
+    in property <string> placeholder: "Search";
     // There is a question in front: Esc belongs to it
     in property <bool> covered;
     callback edited(text: string);
@@ -584,7 +584,7 @@ export component SearchBox inherits Rectangle {
             y: (parent.height - self.height) / 2;
             size: 32px;
             icon: root.text == "" ? Icons.help : Icons.close;
-            tooltip: root.text == "" ? "So suchst du" : "Suche löschen (Esc)";
+            tooltip: root.text == "" ? "How to search" : "Clear the search (Esc)";
             clicked => {
                 if (root.text == "") {
                     root.help(root.absolute-position.x + root.width, root.absolute-position.y + root.height);

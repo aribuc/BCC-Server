@@ -20,7 +20,7 @@ export component Stars inherits Rectangle {
         width: root.size + 6px;
         height: root.size + 10px;
         accessible-role: button;
-        accessible-label: (i + 1) + " Sterne";
+        accessible-label: (i + 1) + " stars";
         Glyph {
             size: root.size;
             commands: Icons.star;
@@ -52,7 +52,7 @@ export component TagChip inherits Rectangle {
     border-color: Theme.outline-variant;
     animate background { duration: Theme.fast; }
     accessible-role: button;
-    accessible-label: root.add ? root.label : "Tag " + root.label + " entfernen";
+    accessible-label: root.add ? root.label : "Remove the tag " + root.label + "";
     touch := TouchArea {
         enabled: root.add;
         mouse-cursor: pointer;
@@ -81,7 +81,7 @@ export component TagChip inherits Rectangle {
             size: 26px;
             icon: Icons.close;
             active: true;
-            tooltip: "Tag entfernen";
+            tooltip: "Remove the tag";
             clicked => { root.remove(); }
         }
     }
@@ -127,11 +127,11 @@ export component Tray inherits Rectangle {
             IconButton {
                 y: (parent.height - self.height) / 2;
                 icon: Icons.close;
-                tooltip: "Auswahl aufheben (Esc)";
+                tooltip: "Clear the selection (Esc)";
                 clicked => { Selection.clear(); }
             }
             Text {
-                text: root.shown + " ausgewählt";
+                text: root.shown + " selected";
                 color: Theme.on-surface;
                 font-size: 14px;
                 font-weight: 600;
@@ -142,38 +142,38 @@ export component Tray inherits Rectangle {
                 y: (parent.height - self.height) / 2;
                 icon: Icons.heart;
                 filled: Selection.all-favorite;
-                tooltip: Selection.all-favorite ? "Keine Favoriten mehr (S)" : "Favorit (S)";
+                tooltip: Selection.all-favorite ? "No longer favourites (S)" : "Favourite (S)";
                 clicked => { Organize.toggle-favorite(); }
             }
             IconButton {
                 y: (parent.height - self.height) / 2;
                 icon: Icons.album;
-                tooltip: "Zu Album hinzufügen (L)";
+                tooltip: "Add to an album (L)";
                 clicked => { Organize.open-albums(); }
             }
             IconButton {
                 y: (parent.height - self.height) / 2;
                 icon: Icons.export;
-                tooltip: "Exportieren (Strg + E)";
+                tooltip: "Export (Ctrl + E)";
                 clicked => { Files.open-export(); }
             }
             if Nas.logged-in: IconButton {
                 y: (parent.height - self.height) / 2;
                 icon: Icons.upload;
-                tooltip: Nas.device ? "Aufs NAS hochladen (Familie)" : "Aufs NAS hochladen";
+                tooltip: Nas.device ? "Upload to the server (family)" : "Upload to the server";
                 clicked => { Nas.upload-selection(); }
             }
             IconButton {
                 y: (parent.height - self.height) / 2;
                 icon: Icons.trash;
-                tooltip: "In den Papierkorb (Entf)";
+                tooltip: "Move to trash (Del)";
                 clicked => { Files.open-trash(); }
             }
             IconButton {
                 y: (parent.height - self.height) / 2;
                 icon: Icons.more;
                 thick: true;
-                tooltip: "Mehr";
+                tooltip: "More";
                 clicked => { root.menu(self.absolute-position.x + self.width - 264px, self.absolute-position.y - 12px); }
             }
         }
@@ -274,13 +274,13 @@ export component ContextMenu inherits Rectangle {
             padding: 6px;
             if !root.single: MenuEntry {
                 icon: Icons.photo;
-                label: "Öffnen";
+                label: "Open";
                 hint: "Enter";
                 clicked => { root.open-item(); }
             }
             if !root.single: MenuEntry {
                 icon: Icons.heart;
-                label: Selection.all-favorite ? "Kein Favorit mehr" : "Favorit";
+                label: Selection.all-favorite ? "No longer a favourite" : "Favourite";
                 hint: "S";
                 clicked => { Organize.toggle-favorite(); }
             }
@@ -296,7 +296,7 @@ export component ContextMenu inherits Rectangle {
                     color: Theme.on-surface-variant;
                 }
                 Text {
-                    text: "Sterne";
+                    text: "stars";
                     color: Theme.on-surface;
                     font-size: 13px;
                     vertical-alignment: center;
@@ -315,30 +315,30 @@ export component ContextMenu inherits Rectangle {
             if !root.single: MenuLine { }
             if root.single: MenuEntry {
                 icon: Icons.play;
-                label: "Diashow";
+                label: "Slideshow";
                 hint: "F11";
                 clicked => { Show.start(); }
             }
             if root.single: MenuEntry {
                 icon: Icons.rotate-cw;
-                label: "Rechts drehen";
-                hint: "Strg + R";
+                label: "Turn right";
+                hint: "Ctrl + R";
                 clicked => { root.rotate(90); }
             }
             MenuEntry {
                 icon: Icons.album;
-                label: "Zu Album hinzufügen …";
+                label: "Add to an album …";
                 hint: "L";
                 clicked => { Organize.open-albums(); }
             }
             if Organize.in-album: MenuEntry {
                 icon: Icons.minus;
-                label: "Aus diesem Album entfernen";
+                label: "Remove from this album";
                 clicked => { Organize.remove-from-album(); }
             }
             if Discover.in-person: MenuEntry {
                 icon: Icons.minus;
-                label: "Ist nicht diese Person";
+                label: "Is not this person";
                 clicked => { Discover.remove-from-person(); }
             }
             MenuEntry {
@@ -349,58 +349,58 @@ export component ContextMenu inherits Rectangle {
             }
             if !root.single: MenuEntry {
                 icon: Icons.search;
-                label: "Ähnliche Bilder finden";
+                label: "Find similar pictures";
                 clicked => { Files.find-similar(); }
             }
             if !root.single: MenuEntry {
                 icon: Icons.play;
-                label: "Diashow";
+                label: "Slideshow";
                 hint: "F11";
                 clicked => { Show.start(); }
             }
             MenuLine { }
             MenuEntry {
                 icon: Icons.export;
-                label: "Exportieren …";
-                hint: "Strg + E";
+                label: "Export …";
+                hint: "Ctrl + E";
                 clicked => { Files.open-export(); }
             }
             if Nas.logged-in: MenuEntry {
                 icon: Icons.upload;
-                label: Nas.device ? "Aufs NAS hochladen (Familie)" : "Aufs NAS hochladen";
+                label: Nas.device ? "Upload to the server (family)" : "Upload to the server";
                 clicked => { Nas.upload-selection(); }
             }
             if Nas.logged-in: MenuEntry {
                 icon: Icons.download;
-                label: "Vom NAS auf den PC laden";
+                label: "Load from the server to the PC";
                 clicked => { Nas.save-selection(); }
             }
             MenuEntry {
                 icon: Icons.move;
-                label: "Verschieben …";
+                label: "Move …";
                 clicked => { Files.open-transfer(false); }
             }
             MenuEntry {
                 icon: Icons.copy;
-                label: "Kopieren …";
+                label: "Copy …";
                 clicked => { Files.open-transfer(true); }
             }
             if root.single || Selection.count == 1: MenuEntry {
                 icon: Icons.pencil;
-                label: "Umbenennen …";
+                label: "Rename …";
                 hint: "F2";
                 clicked => { Files.open-rename(); }
             }
             MenuEntry {
                 icon: Icons.folder;
-                label: "Im Dateimanager zeigen";
+                label: "Show in the file manager";
                 clicked => { Organize.show-in-folder(); }
             }
             if !root.single: MenuLine { }
             if !root.single: MenuEntry {
                 icon: Icons.trash;
-                label: "In den Papierkorb";
-                hint: "Entf";
+                label: "Move to trash";
+                hint: "Del";
                 clicked => { Files.open-trash(); }
             }
         }
@@ -572,7 +572,7 @@ export component DialogFrame inherits Rectangle {
                     size: 40px;
                     y: (parent.height - self.height) / 2;
                     icon: Icons.close;
-                    tooltip: "Schließen (Esc)";
+                    tooltip: "Close (Esc)";
                     clicked => { root.cancelled(); }
                 }
             }
@@ -599,7 +599,7 @@ export component ListRow inherits Rectangle {
     in property <string> label;
     in property <string> extra;
     in property <bool> removable;
-    in property <string> remove-label: "Tag entfernen";
+    in property <string> remove-label: "Remove the tag";
     callback clicked();
     callback remove();
     height: 44px;
@@ -662,7 +662,7 @@ export component TagDialog inherits DialogFrame {
     }
 
     field := Field {
-        placeholder: "Tag eingeben und Enter drücken …";
+        placeholder: "Type a tag and press Enter …";
         edited(text) => { Organize.tag-query(text); }
         accepted(text) => {
             if (text != "") {
@@ -674,7 +674,7 @@ export component TagDialog inherits DialogFrame {
     }
     if Organize.suggestions.length > 0: VerticalLayout {
         spacing: 2px;
-        SmallLabel { text: "Vorschläge"; }
+        SmallLabel { text: "Suggestions"; }
         for tag in Organize.suggestions: ListRow {
             icon: Icons.plus;
             label: tag;
@@ -687,9 +687,9 @@ export component TagDialog inherits DialogFrame {
     }
     VerticalLayout {
         spacing: 4px;
-        SmallLabel { text: "Zugewiesen"; }
+        SmallLabel { text: "Assigned"; }
         if Organize.tags.length == 0: Text {
-            text: "Noch keine Tags.";
+            text: "No tags yet.";
             color: Theme.muted;
             font-size: 12px;
         }
@@ -703,7 +703,7 @@ export component TagDialog inherits DialogFrame {
     HorizontalLayout {
         alignment: end;
         Button {
-            label: "Fertig";
+            label: "Done";
             primary: true;
             clicked => {
                 // Typed but not confirmed with Enter
@@ -719,7 +719,7 @@ export component TagDialog inherits DialogFrame {
 // Add the selection to an album or create a new one (L).
 export component AlbumDialog inherits DialogFrame {
     open: Organize.dialog == 2;
-    title: "Zu Album hinzufügen";
+    title: "Add to an album";
     subtitle: Organize.dialog-subject;
     icon: Icons.album;
     cancelled => { Organize.dialog = 0; }
@@ -731,7 +731,7 @@ export component AlbumDialog inherits DialogFrame {
     }
 
     if Organize.albums.length == 0: Text {
-        text: "Noch keine Alben – lege unten eines an.";
+        text: "No albums yet – create one below.";
         color: Theme.muted;
         font-size: 12px;
     }
@@ -752,12 +752,12 @@ export component AlbumDialog inherits DialogFrame {
             }
         }
     }
-    SmallLabel { text: "Neues Album"; }
+    SmallLabel { text: "New album"; }
     HorizontalLayout {
         spacing: 8px;
         field := Field {
             horizontal-stretch: 1;
-            placeholder: Organize.name-mode == 3 ? "Name der Person" : "Name des Albums";
+            placeholder: Organize.name-mode == 3 ? "Name of the person" : "Name of the album";
             accepted(text) => {
                 if (text != "") {
                     Organize.create-album(text, true);
@@ -767,7 +767,7 @@ export component AlbumDialog inherits DialogFrame {
             escape => { Organize.dialog = 0; }
         }
         Button {
-            label: "Anlegen";
+            label: "Create";
             primary: true;
             enabled: field.text != "";
             clicked => {
@@ -782,8 +782,8 @@ export component AlbumDialog inherits DialogFrame {
 export component NameDialog inherits DialogFrame {
     open: Organize.dialog == 3;
     // name-mode 3: name a person/group (name-album = person id, or group < 0)
-    title: Organize.name-mode == 3 ? "Person benennen" : (Organize.name-mode == 1 ? "Album umbenennen" : "Neues Album");
-    subtitle: Organize.name-mode == 3 ? "Gleicher Name führt Personen zusammen." : "";
+    title: Organize.name-mode == 3 ? "Name the person" : (Organize.name-mode == 1 ? "Rename the album" : "New album");
+    subtitle: Organize.name-mode == 3 ? "The same name joins people." : "";
     icon: Organize.name-mode == 3 ? Icons.users : (Organize.name-mode == 1 ? Icons.pencil : Icons.album);
     card-width: 400px;
     cancelled => { Organize.dialog = 0; }
@@ -806,7 +806,7 @@ export component NameDialog inherits DialogFrame {
 
     field := Field {
         text <=> Organize.name-text;
-        placeholder: Organize.name-mode == 3 ? "Name der Person" : "Name des Albums";
+        placeholder: Organize.name-mode == 3 ? "Name of the person" : "Name of the album";
         accepted => { root.confirm(); }
         escape => { Organize.dialog = 0; }
     }
@@ -815,11 +815,11 @@ export component NameDialog inherits DialogFrame {
         alignment: end;
         Button {
             text-only: true;
-            label: "Abbrechen";
+            label: "Cancel";
             clicked => { Organize.dialog = 0; }
         }
         Button {
-            label: Organize.name-mode == 3 ? "Speichern" : (Organize.name-mode == 1 ? "Umbenennen" : "Anlegen");
+            label: Organize.name-mode == 3 ? "Save" : (Organize.name-mode == 1 ? "Rename" : "Create");
             primary: true;
             enabled: Organize.name-text != "";
             clicked => { root.confirm(); }

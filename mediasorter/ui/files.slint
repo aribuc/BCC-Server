@@ -26,7 +26,7 @@ component TargetPicker inherits Rectangle {
             color: Theme.on-surface-variant;
         }
         Text {
-            text: Files.target == "" ? "Noch kein Ordner gewählt" : Files.target;
+            text: Files.target == "" ? "No folder chosen yet" : Files.target;
             color: Files.target == "" ? Theme.faint : Theme.text;
             font-size: 13px;
             vertical-alignment: center;
@@ -36,7 +36,7 @@ component TargetPicker inherits Rectangle {
         Button {
             y: (parent.height - self.height) / 2;
             compact: true;
-            label: "Wählen …";
+            label: "Choose …";
             busy: Files.picking;
             enabled: !Files.picking;
             clicked => { Files.pick-target(); }
@@ -77,7 +77,7 @@ component Actions inherits HorizontalLayout {
     alignment: end;
     Button {
         text-only: true;
-        label: "Abbrechen";
+        label: "Cancel";
         clicked => { Organize.dialog = 0; }
     }
     Button {
@@ -92,30 +92,30 @@ component Actions inherits HorizontalLayout {
 // Move/copy (Ctrl+Shift+M).
 export component TransferDialog inherits DialogFrame {
     open: Organize.dialog == 4;
-    title: Files.copy ? "Kopieren" : "Verschieben";
+    title: Files.copy ? "Copy" : "Move";
     subtitle: Organize.dialog-subject;
     icon: Files.copy ? Icons.copy : Icons.move;
     card-width: 480px;
     cancelled => { Organize.dialog = 0; }
 
-    SmallLabel { text: "Zielordner"; }
+    SmallLabel { text: "Target folder"; }
     TargetPicker { }
     if Files.outside && Files.target != "": Hint {
         text: Files.copy
-            ? "Der Ordner liegt außerhalb der Bibliothek – die Kopien erscheinen nicht in MediaSorter."
-            : "Der Ordner liegt außerhalb der Bibliothek – die Dateien verschwinden aus MediaSorter (XMP-Daten wandern mit).";
+            ? "The folder is outside the library – the copies do not appear in MediaSorter."
+            : "The folder is outside the library – the files disappear from MediaSorter (XMP data moves along).";
     }
-    SmallLabel { text: "Wenn am Ziel schon eine Datei mit gleichem Namen liegt"; }
+    SmallLabel { text: "If there already is a file with the same name at the target"; }
     Segmented {
-        options: ["Umbenennen", "Überspringen", "Überschreiben"];
+        options: ["Rename", "Skip", "Overwrite"];
         current: Files.conflict;
         selected(index) => { Files.conflict = index; }
     }
     if Files.conflict == 2: Warning {
-        text: "Vorhandene Dateien am Ziel werden ersetzt und sind danach verloren.";
+        text: "Files that exist at the target are replaced and are lost after that.";
     }
     Actions {
-        label: Files.copy ? "Kopieren" : "Verschieben";
+        label: Files.copy ? "Copy" : "Move";
         enabled: Files.target != "";
         confirm => { Files.run-transfer(); }
     }
@@ -141,12 +141,12 @@ export component TrashDialog inherits DialogFrame {
 
     Hint { text: Files.confirm-text; }
     if Files.trash-choice: Segmented {
-        options: ["Nur dieser PC", "Nur auf dem NAS", "Überall"];
+        options: ["Only this PC", "Only on the server", "Everywhere"];
         current: Files.trash-scope;
         selected(index) => { Files.trash-scope = index; }
     }
     if Files.trash-choice && Files.trash-scope == 2: Warning {
-        text: "Die Dateien verschwinden von diesem Gerät und vom NAS.";
+        text: "The files disappear from this device and from the server.";
     }
     Actions {
         label: Files.trash-label;
@@ -179,7 +179,7 @@ export component OfferDeleteDialog inherits DialogFrame {
 // Rename (F2).
 export component RenameDialog inherits DialogFrame {
     open: Organize.dialog == 5;
-    title: "Umbenennen";
+    title: "Rename";
     subtitle: Organize.dialog-subject;
     icon: Icons.pencil;
     card-width: 420px;
@@ -190,7 +190,7 @@ export component RenameDialog inherits DialogFrame {
 
     field := Field {
         text <=> Files.rename-text;
-        placeholder: "Neuer Dateiname";
+        placeholder: "New file name";
         edited(text) => { Files.rename-edited(text); }
         accepted(text) => {
             if (Files.rename-error == "") {
@@ -203,7 +203,7 @@ export component RenameDialog inherits DialogFrame {
         text: Files.rename-error;
     }
     Actions {
-        label: "Umbenennen";
+        label: "Rename";
         enabled: Files.rename-text != "" && Files.rename-error == "";
         confirm => { Files.run-rename(Files.rename-text); }
     }
@@ -218,18 +218,18 @@ struct SortPreset {
 // Sorting automatically: choose a pattern, preview of the folders, carry out.
 export component SortDialog inherits DialogFrame {
     open: Organize.dialog == 6;
-    title: "Automatisch sortieren";
-    subtitle: "Verschiebt Fotos und Videos nach Aufnahmedatum in Ordner.";
+    title: "Sort automatically";
+    subtitle: "Moves photos and videos into folders by the date they were taken.";
     icon: Icons.sort;
     card-width: 560px;
     cancelled => { Organize.dialog = 0; }
 
     property <[SortPreset]> presets: [
-        { label: "2026 / 03 / 08", template: "{jahr}/{monat}/{tag}" },
-        { label: "2026 / 03", template: "{jahr}/{monat}" },
-        { label: "2026 / März", template: "{jahr}/{monatsname}" },
-        { label: "2026", template: "{jahr}" },
-        { label: "2026 / Ort", template: "{jahr}/{ort}" },
+        { label: "2026 / 03 / 08", template: "{year}/{month}/{day}" },
+        { label: "2026 / 03", template: "{year}/{month}" },
+        { label: "2026 / March", template: "{year}/{monthname}" },
+        { label: "2026", template: "{year}" },
+        { label: "2026 / place", template: "{year}/{place}" },
     ];
     property <bool> known: Files.template == presets[0].template || Files.template == presets[1].template
         || Files.template == presets[2].template || Files.template == presets[3].template || Files.template == presets[4].template;
@@ -241,7 +241,7 @@ export component SortDialog inherits DialogFrame {
     }
 
     if Selection.count > 0: Segmented {
-        options: ["Ausgewählte (" + Selection.count + ")", "Alle angezeigten (" + Library.visible-count + ")"];
+        options: ["Selected (" + Selection.count + ")", "All that are shown (" + Library.visible-count + ")"];
         current: Files.scope;
         selected(index) => {
             Files.scope = index;
@@ -250,12 +250,12 @@ export component SortDialog inherits DialogFrame {
     }
     VerticalLayout {
         spacing: 8px;
-        SmallLabel { text: "Zielordner"; }
+        SmallLabel { text: "Target folder"; }
         TargetPicker { }
     }
     VerticalLayout {
         spacing: 8px;
-        SmallLabel { text: "Unterordner"; }
+        SmallLabel { text: "Subfolder"; }
         FlexboxLayout {
             spacing: 8px;
             for preset in root.presets: Chip {
@@ -271,14 +271,14 @@ export component SortDialog inherits DialogFrame {
                 }
             }
             Chip {
-                label: "Eigenes Muster";
+                label: "Own pattern";
                 on: root.custom;
                 toggled => { root.own = true; }
             }
         }
         if root.custom: Field {
             text <=> Files.template;
-            placeholder: "{jahr}/{monat}/{tag}";
+            placeholder: "{year}/{month}/{day}";
             edited => {
                 // even if it happens to equal a ready-made pattern: the field stays
                 root.own = true;
@@ -287,12 +287,12 @@ export component SortDialog inherits DialogFrame {
             }
             escape => { Organize.dialog = 0; }
         }
-        if root.custom: Hint { text: "Möglich sind {jahr} {monat} {monatsname} {tag} {ort} {kamera}, „/“ trennt die Ordner."; }
+        if root.custom: Hint { text: "You can use {year} {month} {monthname} {day} {place} {camera}, “/” separates the folders."; }
     }
     VerticalLayout {
         spacing: 8px;
         Text {
-            text: Files.planning ? "Vorschau wird berechnet …" : Files.plan-summary;
+            text: Files.planning ? "Working out the preview …" : Files.plan-summary;
             color: Theme.on-surface;
             font-size: 14px;
             font-weight: 600;
@@ -344,7 +344,7 @@ export component SortDialog inherits DialogFrame {
         }
     }
     Actions {
-        label: Files.plan-count == 1 ? "1 Datei sortieren" : (Files.plan-count > 1 ? Files.plan-count + " Dateien sortieren" : "Sortieren");
+        label: Files.plan-count == 1 ? "Sort 1 file" : (Files.plan-count > 1 ? Files.plan-count + " files: sort" : "Sort");
         enabled: Files.target != "" && Files.plan-count > 0 && !Files.planning;
         confirm => { Files.run-sort(); }
     }
@@ -353,7 +353,7 @@ export component SortDialog inherits DialogFrame {
 // Exporting (Ctrl+E): target and size; everything else under "Mehr Optionen".
 export component ExportDialog inherits DialogFrame {
     open: Organize.dialog == 7;
-    title: "Exportieren";
+    title: "Export";
     subtitle: Organize.dialog-subject;
     icon: Icons.export;
     card-width: 520px;
@@ -362,12 +362,12 @@ export component ExportDialog inherits DialogFrame {
 
     VerticalLayout {
         spacing: 8px;
-        SmallLabel { text: "Zielordner"; }
+        SmallLabel { text: "Target folder"; }
         TargetPicker { }
     }
     VerticalLayout {
         spacing: 8px;
-        SmallLabel { text: "Größe (lange Seite in Pixeln)"; }
+        SmallLabel { text: "Size (long side in pixels)"; }
         Segmented {
             options: ["Original", "3840", "2048", "1600", "1024"];
             current: Files.size == 0 ? 0 : 5 - Files.size;
@@ -380,7 +380,7 @@ export component ExportDialog inherits DialogFrame {
             text-only: true;
             compact: true;
             icon: root.more ? Icons.chevron-up : Icons.chevron-down;
-            label: root.more ? "Weniger Optionen" : "Mehr Optionen";
+            label: root.more ? "Fewer options" : "More options";
             clicked => {
                 // When folding, text fields disappear, the dialog then needs the keys (Esc).
                 Organize.focus-dialog();
@@ -390,32 +390,32 @@ export component ExportDialog inherits DialogFrame {
     }
     if root.more: VerticalLayout {
         spacing: 8px;
-        SmallLabel { text: "JPEG-Qualität"; }
+        SmallLabel { text: "JPEG quality"; }
         Segmented {
             options: ["70", "80", "90", "95", "100"];
             current: Files.quality;
             selected(index) => { Files.quality = index; }
         }
         Rectangle { height: 4px; }
-        SmallLabel { text: "Dateiname"; }
+        SmallLabel { text: "File name"; }
         Field {
             text <=> Files.name-template;
             placeholder: "{name}";
             escape => { Organize.dialog = 0; }
         }
-        Hint { text: "Möglich sind {name}, {datum} und {n} für eine laufende Nummer."; }
+        Hint { text: "You can use {name}, {date} and {n} for a running number."; }
         Rectangle { height: 4px; }
-        SmallLabel { text: "Wasserzeichen"; }
+        SmallLabel { text: "Watermark"; }
         Field {
             text <=> Files.wm-text;
-            placeholder: "Text, z. B. © Name 2026";
+            placeholder: "Text, for example © Name 2026";
             escape => { Organize.dialog = 0; }
         }
         if Files.wm-text != "": HorizontalLayout {
             spacing: 12px;
             Segmented {
                 horizontal-stretch: 3;
-                options: ["↖", "↗", "↙", "↘", "Mitte"];
+                options: ["↖", "↗", "↙", "↘", "Centre"];
                 current: Files.wm-pos;
                 selected(index) => { Files.wm-pos = index; }
             }
@@ -430,14 +430,14 @@ export component ExportDialog inherits DialogFrame {
         HorizontalLayout {
             alignment: start;
             Chip {
-                label: "Mit Bearbeitungen";
+                label: "With edits";
                 on: Files.apply-edits;
                 toggled => { Files.apply-edits = !Files.apply-edits; }
             }
         }
     }
     Actions {
-        label: "Exportieren";
+        label: "Export";
         enabled: Files.target != "";
         confirm => { Files.run-export(); }
     }
@@ -448,7 +448,7 @@ component DupCard inherits Rectangle {
     in property <DupItem> item;
     callback clicked();
     accessible-role: button;
-    accessible-label: item.name + (item.keep ? ", bleibt" : ", in den Papierkorb");
+    accessible-label: item.name + (item.keep ? ", bleibt" : ", to the trash");
     accessible-action-default => { root.clicked(); }
 
     picture := Rectangle {
@@ -533,7 +533,7 @@ export component DuplicatesView inherits Rectangle {
             }
             Button {
                 y: (parent.height - self.height) / 2;
-                label: "Aufräumen";
+                label: "Clean up";
                 icon: Icons.trash;
                 clicked => { Files.trash-duplicates(); }
             }

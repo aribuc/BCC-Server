@@ -150,7 +150,7 @@ impl Watcher {
             RecommendedCache::new(),
             config,
         )
-        .context("Die Ordnerüberwachung konnte nicht gestartet werden")?;
+        .context("Watching the folders could not be started")?;
         *lock(&shared) = Some(debouncer);
         if cfg!(windows) {
             // Report removals that were held back if no counterpart came.
@@ -167,7 +167,7 @@ impl Watcher {
                     let due = out.parking.expire(Instant::now(), wait);
                     out.emit(due);
                 })
-                .context("Die Ordnerüberwachung konnte nicht gestartet werden")?;
+                .context("Watching the folders could not be started")?;
         }
         Ok(Self {
             debouncer: shared,
@@ -182,17 +182,17 @@ impl Watcher {
     /// are skipped; an error only if `root` itself cannot be watched.
     pub fn watch(&mut self, root: &Path) -> Result<()> {
         let root = std::path::absolute(root)
-            .with_context(|| format!("Ungültiger Ordnerpfad: {}", root.display()))?;
+            .with_context(|| format!("The path of the folder is not valid: {}", root.display()))?;
         if !root.is_dir() {
             bail!(
-                "Der Ordner „{}“ existiert nicht oder ist kein Ordner.",
+                "The folder “{}” does not exist or is not a folder.",
                 root.display()
             );
         }
         let mut guard = lock(&self.debouncer);
         let debouncer = guard
             .as_mut()
-            .context("Die Ordnerüberwachung ist bereits beendet")?;
+            .context("Watching the folders has already ended")?;
         let (covered, inner) = {
             let state = lock(&self.state);
             if state.roots.iter().any(|r| r.path == root) {
@@ -228,7 +228,7 @@ impl Watcher {
                 }
                 return Err(error).with_context(|| {
                     format!(
-                        "Der Ordner „{}“ kann nicht überwacht werden",
+                        "The folder “{}” cannot be watched",
                         root.display()
                     )
                 });
@@ -255,11 +255,11 @@ impl Watcher {
     /// and an error is returned (call `watch` again).
     pub fn unwatch(&mut self, root: &Path) -> Result<()> {
         let root = std::path::absolute(root)
-            .with_context(|| format!("Ungültiger Ordnerpfad: {}", root.display()))?;
+            .with_context(|| format!("The path of the folder is not valid: {}", root.display()))?;
         let mut guard = lock(&self.debouncer);
         let debouncer = guard
             .as_mut()
-            .context("Die Ordnerüberwachung ist bereits beendet")?;
+            .context("Watching the folders has already ended")?;
         let (segments, inner) = {
             let state = lock(&self.state);
             let Some(entry) = state.roots.iter().find(|r| r.path == root) else {
@@ -317,7 +317,7 @@ impl Watcher {
         if !failed.is_empty() {
             let list: Vec<String> = failed.iter().map(|p| p.display().to_string()).collect();
             bail!(
-                "Die Überwachung von „{}“ konnte nicht fortgesetzt werden.",
+                "Watching “{}” could not be continued.",
                 list.join("“, „")
             );
         }
@@ -1596,7 +1596,7 @@ mod tests {
         let old = dir.path().join("Urlaub");
         std::fs::create_dir_all(old.join("Tag 1")).unwrap();
         write(&old.join("Tag 1").join("x.jpg"), b"x");
-        std::fs::create_dir(dir.path().join("Archiv")).unwrap();
+        std::fs::create_dir(dir.path().join("Archive")).unwrap();
         let h = Harness::new(dir.path());
 
         let new = dir.path().join("Urlaub 2024");
@@ -1618,7 +1618,7 @@ mod tests {
         h.settle();
 
         // Moving to another subfolder.
-        let moved = dir.path().join("Archiv").join("Urlaub 2024");
+        let moved = dir.path().join("Archive").join("Urlaub 2024");
         std::fs::rename(&new, &moved).unwrap();
         h.wait_contains(&FsChange::Renamed {
             from: new.clone(),
@@ -1636,7 +1636,7 @@ mod tests {
         let dir = TempDir::new();
         let file = dir.path().join("weg.mp4");
         write(&file, b"x");
-        let sub = dir.path().join("Ordner");
+        let sub = dir.path().join("folder");
         std::fs::create_dir_all(sub.join("innen")).unwrap();
         for i in 0..5 {
             write(&sub.join("innen").join(format!("{i}.jpg")), b"x");
@@ -1759,7 +1759,7 @@ mod tests {
         let locked = dir.path().join("lost+found");
         std::fs::create_dir(&locked).unwrap();
         std::fs::set_permissions(&locked, std::fs::Permissions::from_mode(0o000)).unwrap();
-        let ok = dir.path().join("Fotos");
+        let ok = dir.path().join("photos");
         std::fs::create_dir(&ok).unwrap();
         let result = std::panic::catch_unwind(|| {
             let mut h = Harness::new(dir.path());

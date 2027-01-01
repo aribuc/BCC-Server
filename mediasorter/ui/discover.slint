@@ -182,7 +182,7 @@ export component MapView inherits Rectangle {
             height: 36px;
             IconButton {
                 icon: Icons.plus;
-                tooltip: "Vergrößern (Mausrad)";
+                tooltip: "Zoom in (mouse wheel)";
                 clicked => { Discover.map-zoom(1, root.width / 2, root.height / 2); }
             }
         }
@@ -192,7 +192,7 @@ export component MapView inherits Rectangle {
             height: 36px;
             IconButton {
                 icon: Icons.minus;
-                tooltip: "Verkleinern (Mausrad)";
+                tooltip: "Zoom out (mouse wheel)";
                 clicked => { Discover.map-zoom(-1, root.width / 2, root.height / 2); }
             }
         }
@@ -202,7 +202,7 @@ export component MapView inherits Rectangle {
             height: 36px;
             IconButton {
                 icon: Icons.grid;
-                tooltip: "Alle Orte zeigen";
+                tooltip: "Show all places";
                 clicked => { Discover.map-fit(); }
             }
         }
@@ -222,7 +222,7 @@ export component MapView inherits Rectangle {
         border-top-left-radius: 7px;
         background: Theme.panel.with-alpha(0.85);
         attribution := Text {
-            text: Discover.map-online ? "© OpenStreetMap-Mitwirkende · Orte: GeoNames" : "Orte: GeoNames (CC BY 4.0)";
+            text: Discover.map-online ? "© OpenStreetMap contributors · Places: GeoNames" : "Places: GeoNames (CC BY 4.0)";
             color: Theme.muted;
             font-size: 12px;
             horizontal-alignment: center;
@@ -235,9 +235,9 @@ export component MapView inherits Rectangle {
         y: 16px;
         width: min(560px, parent.width - 100px);
         icon: Icons.pin;
-        title: "Online-Karte ist aus";
-        text: "Die Orte werden offline erkannt. Für den Kartenhintergrund lädt MediaSorter Kartenkacheln von OpenStreetMap – erst nach deiner Zustimmung.";
-        action: "Karte laden …";
+        title: "The online map is off";
+        text: "The places are found offline. For the background of the map MediaSorter loads map tiles from OpenStreetMap – only after you agree.";
+        action: "Load the map …";
         clicked => { Discover.ask-consent(1); }
     }
     if Discover.map-online && Discover.map-offline: Banner {
@@ -245,8 +245,8 @@ export component MapView inherits Rectangle {
         y: 16px;
         width: min(460px, parent.width - 100px);
         icon: Icons.alert;
-        title: "Karte offline";
-        text: "OpenStreetMap ist gerade nicht erreichbar. Gezeigt werden zwischengespeicherte Kacheln.";
+        title: "Map offline";
+        text: "OpenStreetMap cannot be reached right now. You see tiles that were kept.";
     }
 }
 
@@ -291,7 +291,7 @@ component FaceCard inherits Rectangle {
         x: 8px;
         y: 142px;
         width: parent.width - 16px;
-        text: card.name == "" ? "Unbenannt" : card.name;
+        text: card.name == "" ? "Unnamed" : card.name;
         color: card.name == "" ? Theme.muted : Theme.text;
         font-size: 13px;
         font-weight: 650;
@@ -317,7 +317,7 @@ component FaceCard inherits Rectangle {
             y: 10px;
             size: 30px;
             icon: Icons.pencil;
-            tooltip: card.name == "" ? "Benennen" : "Umbenennen / zusammenführen";
+            tooltip: card.name == "" ? "Name" : "Rename / join";
             opacity: touch.has-hover ? 1 : 0;
             animate opacity { duration: Theme.fast; }
             clicked => {
@@ -371,14 +371,14 @@ export component PeopleView inherits Rectangle {
                 }
             }
             Text {
-                text: "Gesichtserkennung ist aus";
+                text: "The face recognition is off";
                 color: Theme.text;
                 font-size: 20px;
                 font-weight: 650;
                 horizontal-alignment: center;
             }
             Text {
-                text: "MediaSorter findet Gesichter offline auf diesem Gerät und gruppiert ähnliche Gesichter.\nDu benennst die Gruppen – nichts verlässt den Rechner.";
+                text: "MediaSorter finds faces offline on this device and groups similar faces.\nYou name the groups – nothing leaves the computer.";
                 color: Theme.muted;
                 font-size: 13px;
                 horizontal-alignment: center;
@@ -386,7 +386,7 @@ export component PeopleView inherits Rectangle {
             HorizontalLayout {
                 alignment: center;
                 Button {
-                    label: "Gesichtserkennung aktivieren …";
+                    label: "Switch on face recognition …";
                     icon: Icons.users;
                     clicked => { Discover.ask-consent(2); }
                 }
@@ -409,19 +409,19 @@ export component PeopleView inherits Rectangle {
                 wrap: word-wrap;
             }
             if Discover.people.length > 0: Heading {
-                text: "Personen · " + Discover.people.length;
+                text: "People · " + Discover.people.length;
             }
             FaceGrid {
                 cards: Discover.people;
             }
             if Discover.unnamed.length > 0: Heading {
-                text: "Unbenannt · ähnliche Gesichter · " + Discover.unnamed.length + (Discover.unnamed.length == 1 ? " Gruppe" : " Gruppen");
+                text: "Unnamed · similar faces · " + Discover.unnamed.length + (Discover.unnamed.length == 1 ? " group" : " groups");
             }
             FaceGrid {
                 cards: Discover.unnamed;
             }
             if Discover.people.length == 0 && Discover.unnamed.length == 0: Text {
-                text: "Noch keine Gesichter gefunden.";
+                text: "No faces found yet.";
                 color: Theme.faint;
                 font-size: 13px;
             }

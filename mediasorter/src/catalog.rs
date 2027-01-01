@@ -136,6 +136,20 @@ CREATE INDEX nas_media_sha ON nas_media(sha256);
 -- Where taken_ts comes from, as in the NAS API: exif | filename | file (time of change).
 ALTER TABLE media ADD COLUMN taken_src TEXT NULL;
 UPDATE media SET taken_src = 'exif' WHERE captured_at IS NOT NULL;
+"#, r#"
+-- The app speaks English now: work out the names of the countries again and rename the camera details.
+UPDATE media SET geo_done = 0 WHERE country IS NOT NULL;
+UPDATE media SET settings_json = replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(settings_json, '["Kleinbild-Brennweite",', '["Focal length (35 mm)",'),
+    '["Belichtungszeit",', '["Shutter speed",'),
+    '["Blende",', '["Aperture",'),
+    '["Brennweite",', '["Focal length",'),
+    '["Belichtungskorrektur",', '["Exposure correction",'),
+    '["Belichtungsprogramm",', '["Exposure program",'),
+    '["Messmodus",', '["Metering",'),
+    '["Blitz",', '["Flash",'),
+    '["Weißabgleich",', '["White balance",'),
+    '["Objektiv",', '["Lens",')
+WHERE settings_json IS NOT NULL;
 "#];
 
 /// List of columns for `MediaItem`, matching [`media_from_row`].
@@ -332,13 +346,13 @@ impl Catalog {
         {
             std::fs::create_dir_all(parent).with_context(|| {
                 format!(
-                    "Katalogordner {} konnte nicht angelegt werden",
+                    "The catalog folder {} could not be created",
                     parent.display()
                 )
             })?;
         }
         let conn = Connection::open(path)
-            .with_context(|| format!("Katalog {} konnte nicht geöffnet werden", path.display()))?;
+            .with_context(|| format!("The catalog {} could not be opened", path.display()))?;
         conn.busy_timeout(BUSY_TIMEOUT)?;
         enable_wal(&conn)?;
         conn.pragma_update(None, "synchronous", "NORMAL")?;
@@ -351,7 +365,7 @@ impl Catalog {
     pub fn open_in_memory() -> Result<Self> {
         Self::init(
             Connection::open_in_memory()
-                .context("In-Memory-Katalog konnte nicht angelegt werden")?,
+                .context("The catalog in memory could not be created")?,
         )
     }
 
@@ -375,14 +389,14 @@ impl Catalog {
             let version: i64 = conn.pragma_query_value(None, "user_version", |row| row.get(0))?;
             if version > SCHEMA_VERSION {
                 bail!(
-                    "Der Katalog stammt von einer neueren MediaSorter-Version \
-                     (Schema {version}, unterstützt bis {SCHEMA_VERSION})."
+                    "The catalog comes from a newer version of MediaSorter \
+                     (schema {version}, supported up to {SCHEMA_VERSION})."
                 );
             }
             for (index, migration) in MIGRATIONS.iter().enumerate().skip(version.max(0) as usize) {
                 let target = index as i64 + 1;
                 conn.execute_batch(migration).with_context(|| {
-                    format!("Katalog-Migration auf Version {target} fehlgeschlagen")
+                    format!("Moving the catalog to version {target} did not work")
                 })?;
                 conn.pragma_update(None, "user_version", target)?;
             }
@@ -939,7 +953,7 @@ impl Catalog {
     pub fn add_tag(&self, ids: &[MediaId], tag: &str) -> Result<()> {
         let tag = tag.trim();
         if tag.is_empty() {
-            bail!("Ein Schlagwort darf nicht leer sein.");
+            bail!("A tag must not be empty.");
         }
         self.with_tx(|conn| {
             let tag_id = ensure_tag(conn, tag)?;
@@ -999,7 +1013,7 @@ impl Catalog {
     pub fn rename_tag(&self, old: &str, new: &str) -> Result<()> {
         let new = new.trim();
         if new.is_empty() {
-            bail!("Ein Schlagwort darf nicht leer sein.");
+            bail!("A tag must not be empty.");
         }
         self.with_tx(|conn| {
             let Some(old_id) = tag_id(conn, old.trim())? else { return Ok(()) };
@@ -1032,7 +1046,7 @@ impl Catalog {
     }
 
     pub fn create_album(&self, name: &str) -> Result<i64> {
-        let name = non_empty(name, "Ein Album braucht einen Namen.")?;
+        let name = non_empty(name, "An album needs a name.")?;
         self.conn.execute(
             "INSERT INTO albums(name, created_at) VALUES (?1, ?2)",
             params![name, now()],
@@ -1041,7 +1055,7 @@ impl Catalog {
     }
 
     pub fn rename_album(&self, id: i64, name: &str) -> Result<()> {
-        let name = non_empty(name, "Ein Album braucht einen Namen.")?;
+        let name = non_empty(name, "An album needs a name.")?;
         self.conn.execute(
             "UPDATE albums SET name = ?2 WHERE id = ?1",
             params![id, name],
@@ -1062,7 +1076,7 @@ impl Catalog {
             let exists: bool =
                 conn.query_row("SELECT EXISTS(SELECT 1 FROM albums WHERE id = ?1)", [album], |row| row.get(0))?;
             if !exists {
-                bail!("Das Album existiert nicht mehr.");
+                bail!("The album no longer exists.");
             }
             let mut position: i64 = conn.query_row(
                 "SELECT COALESCE(MAX(position), -1) FROM album_items WHERE album_id = ?1",
@@ -1321,14 +1335,14 @@ impl Catalog {
     }
 
     pub fn create_person(&self, name: &str) -> Result<i64> {
-        let name = non_empty(name, "Eine Person braucht einen Namen.")?;
+        let name = non_empty(name, "A person needs a name.")?;
         self.conn
             .execute("INSERT INTO persons(name) VALUES (?1)", [name])?;
         Ok(self.conn.last_insert_rowid())
     }
 
     pub fn rename_person(&self, id: i64, name: &str) -> Result<()> {
-        let name = non_empty(name, "Eine Person braucht einen Namen.")?;
+        let name = non_empty(name, "A person needs a name.")?;
         self.conn.execute(
             "UPDATE persons SET name = ?2 WHERE id = ?1",
             params![id, name],
@@ -1354,7 +1368,7 @@ impl Catalog {
                 |row| row.get(0),
             )?;
             if !exists {
-                bail!("Die Zielperson existiert nicht mehr.");
+                bail!("The target person no longer exists.");
             }
             let mut move_faces =
                 conn.prepare_cached("UPDATE faces SET person_id = ?2 WHERE person_id = ?1")?;
@@ -1540,7 +1554,7 @@ fn enable_wal(conn: &Connection) -> Result<()> {
     loop {
         match conn.query_row("PRAGMA journal_mode = WAL", [], |row| row.get::<_, String>(0)) {
             Ok(mode) if mode.eq_ignore_ascii_case("wal") => return Ok(()),
-            Ok(mode) => bail!("WAL-Modus konnte nicht aktiviert werden (Modus: {mode})."),
+            Ok(mode) => bail!("The WAL mode could not be switched on (mode: {mode})."),
             Err(rusqlite::Error::SqliteFailure(error, _))
                 if matches!(
                     error.code,
@@ -1550,7 +1564,7 @@ fn enable_wal(conn: &Connection) -> Result<()> {
                 std::thread::sleep(Duration::from_millis(10));
             }
             Err(error) => {
-                return Err(error).context("WAL-Modus konnte nicht aktiviert werden");
+                return Err(error).context("The WAL mode could not be switched on");
             }
         }
     }
@@ -1740,7 +1754,7 @@ fn kind_text(kind: MediaKind) -> &'static str {
 pub(crate) fn path_text(path: &Path) -> Result<&str> {
     path.to_str().with_context(|| {
         format!(
-            "Pfad ist kein gültiges UTF-8 und wird nicht unterstützt: {}",
+            "The path is not valid UTF-8 and is not supported: {}",
             path.display()
         )
     })
@@ -1999,7 +2013,7 @@ mod tests {
                 .unwrap();
         }
         let error = Catalog::open(&path).err().unwrap();
-        assert!(error.to_string().contains("neueren"));
+        assert!(error.to_string().contains("newer"));
         let _ = std::fs::remove_dir_all(dir);
     }
 
@@ -2557,7 +2571,7 @@ mod tests {
         let result: Result<()> = catalog.transaction(|catalog| {
             add(catalog, "r/1.jpg");
             catalog.add_tag(&[1], "x")?;
-            bail!("Abbruch")
+            bail!("Cancelled")
         });
         assert!(result.is_err());
         assert_eq!(catalog.media_count().unwrap(), 0);

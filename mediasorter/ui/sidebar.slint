@@ -163,14 +163,14 @@ component TaskStatus inherits Rectangle {
             if Library.task-cancellable: IconButton {
                 size: 28px;
                 icon: Icons.close;
-                tooltip: "Abbrechen";
+                tooltip: "Cancel";
                 clicked => { Library.cancel-task(); }
             }
         }
         Text {
             text: Library.task-total > 0
-                ? Library.scan-progress + " von " + Library.task-total + (Library.task-detail != "" ? " · " + Library.task-detail : "")
-                : (Library.scan-progress > 0 ? Library.scan-progress + (Library.scan-progress == 1 ? " Datei" : " Dateien") + (Library.task-detail != "" ? " · " : "") : "") + Library.task-detail;
+                ? Library.scan-progress + " of " + Library.task-total + (Library.task-detail != "" ? " · " + Library.task-detail : "")
+                : (Library.scan-progress > 0 ? Library.scan-progress + (Library.scan-progress == 1 ? " file" : " files") + (Library.task-detail != "" ? " · " : "") : "") + Library.task-detail;
             color: Theme.on-surface-variant;
             font-size: 12px;
             overflow: elide;
@@ -245,10 +245,10 @@ export component Sidebar inherits Rectangle {
                 spacing: 2px;
 
                 for entry in [
-                    { label: "Alle Medien", icon: Icons.photo, source: 0 },
-                    { label: "Videos", icon: Icons.film, source: 2 },
-                    { label: "Favoriten", icon: Icons.heart, source: 3 },
-                    { label: "Zuletzt hinzugefügt", icon: Icons.clock, source: 4 },
+                    { label: "All photos and videos", icon: Icons.photo, source: 0 },
+                    { label: "videos", icon: Icons.film, source: 2 },
+                    { label: "Favourites", icon: Icons.heart, source: 3 },
+                    { label: "Recently added", icon: Icons.clock, source: 4 },
                 ]: SideRow {
                     label: entry.label;
                     icon: entry.icon;
@@ -259,7 +259,7 @@ export component Sidebar inherits Rectangle {
                     }
                 }
                 SideRow {
-                    label: "Orte";
+                    label: "Places";
                     icon: Icons.pin;
                     active: Nav.source == 10 || Nav.source == 15;
                     count: Discover.place-count;
@@ -278,11 +278,11 @@ export component Sidebar inherits Rectangle {
                 }
 
                 SideTitle {
-                    label: "Alben";
+                    label: "Albums";
                     IconButton {
                         size: 30px;
                         icon: Icons.plus;
-                        tooltip: "Neues Album";
+                        tooltip: "New album";
                         clicked => {
                             Organize.name-mode = 0;
                             Organize.name-text = "";
@@ -291,7 +291,7 @@ export component Sidebar inherits Rectangle {
                         }
                     }
                 }
-                if Organize.albums.length == 0: SideHint { text: "Noch keine Alben"; }
+                if Organize.albums.length == 0: SideHint { text: "No albums yet"; }
                 for album in Organize.albums: SideRow {
                     label: album.name;
                     icon: Icons.album;
@@ -303,7 +303,7 @@ export component Sidebar inherits Rectangle {
                         y: (parent.height - self.height) / 2;
                         size: 28px;
                         icon: Icons.pencil;
-                        tooltip: "Umbenennen";
+                        tooltip: "Rename";
                         clicked => {
                             Organize.name-mode = 1;
                             Organize.name-album = album.id;
@@ -316,7 +316,7 @@ export component Sidebar inherits Rectangle {
                         y: (parent.height - self.height) / 2;
                         size: 28px;
                         icon: Icons.trash;
-                        tooltip: "Album löschen";
+                        tooltip: "Delete the album";
                         clicked => {
                             Organize.confirm-name = album.name;
                             Organize.confirm-album = album.id;
@@ -325,15 +325,15 @@ export component Sidebar inherits Rectangle {
                 }
 
                 SideTitle {
-                    label: "Ordner";
+                    label: "folder";
                     IconButton {
                         size: 30px;
                         icon: Icons.plus;
-                        tooltip: "Ordner hinzufügen (Strg + O)";
+                        tooltip: "Add a folder (Ctrl + O)";
                         clicked => { Library.choose-folder(); }
                     }
                 }
-                if Nav.folders.length == 0: SideHint { text: "Noch keine Ordner"; }
+                if Nav.folders.length == 0: SideHint { text: "No folders yet"; }
                 for row in Nav.folders: SideRow {
                     level: row.level;
                     label: row.label;
@@ -357,7 +357,7 @@ export component Sidebar inherits Rectangle {
                         y: (parent.height - self.height) / 2;
                         size: 28px;
                         icon: Icons.close;
-                        tooltip: "Ordner aus der Bibliothek entfernen";
+                        tooltip: "Remove the folder from the library";
                         clicked => {
                             Nav.confirm-name = row.label;
                             Nav.confirm-root = row.id;
@@ -365,26 +365,26 @@ export component Sidebar inherits Rectangle {
                     }
                 }
 
-                SideTitle { label: "Werkzeuge"; }
+                SideTitle { label: "Tools"; }
                 SideRow {
-                    label: "Automatisch sortieren";
+                    label: "Sort automatically";
                     icon: Icons.wand;
                     enabled: Library.total-count > 0;
                     clicked => { Files.open-sort(); }
                 }
                 SideRow {
-                    label: "Duplikate";
+                    label: "Duplicates";
                     icon: Icons.copy;
                     active: Nav.source == 8;
                     count: Files.groups.length > 0 ? Files.groups.length : -1;
                     clicked => { root.open(8, -1); }
                 }
                 SideRow {
-                    label: "NAS";
+                    label: "Server";
                     icon: Icons.cloud;
                     active: Nav.source == 16;
                     count: Nas.logged-in && Nas.online ? Nas.count : -1;
-                    note: !Nas.logged-in ? "Aus" : Nas.locked ? "Gesperrt" : (Nas.online ? "" : "Offline");
+                    note: !Nas.logged-in ? "Off" : Nas.locked ? "Locked" : (Nas.online ? "" : "Offline");
                     clicked => { root.open(16, -1); }
                 }
                 for album in Nas.albums: SideRow {
@@ -404,7 +404,7 @@ export component Sidebar inherits Rectangle {
             spacing: 8px;
             if Library.scanning: TaskStatus { }
             SideRow {
-                label: "Einstellungen";
+                label: "Settings";
                 icon: Icons.gear;
                 active: Organize.dialog == 13;
                 clicked => {

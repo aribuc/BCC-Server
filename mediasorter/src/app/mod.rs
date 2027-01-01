@@ -90,7 +90,7 @@ pub fn run() -> Result<(), slint::PlatformError> {
     let catalog = match tasks::open_catalog() {
         Ok(catalog) => Some(catalog),
         Err(error) => {
-            eprintln!("Einstellungen nicht verfügbar: {error:#}");
+            eprintln!("Settings are not available: {error:#}");
             None
         }
     };
@@ -150,11 +150,11 @@ pub fn run() -> Result<(), slint::PlatformError> {
     controller.nas_init();
     if damaged.is_some() {
         controller.set_error(
-            "Die Bibliothek war beschädigt und wird neu angelegt. Deine Fotos sind alle noch da. Füge deine Ordner in den Einstellungen wieder hinzu.",
+            "The library was damaged and is made again. Your photos are all still there. Add your folders again in the settings.",
         );
     }
     controller.set_task(Some(Status {
-        label: "Bibliothek wird geladen".into(),
+        label: "Loading the library".into(),
         detail: String::new(),
         done: 0,
         total: 0,
@@ -535,7 +535,7 @@ impl Controller {
 
         // The dialog blocks – therefore in a thread of its own.
         std::thread::spawn(move || {
-            let picked = files::pick_folder("Ordner zur Bibliothek hinzufügen", start);
+            let picked = files::pick_folder("Add a folder to the library", start);
             let _ = slint::invoke_from_event_loop(move || {
                 with_controller(|c| {
                     c.state.borrow_mut().picking = false;
@@ -697,7 +697,7 @@ impl Controller {
                         id: -1,
                         root: id,
                         year: group.year,
-                        label: if group.year == 0 { "Ohne Datum".into() } else { group.year.to_string().into() },
+                        label: if group.year == 0 { "Without a date".into() } else { group.year.to_string().into() },
                         count: folders.iter().map(|folder| folder.count as i32).sum(),
                         expanded,
                     };
@@ -725,7 +725,7 @@ impl Controller {
             match &state.source {
                 Source::Folder(id) => match state.model.folder(*id) {
                     Some((name, path)) => (name, display_path(path)),
-                    None => ("Ordner".to_owned(), String::new()),
+                    None => ("folder".to_owned(), String::new()),
                 },
                 Source::Root(_, path) => (folder_name(path), display_path(path)),
                 Source::Album(id) => (
@@ -737,7 +737,7 @@ impl Controller {
                     None => (country.clone(), String::new()),
                 },
                 Source::Person(id) => {
-                    (state.person_names.get(id).cloned().unwrap_or_else(|| "Person".to_owned()), String::new())
+                    (state.person_names.get(id).cloned().unwrap_or_else(|| "person".to_owned()), String::new())
                 }
                 Source::Pick(_, title) => (title.clone(), String::new()),
                 source => (source.title().to_owned(), String::new()),
@@ -800,7 +800,7 @@ impl Controller {
             });
         });
         if let Err(error) = spawned {
-            eprintln!("Ansicht konnte nicht berechnet werden: {error}");
+            eprintln!("The view could not be worked out: {error}");
         }
     }
 
@@ -923,7 +923,7 @@ impl Controller {
         let Some(window) = self.window() else { return };
         let ui = window.global::<UiFilters>();
         let cameras: Vec<SharedString> =
-            std::iter::once("Alle Kameras".into()).chain(cameras.into_iter().map(SharedString::from)).collect();
+            std::iter::once("All cameras".into()).chain(cameras.into_iter().map(SharedString::from)).collect();
         let years: Vec<SharedString> =
             std::iter::once("offen".into()).chain(years.into_iter().map(|y| y.to_string().into())).collect();
         if ui.get_cameras().iter().ne(cameras.iter().cloned()) {
@@ -961,7 +961,7 @@ impl Controller {
                 let template = window.global::<Files>().get_template();
                 let values = [
                     ("show.interval", window.global::<Show>().get_interval().to_string()),
-                    ("sort.template", if template.trim().is_empty() { "{jahr}/{monat}/{tag}".into() } else { template.to_string() }),
+                    ("sort.template", if template.trim().is_empty() { "{year}/{month}/{day}".into() } else { template.to_string() }),
                     ("ui.sort", library.get_sort().to_string()),
                     ("ui.timeline", (library.get_timeline() as u8).to_string()),
                     ("ui.names", (library.get_names() as u8).to_string()),
@@ -969,7 +969,7 @@ impl Controller {
                 ];
                 for (key, value) in values {
                     if let Err(error) = catalog.set_setting(key, &value) {
-                        eprintln!("Einstellung {key} nicht gespeichert: {error:#}");
+                        eprintln!("Setting {key} not saved: {error:#}");
                     }
                 }
             })
@@ -1237,7 +1237,7 @@ impl Controller {
                             state.thumbs.insert(job.id, buffer.into_image(), capacity);
                         }
                         Err(error) => {
-                            eprintln!("Vorschau fehlgeschlagen: {error}");
+                            eprintln!("The preview did not work: {error}");
                             state.failed.insert(job.id);
                         }
                     }
@@ -1247,7 +1247,7 @@ impl Controller {
                     match result {
                         Ok(buffer) => state.previews.insert(job.id, buffer.into_image(), PREVIEW_CACHE_SIZE),
                         Err(error) => {
-                            eprintln!("Großansicht fehlgeschlagen: {error}");
+                            eprintln!("The large view did not work: {error}");
                             state.failed.insert(job.id);
                         }
                     }
@@ -1258,7 +1258,7 @@ impl Controller {
                         // Paged on or closed in the meantime: free it again right away.
                         Ok(buffer) if state.viewer == Some(job.id) => state.full = Some((job.id, buffer.into_image())),
                         Ok(_) => {}
-                        Err(error) => eprintln!("Volle Auflösung fehlgeschlagen: {error}"),
+                        Err(error) => eprintln!("The full resolution did not work: {error}"),
                     }
                 }
             }
@@ -1281,25 +1281,25 @@ struct View {
     ids: Vec<MediaId>,
     sections: Vec<Section>,
     ratios: Vec<f32>,
-    /// "916 Fotos, 3 Videos"
+    /// "916 photos, 3 videos"
     count: String,
 }
 
-/// "1.204 Fotos, 3 Videos"
+/// "1,204 photos, 3 videos"
 fn count_label(photos: usize, videos: usize) -> String {
     let number = |n: usize| {
         let digits = n.to_string();
         let mut out = String::new();
         for (i, digit) in digits.chars().enumerate() {
             if i > 0 && (digits.len() - i) % 3 == 0 {
-                out.push('.');
+                out.push(',');
             }
             out.push(digit);
         }
         out
     };
-    let photos_text = format!("{} {}", number(photos), if photos == 1 { "Foto" } else { "Fotos" });
-    let videos_text = format!("{} {}", number(videos), if videos == 1 { "Video" } else { "Videos" });
+    let photos_text = format!("{} {}", number(photos), if photos == 1 { "photo" } else { "photos" });
+    let videos_text = format!("{} {}", number(videos), if videos == 1 { "video" } else { "videos" });
     match (photos, videos) {
         (_, 0) => photos_text,
         (0, _) => videos_text,
@@ -1476,11 +1476,11 @@ mod tests {
 
     #[test]
     fn count_label_names_photos_and_videos() {
-        assert_eq!(super::count_label(0, 0), "0 Fotos");
-        assert_eq!(super::count_label(1, 0), "1 Foto");
-        assert_eq!(super::count_label(0, 1), "1 Video");
-        assert_eq!(super::count_label(64_073, 1_204), "64.073 Fotos, 1.204 Videos");
-        assert_eq!(super::count_label(1_000_000, 12), "1.000.000 Fotos, 12 Videos");
+        assert_eq!(super::count_label(0, 0), "0 photos");
+        assert_eq!(super::count_label(1, 0), "1 photo");
+        assert_eq!(super::count_label(0, 1), "1 video");
+        assert_eq!(super::count_label(64_073, 1_204), "64,073 photos, 1,204 videos");
+        assert_eq!(super::count_label(1_000_000, 12), "1,000,000 photos, 12 videos");
     }
 
     #[test]

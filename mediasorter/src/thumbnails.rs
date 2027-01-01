@@ -187,7 +187,7 @@ fn area<const C: usize>(src: &[u8], (w, h): (usize, usize), (tw, th): (usize, us
 }
 
 fn cache_key(path: &Path, max_edge: u32) -> Result<u64> {
-    let metadata = fs::metadata(path).context("Bilddaten nicht lesbar")?;
+    let metadata = fs::metadata(path).context("The data of the picture cannot be read")?;
     let mut hasher = DefaultHasher::new();
     CACHE_VERSION.hash(&mut hasher);
     path.hash(&mut hasher);

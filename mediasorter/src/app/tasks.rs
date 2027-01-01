@@ -77,7 +77,7 @@ impl Tasks {
             .name("katalog".into())
             .spawn(move || run(receiver, worker_sender, worker_cancel, worker_muted));
         if let Err(error) = spawned {
-            ui(move |c| c.set_error(&format!("Hintergrund-Aufgaben konnten nicht gestartet werden: {error}")));
+            ui(move |c| c.set_error(&format!("The background tasks could not be started: {error}")));
         }
         Self { sender, cancel, muted }
     }
@@ -97,9 +97,9 @@ fn ui(f: impl FnOnce(&Controller) + Send + 'static) {
 }
 
 pub(super) fn open_catalog() -> Result<Catalog> {
-    let path = paths::catalog_path().context("Kein Speicherort für den Katalog gefunden")?;
+    let path = paths::catalog_path().context("No place for the catalog found")?;
     if let Some(dir) = path.parent() {
-        std::fs::create_dir_all(dir).with_context(|| format!("Ordner {} konnte nicht angelegt werden", dir.display()))?;
+        std::fs::create_dir_all(dir).with_context(|| format!("The folder {} could not be created", dir.display()))?;
     }
     Catalog::open(&path)
 }
@@ -122,7 +122,7 @@ fn run(receiver: mpsc::Receiver<Command>, sender: mpsc::Sender<Command>, cancel:
     let catalog = match open_catalog() {
         Ok(catalog) => catalog,
         Err(error) => {
-            let message = format!("Katalog konnte nicht geöffnet werden: {error:#}");
+            let message = format!("The catalog could not be opened: {error:#}");
             ui(move |c| c.set_error(&message));
             return;
         }
@@ -132,7 +132,7 @@ fn run(receiver: mpsc::Receiver<Command>, sender: mpsc::Sender<Command>, cancel:
     }) {
         Ok(watcher) => Some(watcher),
         Err(error) => {
-            let message = format!("Ordnerüberwachung nicht verfügbar: {error:#}");
+            let message = format!("Watching the folders is not available: {error:#}");
             ui(move |c| c.set_error(&message));
             None
         }
@@ -221,17 +221,17 @@ impl Worker {
                     self.catalog.set_setting(HASH_SETTING, HASH_ALGO)?;
                 }
                 if let Some(root) = cli_root {
-                    let id = self.catalog.add_root(&root).context("Ordner konnte nicht hinzugefügt werden")?;
+                    let id = self.catalog.add_root(&root).context("The folder could not be added")?;
                     // The folder from the command line is shown right away.
                     ui(move |c| c.select_root(id));
                 }
                 self.send_roots()?;
-                let items = self.catalog.load_all().context("Katalog konnte nicht gelesen werden")?;
+                let items = self.catalog.load_all().context("The catalog could not be read")?;
                 ui(move |c| c.apply_replace(items));
                 self.index_all()
             }
             Command::AddRoot(path) => {
-                self.catalog.add_root(&path).context("Ordner konnte nicht hinzugefügt werden")?;
+                self.catalog.add_root(&path).context("The folder could not be added")?;
                 self.send_roots()?;
                 self.watch(&path);
                 self.index(&path);
@@ -242,7 +242,7 @@ impl Worker {
                 if let (Some(root), Some(watcher)) = (roots.iter().find(|root| root.id == id), self.watcher.as_mut()) {
                     let _ = watcher.unwatch(&root.path);
                 }
-                self.catalog.remove_root(id).context("Ordner konnte nicht entfernt werden")?;
+                self.catalog.remove_root(id).context("The folder could not be removed")?;
                 let items = self.catalog.load_all()?;
                 ui(move |c| c.apply_replace(items));
                 self.send_roots()
@@ -263,7 +263,7 @@ impl Worker {
     fn watch(&mut self, root: &Path) {
         if let Some(watcher) = self.watcher.as_mut() {
             if let Err(error) = watcher.watch(root) {
-                eprintln!("Überwachung von {} fehlgeschlagen: {error:#}", root.display());
+                eprintln!("Watching {} did not work: {error:#}", root.display());
             }
         }
     }
@@ -295,10 +295,10 @@ impl Worker {
             if last_status.elapsed() >= Duration::from_millis(100) || progress.phase == IndexPhase::Done {
                 last_status = Instant::now();
                 let label = match progress.phase {
-                    IndexPhase::Scanning => "Ordner werden durchsucht",
-                    IndexPhase::Extracting => "Medien werden gelesen",
-                    IndexPhase::Removing => "Bibliothek wird aufgeräumt",
-                    IndexPhase::Done => "Abgleich fertig",
+                    IndexPhase::Scanning => "Looking through the folders",
+                    IndexPhase::Extracting => "Reading photos and videos",
+                    IndexPhase::Removing => "Tidying up the library",
+                    IndexPhase::Done => "Synchronised",
                 };
                 let status = Status {
                     label: label.to_owned(),
@@ -329,7 +329,7 @@ impl Worker {
         match indexer::index_root(catalog, root, &self.cancel, &mut progress) {
             Ok(report) => {
                 println!(
-                    "Abgleich {}: {} Dateien, {} neu, {} geändert, {} unverändert, {} entfernt in {:.2?}",
+                    "Comparison {}: {} files, {} new, {} changed, {} unchanged, {} removed in {:.2?}",
                     root.display(),
                     report.scanned,
                     report.added,
@@ -341,7 +341,7 @@ impl Worker {
                 self.finish(report)
             }
             Err(error) => {
-                let message = format!("„{}“ konnte nicht eingelesen werden: {error:#}", display_path(root));
+                let message = format!("“{}” could not be read: {error:#}", display_path(root));
                 ui(move |c| c.set_error(&message));
             }
         }
@@ -399,10 +399,10 @@ impl Worker {
             match hashed {
                 Ok((hash, phash)) => match self.catalog.set_hashes(id, &hash, phash) {
                     Ok(()) => results.push((id, hash, phash)),
-                    Err(error) => eprintln!("Hash nicht gespeichert: {error:#}"),
+                    Err(error) => eprintln!("Hash not saved: {error:#}"),
                 },
                 Err(error) => {
-                    eprintln!("Hash fehlgeschlagen: {error:#}");
+                    eprintln!("Hash did not work: {error:#}");
                     // Do not repeat endlessly (is tried again the next time the file changes).
                     let _ = self.catalog.mark_done(id, Task::Hash);
                 }
@@ -411,8 +411,8 @@ impl Worker {
         }
         let total = self.hashed + self.catalog.pending_count(Task::Hash).unwrap_or(0);
         let status = Status {
-            label: "Ähnliche Fotos werden gesucht".into(),
-            detail: "Duplikate".into(),
+            label: "Looking for similar photos".into(),
+            detail: "Duplicates".into(),
             done: self.hashed,
             total,
         };
@@ -436,7 +436,7 @@ impl Worker {
                 FsChange::Renamed { from, to } => {
                     renamed_dir |= to.is_dir();
                     if let Err(error) = self.catalog.rename_path(&from, &to) {
-                        eprintln!("Umbenennung {} → {} nicht übernommen: {error:#}", from.display(), to.display());
+                        eprintln!("Renaming {} → {} not taken over: {error:#}", from.display(), to.display());
                     }
                     paths.push(to);
                 }
@@ -477,12 +477,12 @@ impl Worker {
     fn finish(&self, report: IndexReport) {
         import_xmp(&self.catalog, &report.upserted);
         for (path, error) in &report.failed {
-            eprintln!("Nicht lesbar: {}: {error}", path.display());
+            eprintln!("Cannot be read: {}: {error}", path.display());
         }
         if !report.failed.is_empty() {
             let message = match report.failed.as_slice() {
                 [(path, error)] => format!("{}: {error}", display_path(path)),
-                failed => format!("{} Dateien konnten nicht gelesen werden.", failed.len()),
+                failed => format!("{} files could not be read.", failed.len()),
             };
             ui(move |c| c.set_error(&message));
         }
@@ -492,7 +492,7 @@ impl Worker {
                 ui(move |c| c.apply_changes(items, removed));
             }
             Err(error) => {
-                let message = format!("Katalog konnte nicht gelesen werden: {error:#}");
+                let message = format!("The catalog could not be read: {error:#}");
                 ui(move |c| c.set_error(&message));
             }
         }
@@ -511,7 +511,7 @@ pub(super) fn import_xmp(catalog: &Catalog, ids: &[MediaId]) {
     let items: Vec<MediaItem> = match catalog.load_many(ids) {
         Ok(items) => items,
         Err(error) => {
-            eprintln!("XMP-Import: {error:#}");
+            eprintln!("XMP import: {error:#}");
             return;
         }
     };
@@ -523,7 +523,7 @@ pub(super) fn import_xmp(catalog: &Catalog, ids: &[MediaId]) {
         match xmp::read(&item.path) {
             Ok(Some(data)) => found.push((item.id, data, xmp::sidecar_mtime(&item.path))),
             Ok(None) => {}
-            Err(error) => eprintln!("XMP-Import: {error:#}"),
+            Err(error) => eprintln!("XMP import: {error:#}"),
         }
     }
     if found.is_empty() {
@@ -551,7 +551,7 @@ pub(super) fn import_xmp(catalog: &Catalog, ids: &[MediaId]) {
         Ok(())
     });
     if let Err(error) = written {
-        eprintln!("XMP-Import: {error:#}");
+        eprintln!("XMP import: {error:#}");
     }
 }
 

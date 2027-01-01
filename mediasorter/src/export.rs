@@ -132,7 +132,7 @@ pub fn export(
             .file_name()
             .map(|name| name.to_string_lossy().into_owned())
             .unwrap_or_default();
-        return Err(anyhow!("Export von „{name}“ fehlgeschlagen: {error}"));
+        return Err(anyhow!("Exporting “{name}” did not work: {error}"));
     }
     Ok(report.written)
 }
@@ -163,7 +163,7 @@ fn run_export(
     }
     fs::create_dir_all(target).with_context(|| {
         format!(
-            "Zielordner kann nicht angelegt werden: {}",
+            "The target folder cannot be created: {}",
             target.display()
         )
     })?;
@@ -228,7 +228,7 @@ fn run_export(
                 let result = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
                     export_one(source, edits, destination, &alternative, options)
                 }))
-                .unwrap_or_else(|_| Err(anyhow!("Interner Fehler beim Verarbeiten des Bildes")))
+                .unwrap_or_else(|_| Err(anyhow!("Internal error while working on the picture")))
                 .map_err(|error| format!("{error:#}"));
                 if result.is_err() && fail_fast {
                     stop.store(true, Ordering::Relaxed);
@@ -279,7 +279,7 @@ fn export_one(
     let bytes = encode_jpeg(&image, options.jpeg_quality, icc, exif)?;
     write_new_file(&bytes, destination, alternative).with_context(|| {
         format!(
-            "Datei kann nicht geschrieben werden: {}",
+            "The file cannot be written: {}",
             destination.display()
         )
     })
@@ -379,7 +379,7 @@ fn edited_copy_name(source: &Path, n: u32) -> PathBuf {
     let stem = source
         .file_stem()
         .map(|stem| stem.to_string_lossy().into_owned())
-        .unwrap_or_else(|| "Bild".to_owned());
+        .unwrap_or_else(|| "Picture".to_owned());
     let suffix = if n <= 1 {
         String::new()
     } else {
@@ -410,7 +410,7 @@ fn encode_jpeg(
             image.height(),
             ExtendedColorType::Rgb8,
         )
-        .context("JPEG konnte nicht erzeugt werden")?;
+        .context("The JPEG could not be made")?;
     Ok(bytes.into_inner())
 }
 
@@ -633,7 +633,7 @@ pub fn expand_template(
         .unwrap_or_default();
     let date = date
         .map(|date| date.format("%Y-%m-%d").to_string())
-        .unwrap_or_else(|| "ohne-Datum".to_owned());
+        .unwrap_or_else(|| "no-date".to_owned());
     let width = total.to_string().len().max(3);
     template
         .replace("{name}", &name)
@@ -664,7 +664,7 @@ pub fn sanitize_file_name(name: &str) -> String {
             .to_owned();
     }
     if cleaned.is_empty() {
-        return "Bild".to_owned();
+        return "Picture".to_owned();
     }
     // Windows reserves device names even with an extension ("NUL.txt"), so
     // the marker goes right behind the device name.
@@ -1573,7 +1573,7 @@ mod tests {
     fn file_names_are_safe() {
         assert_eq!(sanitize_file_name("a/b:c*?"), "a_b_c__");
         assert_eq!(sanitize_file_name("  Urlaub. "), "Urlaub");
-        assert_eq!(sanitize_file_name(""), "Bild");
+        assert_eq!(sanitize_file_name(""), "Picture");
         assert_eq!(sanitize_file_name("con"), "con_");
         assert_eq!(sanitize_file_name("COM1.tar"), "COM1_.tar");
         assert_eq!(sanitize_file_name("nul.txt.gz"), "nul_.txt.gz");
@@ -1591,7 +1591,7 @@ mod tests {
         );
         assert_eq!(
             expand_template("{date}", Path::new("a.jpg"), None, 1, 1),
-            "ohne-Datum"
+            "no-date"
         );
         let options: ExportOptions = serde_json::from_str(r#"{"jpeg_quality":80}"#).unwrap();
         assert_eq!(options.max_edge, Some(1600));

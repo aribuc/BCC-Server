@@ -67,22 +67,22 @@ component SwitchRow inherits Rectangle {
 
 export component SettingsDialog inherits DialogFrame {
     open: Organize.dialog == 13;
-    title: "Einstellungen";
-    subtitle: "Alles bleibt auf diesem Gerät – außer Online-Karte und NAS.";
+    title: "Settings";
+    subtitle: "Everything stays on this device – except the online map and the server.";
     icon: Icons.gear;
     card-width: 560px;
     cancelled => { Organize.dialog = 0; }
 
     VerticalLayout {
         spacing: 8px;
-        SmallLabel { text: "Ordner"; }
+        SmallLabel { text: "folder"; }
         Group {
             for item in Nav.roots: ListRow {
                 icon: Icons.folder;
                 label: item.name;
                 extra: item.path;
                 removable: true;
-                remove-label: "Aus der Bibliothek nehmen";
+                remove-label: "Remove from the library";
                 remove => {
                     Nav.confirm-name = item.name;
                     Nav.confirm-root = item.id;
@@ -94,7 +94,7 @@ export component SettingsDialog inherits DialogFrame {
                 Button {
                     text-only: true;
                     icon: Icons.plus;
-                    label: "Ordner hinzufügen";
+                    label: "Add a folder";
                     clicked => { Library.choose-folder(); }
                 }
             }
@@ -103,34 +103,34 @@ export component SettingsDialog inherits DialogFrame {
     NasSection { }
     VerticalLayout {
         spacing: 8px;
-        SmallLabel { text: "Suche und Karte"; }
+        SmallLabel { text: "Search and map"; }
         Group {
             SwitchRow {
                 icon: Icons.search;
-                title: "Nach Bildinhalt suchen";
-                text: "Findet, was auf den Fotos zu sehen ist, mit „inhalt:“. Ohne Internet.";
+                title: "Search by what photos show";
+                text: "Finds what is on the photos, with “content:”. Without the Internet.";
                 on: Discover.semantic-on;
                 toggled => { Discover.set-feature(3, !Discover.semantic-on); }
             }
             SwitchRow {
                 icon: Icons.pin;
-                title: "Orte bestimmen";
-                text: "Ortsnamen aus dem Standort der Fotos. Ohne Internet.";
+                title: "Find out places";
+                text: "Names of places from where the photos were taken. Without the Internet.";
                 on: Discover.geo-on;
                 toggled => { Discover.set-feature(4, !Discover.geo-on); }
             }
             // Face recognition switched off since 2026-12-10.
             if false: SwitchRow {
                 icon: Icons.users;
-                title: "Gesichter erkennen";
-                text: "Gesichter auf diesem Gerät finden und nach Personen ordnen. Fragt vorher einmal nach.";
+                title: "Recognise faces";
+                text: "Find faces on this device and sort them by person. Asks you once first.";
                 on: Discover.faces-on;
                 toggled => { Discover.set-feature(2, !Discover.faces-on); }
             }
             SwitchRow {
                 icon: Icons.cloud;
-                title: "Online-Karte";
-                text: "Lädt die Karte von OpenStreetMap. Aus: nur schon geladene Teile.";
+                title: "Online map";
+                text: "Loads the map from OpenStreetMap. Off: only parts that are already loaded.";
                 on: Discover.map-online;
                 toggled => { Discover.set-feature(1, !Discover.map-online); }
             }
@@ -138,12 +138,12 @@ export component SettingsDialog inherits DialogFrame {
     }
     VerticalLayout {
         spacing: 8px;
-        SmallLabel { text: "Dateien"; }
+        SmallLabel { text: "Files"; }
         Group {
             SwitchRow {
                 icon: Icons.file;
-                title: "Infos neben dem Foto speichern";
-                text: "Sterne, Tags, Beschreibung und Bearbeitungen auch als XMP-Datei ablegen, für andere Programme.";
+                title: "Save the details next to the photo";
+                text: "Also store stars, tags, description and edits as an XMP file, for other programs.";
                 on: Organize.xmp-write;
                 toggled => {
                     Organize.xmp-write = !Organize.xmp-write;

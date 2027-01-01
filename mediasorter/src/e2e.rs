@@ -18,7 +18,7 @@ pub const CHUNK: usize = 4 * 1024 * 1024;
 pub const INFO_SPACE: &str = "bcc-space-wrap-v1";
 pub const INFO_PAIR: &str = "bcc-pair-v1";
 pub const INFO_FK_PUB: &str = "bcc-fk-pub-v1";
-const BAD: &str = "Daten passen nicht zum Schlüssel";
+const BAD: &str = "The data does not fit the key";
 
 pub fn random<const N: usize>() -> [u8; N] {
     let mut b = [0u8; N];
@@ -40,7 +40,7 @@ pub fn b64(b: &[u8]) -> String {
 
 pub fn unb64(s: &str) -> Result<Vec<u8>> {
     let t: String = s.trim_end_matches('=').replace('+', "-").replace('/', "_");
-    URL_SAFE_NO_PAD.decode(t).map_err(|_| anyhow!("Ungültige Daten vom Server"))
+    URL_SAFE_NO_PAD.decode(t).map_err(|_| anyhow!("Data from the server is not valid"))
 }
 
 pub fn hex(b: &[u8]) -> String {
@@ -49,11 +49,11 @@ pub fn hex(b: &[u8]) -> String {
 
 pub fn unhex(h: &str) -> Result<Vec<u8>> {
     if !h.len().is_multiple_of(2) {
-        bail!("ungültige Hex-Zahl");
+        bail!("not a valid hex number");
     }
     (0..h.len())
         .step_by(2)
-        .map(|i| u8::from_str_radix(&h[i..i + 2], 16).map_err(|_| anyhow!("ungültige Hex-Zahl")))
+        .map(|i| u8::from_str_radix(&h[i..i + 2], 16).map_err(|_| anyhow!("not a valid hex number")))
         .collect()
 }
 
@@ -69,9 +69,9 @@ pub fn sha256(b: &[u8]) -> [u8; 32] {
 
 fn gcm(key: &[u8]) -> Result<Aes256Gcm> {
     if key.len() != 32 {
-        bail!("ungültiger Schlüssel");
+        bail!("not a valid key");
     }
-    Aes256Gcm::new_from_slice(key).map_err(|_| anyhow!("ungültiger Schlüssel"))
+    Aes256Gcm::new_from_slice(key).map_err(|_| anyhow!("not a valid key"))
 }
 
 fn enc(key: &[u8], nonce: &[u8; 12], aad: &[u8], plain: &[u8]) -> Result<Vec<u8>> {
@@ -111,7 +111,7 @@ pub fn open(key: &[u8], sealed: &str, aad: &str) -> Result<Vec<u8>> {
 // ------------------------------------------------------------------ KDFs
 
 pub fn hmac(key: &[u8], data: &[u8]) -> [u8; 32] {
-    let mut m = <Hmac<Sha256> as Mac>::new_from_slice(key).expect("HMAC nimmt jede Schlüssellänge");
+    let mut m = <Hmac<Sha256> as Mac>::new_from_slice(key).expect("HMAC takes any key length");
     m.update(data);
     m.finalize().into_bytes().into()
 }
@@ -128,9 +128,9 @@ pub fn hkdf(ikm: &[u8], info: &str) -> [u8; 32] {
 
 fn secret(d: &[u8]) -> Result<SecretKey> {
     if d.len() != 32 {
-        bail!("ungültiger Schlüssel");
+        bail!("not a valid key");
     }
-    SecretKey::from_slice(d).map_err(|_| anyhow!("ungültiger Schlüssel"))
+    SecretKey::from_slice(d).map_err(|_| anyhow!("not a valid key"))
 }
 
 /// Public key (0x04 || X || Y) of a private scalar d.
@@ -140,9 +140,9 @@ pub fn public_from_scalar(d: &[u8]) -> Result<Vec<u8>> {
 
 pub fn ecdh(d: &[u8], pub_raw: &[u8]) -> Result<[u8; 32]> {
     if pub_raw.len() != 65 || pub_raw[0] != 4 {
-        bail!("kein P-256-Schlüssel");
+        bail!("not a P-256 key");
     }
-    let p = PublicKey::from_sec1_bytes(pub_raw).map_err(|_| anyhow!("kein P-256-Schlüssel"))?;
+    let p = PublicKey::from_sec1_bytes(pub_raw).map_err(|_| anyhow!("not a P-256 key"))?;
     let shared = p256::ecdh::diffie_hellman(secret(d)?.to_nonzero_scalar(), p.as_affine());
     let mut out = [0u8; 32];
     out.copy_from_slice(shared.raw_secret_bytes());
@@ -168,7 +168,7 @@ pub fn scalar_from_pkcs8(der: &[u8]) -> Result<[u8; 32]> {
             return Ok(d);
         }
     }
-    bail!("Schlüssel-Format unbekannt")
+    bail!("Unknown key format")
 }
 
 /// PKCS#8 of a scalar, the same bytes WebCrypto exports (with public key).
@@ -271,7 +271,7 @@ pub struct SpaceKey {
 impl SpaceKey {
     pub fn new(id: &str, d: &[u8]) -> Result<Self> {
         if d.len() != 32 {
-            bail!("ungültiger Schlüssel");
+            bail!("not a valid key");
         }
         let mut dd = [0u8; 32];
         dd.copy_from_slice(d);

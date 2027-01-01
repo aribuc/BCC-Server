@@ -222,7 +222,7 @@ pub fn read(media: &Path) -> Result<Option<XmpData>> {
 /// Reads a single XMP file.
 pub fn read_sidecar(path: &Path) -> Result<XmpData> {
     let text = read_text(path)?;
-    parse(&text).with_context(|| format!("XMP-Datei „{}“ ist beschädigt", path.display()))
+    parse(&text).with_context(|| format!("The XMP file “{}” is damaged", path.display()))
 }
 
 /// Like [`read_sidecar`], but without edits that belong to another file of the same name.
@@ -251,7 +251,7 @@ pub fn read_embedded(media: &Path) -> Result<Option<XmpData>> {
 pub fn write(media: &Path, data: &XmpData) -> Result<()> {
     if is_xmp_file(media) {
         bail!(
-            "„{}“ ist selbst eine XMP-Datei und kann keine Sidecar bekommen",
+            "“{}” is itself an XMP file and cannot get a sidecar",
             media.display()
         );
     }
@@ -304,7 +304,7 @@ pub fn extract_embedded_packet(media: &Path) -> Result<Option<String>> {
         Err(e) if e.kind() == io::ErrorKind::NotFound => return Ok(None),
         Err(e) => {
             return Err(e)
-                .with_context(|| format!("„{}“ konnte nicht geöffnet werden", media.display()))
+                .with_context(|| format!("“{}” could not be opened", media.display()))
         }
     };
     let mut reader = io::BufReader::new(file);
@@ -319,7 +319,7 @@ pub fn extract_embedded_packet(media: &Path) -> Result<Option<String>> {
             Ok(None)
         }
         Err(e) => {
-            Err(e).with_context(|| format!("„{}“ konnte nicht gelesen werden", media.display()))
+            Err(e).with_context(|| format!("“{}” could not be read", media.display()))
         }
     }
 }
@@ -329,7 +329,7 @@ pub fn extract_embedded_packet(media: &Path) -> Result<Option<String>> {
 // ---------------------------------------------------------------------------------------------
 
 fn read_text(path: &Path) -> Result<String> {
-    let cannot_read = || format!("XMP-Datei „{}“ konnte nicht gelesen werden", path.display());
+    let cannot_read = || format!("The XMP file “{}” could not be read", path.display());
     let file = fs::File::open(path).with_context(cannot_read)?;
     let mut bytes = Vec::new();
     // `take` instead of checking the size first: also protects against files that grow while being read.
@@ -338,14 +338,14 @@ fn read_text(path: &Path) -> Result<String> {
         .with_context(cannot_read)?;
     if bytes.len() as u64 > MAX_SIDECAR {
         bail!(
-            "XMP-Datei „{}“ ist zu groß (über {} MB) und wird ignoriert",
+            "The XMP file “{}” is too big (more than {} MB) and is ignored",
             path.display(),
             MAX_SIDECAR / (1024 * 1024)
         );
     }
     decode_text(&bytes).with_context(|| {
         format!(
-            "XMP-Datei „{}“ hat eine ungültige Zeichenkodierung",
+            "The XMP file “{}” has a character encoding that is not valid",
             path.display()
         )
     })
@@ -364,12 +364,12 @@ fn decode_utf16(bytes: &[u8], little_endian: bool) -> Result<String> {
             }
         })
         .collect();
-    String::from_utf16(&units).map_err(|_| anyhow!("ungültiges UTF-16"))
+    String::from_utf16(&units).map_err(|_| anyhow!("UTF-16 not valid"))
 }
 
 fn decode_text(bytes: &[u8]) -> Result<String> {
     if let Some(rest) = bytes.strip_prefix(&[0xEF, 0xBB, 0xBF]) {
-        return String::from_utf8(rest.to_vec()).map_err(|_| anyhow!("ungültiges UTF-8"));
+        return String::from_utf8(rest.to_vec()).map_err(|_| anyhow!("UTF-8 not valid"));
     }
     if let Some(rest) = bytes.strip_prefix(&[0xFF, 0xFE]) {
         return decode_utf16(rest, true);
@@ -377,7 +377,7 @@ fn decode_text(bytes: &[u8]) -> Result<String> {
     if let Some(rest) = bytes.strip_prefix(&[0xFE, 0xFF]) {
         return decode_utf16(rest, false);
     }
-    String::from_utf8(bytes.to_vec()).map_err(|_| anyhow!("ungültiges UTF-8"))
+    String::from_utf8(bytes.to_vec()).map_err(|_| anyhow!("UTF-8 not valid"))
 }
 
 fn decode_packet(bytes: &[u8]) -> String {
@@ -388,7 +388,7 @@ fn decode_packet(bytes: &[u8]) -> String {
 fn update_file(path: &Path, base: Option<&str>, existed: bool, data: &XmpData, owner: &str) -> Result<bool> {
     let not_overwritten = || {
         format!(
-            "XMP-Datei „{}“ ist beschädigt und wird nicht überschrieben",
+            "The XMP file “{}” is damaged and is not overwritten",
             path.display()
         )
     };
@@ -409,13 +409,13 @@ fn update_file(path: &Path, base: Option<&str>, existed: bool, data: &XmpData, o
     // on Linux it would silently bypass the protection).
     if fs::metadata(path).is_ok_and(|m| m.permissions().readonly()) {
         bail!(
-            "XMP-Datei „{}“ ist schreibgeschützt und wird nicht geändert",
+            "The XMP file “{}” is write-protected and is not changed",
             path.display()
         );
     }
     write_atomic(path, stamped.as_bytes()).with_context(|| {
         format!(
-            "XMP-Datei „{}“ konnte nicht geschrieben werden",
+            "The XMP file “{}” could not be written",
             path.display()
         )
     })?;
@@ -517,7 +517,7 @@ fn read_vec<R: Read>(r: &mut R, len: u64) -> io::Result<Vec<u8>> {
     if len > MAX_PACKET {
         return Err(io::Error::new(
             io::ErrorKind::InvalidData,
-            "Segment zu groß",
+            "Segment too big",
         ));
     }
     let mut buf = vec![0; len as usize];
@@ -855,7 +855,7 @@ fn make_element(start: &BytesStart, scopes: &[Scope]) -> Result<(Element, Scope)
     let separators = attribute_separators(start.attributes_raw());
     let mut raw_attrs = Vec::new();
     for attr in start.attributes() {
-        let attr = attr.map_err(|e| anyhow!("ungültiges Attribut in <{qname}>: {e}"))?;
+        let attr = attr.map_err(|e| anyhow!("attribute not valid in <{qname}>: {e}"))?;
         raw_attrs.push((
             attr.key.into_inner().to_owned(),
             sanitize_attr_raw(&attr.value),
@@ -922,11 +922,11 @@ fn parse_document(xml: &str) -> Result<Vec<Node>> {
     loop {
         let event = reader
             .read_event()
-            .map_err(|e| anyhow!("XML-Fehler an Position {}: {e}", reader.error_position()))?;
+            .map_err(|e| anyhow!("XML error at position {}: {e}", reader.error_position()))?;
         match event {
             Event::Start(e) => {
                 if stack.len() >= MAX_DEPTH {
-                    bail!("XML-Dokument ist zu tief verschachtelt (mehr als {MAX_DEPTH} Ebenen)");
+                    bail!("The XML document is nested too deeply (more than {MAX_DEPTH} levels)");
                 }
                 let (element, scope) = make_element(&e, &scopes)?;
                 scopes.push(scope);
@@ -939,7 +939,7 @@ fn parse_document(xml: &str) -> Result<Vec<Node>> {
             Event::End(_) => {
                 let element = stack
                     .pop()
-                    .ok_or_else(|| anyhow!("unerwartetes schließendes Tag"))?;
+                    .ok_or_else(|| anyhow!("unexpected closing tag"))?;
                 scopes.pop();
                 push_node(&mut stack, &mut top, Node::Element(element));
             }
@@ -959,7 +959,7 @@ fn parse_document(xml: &str) -> Result<Vec<Node>> {
     }
     if let Some(open) = stack.last() {
         bail!(
-            "XML-Dokument ist unvollständig (<{}> nicht geschlossen)",
+            "The XML document is incomplete (<{}> is not closed)",
             open.qname
         );
     }
@@ -1451,7 +1451,7 @@ fn edits_owner(nodes: &[Node]) -> Option<String> {
 
 fn extract(nodes: &[Node]) -> Result<XmpData> {
     let rdf = find_path(nodes, NS_RDF, "RDF")
-        .ok_or_else(|| anyhow!("kein rdf:RDF-Element gefunden – keine gültigen XMP-Daten"))?;
+        .ok_or_else(|| anyhow!("no rdf:RDF element found – no valid XMP data"))?;
     let descs: Vec<&Element> = description_paths(nodes, &rdf)
         .iter()
         .filter_map(|p| element_at(nodes, p))
@@ -1816,12 +1816,12 @@ fn merge_impl(
         nodes = parse_document(SKELETON)?;
     }
     let rdf =
-        find_path(&nodes, NS_RDF, "RDF").ok_or_else(|| anyhow!("kein rdf:RDF-Element gefunden"))?;
+        find_path(&nodes, NS_RDF, "RDF").ok_or_else(|| anyhow!("no rdf:RDF element found"))?;
 
     if description_paths(&nodes, &rdf).is_empty() {
         let rdf_indent = indent_of(&nodes, &rdf);
         let rdf_el =
-            element_at_mut(&mut nodes, &rdf).ok_or_else(|| anyhow!("rdf:RDF nicht gefunden"))?;
+            element_at_mut(&mut nodes, &rdf).ok_or_else(|| anyhow!("rdf:RDF not found"))?;
         let prefix = rdf_el
             .qname
             .split_once(':')
@@ -1838,7 +1838,7 @@ fn merge_impl(
         .filter_map(|p| DescCtx::new(&nodes, p))
         .collect();
     if ctxs.is_empty() {
-        bail!("keine rdf:Description gefunden");
+        bail!("no rdf:Description found");
     }
 
     // Old state
@@ -2557,7 +2557,7 @@ mod tests {
         };
         let merged = merge(Some(fav), &unfav).unwrap();
         assert_eq!(parse(&merged).unwrap().favorite, None);
-        assert!(!merged.contains("Favorit"));
+        assert!(!merged.contains("Favourite"));
     }
 
     #[test]
@@ -2654,7 +2654,7 @@ mod tests {
             ..Default::default()
         };
         let err = write(&media, &data).unwrap_err();
-        assert!(format!("{err:#}").contains("beschädigt"), "{err:#}");
+        assert!(format!("{err:#}").contains("damaged"), "{err:#}");
         assert_eq!(
             fs::read_to_string(&sidecar).unwrap(),
             "<x:xmpmeta><rdf:RDF>kaputt"
@@ -3025,7 +3025,7 @@ mod tests {
             .set_len(MAX_SIDECAR + 1)
             .unwrap();
         let err = read(&media).unwrap_err();
-        assert!(format!("{err:#}").contains("zu groß"), "{err:#}");
+        assert!(format!("{err:#}").contains("too big"), "{err:#}");
         assert!(write(&media, &XmpData::default()).is_err());
         assert_eq!(fs::metadata(&sidecar).unwrap().len(), MAX_SIDECAR + 1);
     }
@@ -3146,7 +3146,7 @@ mod tests {
             },
         )
         .unwrap_err();
-        assert!(format!("{err:#}").contains("schreibgeschützt"), "{err:#}");
+        assert!(format!("{err:#}").contains("write-protected"), "{err:#}");
         assert_eq!(fs::read_to_string(&sidecar).unwrap(), original);
         // Unchanged data is not an error.
         write(

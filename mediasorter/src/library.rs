@@ -155,11 +155,11 @@ pub fn natural_cmp(a: &str, b: &str) -> std::cmp::Ordering {
 }
 
 const MONTHS: [&str; 12] = [
-    "Januar", "Februar", "März", "April", "Mai", "Juni", "Juli", "August", "September", "Oktober", "November",
-    "Dezember",
+    "January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November",
+    "December",
 ];
 
-const WEEKDAYS: [&str; 7] = ["Montag", "Dienstag", "Mittwoch", "Donnerstag", "Freitag", "Samstag", "Sonntag"];
+const WEEKDAYS: [&str; 7] = ["Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday"];
 
 /// Capture time, or the modification time as fallback (`false`).
 fn taken(record: &MediaRecord) -> Option<(NaiveDateTime, bool)> {
@@ -171,52 +171,52 @@ fn taken(record: &MediaRecord) -> Option<(NaiveDateTime, bool)> {
         .or_else(|| record.modified_at.map(|date| (date.with_timezone(&chrono::Local).naive_local(), false)))
 }
 
-/// "12. März 2024, 14:31".
+/// "12 March 2024, 14:31".
 pub fn display_date(record: &MediaRecord) -> String {
     match taken(record) {
         Some((date, _)) => {
-            format!("{}. {} {}, {}", date.day(), MONTHS[date.month0() as usize], date.year(), date.format("%H:%M"))
+            format!("{} {} {}, {}", date.day(), MONTHS[date.month0() as usize], date.year(), date.format("%H:%M"))
         }
-        None => "Kein Datum".to_owned(),
+        None => "No date".to_owned(),
     }
 }
 
-/// "12.03.2024", for the line under a tile.
+/// "12 Mar 2024", for the line under a tile.
 pub fn short_date(record: &MediaRecord) -> String {
-    taken(record).map_or_else(|| "Kein Datum".to_owned(), |(date, _)| date.format("%d.%m.%Y").to_string())
+    taken(record).map_or_else(|| "No date".to_owned(), |(date, _)| date.format("%-d %b %Y").to_string())
 }
 
-/// "Dienstag, 12. März 2024".
+/// "Tuesday, 12 March 2024".
 pub fn display_day(record: &MediaRecord) -> String {
     match taken(record) {
         Some((date, _)) => format!(
-            "{}, {}. {} {}",
+            "{}, {} {} {}",
             WEEKDAYS[date.weekday().num_days_from_monday() as usize],
             date.day(),
             MONTHS[date.month0() as usize],
             date.year()
         ),
-        None => "Kein Datum".to_owned(),
+        None => "No date".to_owned(),
     }
 }
 
-/// "14:31 Uhr"; without a capture time in the file it says where the date comes from.
+/// "14:31"; without a capture time in the file it says where the date comes from.
 pub fn display_time(record: &MediaRecord) -> String {
     match taken(record) {
-        Some((date, true)) => format!("{} Uhr", date.format("%H:%M")),
-        Some((date, false)) => format!("{} Uhr (Datum der Datei)", date.format("%H:%M")),
+        Some((date, true)) => date.format("%H:%M").to_string(),
+        Some((date, false)) => format!("{} (date of the file)", date.format("%H:%M")),
         None => String::new(),
     }
 }
 
-/// "f/1,9 · 1/100 s · 5,4 mm · ISO 50" from the camera settings that say something to most people.
+/// "f/1.9 · 1/100 s · 5.4 mm · ISO 50" from the camera settings that say something to most people.
 pub fn exposure(record: &MediaRecord) -> String {
     let value = |label: &str| {
         let item = record.camera_settings.iter().find(|item| item.label == label)?;
         let value = item.value.trim();
         (!value.is_empty()).then(|| value.to_owned())
     };
-    // "5.43 mm" → "5,4 mm", "f/2.0" → "f/2"
+    // "5.43 mm" → "5.4 mm", "f/2.0" → "f/2"
     let round = |text: String| {
         let digits = |c: char| c.is_ascii_digit() || c == '.';
         let Some(start) = text.find(digits) else { return text };
@@ -224,16 +224,16 @@ pub fn exposure(record: &MediaRecord) -> String {
         match text[start..end].parse::<f64>() {
             Ok(number) => {
                 let number = format!("{number:.1}");
-                let number = number.strip_suffix(".0").unwrap_or(&number).replace('.', ",");
+                let number = number.strip_suffix(".0").unwrap_or(&number);
                 format!("{}{number}{}", &text[..start], &text[end..])
             }
             Err(_) => text,
         }
     };
     [
-        value("Blende").map(round),
-        value("Belichtungszeit").map(|time| time.replace('.', ",")),
-        value("Brennweite").map(round),
+        value("Aperture").map(round),
+        value("Shutter speed"),
+        value("Focal length").map(round),
         value("ISO").map(|iso| format!("ISO {iso}")),
     ]
     .into_iter()
@@ -242,7 +242,7 @@ pub fn exposure(record: &MediaRecord) -> String {
     .join(" · ")
 }
 
-/// "12 MP · 4032 × 3024 · 3,2 MB"; `size` = shown size (after turning and cropping).
+/// "12 MP · 4032 × 3024 · 3.2 MB"; `size` = shown size (after turning and cropping).
 pub fn file_info(size: Option<(u32, u32)>, bytes: u64) -> String {
     let mut parts = Vec::new();
     if let Some((width, height)) = size {
@@ -258,7 +258,7 @@ pub fn file_info(size: Option<(u32, u32)>, bytes: u64) -> String {
     parts.join(" · ")
 }
 
-/// "3,4 MB" with German decimal separator.
+/// "3.4 MB"
 pub fn file_size(bytes: u64) -> String {
     const UNITS: [&str; 4] = ["B", "KB", "MB", "GB"];
     let mut value = bytes as f64;
@@ -270,7 +270,7 @@ pub fn file_size(bytes: u64) -> String {
     if unit == 0 {
         format!("{bytes} B")
     } else {
-        format!("{value:.1} {}", UNITS[unit]).replace('.', ",")
+        format!("{value:.1} {}", UNITS[unit])
     }
 }
 
@@ -377,16 +377,16 @@ mod tests {
     }
 
     #[test]
-    fn formats_german_values() {
+    fn formats_values() {
         let mut rec = record("/x.jpg", MediaKind::Image, Some("2024-03-12T14:31:07.25"));
         rec.capture_offset = Some("+01:00".into());
         rec.camera_make = Some("Canon".into());
         rec.camera_model = Some("Canon EOS R6".into());
         rec.location = Some(GpsLocation { latitude: 52.52, longitude: -13.4 });
-        assert_eq!(display_date(&rec), "12. März 2024, 14:31");
-        assert_eq!(short_date(&rec), "12.03.2024");
-        assert_eq!(display_day(&rec), "Dienstag, 12. März 2024");
-        assert_eq!(display_time(&rec), "14:31 Uhr");
+        assert_eq!(display_date(&rec), "12 March 2024, 14:31");
+        assert_eq!(short_date(&rec), "12 Mar 2024");
+        assert_eq!(display_day(&rec), "Tuesday, 12 March 2024");
+        assert_eq!(display_time(&rec), "14:31");
         assert_eq!(camera_name(&rec).as_deref(), Some("Canon EOS R6"));
         for (make, model, name) in [
             ("NIKON CORPORATION", "NIKON D750", "Nikon D750"),
@@ -409,7 +409,7 @@ mod tests {
         rec.camera_model = None;
         assert_eq!(camera_name(&rec), None);
         assert_eq!(location(&rec).as_deref(), Some("52.52000° N, 13.40000° W"));
-        assert_eq!(file_size(3_565_158), "3,4 MB");
+        assert_eq!(file_size(3_565_158), "3.4 MB");
         assert_eq!(file_size(512), "512 B");
         assert_eq!(file_info(Some((4032, 3024)), 3_565_158), "12 MP · 4032 × 3024 · 3,4 MB");
         assert_eq!(file_info(Some((640, 480)), 512), "640 × 480 · 512 B");
@@ -421,21 +421,21 @@ mod tests {
         let mut rec = record("/x.jpg", MediaKind::Image, None);
         assert_eq!(exposure(&rec), "");
         for (label, value) in [
-            ("Belichtungszeit", "1/100 s"),
-            ("Blende", "f/1.89"),
+            ("Shutter speed", "1/100 s"),
+            ("Aperture", "f/1.89"),
             ("ISO", "50"),
-            ("Brennweite", "5.43 mm"),
-            ("Blitz", "not fired, no flash function"),
+            ("Focal length", "5.43 mm"),
+            ("Flash", "not fired, no flash function"),
         ] {
             rec.camera_settings.push(crate::scanner::MetadataItem { label: label.into(), value: value.into() });
         }
-        assert_eq!(exposure(&rec), "f/1,9 · 1/100 s · 5,4 mm · ISO 50");
+        assert_eq!(exposure(&rec), "f/1.9 · 1/100 s · 5.4 mm · ISO 50");
         rec.camera_settings = vec![
-            crate::scanner::MetadataItem { label: "Blende".into(), value: "f/2.0".into() },
-            crate::scanner::MetadataItem { label: "Belichtungszeit".into(), value: "0.5 s".into() },
+            crate::scanner::MetadataItem { label: "Aperture".into(), value: "f/2.0".into() },
+            crate::scanner::MetadataItem { label: "Shutter speed".into(), value: "0.5 s".into() },
         ];
-        assert_eq!(exposure(&rec), "f/2 · 0,5 s");
+        assert_eq!(exposure(&rec), "f/2 · 0.5 s");
         assert_eq!(display_time(&rec), "");
-        assert_eq!(display_day(&rec), "Kein Datum");
+        assert_eq!(display_day(&rec), "No date");
     }
 }

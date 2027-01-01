@@ -140,7 +140,7 @@ impl Buffer {
             None => Ok(Self::from_pixels(pixels)),
             Some(stack) => to_image(pixels)
                 .map(|image| Self::from_image(edits::apply(image, stack)))
-                .ok_or_else(|| "Pixelpuffer ungültig".to_owned()),
+                .ok_or_else(|| "The pixel buffer is not valid".to_owned()),
         }
     }
 
@@ -194,7 +194,7 @@ impl Loader {
             let spawned =
                 std::thread::Builder::new().name(format!("thumbnail-{number}")).spawn(move || worker(shared, cache_dir));
             if let Err(error) = spawned {
-                eprintln!("Thumbnail-Thread konnte nicht gestartet werden: {error}");
+                eprintln!("The thread for previews could not be started: {error}");
             }
         }
         Self { shared }

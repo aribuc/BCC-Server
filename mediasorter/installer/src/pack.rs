@@ -20,7 +20,7 @@ pub fn pack(files: &[(String, Vec<u8>)]) -> Result<Vec<u8>, String> {
     let mut out = MAGIC.to_vec();
     for (name, data) in files {
         if !safe_name(name) {
-            return Err(format!("unsicherer Name: {name}"));
+            return Err(format!("unsafe name: {name}"));
         }
         let mut enc = flate2::write::DeflateEncoder::new(Vec::new(), flate2::Compression::best());
         enc.write_all(data).map_err(|e| e.to_string())?;
@@ -46,9 +46,9 @@ pub fn safe_name(name: &str) -> bool {
 #[allow(dead_code)]
 pub fn entries(archive: &[u8]) -> Result<Vec<Entry>, String> {
     if !archive.starts_with(MAGIC) {
-        return Err("Installationsdaten fehlen oder sind beschädigt.".into());
+        return Err("Installation data is missing or damaged.".into());
     }
-    let bad = || "Installationsdaten sind beschädigt.".to_string();
+    let bad = || "Installation data is damaged.".to_string();
     let mut pos = MAGIC.len();
     let take = |n: usize, pos: &mut usize| -> Result<std::ops::Range<usize>, String> {
         let end = pos.checked_add(n).filter(|&e| e <= archive.len()).ok_or_else(bad)?;
@@ -92,7 +92,7 @@ pub fn unpack(archive: &[u8], dest: &Path, mut progress: impl FnMut(u64)) -> Res
         let mut buf = vec![0u8; 1 << 20];
         let mut size = 0u64;
         loop {
-            let n = dec.read(&mut buf).map_err(|_| "Installationsdaten sind beschädigt.".to_string())?;
+            let n = dec.read(&mut buf).map_err(|_| "Installation data is damaged.".to_string())?;
             if n == 0 {
                 break;
             }
@@ -102,7 +102,7 @@ pub fn unpack(archive: &[u8], dest: &Path, mut progress: impl FnMut(u64)) -> Res
             progress(written);
         }
         if size != entry.size {
-            return Err("Installationsdaten sind beschädigt.".into());
+            return Err("Installation data is damaged.".into());
         }
         files.push(path);
     }

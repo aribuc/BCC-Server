@@ -27,7 +27,7 @@ use crate::{
 const BATCH_SIZE: usize = 256;
 /// A block that was started is written after this time at the latest.
 const BATCH_INTERVAL: Duration = Duration::from_millis(500);
-const NON_UTF8: &str = "Pfad ist kein gültiges UTF-8 und wird nicht unterstützt.";
+const NON_UTF8: &str = "The path is not valid UTF-8 and is not supported.";
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum IndexPhase {
@@ -96,7 +96,7 @@ pub fn index_root(
     let started = Instant::now();
     let root = absolute(root);
     if !root.is_dir() {
-        bail!("Der Ordner {} ist nicht erreichbar.", root.display());
+        bail!("The folder {} cannot be reached.", root.display());
     }
     let mut report = index_tree(catalog, &root, true, cancel, progress)?;
     report.elapsed = started.elapsed();
@@ -173,8 +173,8 @@ pub fn index_paths(catalog: &Catalog, paths: &[PathBuf]) -> Result<IndexReport> 
                     Some(root) => report.failed.push((
                         path.clone(),
                         format!(
-                            "Der Ordner {} ist nicht erreichbar – vermutlich ist das Laufwerk \
-                             nicht eingebunden. Es wurde nichts aus dem Katalog entfernt.",
+                            "The folder {} cannot be reached – the drive is probably \
+                             not connected. Nothing was removed from the catalog.",
                             root.display()
                         ),
                     )),
@@ -183,7 +183,7 @@ pub fn index_paths(catalog: &Catalog, paths: &[PathBuf]) -> Result<IndexReport> 
             }
             Err(error) => report
                 .failed
-                .push((path.clone(), format!("Nicht lesbar: {error}"))),
+                .push((path.clone(), format!("Cannot be read: {error}"))),
         }
     }
 
@@ -248,13 +248,13 @@ fn index_tree(
                     .unwrap_or_else(|| dir.to_path_buf());
                 if error.depth() == 0 {
                     bail!(
-                        "Der Ordner {} konnte nicht gelesen werden: {error}",
+                        "The folder {} could not be read: {error}",
                         dir.display()
                     );
                 }
                 report
                     .failed
-                    .push((path.clone(), format!("Ordner nicht lesbar: {error}")));
+                    .push((path.clone(), format!("The folder cannot be read: {error}")));
                 unreadable.push(path);
                 continue;
             }
@@ -276,7 +276,7 @@ fn index_tree(
             Err(error) => {
                 report
                     .failed
-                    .push((entry.path().to_path_buf(), format!("Nicht lesbar: {error}")));
+                    .push((entry.path().to_path_buf(), format!("Cannot be read: {error}")));
                 // Do not remove a file only because it cannot be read at the moment.
                 known.remove(entry.path());
                 continue;
@@ -317,8 +317,8 @@ fn index_tree(
     if guard_empty && !vanished.is_empty() && report.scanned == 0 && is_empty_dir(dir) {
         report.failed.push((
             dir.to_path_buf(),
-            "Der Ordner ist leer – vermutlich ist das Laufwerk nicht eingebunden. \
-             Es wurde nichts aus dem Katalog entfernt."
+            "The folder is empty – the drive is probably not connected. \
+             Nothing was removed from the catalog."
                 .to_owned(),
         ));
         return Ok(report);
@@ -434,7 +434,7 @@ fn extract_and_store(
                 Ok(record) => batch.push((index, record)),
                 Err(error) => report
                     .failed
-                    .push((path.clone(), format!("Nicht lesbar: {error:#}"))),
+                    .push((path.clone(), format!("Cannot be read: {error:#}"))),
             }
             if batch.len() >= BATCH_SIZE || last_flush.elapsed() >= BATCH_INTERVAL {
                 outcome = write_batch(catalog, files, &mut batch, report);
@@ -488,7 +488,7 @@ fn write_batch(
 }
 
 fn bail_internal() -> Result<MediaRecord> {
-    bail!("Interner Fehler beim Lesen der Metadaten.")
+    bail!("Internal error while reading the metadata.")
 }
 
 /// Is there a symlink folder between the root and `path`? (walkdir does not follow these.)

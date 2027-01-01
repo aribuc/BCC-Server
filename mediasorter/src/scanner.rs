@@ -281,17 +281,17 @@ fn rational_value(value: exif::Rational) -> Option<f64> {
 
 fn camera_settings(exif: &exif::Exif) -> Vec<MetadataItem> {
     [
-        (Tag::ExposureTime, "Belichtungszeit"),
-        (Tag::FNumber, "Blende"),
+        (Tag::ExposureTime, "Shutter speed"),
+        (Tag::FNumber, "Aperture"),
         (Tag::PhotographicSensitivity, "ISO"),
-        (Tag::FocalLength, "Brennweite"),
-        (Tag::FocalLengthIn35mmFilm, "Kleinbild-Brennweite"),
-        (Tag::ExposureBiasValue, "Belichtungskorrektur"),
-        (Tag::ExposureProgram, "Belichtungsprogramm"),
-        (Tag::MeteringMode, "Messmodus"),
-        (Tag::Flash, "Blitz"),
-        (Tag::WhiteBalance, "Weißabgleich"),
-        (Tag::LensModel, "Objektiv"),
+        (Tag::FocalLength, "Focal length"),
+        (Tag::FocalLengthIn35mmFilm, "Focal length (35 mm)"),
+        (Tag::ExposureBiasValue, "Exposure correction"),
+        (Tag::ExposureProgram, "Exposure program"),
+        (Tag::MeteringMode, "Metering"),
+        (Tag::Flash, "Flash"),
+        (Tag::WhiteBalance, "White balance"),
+        (Tag::LensModel, "Lens"),
     ]
     .into_iter()
     .filter_map(|(tag, label)| {

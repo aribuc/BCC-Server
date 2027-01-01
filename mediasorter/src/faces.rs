@@ -62,9 +62,9 @@ pub const DETECTOR_INPUT: u32 = 640;
 pub const ALIGNED_SIZE: u32 = 112;
 
 /// Text for "About"/licenses in the UI.
-pub const ATTRIBUTION: &str = "Gesichtserkennung: YuNet (face_detection_yunet_2023mar, MIT-Lizenz, \
-     © Shiqi Yu et al.) und SFace (face_recognition_sface_2021dec, Apache-2.0, © Yaoyao Zhong et al.), \
-     bereitgestellt über OpenCV Zoo (github.com/opencv/opencv_zoo).";
+pub const ATTRIBUTION: &str = "Face recognition: YuNet (face_detection_yunet_2023mar, MIT licence, \
+     © Shiqi Yu et al.) and SFace (face_recognition_sface_2021dec, Apache-2.0, © Yaoyao Zhong et al.), \
+     provided by OpenCV Zoo (github.com/opencv/opencv_zoo).";
 
 /// Description of a model file that can be downloaded.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -105,7 +105,7 @@ pub const MODELS: [ModelFile; 2] = [
 
 /// Default folder of the models (`paths::models_dir()`).
 pub fn default_models_dir() -> Result<PathBuf> {
-    paths::models_dir().context("Kein Datenverzeichnis für Modelle gefunden")
+    paths::models_dir().context("No data folder for models found")
 }
 
 /// Are both models in the folder (with the right size)? Does not check the checksum –
@@ -138,7 +138,7 @@ pub fn download(progress: &mut dyn FnMut(u64, u64)) -> Result<PathBuf> {
 /// checked and only then renamed.
 pub fn download_to(dir: &Path, cancel: &AtomicBool, progress: &mut dyn FnMut(u64, u64)) -> Result<()> {
     fs::create_dir_all(dir)
-        .with_context(|| format!("Modellverzeichnis „{}“ kann nicht angelegt werden", dir.display()))?;
+        .with_context(|| format!("The model folder “{}” cannot be created", dir.display()))?;
     let total: u64 = MODELS.iter().map(|model| model.size).sum();
     let mut done = 0u64;
     progress(done, total);
@@ -162,7 +162,7 @@ pub fn download_to(dir: &Path, cancel: &AtomicBool, progress: &mut dyn FnMut(u64
         let mut ok = false;
         for url in model.urls {
             if cancel.load(Ordering::Relaxed) {
-                bail!("Download abgebrochen");
+                bail!("Download cancelled");
             }
             let result = agent.get(*url).call().map_err(|error| anyhow!("{error}")).and_then(|response| {
                 let reader = response.into_body().into_reader();
@@ -179,7 +179,7 @@ pub fn download_to(dir: &Path, cancel: &AtomicBool, progress: &mut dyn FnMut(u64
             }
         }
         if !ok {
-            bail!("Modell „{}“ konnte nicht geladen werden:\n{}", model.file_name, errors.join("\n"));
+            bail!("The model “{}” could not be loaded:\n{}", model.file_name, errors.join("\n"));
         }
         done += model.size;
         progress(done, total);
@@ -218,46 +218,46 @@ fn write_verified(
     cancel: &AtomicBool,
     progress: &mut dyn FnMut(u64),
 ) -> Result<()> {
-    let dir = target.parent().context("Zielpfad ohne Verzeichnis")?;
+    let dir = target.parent().context("Target path without a folder")?;
     let temp = dir.join(format!(".{}.{}.part", model.file_name, std::process::id()));
     let result = (|| -> Result<()> {
         let mut file = fs::File::create(&temp)
-            .with_context(|| format!("Temporäre Datei „{}“ kann nicht angelegt werden", temp.display()))?;
+            .with_context(|| format!("The temporary file “{}” cannot be created", temp.display()))?;
         let mut hasher = Sha256::new();
         let mut buffer = vec![0u8; 64 * 1024];
         let mut written = 0u64;
         loop {
             if cancel.load(Ordering::Relaxed) {
-                bail!("Download abgebrochen");
+                bail!("Download cancelled");
             }
             let n = match reader.read(&mut buffer) {
                 Ok(0) => break,
                 Ok(n) => n,
                 Err(error) if error.kind() == std::io::ErrorKind::Interrupted => continue,
-                Err(error) => return Err(error).context("Verbindung unterbrochen"),
+                Err(error) => return Err(error).context("Connection interrupted"),
             };
             written += n as u64;
             if written > model.size {
-                bail!("Datei ist größer als erwartet ({} Bytes)", model.size);
+                bail!("The file is bigger than expected ({} bytes)", model.size);
             }
             hasher.update(&buffer[..n]);
-            file.write_all(&buffer[..n]).context("Schreiben fehlgeschlagen (Speicherplatz?)")?;
+            file.write_all(&buffer[..n]).context("Writing did not work (storage full?)")?;
             progress(written);
         }
         if written != model.size {
-            bail!("Unvollständiger Download: {written} von {} Bytes", model.size);
+            bail!("Incomplete download: {written} of {} bytes", model.size);
         }
         let digest = hex(&hasher.finalize());
         if digest != model.sha256 {
-            bail!("Prüfsumme stimmt nicht (erwartet {}, erhalten {digest})", model.sha256);
+            bail!("The checksum is wrong (expected {}, got {digest})", model.sha256);
         }
-        file.sync_all().context("Schreiben fehlgeschlagen")?;
+        file.sync_all().context("Writing did not work")?;
         drop(file);
         if let Err(error) = fs::rename(&temp, target) {
             // Windows: target may be write-protected/present – delete it once and try again.
             let _ = fs::remove_file(target);
             fs::rename(&temp, target).with_context(|| {
-                format!("„{}“ kann nicht ersetzt werden ({error}) – wird die Datei gerade benutzt?", target.display())
+                format!("“{}” cannot be replaced ({error}) – is the file being used right now?", target.display())
             })?;
         }
         Ok(())
@@ -295,7 +295,7 @@ fn builder() -> std::result::Result<ort::environment::EnvironmentBuilder, String
         .into_iter()
         .chain(PLACES.map(PathBuf::from))
         .find(|path| path.is_file())
-        .ok_or("Das Paket „onnxruntime“ ist nicht installiert (Arch: sudo pacman -S onnxruntime-cpu)")?;
+        .ok_or("The package “onnxruntime” is missing (Arch: sudo pacman -S onnxruntime-cpu)")?;
     ort::init_from(library).map_err(|e| e.to_string())
 }
 
@@ -320,12 +320,12 @@ pub fn ort_environment() -> Result<&'static Environment> {
     ENVIRONMENT
         .get_or_init(|| builder()?.with_name("mediasorter").with_telemetry(false).build().map_err(|e| e.to_string()))
         .as_ref()
-        .map_err(|error| anyhow!("ONNX Runtime konnte nicht gestartet werden: {error}"))
+        .map_err(|error| anyhow!("ONNX Runtime could not be started: {error}"))
 }
 
 fn load_session(env: &Environment, path: &Path, threads: usize) -> Result<Session> {
     if !path.is_file() {
-        bail!("Modell „{}“ fehlt – bitte die Gesichtserkennungs-Modelle herunterladen", path.display());
+        bail!("The model “{}” is missing – please download the models for the face recognition", path.display());
     }
     let wrap = |error: ort::Error<ort::session::builder::SessionBuilder>| anyhow!("{error}");
     Session::builder(env)
@@ -339,7 +339,7 @@ fn load_session(env: &Environment, path: &Path, threads: usize) -> Result<Sessio
         .with_intra_op_spinning(false)
         .map_err(wrap)?
         .commit_from_file(path)
-        .map_err(|error| anyhow!("Modell „{}“ kann nicht geladen werden: {error}", path.display()))
+        .map_err(|error| anyhow!("The model “{}” cannot be loaded: {error}", path.display()))
 }
 
 // ---------------------------------------------------------------------------------------------
@@ -474,7 +474,7 @@ impl FaceModels {
     /// Decodes the file (with EXIF rotation), detects faces and computes their features.
     pub fn analyze_file(&mut self, path: &Path) -> Result<Vec<Face>> {
         let image = decode_oriented(path)?;
-        self.analyze(&image).with_context(|| format!("Gesichtserkennung für „{}“ fehlgeschlagen", path.display()))
+        self.analyze(&image).with_context(|| format!("The face recognition for “{}” did not work", path.display()))
     }
 
     /// Detection + features in one step (converts the picture only once).
@@ -524,14 +524,14 @@ impl FaceModels {
 
     fn embed_px(&mut self, image: &RgbImage, landmarks: &[[f32; 2]; 5]) -> Result<Vec<f32>> {
         let aligned =
-            align_face(image, landmarks).context("Gesicht kann nicht ausgerichtet werden (Landmarken entartet)")?;
+            align_face(image, landmarks).context("The face cannot be aligned (degenerate landmarks)")?;
         self.embed_aligned(&aligned)
     }
 
     /// Feature vector for a 112×112 face that is already aligned.
     pub fn embed_aligned(&mut self, aligned: &RgbImage) -> Result<Vec<f32>> {
         if aligned.dimensions() != (ALIGNED_SIZE, ALIGNED_SIZE) {
-            bail!("Ausgerichtetes Gesicht muss {ALIGNED_SIZE}×{ALIGNED_SIZE} Pixel groß sein");
+            bail!("The aligned face must be {ALIGNED_SIZE}×{ALIGNED_SIZE} pixels");
         }
         let plane = (ALIGNED_SIZE * ALIGNED_SIZE) as usize;
         let mut data = vec![0f32; 3 * plane];
@@ -544,7 +544,7 @@ impl FaceModels {
         let size = ALIGNED_SIZE as usize;
         let tensor = Tensor::from_array(([1usize, 3, size, size], data)).map_err(|e| anyhow!("{e}"))?;
         let outputs =
-            self.recognizer.run(ort::inputs![tensor]).map_err(|e| anyhow!("SFace-Inferenz fehlgeschlagen: {e}"))?;
+            self.recognizer.run(ort::inputs![tensor]).map_err(|e| anyhow!("SFace did not work: {e}"))?;
         let (_, values) = outputs[0].try_extract_tensor::<f32>().map_err(|e| anyhow!("{e}"))?;
         if values.len() != EMBEDDING_DIM {
             bail!("SFace lieferte {} statt {EMBEDDING_DIM} Werte", values.len());
@@ -560,12 +560,12 @@ impl FaceModels {
         let outputs = self
             .detector
             .run(ort::inputs!["input" => tensor])
-            .map_err(|e| anyhow!("YuNet-Inferenz fehlgeschlagen: {e}"))?;
+            .map_err(|e| anyhow!("YuNet did not work: {e}"))?;
         let mut levels = Vec::with_capacity(STRIDES.len());
         for stride in STRIDES {
             let get = |name: &str| -> Result<Vec<f32>> {
                 let key = format!("{name}_{stride}");
-                let value = outputs.get(key.as_str()).with_context(|| format!("YuNet-Ausgabe {key} fehlt"))?;
+                let value = outputs.get(key.as_str()).with_context(|| format!("The YuNet output {key} is missing"))?;
                 let (_, data) = value.try_extract_tensor::<f32>().map_err(|e| anyhow!("{e}"))?;
                 Ok(data.to_vec())
             };
@@ -578,14 +578,14 @@ impl FaceModels {
 /// Decodes a picture and applies the EXIF orientation.
 pub fn decode_oriented(path: &Path) -> Result<DynamicImage> {
     let mut decoder = ImageReader::open(path)
-        .with_context(|| format!("Bild „{}“ kann nicht geöffnet werden", path.display()))?
+        .with_context(|| format!("The picture “{}” cannot be opened", path.display()))?
         .with_guessed_format()
-        .with_context(|| format!("Bild „{}“ kann nicht gelesen werden", path.display()))?
+        .with_context(|| format!("The picture “{}” cannot be read", path.display()))?
         .into_decoder()
-        .with_context(|| format!("Bildformat von „{}“ wird nicht unterstützt", path.display()))?;
+        .with_context(|| format!("The picture format of “{}” is not supported", path.display()))?;
     let orientation = decoder.orientation().ok();
     let mut image = DynamicImage::from_decoder(decoder)
-        .with_context(|| format!("Bild „{}“ konnte nicht dekodiert werden", path.display()))?;
+        .with_context(|| format!("The picture “{}” could not be decoded", path.display()))?;
     if let Some(orientation) = orientation {
         image.apply_orientation(orientation);
     }
@@ -679,7 +679,7 @@ fn decode_yunet(levels: &[Level], input_size: usize, threshold: f32) -> Result<V
         let cols = input_size / level.stride;
         let n = cols * cols;
         if level.cls.len() < n || level.obj.len() < n || level.bbox.len() < 4 * n || level.kps.len() < 10 * n {
-            bail!("YuNet-Ausgabe für Schrittweite {} hat eine unerwartete Größe", level.stride);
+            bail!("The YuNet output for stride {} has an unexpected size", level.stride);
         }
         let stride = level.stride as f32;
         for idx in 0..n {
@@ -1378,7 +1378,7 @@ mod tests {
         let mut bad = data.clone();
         bad[5] = 0;
         let error = write_verified(std::io::Cursor::new(&bad), &target, &model, &cancel, &mut |_| {}).unwrap_err();
-        assert!(error.to_string().contains("Prüfsumme"), "{error}");
+        assert!(error.to_string().contains("checksum"), "{error}");
         assert_eq!(fs::read(&target).unwrap(), data); // target unchanged
         assert!(write_verified(std::io::Cursor::new(&data[..10]), &target, &model, &cancel, &mut |_| {}).is_err());
         let mut long = data.clone();
@@ -1386,18 +1386,18 @@ mod tests {
         assert!(write_verified(std::io::Cursor::new(&long), &target, &model, &cancel, &mut |_| {}).is_err());
         cancel.store(true, Ordering::Relaxed);
         let error = write_verified(std::io::Cursor::new(&data), &dir.join("x.onnx"), &model, &cancel, &mut |_| {});
-        assert!(error.unwrap_err().to_string().contains("abgebrochen"));
+        assert!(error.unwrap_err().to_string().contains("cancelled"));
         let leftovers: Vec<_> = fs::read_dir(&dir).unwrap().filter_map(|e| e.ok()).map(|e| e.file_name()).collect();
         assert_eq!(leftovers.len(), 1, "{leftovers:?}");
         let _ = fs::remove_dir_all(&dir);
     }
 
     #[test]
-    fn missing_models_give_german_error() {
+    fn missing_models_give_a_clear_error() {
         let dir = scratch_dir("missing models ä");
         assert!(!models_present(&dir));
         let error = FaceModels::load_from(&dir, 1).err().expect("must fail");
-        assert!(error.to_string().contains("fehlt"), "{error}");
+        assert!(error.to_string().contains("missing"), "{error}");
         fs::write(dir.join(DETECTOR_FILE), b"short").unwrap();
         assert!(!models_present(&dir));
         assert!(!file_matches(&dir.join(DETECTOR_FILE), &MODELS[0]));
@@ -1478,7 +1478,7 @@ mod tests {
         assert_eq!(count, 1 + MODELS.len()); // nothing loaded again
         let cancelled = scratch_dir("download-cancel");
         let error = download_to(&cancelled, &AtomicBool::new(true), &mut |_, _| {}).unwrap_err();
-        assert!(error.to_string().contains("abgebrochen"));
+        assert!(error.to_string().contains("cancelled"));
         let _ = fs::remove_dir_all(&dir);
         let _ = fs::remove_dir_all(&cancelled);
     }

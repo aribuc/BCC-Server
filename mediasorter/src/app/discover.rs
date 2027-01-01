@@ -86,9 +86,9 @@ impl Analysis {
     /// One portion of work; `false` = everything done (or not allowed).
     pub fn batch(&mut self, catalog: &Catalog, cancel: &AtomicBool, thumb_dir: Option<&Path>) -> bool {
         let geo_on = catalog.setting(GEO_SETTING).ok().flatten().is_none_or(|v| v != "0");
-        let worked = (geo_on && self.geo(catalog).unwrap_or_else(|error| self.failed("Orte", error)))
+        let worked = (geo_on && self.geo(catalog).unwrap_or_else(|error| self.failed("Places", error)))
             || (FACES_ENABLED && enabled(catalog, FACES_SETTING)
-                && self.faces(catalog, cancel).unwrap_or_else(|error| self.failed("Gesichter", error)));
+                && self.faces(catalog, cancel).unwrap_or_else(|error| self.failed("Faces", error)));
         if worked {
             return true;
         }
@@ -97,7 +97,7 @@ impl Analysis {
             send_people(catalog);
         }
         if enabled(catalog, SEMANTIC_SETTING)
-            && self.semantic(catalog, cancel, thumb_dir).unwrap_or_else(|error| self.failed("Inhalt", error))
+            && self.semantic(catalog, cancel, thumb_dir).unwrap_or_else(|error| self.failed("Content", error))
         {
             return true;
         }
@@ -152,7 +152,7 @@ impl Analysis {
         let items = catalog.load_many(&ids)?;
         ui(move |c| c.apply_changes(items, Vec::new()));
         let left = catalog.pending_count(Task::Geo)?;
-        self.progress("Orte werden erkannt", "Orte", ids.len(), left);
+        self.progress("Finding the places", "Places", ids.len(), left);
         Ok(true)
     }
 
@@ -169,13 +169,13 @@ impl Analysis {
             let dir = faces::default_models_dir()?;
             if !faces::models_present(&dir) {
                 // Consent has been given (setting) – load the models once.
-                let mut progress = |done: u64, total: u64| download_status("Gesichtserkennung wird geladen", done, total);
+                let mut progress = |done: u64, total: u64| download_status("Loading the face recognition", done, total);
                 if let Err(error) = faces::download_to(&dir, cancel, &mut progress) {
                     if cancel.load(Ordering::Relaxed) {
                         return Ok(false);
                     }
                     self.faces_failed = true;
-                    return Err(error.context("Modelle konnten nicht geladen werden"));
+                    return Err(error.context("The models could not be loaded"));
                 }
             }
             match FaceModels::load_from(&dir, workers) {
@@ -198,7 +198,7 @@ impl Analysis {
                     })
                 })
                 .collect();
-            jobs.into_iter().map(|job| job.join().unwrap_or_else(|_| Err(anyhow::anyhow!("Dekodieren abgebrochen")))).collect()
+            jobs.into_iter().map(|job| job.join().unwrap_or_else(|_| Err(anyhow::anyhow!("Decoding stopped")))).collect()
         });
         let mut ids = Vec::new();
         for ((id, path), image) in pending.into_iter().zip(images) {
@@ -214,7 +214,7 @@ impl Analysis {
                     catalog.replace_faces(id, &found)?;
                 }
                 Err(error) => {
-                    eprintln!("Gesichter in {}: {error:#}", path.display());
+                    eprintln!("Faces in {}: {error:#}", path.display());
                     catalog.mark_done(id, Task::Faces)?;
                 }
             }
@@ -224,7 +224,7 @@ impl Analysis {
         ui(move |c| c.apply_changes(items, Vec::new()));
         self.people_dirty = true;
         let left = catalog.pending_count(Task::Faces)?;
-        self.progress("Gesichter werden erkannt", "Personen", ids.len(), left);
+        self.progress("Finding faces", "People", ids.len(), left);
         Ok(true)
     }
 
@@ -237,15 +237,15 @@ impl Analysis {
         if pending.is_empty() {
             return Ok(false);
         }
-        let dir = semantic::default_model_dir().context("Kein Datenordner gefunden")?;
+        let dir = semantic::default_model_dir().context("No data folder found")?;
         if !semantic::is_downloaded(&dir) {
-            let mut progress = |done: u64, total: u64| download_status("Inhaltssuche wird geladen", done, total);
+            let mut progress = |done: u64, total: u64| download_status("Loading the content search", done, total);
             if let Err(error) = semantic::download_with_cancel(&dir, cancel, &mut progress) {
                 if cancel.load(Ordering::Relaxed) {
                     return Ok(false);
                 }
                 self.semantic_failed = true;
-                return Err(error.context("Modell konnte nicht geladen werden"));
+                return Err(error.context("The model could not be loaded"));
             }
         }
         let model = clip_model().inspect_err(|_| self.semantic_failed = true)?;
@@ -281,7 +281,7 @@ impl Analysis {
             match vector {
                 Ok(vector) => catalog.set_embedding(id, semantic::MODEL_ID, &vector)?,
                 Err(error) => {
-                    eprintln!("Inhalt von {}: {error:#}", path.display());
+                    eprintln!("Content of {}: {error:#}", path.display());
                     catalog.mark_done(id, Task::Semantic)?;
                 }
             }
@@ -290,7 +290,7 @@ impl Analysis {
         embeddings_changed();
         ui(|c| c.embeddings_ready());
         let left = catalog.pending_count(Task::Semantic)?;
-        self.progress("Fotos werden durchsucht", "Inhaltssuche", count, left);
+        self.progress("Looking through the photos", "Content search", count, left);
         Ok(true)
     }
 }
@@ -314,7 +314,7 @@ fn clip_model() -> Result<Arc<ClipModel>> {
     if let Some(model) = clip.as_ref() {
         return Ok(model.clone());
     }
-    let dir = semantic::default_model_dir().context("Kein Datenordner gefunden")?;
+    let dir = semantic::default_model_dir().context("No data folder found")?;
     let model = Arc::new(ClipModel::open_with_threads(&dir, media_sorter_lib::background_workers())?);
     *clip = Some(model.clone());
     Ok(model)
@@ -344,7 +344,7 @@ pub(super) fn rank(text: &str, enabled: bool) -> HashMap<MediaId, f32> {
         Ok(semantic::relevant(hits).into_iter().collect())
     };
     ranked().unwrap_or_else(|error| {
-        eprintln!("Inhaltssuche: {error:#}");
+        eprintln!("Content search: {error:#}");
         HashMap::new()
     })
 }
@@ -436,7 +436,7 @@ pub(super) fn people_command(catalog: &Catalog, op: PeopleOp) -> Result<()> {
 fn send_people(catalog: &Catalog) {
     match people_data(catalog) {
         Ok((people, unnamed, summary)) => ui(move |c| c.set_people(people, unnamed, summary)),
-        Err(error) => eprintln!("Personen: {error:#}"),
+        Err(error) => eprintln!("People: {error:#}"),
     }
 }
 
@@ -489,11 +489,11 @@ fn people_data(catalog: &Catalog) -> Result<(Vec<PersonData>, Vec<PersonData>, S
 
     let photos: HashSet<MediaId> = faces.iter().map(|f| f.media_id).collect();
     let summary = format!(
-        "{} auf {} · {} · {} – zum Benennen auf den Stift klicken, gleicher Name führt zusammen.",
-        count(faces.len(), "Gesicht", "Gesichter"),
-        count(photos.len(), "Foto", "Fotos"),
-        count(people.len(), "Person", "Personen"),
-        count(unnamed.len(), "unbenannte Gruppe", "unbenannte Gruppen"),
+        "{} on {} · {} · {} – click the pen to name somebody, the same name joins people.",
+        count(faces.len(), "face", "Faces"),
+        count(photos.len(), "photo", "photos"),
+        count(people.len(), "person", "People"),
+        count(unnamed.len(), "unnamed group", "unnamed groups"),
     );
     Ok((people, unnamed, summary))
 }
@@ -551,7 +551,7 @@ fn start_map_thread() -> MapSlot {
         }
     });
     if let Err(error) = spawned {
-        eprintln!("Karte nicht verfügbar: {error}");
+        eprintln!("The map is not available: {error}");
     }
     slot
 }
@@ -656,7 +656,7 @@ impl Controller {
             d.set_geo_on(self.catalog.as_ref().and_then(|c| c.setting(GEO_SETTING).ok().flatten()).is_none_or(|v| v != "0"));
             d.set_faces_on(faces_on);
             d.set_semantic_on(semantic_on);
-            d.set_faces_status("Gesichter werden geladen …".into());
+            d.set_faces_status("Loading faces …".into());
         }
         if faces_on {
             self.tasks.send(Command::People(PeopleOp::Load));
@@ -947,9 +947,9 @@ impl Controller {
                 }
             }
             let others = places.len().saturating_sub(1);
-            let mut place = places.into_iter().max_by_key(|(_, n)| *n).map_or_else(|| "Kartenausschnitt".to_owned(), |(p, _)| p);
+            let mut place = places.into_iter().max_by_key(|(_, n)| *n).map_or_else(|| "Part of the map".to_owned(), |(p, _)| p);
             if others > 0 {
-                place += &format!(" + {others} {}", if others == 1 { "weiterer Ort" } else { "weitere Orte" });
+                place += &format!(" + {others} {}", if others == 1 { "more place" } else { "more places" });
             }
             let ids: HashSet<MediaId> = cluster.ids.iter().copied().collect();
             (ids, place)
@@ -1018,7 +1018,7 @@ impl Controller {
             state.discover.open_group = group.faces.clone();
             group
         };
-        let title = format!("Unbenannt · {}", count(group.media.len(), "Foto", "Fotos"));
+        let title = format!("Unnamed · {}", count(group.media.len(), "photo", "photos"));
         self.show_source(14, id, Source::Pick(Arc::new(group.media.into_iter().collect()), title));
     }
 
@@ -1035,7 +1035,7 @@ impl Controller {
             PeopleOp::Name { person: None, faces: group.faces.clone(), name: name.to_owned() }
         };
         self.tasks.send(Command::People(op));
-        self.notice(&format!("„{name}“ gespeichert"));
+        self.notice(&format!("“{name}” saved"));
     }
 
     fn remove_from_person(&self) {
@@ -1095,26 +1095,26 @@ impl Controller {
     fn ask_consent(&self, kind: i32) {
         let models = |present: bool, bytes: u64, from: &str| {
             if present {
-                "Die Modelle liegen bereits auf diesem Gerät – es wird nichts heruntergeladen.".to_owned()
+                "The models are already on this device – nothing is downloaded.".to_owned()
             } else {
-                format!("Dafür wird einmalig ein Modell ({}) von {from} heruntergeladen.", size_text(bytes))
+                format!("For this, a model ({}) is downloaded once from {from}.", size_text(bytes))
             }
         };
         let (title, text) = match kind {
             1 => (
-                "Online-Karte erlauben?",
-                "Für den Kartenhintergrund lädt MediaSorter Kartenkacheln von tile.openstreetmap.org. Der Server sieht \
-                 dabei deine IP-Adresse und die angezeigten Kartenausschnitte. Kacheln werden auf diesem Gerät \
-                 zwischengespeichert; Fotos und Orte verlassen den Rechner nicht."
+                "Allow the online map?",
+                "For the background of the map MediaSorter loads map tiles from tile.openstreetmap.org. That server sees \
+                 your IP address and the parts of the map you look at. Tiles are kept \
+                 on this device; photos and places do not leave the computer."
                     .to_owned(),
             ),
             2 => {
                 let present = faces::default_models_dir().is_ok_and(|dir| faces::models_present(&dir));
                 let bytes = faces::MODELS.iter().map(|m| m.size).sum();
                 (
-                    "Gesichtserkennung aktivieren?",
+                    "Switch on face recognition?",
                     format!(
-                        "Gesichter werden offline auf diesem Gerät erkannt und zu Gruppen zusammengefasst. {}",
+                        "Faces are found offline on this device and put together in groups. {}",
                         models(present, bytes, "GitHub/Hugging Face")
                     ),
                 )
@@ -1122,10 +1122,10 @@ impl Controller {
             _ => {
                 let present = ClipModel::available();
                 (
-                    "Inhaltssuche aktivieren?",
+                    "Switch on the content search?",
                     format!(
-                        "Mit „inhalt:hund am strand“ findest du Fotos nach ihrem Inhalt. Die Analyse läuft offline auf \
-                         diesem Gerät. {}",
+                        "With “content:dog on the beach” you find photos by what they show. They are looked through offline on \
+                         this device. {}",
                         models(present, semantic::download_size(), "Hugging Face")
                     ),
                 )
@@ -1155,7 +1155,7 @@ impl Controller {
         }
         if let Some(catalog) = &self.catalog {
             if let Err(error) = catalog.set_setting(feature_key(kind), "0") {
-                self.set_error(&format!("Einstellung nicht gespeichert: {error:#}"));
+                self.set_error(&format!("Setting not saved: {error:#}"));
             }
         }
         let Some(window) = self.window() else { return };
@@ -1165,7 +1165,7 @@ impl Controller {
             1 => d.set_map_online(false),
             2 => {
                 d.set_faces_on(false);
-                d.set_faces_status("Gesichtserkennung ist ausgeschaltet.".into());
+                d.set_faces_status("The face recognition is switched off.".into());
             }
             3 => {
                 d.set_semantic_on(false);
@@ -1180,7 +1180,7 @@ impl Controller {
         let key = feature_key(kind);
         if let Some(catalog) = &self.catalog {
             if let Err(error) = catalog.set_setting(key, "1") {
-                self.set_error(&format!("Einstellung nicht gespeichert: {error:#}"));
+                self.set_error(&format!("Setting not saved: {error:#}"));
             }
         }
         let Some(window) = self.window() else { return };
@@ -1196,7 +1196,7 @@ impl Controller {
             }
             2 => {
                 d.set_faces_on(true);
-                d.set_faces_status("Gesichter werden im Hintergrund erkannt …".into());
+                d.set_faces_status("Finding faces in the background …".into());
                 self.tasks.send(Command::Analyze);
             }
             _ => {
@@ -1226,7 +1226,7 @@ mod tests {
 
     #[test]
     fn count_uses_singular_and_plural() {
-        assert_eq!(count(1, "Foto", "Fotos"), "1 Foto");
-        assert_eq!(count(3, "Foto", "Fotos"), "3 Fotos");
+        assert_eq!(count(1, "photo", "photos"), "1 photo");
+        assert_eq!(count(3, "photo", "photos"), "3 photos");
     }
 }

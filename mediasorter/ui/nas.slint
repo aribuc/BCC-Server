@@ -17,7 +17,7 @@ export component NasSection inherits VerticalLayout {
     property <bool> expert;
     property <bool> details: expert || (!Nas.logged-in && Nas.ca-label == "");
     spacing: 8px;
-    SmallLabel { text: "NAS"; }
+    SmallLabel { text: "Server"; }
     Group {
         HorizontalLayout {
             padding-left: 16px;
@@ -45,21 +45,21 @@ export component NasSection inherits VerticalLayout {
                 y: (parent.height - self.height) / 2;
                 primary: Nas.ca-label != "";
                 compact: true;
-                label: "Anmelden";
+                label: "Sign in";
                 clicked => { Nas.open-login(); }
             }
             if Nas.logged-in: IconButton {
                 y: (parent.height - self.height) / 2;
                 enabled: !Nas.busy;
                 icon: Icons.refresh;
-                tooltip: "Jetzt abgleichen";
+                tooltip: "Synchronise now";
                 clicked => { Nas.sync-now(); }
             }
             IconButton {
                 y: (parent.height - self.height) / 2;
                 icon: Icons.sliders;
                 active: root.details;
-                tooltip: "Verbindung";
+                tooltip: "Connection";
                 clicked => { root.expert = !root.details; }
             }
         }
@@ -76,26 +76,26 @@ export component NasSection inherits VerticalLayout {
             }
             Note {
                 width: root.width - 32px;
-                text: Nas.ca-label != "" ? "Zertifikat: " + Nas.ca-label : "Noch kein Zertifikat: Lade bcc-root-ca.crt von der BCC-Startseite und wähle die Datei hier aus.";
+                text: Nas.ca-label != "" ? "Certificate: " + Nas.ca-label : "No certificate yet: download bcc-root-ca.crt from the BCC start page and choose the file here.";
             }
             HorizontalLayout {
                 alignment: start;
                 spacing: 8px;
                 Button {
                     compact: true;
-                    label: Nas.ca-label != "" ? "Anderes Zertifikat …" : "Zertifikat wählen …";
+                    label: Nas.ca-label != "" ? "Another certificate …" : "Choose the certificate …";
                     clicked => { Nas.pick-ca(); }
                 }
                 if Nas.logged-in: Button {
                     compact: true;
                     text-only: true;
-                    label: "Cache leeren";
+                    label: "Empty the cache";
                     clicked => { Nas.clear-cache(); }
                 }
                 if Nas.logged-in: Button {
                     compact: true;
                     text-only: true;
-                    label: "Abmelden";
+                    label: "Sign out";
                     clicked => { Nas.logout(); }
                 }
             }
@@ -109,21 +109,21 @@ export component NasSection inherits VerticalLayout {
             Note {
                 width: root.width - 32px;
                 color: Theme.on-surface;
-                text: "Familiengerät: Eine Person öffnet die BCC-App und tippt auf „Familiengerät freischalten?“. Danach hier abgleichen.";
+                text: "Family device: somebody opens the BCC app and taps “Approve the family device?”. After that synchronise here.";
             }
         }
         if Nas.locked && !Nas.device: VerticalLayout {
             padding: 16px;
             spacing: 8px;
             Text {
-                text: "Diesen PC freigeben";
+                text: "Approve this PC";
                 color: Theme.on-surface;
                 font-size: 15px;
                 font-weight: 600;
             }
             Note {
                 width: root.width - 32px;
-                text: "Deine Fotos auf dem NAS sind verschlüsselt. Öffne in der BCC-App Konto › BCC-Schlüssel › „Gerät koppeln“ › „Code eintippen statt scannen“ und gib diesen Code ein:";
+                text: "Your photos on the server are encrypted. In the BCC app open Account › BCC key › “Pair a device” › “Type the code instead of scanning” and enter this code:";
             }
             HorizontalLayout {
                 alignment: start;
@@ -138,11 +138,11 @@ export component NasSection inherits VerticalLayout {
                 Button {
                     y: (parent.height - self.height) / 2;
                     compact: true;
-                    label: Nas.pair-code == "" ? "Code anzeigen" : "Neuer Code";
+                    label: Nas.pair-code == "" ? "Show the code" : "New code";
                     clicked => { Nas.start-pairing(); }
                 }
             }
-            Note { text: "Oder mit dem Wiederherstellungscode:"; }
+            Note { text: "Or with the recovery code:"; }
             HorizontalLayout {
                 spacing: 8px;
                 Field {
@@ -155,7 +155,7 @@ export component NasSection inherits VerticalLayout {
                     y: (parent.height - self.height) / 2;
                     compact: true;
                     enabled: Nas.recovery != "";
-                    label: "Freigeben";
+                    label: "Approve";
                     clicked => { Nas.unlock-with-code(Nas.recovery); }
                 }
             }
@@ -178,28 +178,28 @@ export component NasSection inherits VerticalLayout {
                     horizontal-stretch: 1;
                     spacing: 2px;
                     Text {
-                        text: Nas.pending == 0 ? "Alles ist auf dem NAS" : (Nas.pending == 1 ? "1 Foto fehlt auf dem NAS" : Nas.pending + " fehlen auf dem NAS");
+                        text: Nas.pending == 0 ? "Everything is on the server" : (Nas.pending == 1 ? "1 photo is missing on the server" : Nas.pending + " are missing on the server");
                         color: Theme.on-surface;
                         font-size: 15px;
                         font-weight: 500;
                     }
                     Note {
-                        text: Nas.device ? "Kommt nach Familie/<Gerät>/Fotos und in die Gallerie."
-                            : (Nas.gallery ? "Kommt in die Gallerie." : "Kommt in deine Dateien unter Fotos.");
+                        text: Nas.device ? "Goes to Familie/<device>/Fotos and to the Gallerie."
+                            : (Nas.gallery ? "Goes to the Gallerie." : "Goes to your files under Fotos.");
                     }
                 }
                 if Nas.pending > 0: Button {
                     y: (parent.height - self.height) / 2;
                     compact: true;
                     icon: Icons.upload;
-                    label: "Hochladen";
+                    label: "Upload";
                     enabled: Nas.online;
                     clicked => { Nas.upload-pending(); }
                 }
             }
             // Family device: one target (folder of the device in "Familie"), no choice
             if !Nas.device: Segmented {
-                options: ["In die Gallerie", "In meine Dateien"];
+                options: ["To the Gallerie", "To my files"];
                 current: Nas.gallery ? 0 : 1;
                 selected(index) => {
                     Nas.gallery = index == 0;
@@ -237,13 +237,13 @@ export component NasUndoBar inherits Rectangle {
             compact: true;
             text-only: true;
             inverse: true;
-            label: "Rückgängig";
+            label: "Undo";
             clicked => { Nas.undo-delete(); }
         }
         Button {
             y: (parent.height - self.height) / 2;
             compact: true;
-            label: "Schließen";
+            label: "Close";
             clicked => { Nas.undo-text = ""; }
         }
     }
@@ -251,8 +251,8 @@ export component NasUndoBar inherits Rectangle {
 
 export component NasLoginDialog inherits DialogFrame {
     open: Organize.dialog == 14;
-    title: "Am NAS anmelden";
-    subtitle: "Das Passwort wird nicht gespeichert.";
+    title: "Sign in to the server";
+    subtitle: "The password is not saved.";
     icon: Icons.cloud;
     card-width: 400px;
     cancelled => {
@@ -275,7 +275,7 @@ export component NasLoginDialog inherits DialogFrame {
     }
     pin := Field {
         text <=> Nas.pin;
-        placeholder: "Passwort";
+        placeholder: "Password";
         input-type: InputType.password;
         accepted => { Nas.login(); }
         escape => { root.cancelled(); }
@@ -291,11 +291,11 @@ export component NasLoginDialog inherits DialogFrame {
         alignment: end;
         Button {
             text-only: true;
-            label: "Abbrechen";
+            label: "Cancel";
             clicked => { root.cancelled(); }
         }
         Button {
-            label: Nas.busy ? "Melde an …" : "Anmelden";
+            label: Nas.busy ? "Signing in …" : "Sign in";
             primary: true;
             enabled: !Nas.busy && Nas.login-name != "" && Nas.pin != "";
             clicked => { Nas.login(); }

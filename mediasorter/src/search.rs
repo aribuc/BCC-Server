@@ -98,90 +98,90 @@ impl SearchQuery {
         Matcher::new(self)
     }
 
-    /// Short German descriptions of the active filters (e.g. for "chips" in the UI).
+    /// Short descriptions of the active filters (e.g. for "chips" in the UI).
     pub fn describe(&self) -> Vec<String> {
         let mut out = Vec::new();
-        out.extend(self.terms.iter().map(|t| format!("„{t}“")));
-        out.extend(self.excluded.iter().map(|t| format!("ohne „{t}“")));
+        out.extend(self.terms.iter().map(|t| format!("“{t}”")));
+        out.extend(self.excluded.iter().map(|t| format!("without “{t}”")));
         out.extend(self.tags.iter().map(|t| format!("Tag: {t}")));
-        out.extend(self.cameras.iter().map(|t| format!("Kamera: {t}")));
-        out.extend(self.places.iter().map(|t| format!("Ort: {t}")));
+        out.extend(self.cameras.iter().map(|t| format!("Camera: {t}")));
+        out.extend(self.places.iter().map(|t| format!("Place: {t}")));
         out.extend(self.persons.iter().map(|t| format!("Person: {t}")));
         out.extend(self.albums.iter().map(|t| format!("Album: {t}")));
-        out.extend(self.folders.iter().map(|t| format!("Ordner: {t}")));
-        let fmt = |d: NaiveDate| d.format("%d.%m.%Y").to_string();
+        out.extend(self.folders.iter().map(|t| format!("Folder: {t}")));
+        let fmt = |d: NaiveDate| d.format("%-d %b %Y").to_string();
         match (self.date_from, self.date_to) {
-            (Some(a), Some(b)) if a == b => out.push(format!("Datum: {}", fmt(a))),
-            (Some(a), Some(b)) => out.push(format!("Datum: {} – {}", fmt(a), fmt(b))),
-            (Some(a), None) => out.push(format!("Datum: ab {}", fmt(a))),
-            (None, Some(b)) => out.push(format!("Datum: bis {}", fmt(b))),
+            (Some(a), Some(b)) if a == b => out.push(format!("Date: {}", fmt(a))),
+            (Some(a), Some(b)) => out.push(format!("Date: {} – {}", fmt(a), fmt(b))),
+            (Some(a), None) => out.push(format!("Date: from {}", fmt(a))),
+            (None, Some(b)) => out.push(format!("Date: until {}", fmt(b))),
             (None, None) => {}
         }
         if let Some(m) = self.month {
             let name = usize::try_from(m)
                 .ok()
                 .and_then(|m| m.checked_sub(1))
-                .and_then(|i| MONTH_NAMES_DE.get(i))
+                .and_then(|i| MONTH_NAMES.get(i))
                 .copied()
                 .unwrap_or("?");
-            out.push(format!("Monat: {name}"));
+            out.push(format!("Month: {name}"));
         }
         if let Some(n) = self.min_rating {
             out.push(if n == 1 {
-                "ab 1 Stern".to_owned()
+                "from 1 star".to_owned()
             } else {
-                format!("ab {n} Sternen")
+                format!("from {n} stars")
             });
         }
         if let Some(f) = self.favorite {
             out.push(
                 if f {
-                    "Nur Favoriten"
+                    "Only favourites"
                 } else {
-                    "Keine Favoriten"
+                    "No favourites"
                 }
                 .to_owned(),
             );
         }
         if let Some(k) = self.kind {
             out.push(match k {
-                MediaKind::Image => "Nur Fotos".to_owned(),
-                MediaKind::Video => "Nur Videos".to_owned(),
+                MediaKind::Image => "Only photos".to_owned(),
+                MediaKind::Video => "Only videos".to_owned(),
             });
         }
         if let Some(g) = self.has_gps {
-            out.push(if g { "Mit GPS" } else { "Ohne GPS" }.to_owned());
+            out.push(if g { "With GPS" } else { "Without GPS" }.to_owned());
         }
         if let Some(f) = self.has_faces {
             out.push(
                 if f {
-                    "Mit Gesichtern"
+                    "With faces"
                 } else {
-                    "Ohne Gesichter"
+                    "Without faces"
                 }
                 .to_owned(),
             );
         }
         if let Some(s) = &self.semantic {
-            out.push(format!("Inhalt: {s}"));
+            out.push(format!("Content: {s}"));
         }
         out
     }
 }
 
-const MONTH_NAMES_DE: [&str; 12] = [
-    "Januar",
-    "Februar",
-    "März",
+const MONTH_NAMES: [&str; 12] = [
+    "January",
+    "February",
+    "March",
     "April",
-    "Mai",
-    "Juni",
-    "Juli",
+    "May",
+    "June",
+    "July",
     "August",
     "September",
-    "Oktober",
+    "October",
     "November",
-    "Dezember",
+    "December",
 ];
 
 // ---------------------------------------------------------------------------
@@ -2134,11 +2134,11 @@ mod tests {
     #[test]
     fn kinds() {
         for v in [
-            "foto", "Fotos", "bild", "bilder", "photo", "image", "img", "pic",
+            "foto", "fotos", "photos", "bild", "bilder", "photo", "image", "img", "pic",
         ] {
             assert_eq!(p(&format!("typ:{v}")).kind, Some(MediaKind::Image), "{v}");
         }
-        for v in ["video", "Videos", "film", "movie", "clip"] {
+        for v in ["video", "videos", "film", "movie", "clip"] {
             assert_eq!(p(&format!("typ:{v}")).kind, Some(MediaKind::Video), "{v}");
         }
         assert_eq!(p("type:video").kind, Some(MediaKind::Video));
@@ -2748,24 +2748,24 @@ mod tests {
     }
 
     #[test]
-    fn describe_lists_filters_in_german() {
+    fn describe_lists_filters() {
         let q = p("strand -regen #urlaub juli sterne:4 fav typ:video gps:nein 2021");
         let chips = q.describe();
-        assert!(chips.contains(&"„strand“".to_owned()), "{chips:?}");
-        assert!(chips.contains(&"ohne „regen“".to_owned()));
+        assert!(chips.contains(&"“strand”".to_owned()), "{chips:?}");
+        assert!(chips.contains(&"without “regen”".to_owned()));
         assert!(chips.contains(&"Tag: urlaub".to_owned()));
-        assert!(chips.contains(&"Monat: Juli".to_owned()));
-        assert!(chips.contains(&"ab 4 Sternen".to_owned()));
-        assert!(chips.contains(&"Nur Favoriten".to_owned()));
-        assert!(chips.contains(&"Nur Videos".to_owned()));
-        assert!(chips.contains(&"Ohne GPS".to_owned()));
-        assert!(chips.contains(&"Datum: 01.01.2021 – 31.12.2021".to_owned()));
-        assert_eq!(p("heute").describe(), vec!["Datum: 15.03.2024".to_owned()]);
+        assert!(chips.contains(&"Month: July".to_owned()));
+        assert!(chips.contains(&"from 4 stars".to_owned()));
+        assert!(chips.contains(&"Only favourites".to_owned()));
+        assert!(chips.contains(&"Only videos".to_owned()));
+        assert!(chips.contains(&"Without GPS".to_owned()));
+        assert!(chips.contains(&"Date: 1 Jan 2021 – 31 Dec 2021".to_owned()));
+        assert_eq!(p("heute").describe(), vec!["Date: 15 Mar 2024".to_owned()]);
         let weird = SearchQuery {
             month: Some(99),
             ..Default::default()
         };
-        assert_eq!(weird.describe(), vec!["Monat: ?".to_owned()]);
+        assert_eq!(weird.describe(), vec!["Month: ?".to_owned()]);
         assert!(SearchQuery::default().describe().is_empty());
     }
 
