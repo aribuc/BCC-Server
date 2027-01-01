@@ -54,6 +54,11 @@ Passwort-Manager und Smart Home sind eigene Programme mit eigenen Regeln.
 > Den fertigen Stick gibt es noch nicht zum Herunterladen. Bis dahin geht es [auf einem eigenen Debian 13](INSTALLATION.md#auf-einem-eigenen-debian-13).
 > Das Einrichten ist bisher nur auf virtuellen Computern geprüft, noch nicht auf echten.
 
+## 🐞 Etwas geht nicht?
+
+[Fehler melden oder Idee vorschlagen](https://github.com/aribuc/BCC-Server/issues/new/choose). Du brauchst dafür ein kostenloses GitHub-Konto.
+Alles dort ist öffentlich, also bitte keine Passwörter, Codes oder privaten Fotos. Eine Sicherheitslücke meldest du bitte [nicht öffentlich](SECURITY.md).
+
 ## 🗂️ Was ist wo?
 
 | Ordner | Inhalt |

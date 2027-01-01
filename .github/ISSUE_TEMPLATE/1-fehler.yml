@@ -1,0 +1,63 @@
+name: 🐞 Fehler melden
+description: Etwas geht nicht oder sieht falsch aus
+labels: [bug]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Danke, dass du dir die Zeit nimmst! Schreib einfach, wie du es erklären würdest. Fachwörter brauchst du nicht.
+
+        > [!WARNING]
+        > **Alles hier ist öffentlich.** Bitte keine Passwörter, PINs, Server-Codes, QR-Codes, keinen Notfall-Zettel und keine privaten Fotos zeigen.
+  - type: dropdown
+    id: wo
+    attributes:
+      label: Wo ist der Fehler?
+      options:
+        - Einrichten (Installations-Stick)
+        - Server oder Verwaltung
+        - Dateien (NAS)
+        - Gallerie
+        - Kalender
+        - BCC-App oder Store
+        - Programm am PC (BCC-Sync, MediaSorter)
+        - Etwas anderes
+    validations:
+      required: true
+  - type: textarea
+    id: was
+    attributes:
+      label: Was ist passiert?
+      description: Steht eine Meldung auf dem Bildschirm, schreib sie bitte genau ab. Ein Bild kannst du einfach hier hineinziehen.
+      placeholder: Beim Einrichten blieb der Balken bei 42 % stehen. Da stand „…“
+    validations:
+      required: true
+  - type: textarea
+    id: schritte
+    attributes:
+      label: Was hast du davor gemacht?
+      description: Damit lässt sich der Fehler nachstellen. Passiert er immer oder nur manchmal?
+      placeholder: |
+        1. Stick gestartet
+        2. WLAN gewählt
+        3. …
+    validations:
+      required: true
+  - type: input
+    id: geraet
+    attributes:
+      label: Welches Gerät?
+      description: Hersteller und Modell vom Computer oder Handy, und womit du die Seite geöffnet hast.
+      placeholder: Lenovo ThinkPad T450 · Redmi Note 13 · Firefox
+  - type: input
+    id: version
+    attributes:
+      label: Welche Version?
+      description: "Server: Verwaltung → Updates. Apps: lange auf das Symbol drücken → App-Info. Weißt du es nicht, lass es leer."
+  - type: checkboxes
+    id: privat
+    attributes:
+      label: Kurz geprüft
+      options:
+        - label: In Text und Bildern steht nichts Privates.
+          required: true
