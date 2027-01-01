@@ -68,7 +68,7 @@ object Secure {
         return id
     }
 
-    fun deviceName(): String = "${android.os.Build.MODEL} (BCC Kalender)"
+    fun deviceName(): String = "${android.os.Build.MODEL} (BCC Calendar)"
 
     fun saveIdentity(c: Context, b: KeyBundle, id: Identity) {
         saveBundle(c, b)

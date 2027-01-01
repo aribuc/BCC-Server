@@ -13,8 +13,8 @@ android {
         minSdk = 29
         targetSdk = 36
         // = "code" of the release on the BCC server (first 1, every further one +1), otherwise the update check is wrong
-        versionCode = 14
-        versionName = "1.0.13"
+        versionCode = 15
+        versionName = "1.0.14"
     }
 
     buildTypes {

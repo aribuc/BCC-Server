@@ -34,7 +34,8 @@ import java.util.concurrent.TimeUnit
  */
 object SystemCal {
     const val PREF = "systemCal"
-    private const val ACCOUNT = "BCC Calendar"
+    // Never rename: phones find the calendars they already have by it. With a new name every event would be there twice.
+    private const val ACCOUNT = "BCC Kalender"
     private const val TYPE = "LOCAL"   // CalendarContract.ACCOUNT_TYPE_LOCAL
     private const val TAG = "SystemCal"
     private val lock = Mutex()
