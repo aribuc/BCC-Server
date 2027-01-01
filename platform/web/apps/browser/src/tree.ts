@@ -5,7 +5,10 @@ import { wx } from "./wx";
 const FF: Record<string, Root> = { toolbar_____: "toolbar", menu________: "menu", unfiled_____: "other", mobile______: "mobile" };
 const CR_TYPE: Record<string, Root> = { "bookmarks-bar": "toolbar", other: "other", mobile: "mobile" };
 const CR_ID: Record<string, Root> = { "1": "toolbar", "2": "other", "3": "mobile" };
-const NAMES: Record<Root, string> = { toolbar: "Lesezeichenleiste", menu: "Lesezeichen-Menü", other: "Weitere Lesezeichen", mobile: "Mobile Lesezeichen" };
+const NAMES: Record<Root, string> = { toolbar: "Bookmarks bar", menu: "Bookmarks menu", other: "Other bookmarks", mobile: "Mobile bookmarks" };
+
+/** the names an older version gave these folders */
+const OLD: Record<Root, string> = { toolbar: "Lesezeichenleiste", menu: "Lesezeichen-Menü", other: "Weitere Lesezeichen", mobile: "Mobile Lesezeichen" };
 
 const kind = (b: WxBookmark): Kind => (b.type === "separator" ? "s" : b.type === "folder" || (!b.type && b.url === undefined) ? "f" : "u");
 const node = (b: WxBookmark, parent: string): LocalNode => ({ id: b.id, parent, kind: kind(b), title: b.title ?? "", ...(kind(b) === "u" ? { url: b.url ?? "" } : {}) });
@@ -45,7 +48,7 @@ export class BrowserTree implements Tree {
     if (!FIREFOX && r === "mobile") try { return (await wx.bookmarks.get("3"))[0].id; } catch { /* hidden or not there */ }
     const { roots, nodes } = await this.read();
     const parent = roots.other ?? roots.toolbar!;
-    const old = nodes.find((n) => n.parent === parent && n.kind === "f" && n.title === NAMES[r]);
+    const old = nodes.find((n) => n.parent === parent && n.kind === "f" && (n.title === NAMES[r] || n.title === OLD[r]));
     return this.extra[r] = old?.id ?? (await wx.bookmarks.create({ parentId: parent, title: NAMES[r] })).id;
   }
 

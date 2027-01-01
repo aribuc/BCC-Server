@@ -33,10 +33,10 @@ export interface Proof { A: bigint; m1: Bytes; key: Bytes }
 
 /** Client side of one login; `a` only for tests. */
 export async function proof(name: string, pin: string, salt: Bytes, iter: number, B: bigint, a: bigint = int(random(32))): Promise<Proof> {
-  if (B % N === 0n) throw new Error("Ungültige Server-Antwort");
+  if (B % N === 0n) throw new Error("Invalid answer from the server");
   const A = modPow(G, a, N);
   const u = int(await h(pad(A), pad(B)));
-  if (u === 0n) throw new Error("Ungültige Server-Antwort");
+  if (u === 0n) throw new Error("Invalid answer from the server");
   const xv = await x(name, pin, salt, iter);
   const S = modPow(mod(B - (await k()) * modPow(G, xv, N)), a + u * xv, N);
   const key = await h(pad(S));

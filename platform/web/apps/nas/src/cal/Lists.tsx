@@ -11,8 +11,8 @@ type ListProps = Pick<ViewProps, "items" | "today" | "now" | "paint" | "picked" 
 
 function Row({ x, day, extra, ...p }: { x: Item; day: number; extra?: string } & Pick<ViewProps, "today" | "now" | "paint" | "picked" | "onOpen">) {
   const e = x.i.ev, days = lastShown(x) - x.first + 1;
-  const time = e.allDay || (x.bar && day > x.first && day < x.last) ? "Ganztägig" : x.bar ? (day === x.first ? `ab ${hm(x.from)}` : `bis ${hm(x.to)}`) : `${hm(x.from)} – ${hm(x.to)}`;
-  const sub = [days > 1 && `Tag ${day - x.first + 1} von ${days}`, e.loc, extra].filter(Boolean).join(" · ");
+  const time = e.allDay || (x.bar && day > x.first && day < x.last) ? "All day" : x.bar ? (day === x.first ? `from ${hm(x.from)}` : `until ${hm(x.to)}`) : `${hm(x.from)} – ${hm(x.to)}`;
+  const sub = [days > 1 && `Day ${day - x.first + 1} of ${days}`, e.loc, extra].filter(Boolean).join(" · ");
   return (
     <button type="button" className={cls("cal-tint cal-row", x.i.end <= p.now && "past", p.picked === x.key && "picked")} style={p.paint(e)} aria-label={inWords(x, p.today)}
       onClick={(ev) => p.onOpen(x, ev.currentTarget, ev.clientX)}>
@@ -26,7 +26,7 @@ function Row({ x, day, extra, ...p }: { x: Item; day: number; extra?: string } &
 /** Day number and weekday at the left edge of a list. */
 const DayMark = ({ day, today, onDay: show }: { day: number; today: number; onDay: (d: number) => void }) => (
   <button type="button" className={cls("cal-mark", day === today && "today")} aria-label={longDay(day, ymd(today).y)} onClick={() => show(day)}>
-    <b className="cal-num">{ymd(day).d}</b><span>{day === today ? "Heute" : `${WD[dow(day) - 1]}, ${shortMonth(ymd(day).m)}`}</span>
+    <b className="cal-num">{ymd(day).d}</b><span>{day === today ? "Today" : `${WD[dow(day) - 1]}, ${shortMonth(ymd(day).m)}`}</span>
   </button>
 );
 
@@ -50,7 +50,7 @@ export function AgendaView({ first, days, onMore, ...p }: ListProps & { first: n
   let month = ymd(first).m;
   return (
     <div className="cal-scroll cal-list" tabIndex={-1}>
-      {!list.length && !onMore && <Empty icon={<CalendarSearch size={26} />} title="Keine Termine" text="In den nächsten Jahren steht hier nichts an." />}
+      {!list.length && !onMore && <Empty icon={<CalendarSearch size={26} />} title="No events" text="Nothing is planned here for the next years." />}
       {list.map(([d, l]) => {
         const { m, y } = ymd(d), head = m !== month;
         month = m;
@@ -59,12 +59,12 @@ export function AgendaView({ first, days, onMore, ...p }: ListProps & { first: n
             {head && <h2 className="cal-list-month">{MONTHS[m - 1]} {y}</h2>}
             <section className="cal-day-rows" aria-label={longDay(d, ymd(p.today).y)}>
               <DayMark day={d} today={p.today} onDay={p.onDay} />
-              <div>{l.length ? l.map((x) => <Row key={x.key} x={x} day={d} {...p} />) : <p className="cal-none">Heute steht nichts an.</p>}</div>
+              <div>{l.length ? l.map((x) => <Row key={x.key} x={x} day={d} {...p} />) : <p className="cal-none">Nothing is planned today.</p>}</div>
             </section>
           </Fragment>
         );
       })}
-      {onMore && <div ref={end} className="cal-list-end"><Button variant="ghost" onClick={onMore}>Weitere Termine anzeigen</Button></div>}
+      {onMore && <div ref={end} className="cal-list-end"><Button variant="ghost" onClick={onMore}>Show more events</Button></div>}
     </div>
   );
 }
@@ -74,8 +74,8 @@ export function DayList({ day, ...p }: ListProps & { day: number }) {
   const l = onDay(p.items, day).sort(byTime);
   return (
     <div className="cal-day-list" key={day}>
-      <h2>{longDay(day, ymd(p.today).y)}{day === p.today && <em>Heute</em>}</h2>
-      {l.length ? l.map((x) => <Row key={x.key} x={x} day={day} {...p} />) : <p className="cal-none">Nichts geplant</p>}
+      <h2>{longDay(day, ymd(p.today).y)}{day === p.today && <em>Today</em>}</h2>
+      {l.length ? l.map((x) => <Row key={x.key} x={x} day={day} {...p} />) : <p className="cal-none">Nothing planned</p>}
     </div>
   );
 }
@@ -84,8 +84,8 @@ export function DayList({ day, ...p }: ListProps & { day: number }) {
 export function DayCard({ day, onClose, ...p }: ListProps & { day: number; onClose: () => void }) {
   return (
     <div className="cal-day-card">
-      <Button variant="ghost" size="sm" icon={<X size={18} />} aria-label="Schließen" onClick={onClose} />
-      <button type="button" className={cls("cal-day-card-head", day === p.today && "today")} title="Tag anzeigen" onClick={() => p.onDay(day)}>
+      <Button variant="ghost" size="sm" icon={<X size={18} />} aria-label="Close" onClick={onClose} />
+      <button type="button" className={cls("cal-day-card-head", day === p.today && "today")} title="Show the day" onClick={() => p.onDay(day)}>
         <span>{WD[dow(day) - 1]}</span><b className="cal-num">{ymd(day).d}</b>
       </button>
       <div>{onDay(p.items, day).sort(byTime).map((x) => <Chip key={x.key} x={x} left={x.first < day} right={lastShown(x) > day} {...p} />)}</div>
@@ -107,10 +107,10 @@ export function SearchResults({ query, found, zone, calName, ...p }: Omit<ListPr
   const none = !found.next.length && !found.past.length;
   return (
     <div className="cal-scroll cal-list" tabIndex={-1}>
-      {none && <Empty icon={<CalendarSearch size={26} />} title={query.trim() ? "Nichts gefunden" : "Wonach suchst du?"}
-        text={query.trim() ? "Versuch es mit einem anderen Wort oder blende weitere Kalender ein." : "Gesucht wird in Titel, Ort, Beschreibung und Kalendername."} />}
-      {found.next.length > 0 && <><h2 className="cal-list-month">Ab heute</h2>{rows(found.next)}</>}
-      {found.past.length > 0 && <><h2 className="cal-list-month">Früher</h2>{rows(found.past.slice(0, 200))}</>}
+      {none && <Empty icon={<CalendarSearch size={26} />} title={query.trim() ? "Nothing found" : "What are you looking for?"}
+        text={query.trim() ? "Try another word or show more calendars." : "The title, place, description and name of the calendar are searched."} />}
+      {found.next.length > 0 && <><h2 className="cal-list-month">From today on</h2>{rows(found.next)}</>}
+      {found.past.length > 0 && <><h2 className="cal-list-month">Earlier</h2>{rows(found.past.slice(0, 200))}</>}
     </div>
   );
 }

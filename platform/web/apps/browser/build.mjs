@@ -23,7 +23,7 @@ const manifest = {
   manifest_version: 3,
   name: NAME,
   version: VERSION,
-  description: "Lesezeichen, Verlauf und offene Tabs zwischen deinen Browsern abgleichen, verschlüsselt über das eigene BCC-NAS.",
+  description: "Keeps bookmarks, history and open tabs the same in all your browsers, encrypted, over your own BCC server.",
   icons,
   // One more permission here = after the update every browser switches the extension off until the person agrees.
   permissions: ["bookmarks", "history", "tabs", "storage", "unlimitedStorage", "alarms"],
@@ -33,7 +33,7 @@ const manifest = {
   options_ui: { page: "page.html", open_in_tab: true },
 };
 const html = (js) => `<!doctype html>
-<html lang="de"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width"><title>${NAME}</title><link rel="stylesheet" href="${js}.css"></head>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width"><title>${NAME}</title><link rel="stylesheet" href="${js}.css"></head>
 <body><div id="root"></div><script src="${js}.js"></script></body></html>
 `;
 

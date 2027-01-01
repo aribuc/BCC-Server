@@ -1,7 +1,7 @@
 /**
  * Search in the own photos. All of it happens here in the browser: one index per photo list (built once), after that every
  * keystroke only walks through it. Every word must match: name, folder, place, camera, description or album – or it means
- * something: "Dezember", "2024", "21.12.", "Montag", "abends", "Sommer", "Weihnachten", "Video", "Favorit".
+ * something: "December", "2024", "21.12.", "Monday", "evening", "summer", "Christmas", "video", "favourite". English and German.
  * Pure (tested in Node).
  */
 import type { Photo } from "./gallery";
@@ -35,7 +35,7 @@ export function fillIndex(ix: SearchIndex, from: number, to: number, x: IndexInp
   for (let i = from; i < Math.min(to, ix.photos.length); i++) {
     const p = ix.photos[i], t = new Date(p.when * 1000);
     ix.y[i] = t.getFullYear(); ix.m[i] = t.getMonth() + 1; ix.d[i] = t.getDate(); ix.wd[i] = t.getDay(); ix.h[i] = t.getHours();
-    ix.text[i] = words(`${p.name} ${folder(p.path)} ${x.place(p) ?? ""} ${p.cam ?? ""} ${p.desc ?? ""} ${x.albums.get(p.id)?.join(" ") ?? ""} ${p.space === "family" ? "Familie" : ""}`);
+    ix.text[i] = words(`${p.name} ${folder(p.path)} ${x.place(p) ?? ""} ${p.cam ?? ""} ${p.desc ?? ""} ${x.albums.get(p.id)?.join(" ") ?? ""} ${p.space === "family" ? "family Familie" : ""}`);
   }
 }
 export function buildIndex(photos: Photo[], x: IndexInput): SearchIndex {
@@ -44,8 +44,10 @@ export function buildIndex(photos: Photo[], x: IndexInput): SearchIndex {
   return ix;
 }
 
-const MONTHS = ["januar", "februar", "marz", "april", "mai", "juni", "juli", "august", "september", "oktober", "november", "dezember"];
-const WEEKDAYS = ["sonntag", "montag", "dienstag", "mittwoch", "donnerstag", "freitag", "samstag"];
+const MONTHS = ["january", "february", "march", "april", "may", "june", "july", "august", "september", "october", "november", "december",
+  "januar", "februar", "marz", "april", "mai", "juni", "juli", "august", "september", "oktober", "november", "dezember"];
+const WEEKDAYS = ["sunday", "monday", "tuesday", "wednesday", "thursday", "friday", "saturday",
+  "sonntag", "montag", "dienstag", "mittwoch", "donnerstag", "freitag", "samstag"].map(fold);
 type Test = (i: number) => boolean;
 type Meaning = [word: string, least: number, test: (ix: SearchIndex) => Test];
 const hours = (a: number, b: number) => (ix: SearchIndex): Test => (a < b ? (i) => ix.h[i] >= a && ix.h[i] < b : (i) => ix.h[i] >= a || ix.h[i] < b);
@@ -54,6 +56,10 @@ const days = (m: number, a: number, b: number) => (ix: SearchIndex): Test => (i)
 const is = (f: (p: Photo) => boolean) => (ix: SearchIndex): Test => (i) => f(ix.photos[i]);
 /** words with a meaning (already folded) and how many letters have to be there while typing */
 const MEANINGS: Meaning[] = [
+  ["morning", 5, hours(5, 12)], ["midday", 4, hours(11, 14)], ["noon", 4, hours(11, 14)], ["afternoon", 5, hours(13, 18)], ["evening", 4, hours(17, 23)], ["night", 5, hours(22, 5)],
+  ["spring", 5, season(3, 4, 5)], ["summer", 4, season(6, 7, 8)], ["autumn", 4, season(9, 10, 11)], ["christmas", 5, days(12, 24, 26)],
+  ["weekend", 5, (ix) => (i) => ix.wd[i] === 0 || ix.wd[i] === 6], ["movies", 4, is((p) => p.video)], ["photos", 4, is((p) => !p.video)], ["pictures", 5, is((p) => !p.video)],
+  ["favourites", 4, is((p) => !!p.favorite)], ["favorites", 5, is((p) => !!p.favorite)],
   ["morgens", 5, hours(5, 10)], ["fruh", 4, hours(5, 10)], ["vormittags", 5, hours(9, 12)], ["mittags", 5, hours(11, 14)],
   ["nachmittags", 6, hours(13, 18)], ["abends", 4, hours(17, 23)], ["nachts", 5, hours(22, 5)],
   ["fruhling", 5, season(3, 4, 5)], ["fruhjahr", 5, season(3, 4, 5)], ["sommer", 4, season(6, 7, 8)], ["herbst", 4, season(9, 10, 11)], ["winter", 4, season(12, 1, 2)],
@@ -77,14 +83,15 @@ function token(raw: string, ix: SearchIndex, now: Date): Test | null {
   const find = t.length >= 4 ? t : ` ${t}`;
   const text: Test = (i) => ix.text[i].includes(find);
   if (/^(19|20)\d\d$/.test(t)) { const y = +t, word = ` ${t} `; return (i) => ix.y[i] === y || ix.text[i].includes(word); }
-  if (t === "heute" || t === "gestern") {
-    const w = new Date(now.getFullYear(), now.getMonth(), now.getDate() - (t === "heute" ? 0 : 1));
+  const ago = ["today", "heute", "yesterday", "gestern"].indexOf(t);
+  if (ago >= 0) {
+    const w = new Date(now.getFullYear(), now.getMonth(), now.getDate() - (ago < 2 ? 0 : 1));
     return (i) => (ix.y[i] === w.getFullYear() && ix.m[i] === w.getMonth() + 1 && ix.d[i] === w.getDate()) || text(i);
   }
-  const month = t.length >= 3 ? MONTHS.findIndex((x) => x.startsWith(t)) + 1 : 0;
+  const month = t.length >= 3 ? MONTHS.findIndex((x) => x.startsWith(t)) % 12 + 1 : 0;
   if (month) return (i) => ix.m[i] === month || text(i);
   const wd = t.length >= 4 ? WEEKDAYS.findIndex((x) => x.startsWith(t) || `${x}s` === t) : -1;
-  if (wd >= 0) return (i) => ix.wd[i] === wd || text(i);
+  if (wd >= 0) return (i) => ix.wd[i] === wd % 7 || text(i);
   const known = MEANINGS.find(([x, least]) => t.length >= least && x.startsWith(t));
   if (known) { const meant = known[2](ix); return (i) => meant(i) || text(i); }
   return text;

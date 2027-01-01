@@ -38,7 +38,7 @@
    "now": 1798461000000,
    "zone": "Europe/Berlin",
    "title": "Zahnarzt üöä 🦷",
-   "text": "Heute, 14:00 – 15:00 · Praxis"
+   "text": "Today, 14:00 – 15:00 · Praxis"
   },
   {
    "id": "hysBWKZMuMroTG2YsBm1_g",
@@ -46,8 +46,8 @@
    "box": "BO6ms2HdF8qOahk2qIczetF9CY1rIxz8VTR84qBJXEzF39b-zQKt-NqhQUjQqtDf5wBpLvLcZvdLxz7wRXyISJvhAlJkVgqVH4pby40LjAaiIHLQsQ_SI1UV-euAY4izg5JuRx2LjY5reI4tscg0QQkWfkDmKliX6ysQtvLzpyrqhLNJZ5HwGy9kS9Ts2Zg_GlAzLAjVBmEf8EkU8z3uBhF7w7JWZz9VG2EkfR6Cz2V3UmUQgP2Ultyg0gv3INkWdAxhuudI5RejxDnsVtKGXHvoYRiu-gJTzc6gHGzG-11VcxgHLiETccw9ydnPg002UqeTVlWgk8vUKKHUJenZ2whboTQv_zJkWuXtPGHKJApffFAHHDJ5iPswbC5yq-4UlH9MqO7_fAbZpnRjz-IqXUBiEZAiqWFgZ2cKDpK09CM9PemYn9AtqFqYw9jqbW6C7mjcyBoYzbeCzFF9ew",
    "now": 1798497900000,
    "zone": "Europe/Berlin",
-   "title": "(Ohne Titel)",
-   "text": "Morgen, 00:30 – 01:00"
+   "title": "(No title)",
+   "text": "Tomorrow, 00:30 – 01:00"
   },
   {
    "id": "7U99QmP9aaddzoz7RkrCfQ",
@@ -56,7 +56,7 @@
    "now": 1798441200000,
    "zone": "Europe/Berlin",
    "title": "Urlaub",
-   "text": "Mo., 4. Jan., 08:00 – 09:15"
+   "text": "Mon 4 Jan, 08:00 – 09:15"
   },
   {
    "id": "MwlYK-D6m1fMkSZVhbN_fg",
@@ -65,7 +65,7 @@
    "now": 1798473600000,
    "zone": "Europe/Berlin",
    "title": "Geburtstag Oma",
-   "text": "Morgen, ganztägig · Köln"
+   "text": "Tomorrow, all day · Köln"
   },
   {
    "id": "MgfbFR5mCzBs9ha6Afz39Q",
@@ -74,7 +74,7 @@
    "now": 1798495200000,
    "zone": "Asia/Tokyo",
    "title": "Call",
-   "text": "Heute, 07:30 – 08:30"
+   "text": "Today, 07:30 – 08:30"
   }
  ],
  "calendars": [

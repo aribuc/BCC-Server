@@ -6,7 +6,7 @@
 export interface MemPhoto { id: string; day: string /* YYYY-MM-DD, local */; lat?: number; lon?: number; fav: boolean }
 export interface Memory { kind: "day" | "trip" | "year"; title: string; ids: string[]; cover: string }
 
-const MONTHS = ["Januar", "Februar", "März", "April", "Mai", "Juni", "Juli", "August", "September", "Oktober", "November", "Dezember"];
+const MONTHS = ["January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"];
 const MIN_DAY = 3, MIN_TRIP_DAYS = 2, MIN_TRIP_PHOTOS = 10, AWAY_KM = 100, TRIP_RECENT = 30, MIN_YEAR = 10, MAX_YEAR = 30;
 
 /** days since 1970-01-01 of a YYYY-MM-DD string */
@@ -67,7 +67,7 @@ function trips(list: MemPhoto[], today: string): Memory[] {
     const start = run[0], end = dayNo(run[run.length - 1]);
     const anniversary = start.slice(5) === md && start.slice(0, 4) < today.slice(0, 4);
     if (!anniversary && !(end >= t - TRIP_RECENT && end <= t)) continue;
-    out.push(card("trip", `Reise · ${MONTHS[+start.slice(5, 7) - 1]} ${start.slice(0, 4)}`, list.filter((p) => run.includes(p.day))));
+    out.push(card("trip", `Trip · ${MONTHS[+start.slice(5, 7) - 1]} ${start.slice(0, 4)}`, list.filter((p) => run.includes(p.day))));
   }
   return out;
 }
@@ -81,7 +81,7 @@ function onThisDay(list: MemPhoto[], today: string): Memory[] {
     const l = byYear.get(y - py) ?? []; l.push(p); byYear.set(y - py, l);
   }
   return [...byYear.entries()].filter(([, l]) => l.length >= MIN_DAY).sort((a, b) => a[0] - b[0])
-    .map(([n, l]) => card("day", n === 1 ? "Vor 1 Jahr" : `Vor ${n} Jahren`, l));
+    .map(([n, l]) => card("day", n === 1 ? "1 year ago" : `${n} years ago`, l));
 }
 
 function year(list: MemPhoto[], today: string): Memory[] {
@@ -94,7 +94,7 @@ function year(list: MemPhoto[], today: string): Memory[] {
   const rest = all.filter((p) => !p.fav), k = MAX_YEAR - favs.length, n = rest.length;
   // evenly over the year: index i*(n-1)/(k-1), rounded half up (integer math, same as the app)
   const pick = n <= k ? rest : k <= 0 ? [] : k === 1 ? [rest[0]] : Array.from({ length: k }, (_, i) => rest[Math.floor((i * (n - 1) * 2 + (k - 1)) / (2 * (k - 1)))]);
-  return [card("year", `Dein Jahr ${j}`, [...favs, ...pick].sort((a, b) => all.indexOf(a) - all.indexOf(b)))];
+  return [card("year", `Your year ${j}`, [...favs, ...pick].sort((a, b) => all.indexOf(a) - all.indexOf(b)))];
 }
 
 /** Rückblicke for `today` (YYYY-MM-DD): year in review, then "on this day" by years ago, then trips. */

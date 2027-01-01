@@ -30,7 +30,7 @@ export function useTask(): { busy: boolean; error: string; run: (fn: () => Promi
   return { busy, error, run, say };
 }
 
-const rel = new Intl.RelativeTimeFormat("de", { numeric: "auto" });
+const rel = new Intl.RelativeTimeFormat("en", { numeric: "auto" });
 /** Later than now = the clock of the other device is ahead. */
 export function ago(t: number): string {
   const s = (t - Date.now()) / 1000, a = Math.abs(s);
@@ -43,11 +43,11 @@ export function StatusLine() {
   const { busy, run } = useTask();
   const go = useCallback(() => void run(() => ask({ do: "sync" })), [run]);
   useEffect(go, [go]);                                   // opening the window = the newest state
-  const text = busy ? "Wird abgeglichen …" : st?.error ? `${st.error} Es geht später von allein weiter.` : st?.last ? `Abgeglichen: ${ago(st.last)}${st.marks === undefined ? "" : ` · ${st.marks} Lesezeichen`}` : "Noch nicht abgeglichen";
+  const text = busy ? "Synchronising …" : st?.error ? `${st.error} It goes on by itself later.` : st?.last ? `Synchronised: ${ago(st.last)}${st.marks === undefined ? "" : ` · ${st.marks} bookmarks`}` : "Not synchronised yet";
   return (
     <div className="spread">
       <span className="small muted" role="status">{text}</span>
-      <button className="btn btn-ghost btn-icon" onClick={go} disabled={busy} aria-label="Jetzt abgleichen" title="Jetzt abgleichen">
+      <button className="btn btn-ghost btn-icon" onClick={go} disabled={busy} aria-label="Synchronise now" title="Synchronise now">
         {busy ? <span className="spinner" /> : <RefreshCw size={18} />}
       </button>
     </div>
@@ -64,10 +64,10 @@ export function VersionLine() {
   const now = state(u, version, copy.byHand, Date.now());
   return (
     <p className="small faint">
-      Version {version}{now === "none" ? u?.v && " · aktuell" : now === "soon" ? ` · ${u!.v} kommt von allein` : <>
+      Version {version}{now === "none" ? u?.v && " · up to date" : now === "soon" ? ` · ${u!.v} comes by itself` : <>
         {" · "}{copy.android && u!.file
-          ? <a href={from + u!.file} target="_blank" rel="noreferrer">{u!.v} installieren</a>
-          : <a href={`${from}/#erweiterung`} target="_blank" rel="noreferrer">{u!.v} ist da, so geht’s</a>}
+          ? <a href={from + u!.file} target="_blank" rel="noreferrer">{u!.v} install</a>
+          : <a href={`${from}/#erweiterung`} target="_blank" rel="noreferrer">{u!.v} is here, this is how</a>}
       </>}
     </p>
   );
@@ -80,8 +80,8 @@ export function OldCopy() {
     <div className="alert alert-info">
       <Info size={18} />
       <div className="stack">
-        <span>Die alte Fassung dieser Erweiterung macht jetzt Pause, du kannst sie entfernen. Es ist die mit der kleineren Versionsnummer oder die, die der Browser schon ausgeschaltet hat.</span>
-        <div className="row wrap"><button className="btn btn-secondary btn-sm" onClick={() => void wx.tabs.create({ url: "chrome://extensions" })}>Erweiterungen öffnen</button></div>
+        <span>The old version of this extension is taking a break now, you can remove it. It is the one with the smaller version number or the one the browser has already switched off.</span>
+        <div className="row wrap"><button className="btn btn-secondary btn-sm" onClick={() => void wx.tabs.create({ url: "chrome://extensions" })}>Open the extensions</button></div>
       </div>
     </div>
   );
@@ -94,17 +94,17 @@ export function Attention({ onLogin }: { onLogin: () => void }) {
   if (!st?.need) return null;
   const go = (m: Ask) => () => void run(() => ask(m));
   const box = {
-    login: { text: "Deine Anmeldung ist abgelaufen.", buttons: <button className="btn btn-primary btn-sm" onClick={onLogin}>Neu anmelden</button> },
+    login: { text: "Your sign-in has expired.", buttons: <button className="btn btn-primary btn-sm" onClick={onLogin}>Sign in again</button> },
     hold: {
-      text: `${st.held} Lesezeichen fehlen in diesem Browser. Auf deinen anderen Geräten sind sie noch da.`,
+      text: `${st.held} bookmarks are missing in this browser. They are still there on your other devices.`,
       buttons: <>
-        <button className="btn btn-primary btn-sm" disabled={busy} onClick={go({ do: "hold", remove: false })}>Wiederherstellen</button>
-        <button className="btn btn-secondary btn-sm" disabled={busy} onClick={go({ do: "hold", remove: true })}>Überall löschen</button>
+        <button className="btn btn-primary btn-sm" disabled={busy} onClick={go({ do: "hold", remove: false })}>Restore</button>
+        <button className="btn btn-secondary btn-sm" disabled={busy} onClick={go({ do: "hold", remove: true })}>Delete everywhere</button>
       </>,
     },
     wiped: {
-      text: "Die Browser-Daten auf dem NAS wurden gelöscht. In diesem Browser ist noch alles da.",
-      buttons: <button className="btn btn-primary btn-sm" disabled={busy} onClick={go({ do: "restart" })}>Neu hochladen</button>,
+      text: "The browser data on the server was deleted. In this browser everything is still there.",
+      buttons: <button className="btn btn-primary btn-sm" disabled={busy} onClick={go({ do: "restart" })}>Upload again</button>,
     },
   }[st.need];
   return (
@@ -135,7 +135,7 @@ export function Devices({ limit }: { limit: number }) {
   const [all, setAll] = useState<string | null>(null);
   const list = Object.entries(tabs ?? {}).filter(([, d]) => Date.now() - d.at < MONTH && d.tabs.length).sort((a, b) => b[1].at - a[1].at);
   if (!tabs) return null;
-  if (!list.length) return <p className="small muted">Hier erscheinen die offenen Tabs deiner anderen Browser.</p>;
+  if (!list.length) return <p className="small muted">The open tabs of your other browsers appear here.</p>;
   return (
     <div className="stack">
       {list.map(([id, d]) => (
@@ -144,7 +144,7 @@ export function Devices({ limit }: { limit: number }) {
           <ul className="links">
             {d.tabs.slice(0, all === id ? undefined : limit).map((t, i) => <li key={i}><Link u={t.u} t={t.t} /></li>)}
           </ul>
-          {d.tabs.length > limit && all !== id && <button className="btn btn-ghost btn-sm" onClick={() => setAll(id)}>Alle {d.tabs.length} anzeigen</button>}
+          {d.tabs.length > limit && all !== id && <button className="btn btn-ghost btn-sm" onClick={() => setAll(id)}>Show all {d.tabs.length}</button>}
         </section>
       ))}
     </div>

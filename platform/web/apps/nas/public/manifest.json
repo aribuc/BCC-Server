@@ -3,7 +3,7 @@
   "name": "BCC",
   "short_name": "BCC",
   "description": "Dateien, Fotos und Kalender auf unserem Heimserver",
-  "lang": "de",
+  "lang": "en",
   "start_url": "/",
   "scope": "/",
   "display": "standalone",

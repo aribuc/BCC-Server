@@ -24,7 +24,7 @@ export function deviceName(what = "NAS-Website"): string {
   const ua = navigator.userAgent;
   const browser = /Edg\//.test(ua) ? "Edge" : /Firefox\//.test(ua) ? "Firefox" : /Chrome\//.test(ua) ? "Chrome" : /Safari\//.test(ua) ? "Safari" : "Browser";
   const os = /Windows/.test(ua) ? "Windows" : /Android/.test(ua) ? "Android" : /iPhone|iPad/.test(ua) ? "iOS" : /Mac OS/.test(ua) ? "macOS" : /Linux/.test(ua) ? "Linux" : "";
-  return `${browser}${os ? " auf " + os : ""} (${what})`;
+  return `${browser}${os ? " on " + os : ""} (${what})`;
 }
 
 export type KeyState = "ready" | "locked";
@@ -108,7 +108,7 @@ export class Keys {
   private async ready(raw: c.Bytes) {
     const mk = await c.lockedAes(raw);
     raw.fill(0);
-    if (!(await this.unlock(mk))) throw new ApiError(0, "Der Schlüssel passt nicht.");
+    if (!(await this.unlock(mk))) throw new ApiError(0, "The key does not fit.");
     await idbPut(this.slot(), mk);
     await this.syncSpaces();
   }
@@ -127,7 +127,7 @@ export class Keys {
   async pollPairing(code: string): Promise<boolean> {
     const r = await get<{ waiting?: boolean; wrap?: string }>(`/api/keys/pair/${code}/result`, { background: true });
     if (r.waiting || !r.wrap) return false;
-    if (!this.pairPriv) throw new ApiError(0, "Kopplung abgebrochen – bitte neu starten.");
+    if (!this.pairPriv) throw new ApiError(0, "Pairing was cancelled. Please start again.");
     const mk = await c.eciesUnwrap(this.pairPriv, r.wrap, c.INFO_PAIR, `pair:${code}`);
     this.pairPriv = null;
     await this.ready(mk);
@@ -145,7 +145,7 @@ export class Keys {
    */
   async rekey(): Promise<string> {
     const old = await idbGet<CryptoKey>(this.slot());
-    if (!this.keys || !old || !this.priv) throw new ApiError(0, "Der BCC-Schlüssel ist in diesem Browser gesperrt.");
+    if (!this.keys || !old || !this.priv) throw new ApiError(0, "The BCC key is locked in this browser.");
     const pkcs8 = await c.open(old, this.keys.priv, "priv");
     const ch = await post<{ id: string; eph: string }>("/api/keys/rekey/challenge", {});
     const proof = await c.rekeyProof(this.priv, c.unb64(ch.eph), ch.id);
@@ -162,22 +162,22 @@ export class Keys {
   /** pbkdf2(code, kdf.rc.salt, kdf.rc.rounds), checked against mk_rc (a wrong code fails here, not later). */
   async recoveryKey(input: string): Promise<{ rcKey: c.Bytes; mk: c.Bytes }> {
     const code = c.normalizeCode(input);
-    if (!this.keys || !c.validCode(code) || !this.keys.mk_rc || !this.keys.kdf) throw new ApiError(0, "Code ungültig.");
+    if (!this.keys || !c.validCode(code) || !this.keys.mk_rc || !this.keys.kdf) throw new ApiError(0, "Invalid code.");
     const rcKey = await codeKey(code, this.keys.kdf);
     try { return { rcKey, mk: await c.open(rcKey, this.keys.mk_rc, "mk") }; }
-    catch { throw new ApiError(0, "Code falsch."); }
+    catch { throw new ApiError(0, "Wrong code."); }
   }
 
   /** The key of an older recovery code. Nothing here can check it any more; what it opens tells (locked folder). */
   async olderCodeKey(input: string, kdf: string): Promise<c.Bytes> {
     const code = c.normalizeCode(input);
-    if (!c.validCode(code)) throw new ApiError(0, "Code ungültig.");
+    if (!c.validCode(code)) throw new ApiError(0, "Invalid code.");
     return codeKey(code, kdf);
   }
 
   async unlockWithCode(input: string) {
     const { mk } = await this.recoveryKey(input);
-    if (!this.keys) throw new ApiError(0, "Code ungültig.");
+    if (!this.keys) throw new ApiError(0, "Invalid code.");
     await this.ready(mk);
     await request("PUT", "/api/keys", { pub: this.keys.pub, priv: this.keys.priv, device: this.device() });
   }

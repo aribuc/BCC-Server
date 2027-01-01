@@ -34,17 +34,17 @@ export default function SearchPage() {
 
   return (
     <>
-      <PageHead title={query ? <>Suchergebnisse für „{query}“</> : "Suche"} sub="Durchsucht deine Dateien und den Familienordner nach Namen." />
-      {query.length < 2 ? <Empty icon={<SearchIcon size={26} />} title="Wonach suchst du?" text="Gib oben im Suchfeld mindestens 2 Zeichen ein." />
-        : results === undefined ? <Loading label="Suche…" /> : (
+      <PageHead title={query ? <>Search results for “{query}”</> : "Search"} sub="Searches your files and the family folder by name." />
+      {query.length < 2 ? <Empty icon={<SearchIcon size={26} />} title="What are you looking for?" text="Type at least 2 characters in the search field at the top." />
+        : results === undefined ? <Loading label="Searching…" /> : (
         <div className="file-list">
-          {!results || results.length === 0 ? <Empty icon={<SearchIcon size={26} />} title="Nichts gefunden" text={`Keine Datei enthält „${query}“.`} /> :
+          {!results || results.length === 0 ? <Empty icon={<SearchIcon size={26} />} title="Nothing found" text={`No file contains “${query}”.`} /> :
             results.map((it) => (
               <div className="frow search-row" key={it.path} onClick={() => open(it)}>
                 <span className="fname"><FileIcon item={it} />
                   <span className="grow" style={{ minWidth: 0 }}>
                     <span className="ellipsis" style={{ display: "block" }}>{it.name}</span>
-                    <span className="faint small ellipsis" style={{ display: "block" }}>{parent(it.path ?? "") || "Meine Dateien"}</span>
+                    <span className="faint small ellipsis" style={{ display: "block" }}>{parent(it.path ?? "") || "My files"}</span>
                   </span>
                 </span>
                 <span className="hide-sm faint small">{relTime(it.mtime)}</span>

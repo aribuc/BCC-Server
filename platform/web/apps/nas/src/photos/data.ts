@@ -12,7 +12,7 @@ import type { MemPhoto } from "./memories";
 
 const st = () => {
   const s = session.current();
-  if (!s) throw new ApiError(0, "Die Fotos gibt es nur mit dem verschlüsselten Speicher.");
+  if (!s) throw new ApiError(0, "The photos are only available with the encrypted storage.");
   return s;
 };
 export const available = () => !!session.current();
@@ -47,8 +47,8 @@ export async function moveToLocked(ids: string[]) {
   if (!s.lockedOpen) {
     const state = (await session.lockedKeys()?.look())?.state;
     if (state !== "ready") throw new ApiError(0, state === "none"
-      ? "Richte zuerst den gesperrten Ordner ein (Fotos › Gesperrt)."
-      : "Dieser Browser hat noch keinen Zugang zum gesperrten Ordner (Fotos › Gesperrt).");
+      ? "Set up the locked folder first (Photos › Locked)."
+      : "This browser has no access to the locked folder yet (Photos › Locked).");
     await session.unlockLocked("hello");
   }
   try { await s.moveToLocked(ids); } finally { session.forgetInWorker(); }      // the worker had these as normal files
@@ -101,7 +101,7 @@ async function fileColor(file: File): Promise<number | undefined> {
 
 /** Infos bearbeiten: date, place, description into the photo's meta. */
 export async function setInfo(p: Photo, e: InfoEdit) {
-  if (!canEditInfo(p)) throw new ApiError(0, "Die Infos eines geteilten Fotos ändert nur, wer es geteilt hat.");
+  if (!canEditInfo(p)) throw new ApiError(0, "The info of a shared photo can only be changed by the person who shared it.");
   await st().setX(p.id, (x) => withInfo(x, e));
 }
 
@@ -116,7 +116,7 @@ export function original(p: Photo, download = false) {
 export const setFavorite = (p: Photo, on: boolean) => st().setFlag(p.id, { favorite: on });
 
 export function setArchived(p: Photo, on: boolean) {
-  if (p.space.startsWith("locked:")) return Promise.reject(new ApiError(0, "Gesperrte Fotos lassen sich nicht archivieren."));
+  if (p.space.startsWith("locked:")) return Promise.reject(new ApiError(0, "Locked photos cannot be archived."));
   return st().setFlag(p.id, { archived: on });
 }
 
@@ -141,7 +141,7 @@ export async function toTrash(ids: string[]) {
 
 /** Upload into Galerie/JJJJ/MM of the photo date; content that is already there is skipped. */
 export async function uploadPhoto(file: File, progress: (n: number) => void, signal: AbortSignal): Promise<"done" | "known"> {
-  if (!isMedia(file.name, file.type || null)) throw new ApiError(400, "Kein Foto oder Video.");
+  if (!isMedia(file.name, file.type || null)) throw new ApiError(400, "Not a photo or video.");
   let taken: number | null = null;
   if (/^image\/jpe?g$/.test(file.type) || /\.jpe?g$/i.test(file.name)) {
     try { taken = exifTaken(new Uint8Array(await file.slice(0, 256 * 1024).arrayBuffer())); } catch { /* no date */ }
@@ -155,7 +155,7 @@ export async function uploadPhoto(file: File, progress: (n: number) => void, sig
 export type { Person };
 const ses = (): share.Session => {
   const keys = session.currentKeys();
-  if (!keys) throw new ApiError(0, "Verschlüsselung noch nicht bereit.");
+  if (!keys) throw new ApiError(0, "The encryption is not ready yet.");
   return { keys, store: st() };
 };
 export const me = () => ses().keys.me;
@@ -170,7 +170,7 @@ export function sharedPhotos(albumId: string): Photo[] {
 }
 /** Partnerfreigabe: start (shared album with one person; my photos from [since] on go in by themselves). */
 export async function createPartner(person: Person, since: number): Promise<string> {
-  return share.createShared(ses(), `Partnerfreigabe mit ${person.name}`, [person], [], since);
+  return share.createShared(ses(), `Partner sharing with ${person.name}`, [person], [], since);
 }
 
 let partnerRun: Promise<number> | null = null;

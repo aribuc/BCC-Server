@@ -208,7 +208,7 @@ export const ERASE_OUT = ERASE_SIDE * ERASE_SIDE * 3;
 
 export function packErase(rgba: Uint8ClampedArray, mask: Uint8Array): Uint8Array {
   const n = ERASE_SIDE * ERASE_SIDE;
-  if (rgba.length !== n * 4 || mask.length !== n) throw new Error("Falscher Bildausschnitt");
+  if (rgba.length !== n * 4 || mask.length !== n) throw new Error("Wrong part of the picture");
   const b = new Uint8Array(ERASE_REQ);
   for (let i = 0; i < n; i++) {
     b[3 * i] = rgba[4 * i]; b[3 * i + 1] = rgba[4 * i + 1]; b[3 * i + 2] = rgba[4 * i + 2];
@@ -220,7 +220,7 @@ export function packErase(rgba: Uint8ClampedArray, mask: Uint8Array): Uint8Array
 /** The server's answer (RGB) as RGBA pixels for an ImageData. */
 export function unpackErase(rgb: Uint8Array): Uint8ClampedArray {
   const n = ERASE_SIDE * ERASE_SIDE;
-  if (rgb.length !== ERASE_OUT) throw new Error("Falsche Antwort des Radierers");
+  if (rgb.length !== ERASE_OUT) throw new Error("Wrong answer from the eraser");
   const px = new Uint8ClampedArray(n * 4);
   for (let i = 0; i < n; i++) {
     px[4 * i] = rgb[3 * i]; px[4 * i + 1] = rgb[3 * i + 1]; px[4 * i + 2] = rgb[3 * i + 2]; px[4 * i + 3] = 255;

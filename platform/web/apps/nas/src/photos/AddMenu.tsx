@@ -19,20 +19,20 @@ export function AddMenu({ list, reload, onUpload }: { list: Photo[]; reload: () 
   const [collage, setCollage] = useState<Photo[] | null>(null);
   const chosen = (ids: string[]) => { const set = new Set(ids); return list.filter((p) => set.has(p.id)); };
   const items = (close: () => void) => <>
-    <button role="menuitem" onClick={() => { close(); onUpload(); }}><ImagePlus size={18} /> Fotos hochladen</button>
+    <button role="menuitem" onClick={() => { close(); onUpload(); }}><ImagePlus size={18} /> Upload photos</button>
     <div className="menu-sep" />
-    <button role="menuitem" onClick={() => { close(); setPick("album"); }}><Users size={18} /> Geteiltes Album</button>
+    <button role="menuitem" onClick={() => { close(); setPick("album"); }}><Users size={18} /> Shared album</button>
     <button role="menuitem" onClick={() => { close(); setPick("collage"); }}><LayoutGrid size={18} /> Collage</button>
   </>;
   return (
     <>
       <InFrame at="top"><Menu items={items} /></InFrame>
       <InFrame at="fab"><Menu items={items} fab /></InFrame>
-      {pick === "album" && <PhotoPicker photos={d.timeline(list).filter(d.shareable)} busy={false} title="Fotos für ein geteiltes Album" verb="teilen" onClose={() => setPick(null)} onPick={(ids) => { setPick(null); setShare(chosen(ids)); }} />}
-      {pick === "collage" && <PhotoPicker photos={d.timeline(list).filter(canCollage)} busy={false} title="Fotos für die Collage" verb="verwenden" least={2} most={9} onClose={() => setPick(null)} onPick={(ids) => { setPick(null); setCollage(chosen(ids)); }} />}
+      {pick === "album" && <PhotoPicker photos={d.timeline(list).filter(d.shareable)} busy={false} title="Photos for a shared album" verb="teilen" onClose={() => setPick(null)} onPick={(ids) => { setPick(null); setShare(chosen(ids)); }} />}
+      {pick === "collage" && <PhotoPicker photos={d.timeline(list).filter(canCollage)} busy={false} title="Photos for the collage" verb="verwenden" least={2} most={9} onClose={() => setPick(null)} onPick={(ids) => { setPick(null); setCollage(chosen(ids)); }} />}
       {share && <ShareSheet photos={share} onDone={(ok) => { setShare(null); if (ok) reload(); }} />}
       {collage && <Suspense fallback={null}><CollageEditor photos={collage} save={(j) => saveCollage(collage, j)}
-        onDone={(saved) => { setCollage(null); if (saved) { toast("ok", "Collage gespeichert."); reload(); } }} /></Suspense>}
+        onDone={(saved) => { setCollage(null); if (saved) { toast("ok", "Collage saved."); reload(); } }} /></Suspense>}
     </>
   );
 }
@@ -49,8 +49,8 @@ function Menu({ items, fab }: { items: (close: () => void) => JSX.Element; fab?:
   }, [open]);
   return (
     <div className={`new-wrap ${fab ? "is-fab" : ""}`} ref={ref}>
-      {fab ? <button className="fab" aria-label="Neu" aria-haspopup="menu" aria-expanded={open} onClick={() => setOpen((o) => !o)}><Plus size={26} /></button>
-        : <button className="new-btn" aria-haspopup="menu" aria-expanded={open} onClick={() => setOpen((o) => !o)}><Plus size={22} /> Neu</button>}
+      {fab ? <button className="fab" aria-label="New" aria-haspopup="menu" aria-expanded={open} onClick={() => setOpen((o) => !o)}><Plus size={26} /></button>
+        : <button className="new-btn" aria-haspopup="menu" aria-expanded={open} onClick={() => setOpen((o) => !o)}><Plus size={22} /> New</button>}
       {open && <div className="menu card new-menu" role="menu">{items(() => setOpen(false))}</div>}
     </div>
   );

@@ -33,8 +33,8 @@ export function MiniMonth({ anchor, view, today, itemsIn, paint, onPick }: {
     <div className="cal-mini">
       <div className="cal-mini-head">
         <strong>{titleOf("month", page)}</strong>
-        <Button variant="ghost" size="sm" icon={<ChevronLeft size={18} />} aria-label="Voriger Monat" onClick={() => setPage(addMonths(page, -1))} />
-        <Button variant="ghost" size="sm" icon={<ChevronRight size={18} />} aria-label="Nächster Monat" onClick={() => setPage(addMonths(page, 1))} />
+        <Button variant="ghost" size="sm" icon={<ChevronLeft size={18} />} aria-label="Previous month" onClick={() => setPage(addMonths(page, -1))} />
+        <Button variant="ghost" size="sm" icon={<ChevronRight size={18} />} aria-label="Next month" onClick={() => setPage(addMonths(page, 1))} />
       </div>
       <div className="cal-mini-grid" ref={grid} onKeyDown={keys}>
         {WD.map((w) => <span key={w} aria-hidden="true">{w[0]}</span>)}
@@ -67,7 +67,7 @@ export function CalendarList({ groups, onToggle }: { groups: { title: string; ro
               <input type="checkbox" checked={c.on} onChange={(e) => onToggle(c.id, e.target.checked)} />
               <span className="cal-box"><Check size={14} strokeWidth={3.4} /></span>
               <span className="cal-check-name">{c.name}{c.note && <small>{c.note}</small>}</span>
-              {c.readOnly && <Eye size={15} aria-label="Nur ansehen" />}
+              {c.readOnly && <Eye size={15} aria-label="Only look" />}
             </label>
           ))}
         </section>

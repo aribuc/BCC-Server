@@ -140,9 +140,9 @@ t("auto: dark picture gets brighter, blue cast gets warmer, good picture stays n
   eq(vals.every((v) => Math.abs(v) <= 10), true, "good " + JSON.stringify(good));
 });
 
-t("suggestions: Dynamisch, Warm, Kühl", () => {
+t("suggestions: Dynamic, Warm, Cool", () => {
   const s = suggestions(hist([0, 200], [0, 200], [0, 200]));
-  eq(s.map((x) => x.label), ["Dynamisch", "Warm", "Kühl"]);
+  eq(s.map((x) => x.label), ["Dynamic", "Warm", "Cool"]);
   eq(s[1].recipe.color.warmth > s[2].recipe.color.warmth, true);
 });
 

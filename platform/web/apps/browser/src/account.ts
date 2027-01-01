@@ -13,8 +13,8 @@ type Start = { mode: "legacy" } | { mode: "srp"; sid: string; salt: string; iter
 export function servers(input: string): string[] {
   const t = input.trim().replace(/^(?!https?:\/\/)/i, "https://");
   let u: URL;
-  try { u = new URL(t); } catch { throw new ApiError(0, "Diese Adresse stimmt nicht."); }
-  if (u.protocol !== "https:") throw new ApiError(0, "Die Adresse muss mit https:// anfangen.");
+  try { u = new URL(t); } catch { throw new ApiError(0, "This address is not right."); }
+  if (u.protocol !== "https:") throw new ApiError(0, "The address must start with https://.");
   return u.port ? [u.origin] : [u.origin, `https://${u.hostname}:8443`];
 }
 
@@ -36,10 +36,10 @@ export async function login(addresses: string[], name: string, pin: string): Pro
   try {
     const base = await find(addresses);
     const st = await post<Start>("/api/auth/srp/start", { name, app: "browser" });
-    if (st.mode !== "srp") throw new ApiError(0, "Name oder PIN falsch. Bei einem neuen Konto: Melde dich zuerst einmal auf der NAS-Website an.");
+    if (st.mode !== "srp") throw new ApiError(0, "Wrong name or PIN. With a new account: sign in on the file website once first.");
     const p = await srp.proof(name.trim().toLowerCase(), pin, unb64(st.salt), st.iter, srp.fromB64(st.B));
     const r = await post<{ user: string; token: string; M2: string }>("/api/auth/srp/finish", { sid: st.sid, A: srp.toB64(p.A), M1: b64(p.m1), device: deviceId() });
-    if (!(await srp.checkM2(p, r.M2))) throw new ApiError(0, "Der Server konnte sich nicht ausweisen. Die Anmeldung wurde abgebrochen.");
+    if (!(await srp.checkM2(p, r.M2))) throw new ApiError(0, "The server could not prove who it is. Signing in was stopped.");
     if (old && old.user !== r.user) { await drop("feed", "bookmarks", "roots", "tabs", "sentTabs", "visits"); await forgetAll(); await idbDel(`mk:${old.user}`); }
     const s = await settings();
     await save({ login: { base, token: r.token, user: r.user, device: deviceId() }, status: {}, settings: { ...s, name: s.name || thisBrowser() } });
@@ -64,7 +64,7 @@ class OwnKey extends Keys {
     if (!this.priv) return;
     const k = await get<{ pub: string; wrap: string }>("/api/browser/key");
     const own = await SpaceKey.unwrap(`own:${this.me}`, k.wrap, this.priv);
-    if (b64(publicFromScalar(own.d)) !== k.pub) throw new ApiError(0, "Der Schlüssel passt nicht.");
+    if (b64(publicFromScalar(own.d)) !== k.pub) throw new ApiError(0, "The key does not fit.");
     await keepKeys(own.d);
     await idbDel(`mk:${this.me}`);                       // the master key opens all files: not needed here any more
   }
@@ -75,7 +75,7 @@ export async function openKey(user: string): Promise<OwnKey | null> {
   if (await Sealer.load()) return null;
   const k = new OwnKey(user);
   if ((await k.load(false)) === "ready") return null;
-  if (!k.exists) throw new ApiError(0, "Für dein Konto gibt es noch keinen BCC-Schlüssel. Öffne zuerst einmal die BCC-App oder „Meine Dateien“ auf der NAS-Website.");
+  if (!k.exists) throw new ApiError(0, "There is no BCC key for your account yet. First open the BCC app or “My files” on the file website once.");
   return k;
 }
 export type { OwnKey };

@@ -170,7 +170,7 @@ def test_store_refuses_when_disk_missing(client, env, tmp_path, monkeypatch):
     try:
         routes_store._write(str(tmp_path / "store" / "x"), b"x")
     except Exception as e:  # noqa: BLE001
-        assert getattr(e, "status_code", 0) == 503 and "nicht verbunden" in e.detail
+        assert getattr(e, "status_code", 0) == 503 and "not connected" in e.detail
     else:
         raise AssertionError("written although the NAS disk is missing")
     assert not (tmp_path / "store" / "x").exists()

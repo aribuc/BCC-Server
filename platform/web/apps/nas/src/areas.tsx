@@ -26,8 +26,8 @@ const Butterfly = ({ size }: { size: number }) => (
 
 /** Logo top left: folder, butterfly, or today's day number for the calendar. */
 export function AreaBrand({ area }: { area: Area }) {
-  if (area === "fotos") return <Brand look="fotos" icon={<Butterfly size={29} />} name="BCC" sub="Fotos" />;
-  if (area === "kalender") return <Brand look="kalender" icon={<strong>{new Date().getDate()}</strong>} name="BCC" sub="Kalender" />;
+  if (area === "fotos") return <Brand look="fotos" icon={<Butterfly size={29} />} name="BCC" sub="Photos" />;
+  if (area === "kalender") return <Brand look="kalender" icon={<strong>{new Date().getDate()}</strong>} name="BCC" sub="Calendar" />;
   return <Brand icon={<FolderClosed size={18} />} name="BCC" sub="NAS" />;
 }
 
@@ -42,7 +42,7 @@ const tabIcon = (area: Area) => area === "fotos"
 export function useAreaTab(area: Area) {
   const files = useRef<string | null>(null);
   useEffect(() => {
-    document.title = { dateien: "BCC NAS", fotos: "BCC Fotos", kalender: "BCC Kalender" }[area];
+    document.title = { dateien: "BCC NAS", fotos: "BCC Photos", kalender: "BCC Calendar" }[area];
     const link = document.querySelector<HTMLLinkElement>('link[rel="icon"]');
     if (!link) return;
     files.current ??= link.href;
@@ -69,8 +69,8 @@ export function useAreas(area: Area): NavItem[] {
   const item = (a: Area, label: string, icon: JSX.Element): NavItem =>
     ({ to: a === area ? START[a] : last.current[a], label, icon, match: (p) => areaOf(p) === a });
   return [
-    item("dateien", "Dateien", <FolderClosed size={20} />),
-    item("fotos", "Fotos", <Images size={20} />),
-    item("kalender", "Kalender", <CalendarDays size={20} />),
+    item("dateien", "Files", <FolderClosed size={20} />),
+    item("fotos", "Photos", <Images size={20} />),
+    item("kalender", "Calendar", <CalendarDays size={20} />),
   ];
 }

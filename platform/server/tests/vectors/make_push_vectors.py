@@ -76,7 +76,7 @@ def box(plain, now, text, zone=BERLIN):
     raw = text_.encode()
     i = rid(plain["ev"], plain["start"], 30, now)
     return {"id": i, "plain": text_, "box": E.ecies_wrap(dev_pub, raw + b" " * (-len(raw) % 256), "bcc-cal-push-v1", f"push:{did}:{i}"),
-            "now": now, "zone": zone, "title": plain["title"] or "(Ohne Titel)", "text": text}
+            "now": now, "zone": zone, "title": plain["title"] or "(No title)", "text": text}
 
 
 def plain(title, start, end, all_day=False, loc="", on=None):
@@ -85,11 +85,11 @@ def plain(title, start, end, all_day=False, loc="", on=None):
 
 boxes = [
     box(plain("Zahnarzt üöä 🦷", ms("2026-12-28 14:00"), ms("2026-12-28 15:00"), loc="Praxis", on="2026-12-28"), ms("2026-12-28 13:30"),
-        "Heute, 14:00 – 15:00 · Praxis"),
-    box(plain("", ms("2026-12-29 00:30"), ms("2026-12-29 01:00"), on="2026-12-29"), ms("2026-12-28 23:45"), "Morgen, 00:30 – 01:00"),
-    box(plain("Urlaub", ms("2027-01-04 08:00"), ms("2027-01-04 09:15"), on="2027-01-04"), ms("2026-12-28 08:00"), "Mo., 4. Jan., 08:00 – 09:15"),
-    box(plain("Geburtstag Oma", day("2026-12-29"), day("2026-12-30"), True, "Köln", on="2026-12-29"), ms("2026-12-28 17:00"), "Morgen, ganztägig · Köln"),
-    box(plain("Call", ms("2026-12-28 23:30"), ms("2026-12-29 00:30"), on="2026-12-29"), ms("2026-12-28 23:00"), "Heute, 07:30 – 08:30", "Asia/Tokyo"),
+        "Today, 14:00 – 15:00 · Praxis"),
+    box(plain("", ms("2026-12-29 00:30"), ms("2026-12-29 01:00"), on="2026-12-29"), ms("2026-12-28 23:45"), "Tomorrow, 00:30 – 01:00"),
+    box(plain("Urlaub", ms("2027-01-04 08:00"), ms("2027-01-04 09:15"), on="2027-01-04"), ms("2026-12-28 08:00"), "Mon 4 Jan, 08:00 – 09:15"),
+    box(plain("Geburtstag Oma", day("2026-12-29"), day("2026-12-30"), True, "Köln", on="2026-12-29"), ms("2026-12-28 17:00"), "Tomorrow, all day · Köln"),
+    box(plain("Call", ms("2026-12-28 23:30"), ms("2026-12-29 00:30"), on="2026-12-29"), ms("2026-12-28 23:00"), "Today, 07:30 – 08:30", "Asia/Tokyo"),
 ]
 
 cals = [{"id": "cal-familie", "name": "Familie"}, {"id": "cal-arbeit", "name": "Arbeit"}]

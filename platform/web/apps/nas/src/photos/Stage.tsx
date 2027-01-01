@@ -217,7 +217,7 @@ function Clip({ p, now, near, still, soon }: PictureProps & { still?: boolean })
     const { reallyAvi } = await import("../video/player");
     setKind(await reallyAvi({ url: d.original(p), size: p.size }) ? "avi" : "none");
   };
-  if (kind === "none") return <div className="preview-note"><img src={d.thumb(p, 1024)} alt="" /><p>Dieses Videoformat kann der Browser nicht abspielen – bitte herunterladen.</p></div>;
+  if (kind === "none") return <div className="preview-note"><img src={d.thumb(p, 1024)} alt="" /><p>The browser cannot play this video format. Please download it.</p></div>;
   return <>
     <Picture p={p} now={now} near={near} poster hidden={on && over} />
     {on && !still && (kind === "avi"

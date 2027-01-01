@@ -124,7 +124,7 @@ export function extraCopies(items: Photo[]): Photo[] {
   return out;
 }
 
-const MONTHS = ["Januar", "Februar", "März", "April", "Mai", "Juni", "Juli", "August", "September", "Oktober", "November", "Dezember"];
+const MONTHS = ["January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"];
 
 /** Newest first, grouped by month (local time of this browser). */
 export function months(items: Photo[]): { key: string; title: string; items: Photo[] }[] {
@@ -231,9 +231,9 @@ export function pasteFor(p: Photo, clip: Recipe): Recipe {
 
 /** Suggested name of a new shared album: the date (range) of its photos, as in Google Photos. `whens` in seconds. */
 export function shareName(whens: number[]): string {
-  if (!whens.length) return "Geteiltes Album";
+  if (!whens.length) return "Shared album";
   const a = new Date(Math.min(...whens) * 1000), b = new Date(Math.max(...whens) * 1000);
-  const day = (d: Date) => `${d.getDate()}.`, month = (d: Date) => MONTHS[d.getMonth()];
+  const day = (d: Date) => d.getDate(), month = (d: Date) => MONTHS[d.getMonth()];
   if (a.getFullYear() !== b.getFullYear()) return `${day(a)} ${month(a)} ${a.getFullYear()} – ${day(b)} ${month(b)} ${b.getFullYear()}`;
   if (a.getMonth() !== b.getMonth()) return `${day(a)} ${month(a)} – ${day(b)} ${month(b)} ${b.getFullYear()}`;
   if (a.getDate() !== b.getDate()) return `${day(a)}–${day(b)} ${month(b)} ${b.getFullYear()}`;

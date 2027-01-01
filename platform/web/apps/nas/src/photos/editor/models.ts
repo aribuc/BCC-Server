@@ -21,12 +21,12 @@ async function readAll(res: Response, size: number, onProgress: (f: number) => v
   for (;;) {
     const { done, value } = await rd.read();
     if (done) break;
-    if (n + value.length > size) throw new Error("Modell fehlerhaft");
+    if (n + value.length > size) throw new Error("The model is broken");
     out.set(value, n);
     n += value.length;
     onProgress(n / size);
   }
-  if (n !== size) throw new Error("Modell unvollständig – bitte nochmal versuchen");
+  if (n !== size) throw new Error("The model is not complete. Please try again");
   return out;
 }
 
@@ -34,7 +34,7 @@ const memo = new Map<ModelName, Promise<Uint8Array>>();
 
 /** The model list from the NAS. A host without the route answers with the website (HTML), which counts as "not there". */
 export async function modelList(res: Response): Promise<Partial<Record<string, Entry>>> {
-  if (!res.ok || !(res.headers.get("content-type") ?? "").includes("json")) throw new Error("KI-Modelle sind auf dem NAS noch nicht da.");
+  if (!res.ok || !(res.headers.get("content-type") ?? "").includes("json")) throw new Error("The AI models are not on the server yet.");
   return (await res.json()) as Partial<Record<string, Entry>>;
 }
 
@@ -56,7 +56,7 @@ export function forgetModel(name: ModelName): void {
 
 async function fetchModel(name: ModelName, onProgress: (f: number) => void): Promise<Uint8Array> {
   const e = (await modelList(await fetch("/updates/models.json", { cache: "no-cache" })))[name];
-  if (!e || !/^[a-z0-9-]+\.onnx$/.test(e.file)) throw new Error("KI-Modell fehlt auf dem NAS.");
+  if (!e || !/^[a-z0-9-]+\.onnx$/.test(e.file)) throw new Error("This AI model is missing on the server.");
   const url = `/updates/models/${e.file}`;
   const cache = await caches.open(CACHE).catch(() => null);
   const hit = await cache?.match(url);
@@ -66,9 +66,9 @@ async function fetchModel(name: ModelName, onProgress: (f: number) => void): Pro
     await cache!.delete(url);
   }
   const res = await fetch(url, { cache: "no-store" });
-  if (!res.ok) throw new Error("KI-Modell konnte nicht geladen werden.");
+  if (!res.ok) throw new Error("The AI model could not be loaded.");
   const b = await readAll(res, e.size, onProgress);
-  if (!(await checkSha(b, e.sha256))) throw new Error("Modell fehlerhaft");
+  if (!(await checkSha(b, e.sha256))) throw new Error("The model is broken");
   // only this model's current file stays in the cache
   if (cache) {
     for (const k of await cache.keys()) if (new URL(k.url).pathname.startsWith(`/updates/models/${name}-`)) await cache.delete(k);

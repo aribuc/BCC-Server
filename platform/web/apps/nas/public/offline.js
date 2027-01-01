@@ -16,9 +16,9 @@ async function ask() {
 }
 
 button.addEventListener("click", async () => {
-  button.disabled = true; button.textContent = "Ich versuche es …";
+  button.disabled = true; button.textContent = "Trying …";
   await Promise.all([ask(), new Promise((r) => setTimeout(r, 700))]);
-  button.disabled = false; button.textContent = "Jetzt versuchen";
+  button.disabled = false; button.textContent = "Try now";
 });
 setInterval(() => { if (document.visibilityState === "visible") ask(); }, 5000);
 document.addEventListener("visibilitychange", () => { if (document.visibilityState === "visible") ask(); });

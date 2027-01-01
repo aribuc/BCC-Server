@@ -46,7 +46,7 @@ export function lockedRemoveBlocked(devices: { id: string; wrap: string | null }
   return !!target.wrap && !devices.some((d) => d.id !== id && !!d.wrap);
 }
 
-export const NO_SHA = "Mindestens ein Foto hat keine Prüfsumme und lässt sich deshalb nicht sperren (die Handys würden es sonst wieder hochladen).";
+export const NO_SHA = "At least one photo has no checksum and therefore cannot be locked (the phones would upload it again).";
 
 /** The SHA-256 (hex, lower case) of photos going into the locked folder. Every one needs it, else "backup-skip" misses it
  *  and a phone uploads the photo again: then nothing moves (throws NO_SHA). */
@@ -67,5 +67,5 @@ export async function casUpdate<T>(read: () => Promise<{ value: T | null; seq: n
     if (next === null) return value;
     if (await write(next, seq)) return next;
   }
-  throw new Error("Die Einstellung wurde gleichzeitig auf einem anderen Gerät geändert – bitte noch einmal versuchen.");
+  throw new Error("The setting was changed on another device at the same time. Please try once more.");
 }

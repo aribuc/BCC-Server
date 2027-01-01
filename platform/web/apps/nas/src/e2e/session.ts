@@ -146,7 +146,7 @@ function watchIdle(on: boolean) {
 /** Opens the folder: Windows Hello (or the recovery code), then its photos are read into RAM. */
 export async function unlockLocked(how: "hello" | { code: string } | "setup" | "anew" = "hello") {
   const s = store, lk = lockedKeys();
-  if (!s || !lk) throw new Error("Bitte melde dich neu an.");
+  if (!s || !lk) throw new Error("Please sign in again.");
   try {                                        // any failure (cancelled, server, ...) ends locked, nothing left in RAM
     const sk = how === "setup" || how === "anew" ? await lk.setup(how === "anew")
       : how === "hello" ? await lk.unlock() : await lk.unlockWithRecovery(how.code);

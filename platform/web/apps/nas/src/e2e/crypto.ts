@@ -103,7 +103,7 @@ export async function hkdf(ikm: Bytes, info: string): Promise<Bytes> {
 
 export async function pbkdf2(password: string | Bytes, salt: Bytes, rounds: number): Promise<Bytes> {
   const pw = typeof password === "string" ? utf8(password) : password;
-  if (!pw.length) throw new Error("leeres Passwort");
+  if (!pw.length) throw new Error("empty password");
   const k = await subtle.importKey("raw", buf(pw), "PBKDF2", false, ["deriveBits"]);
   return new Uint8Array(await subtle.deriveBits({ name: "PBKDF2", hash: "SHA-256", salt: buf(salt), iterations: rounds }, k, 256));
 }
@@ -141,7 +141,7 @@ export function publicFromScalar(d: Bytes): Bytes {
   let r: Pt = null;
   let base: Pt = [GX, GY];
   while (k > 0n) { if (k & 1n) r = add(r, base); base = add(base, base); k >>= 1n; }
-  if (!r) throw new Error("ungültiger Schlüssel");
+  if (!r) throw new Error("invalid key");
   return concat(new Uint8Array([4]), fixed32(r[0]), fixed32(r[1]));
 }
 
@@ -154,7 +154,7 @@ export async function privateFromScalar(d: Bytes, extractable = false): Promise<
 }
 export const privateFromPkcs8 = (b: Bytes) => subtle.importKey("pkcs8", buf(b), EC, false, ["deriveBits"]);
 export async function publicFromRaw(raw: Bytes): Promise<CryptoKey> {
-  if (raw.length !== 65 || raw[0] !== 4) throw new Error("kein P-256-Schlüssel");
+  if (raw.length !== 65 || raw[0] !== 4) throw new Error("not a P-256 key");
   return subtle.importKey("raw", buf(raw), EC, true, []);
 }
 export async function newKeyPair(): Promise<{ priv: CryptoKey; pubRaw: Bytes; d: Bytes }> {

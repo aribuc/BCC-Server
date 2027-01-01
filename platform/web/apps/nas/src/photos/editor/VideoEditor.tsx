@@ -15,7 +15,7 @@ type Corner = "nw" | "n" | "ne" | "e" | "se" | "s" | "sw" | "w" | "move";
 const clamp = (x: number, lo: number, hi: number) => Math.min(hi, Math.max(lo, x));
 const same = (a: VideoRecipe, b: VideoRecipe) => JSON.stringify(a) === JSON.stringify(b);
 const time = (s: number) => `${Math.floor(s / 60)}:${(s % 60).toFixed(1).padStart(4, "0")}`;
-const speedLabel = (x: number) => `${String(x).replace(".", ",")}×`;
+const speedLabel = (x: number) => `${x}×`;
 const MIN_TRIM = 0.5;
 
 export default function VideoEditor({ photo, start, onDone, save, frame, stillOnly }: {
@@ -161,7 +161,7 @@ export default function VideoEditor({ photo, start, onDone, save, frame, stillOn
     if (!v) return;
     v.pause();
     setGrabbing(true);
-    try { await frame(r, v.currentTime); toast("ok", "Standbild gespeichert."); }
+    try { await frame(r, v.currentTime); toast("ok", "Still picture saved."); }
     catch (e) { toast("bad", (e as Error).message); }
     finally { setGrabbing(false); }
   };
@@ -174,12 +174,12 @@ export default function VideoEditor({ photo, start, onDone, save, frame, stillOn
   const out = meta ? videoDuration(r, meta.dur) : 0;
   const pct = (t: number) => (meta && meta.dur > 0 ? `${(t / meta.dur) * 100}%` : "0%");
   return (
-    <div className="editor" role="dialog" aria-modal="true" aria-label={`${photo.name} bearbeiten`}>
+    <div className="editor" role="dialog" aria-modal="true" aria-label={`Edit ${photo.name}`}>
       <div className="ed-bar">
-        <Button variant="ghost" icon={<X size={20} />} aria-label="Abbrechen" onClick={cancel} disabled={busy} />
-        <span className="grow ellipsis small">{stillOnly ? "Standbild" : "Video bearbeiten"}</span>
-        <Button variant="ghost" onClick={() => { setR(parseVideo({})); setAspect("free"); }} disabled={busy || isIdentityVideo(r)}>Zurücksetzen</Button>
-        {!stillOnly && <Button variant="primary" onClick={doSave} loading={busy} disabled={!meta || !dirty || r.stab}>Speichern</Button>}
+        <Button variant="ghost" icon={<X size={20} />} aria-label="Cancel" onClick={cancel} disabled={busy} />
+        <span className="grow ellipsis small">{stillOnly ? "Still picture" : "Edit the video"}</span>
+        <Button variant="ghost" onClick={() => { setR(parseVideo({})); setAspect("free"); }} disabled={busy || isIdentityVideo(r)}>Reset</Button>
+        {!stillOnly && <Button variant="primary" onClick={doSave} loading={busy} disabled={!meta || !dirty || r.stab}>Save</Button>}
       </div>
       <div className="ed-stage" ref={stage}>
         {error ? <p className="ed-error">{error}</p> : !meta && <Loading />}
@@ -189,12 +189,12 @@ export default function VideoEditor({ photo, start, onDone, save, frame, stillOn
             style={{ width: vw, height: vh, transform: `translate(-50%, -50%) rotate(${r.rot}deg)` }}
             onLoadedMetadata={(e) => {
               const v = e.currentTarget;
-              if (!v.videoWidth || !Number.isFinite(v.duration)) { setError("Dieses Video kann der Browser nicht abspielen."); return; }
+              if (!v.videoWidth || !Number.isFinite(v.duration)) { setError("The browser cannot play this video."); return; }
               setMeta({ w: v.videoWidth, h: v.videoHeight, dur: v.duration });
               setR((p) => parseVideo(p, v.duration));
               if (first.trim) v.currentTime = first.trim[0];
             }}
-            onError={() => setError("Dieses Video kann der Browser nicht abspielen.")}
+            onError={() => setError("The browser cannot play this video.")}
             onTimeUpdate={onTime} onPlay={() => setPlaying(true)} onPause={() => setPlaying(false)} onClick={toggle} />
           <div className="ed-cropbox" style={{ left: `${r.crop[0] * 100}%`, top: `${r.crop[1] * 100}%`, width: `${(r.crop[2] - r.crop[0]) * 100}%`, height: `${(r.crop[3] - r.crop[1]) * 100}%` }}
             onPointerDown={down("move")} onDoubleClick={toggle}>
@@ -204,41 +204,41 @@ export default function VideoEditor({ photo, start, onDone, save, frame, stillOn
       </div>
       <div className="ed-panel ved-panel">
         <div className="ved-play">
-          <Button variant="ghost" icon={playing ? <Pause size={20} /> : <Play size={20} />} aria-label={playing ? "Anhalten" : "Abspielen"} onClick={toggle} disabled={!meta} />
+          <Button variant="ghost" icon={playing ? <Pause size={20} /> : <Play size={20} />} aria-label={playing ? "Pause" : "Play"} onClick={toggle} disabled={!meta} />
           <div className="ved-bar" ref={bar} onPointerDown={seek} onPointerMove={tmove} onPointerUp={tup} onPointerCancel={tup}>
             <div className="ved-sel" style={{ left: pct(trim[0]), width: `calc(${pct(trim[1])} - ${pct(trim[0])})` }} />
             <div className="ved-head" style={{ left: pct(now) }} />
             {!stillOnly && <>
-              <span className="ved-grip" style={{ left: pct(trim[0]) }} onPointerDown={tdown(0)} role="slider" aria-label="Anfang" aria-valuenow={trim[0]} />
-              <span className="ved-grip" style={{ left: pct(trim[1]) }} onPointerDown={tdown(1)} role="slider" aria-label="Ende" aria-valuenow={trim[1]} />
+              <span className="ved-grip" style={{ left: pct(trim[0]) }} onPointerDown={tdown(0)} role="slider" aria-label="Start" aria-valuenow={trim[0]} />
+              <span className="ved-grip" style={{ left: pct(trim[1]) }} onPointerDown={tdown(1)} role="slider" aria-label="End" aria-valuenow={trim[1]} />
             </>}
           </div>
         </div>
         <div className="ved-times small">
           <span>{time(trim[0])}</span>
-          <span>{stillOnly ? time(now) : `Länge ${time(out)}`}</span>
+          <span>{stillOnly ? time(now) : `Length ${time(out)}`}</span>
           <span>{time(trim[1])}</span>
         </div>
         <div className="ed-row">
-          <Button variant="ghost" icon={<RotateCw size={18} />} onClick={() => setR((p) => turnVideo(p))} disabled={!meta}>Drehen</Button>
+          <Button variant="ghost" icon={<RotateCw size={18} />} onClick={() => setR((p) => turnVideo(p))} disabled={!meta}>Rotate</Button>
           <div className="ed-chips">
-            <button className={"chip" + (aspect === "free" ? " on" : "")} onClick={() => chooseAspect("free")}>Frei</button>
+            <button className={"chip" + (aspect === "free" ? " on" : "")} onClick={() => chooseAspect("free")}>Free</button>
             <button className={"chip" + (aspect === "orig" ? " on" : "")} onClick={() => chooseAspect("orig")}>Original</button>
           </div>
           {!stillOnly && <Button variant="ghost" icon={r.mute ? <VolumeX size={18} /> : <Volume2 size={18} />}
-            onClick={() => setR((p) => ({ ...p, mute: !p.mute }))}>{r.mute ? "Ton aus" : "Ton an"}</Button>}
-          <Button variant="ghost" icon={<Camera size={18} />} onClick={still} loading={grabbing} disabled={!meta || busy}>Standbild speichern</Button>
+            onClick={() => setR((p) => ({ ...p, mute: !p.mute }))}>{r.mute ? "Sound off" : "Sound on"}</Button>}
+          <Button variant="ghost" icon={<Camera size={18} />} onClick={still} loading={grabbing} disabled={!meta || busy}>Save a still picture</Button>
         </div>
-        {!stillOnly && <div className="ed-chips ved-speed" aria-label="Tempo">
+        {!stillOnly && <div className="ed-chips ved-speed" aria-label="Speed">
           {SPEEDS.map((x) => <button key={x} className={"chip" + (r.speed === x ? " on" : "")} onClick={() => setR((p) => ({ ...p, speed: x }))}>{speedLabel(x)}</button>)}
-          {r.speed !== 1 && !r.mute && <span className="small ved-note">Bei anderem Tempo ohne Ton</span>}
-          {r.stab && <button className="chip on" onClick={() => setR((p) => ({ ...p, stab: false }))}>Stabilisieren</button>}
-          {r.stab && <span className="small ved-note">Stabilisieren geht nur in der App. Zum Speichern hier ausschalten.</span>}
+          {r.speed !== 1 && !r.mute && <span className="small ved-note">No sound at another speed</span>}
+          {r.stab && <button className="chip on" onClick={() => setR((p) => ({ ...p, stab: false }))}>Stabilise</button>}
+          {r.stab && <span className="small ved-note">Stabilising only works in the app. Switch it off to save here.</span>}
         </div>}
       </div>
-      <Dialog open={ask} onClose={() => setAsk(false)} title="Änderungen verwerfen?"
-        footer={<><Button onClick={() => setAsk(false)}>Weiter bearbeiten</Button><Button variant="danger" onClick={() => onDone(false)}>Verwerfen</Button></>}>
-        <p className="muted" style={{ margin: 0 }}>Die Bearbeitung ist noch nicht gespeichert.</p>
+      <Dialog open={ask} onClose={() => setAsk(false)} title="Discard the changes?"
+        footer={<><Button onClick={() => setAsk(false)}>Keep editing</Button><Button variant="danger" onClick={() => onDone(false)}>Discard</Button></>}>
+        <p className="muted" style={{ margin: 0 }}>Your edits are not saved yet.</p>
       </Dialog>
     </div>
   );

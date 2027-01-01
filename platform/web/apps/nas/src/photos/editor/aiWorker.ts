@@ -16,7 +16,7 @@ const sessions = new Map<string, Promise<ort.InferenceSession>>();
 function session(name: string, model: Uint8Array | null): Promise<ort.InferenceSession> {
   let s = sessions.get(name);
   if (!s) {
-    if (!model) throw new Error("Modell fehlt");
+    if (!model) throw new Error("The model is missing");
     s = ort.InferenceSession.create(model, { executionProviders: ["wasm"] });
     sessions.set(name, s);
     s.catch(() => sessions.delete(name));

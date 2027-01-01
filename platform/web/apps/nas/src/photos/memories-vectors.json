@@ -32,7 +32,7 @@
   "expect": [
    {
     "kind": "day",
-    "title": "Vor 1 Jahr",
+    "title": "1 year ago",
     "ids": [
      "a",
      "b",
@@ -97,7 +97,7 @@
   "expect": [
    {
     "kind": "day",
-    "title": "Vor 1 Jahr",
+    "title": "1 year ago",
     "ids": [
      "y1a",
      "y1b",
@@ -107,7 +107,7 @@
    },
    {
     "kind": "day",
-    "title": "Vor 3 Jahren",
+    "title": "3 years ago",
     "ids": [
      "y3c",
      "y3a",
@@ -349,7 +349,7 @@
   "expect": [
    {
     "kind": "day",
-    "title": "Vor 2 Jahren",
+    "title": "2 years ago",
     "ids": [
      "t202411100",
      "t202411101",
@@ -360,7 +360,7 @@
    },
    {
     "kind": "trip",
-    "title": "Reise · November 2024",
+    "title": "Trip · November 2024",
     "ids": [
      "t202411100",
      "t202411101",
@@ -611,7 +611,7 @@
   "expect": [
    {
     "kind": "day",
-    "title": "Vor 2 Jahren",
+    "title": "2 years ago",
     "ids": [
      "t202411100",
      "t202411101",
@@ -867,7 +867,7 @@
   "expect": [
    {
     "kind": "trip",
-    "title": "Reise · November 2026",
+    "title": "Trip · November 2026",
     "ids": [
      "t202611200",
      "t202611201",
@@ -1553,7 +1553,7 @@
   "expect": [
    {
     "kind": "trip",
-    "title": "Reise · Oktober 2026",
+    "title": "Trip · October 2026",
     "ids": [
      "t202610190",
      "t202610191",
@@ -1662,7 +1662,7 @@
   "expect": [
    {
     "kind": "day",
-    "title": "Vor 4 Jahren",
+    "title": "4 years ago",
     "ids": [
      "l1",
      "l2",
@@ -1902,7 +1902,7 @@
   "expect": [
    {
     "kind": "year",
-    "title": "Dein Jahr 2026",
+    "title": "Your year 2026",
     "ids": [
      "p00",
      "p01",
@@ -2214,7 +2214,7 @@
   "expect": [
    {
     "kind": "year",
-    "title": "Dein Jahr 2026",
+    "title": "Your year 2026",
     "ids": [
      "j00",
      "j01",

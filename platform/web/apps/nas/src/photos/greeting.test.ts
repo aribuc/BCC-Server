@@ -7,16 +7,16 @@ function eq(name: string, got: unknown, want: unknown) {
   if (got === want) console.log("ok  ", name);
   else { failed++; console.log("FAIL", name, JSON.stringify(got), "!=", JSON.stringify(want)); }
 }
-eq("morning", greeting(7, "Mia Muster"), "Guten Morgen, Mia");
-eq("day", greeting(12, "Mia"), "Guten Tag, Mia");
-eq("evening no name", greeting(19, undefined), "Guten Abend");
-eq("blank name", greeting(2, "  "), "Guten Abend");
-eq("10 is morning", greeting(10, "Anna"), "Guten Morgen, Anna");
-eq("11 is day", greeting(11, "Anna"), "Guten Tag, Anna");
-eq("18 is evening", greeting(18, "Anna"), "Guten Abend, Anna");
-eq("5 is morning", greeting(5, "Anna"), "Guten Morgen, Anna");
-eq("4 is evening", greeting(4, "Anna"), "Guten Abend, Anna");
-eq("login name gets a capital", greeting(12, "mia"), "Guten Tag, Mia");
+eq("morning", greeting(7, "Mia Muster"), "Good morning, Mia");
+eq("day", greeting(12, "Mia"), "Good afternoon, Mia");
+eq("evening no name", greeting(19, undefined), "Good evening");
+eq("blank name", greeting(2, "  "), "Good evening");
+eq("10 is morning", greeting(10, "Anna"), "Good morning, Anna");
+eq("11 is day", greeting(11, "Anna"), "Good afternoon, Anna");
+eq("18 is evening", greeting(18, "Anna"), "Good evening, Anna");
+eq("5 is morning", greeting(5, "Anna"), "Good morning, Anna");
+eq("4 is evening", greeting(4, "Anna"), "Good evening, Anna");
+eq("login name gets a capital", greeting(12, "mia"), "Good afternoon, Mia");
 
 const at = (y: number, m: number, d: number) => new Date(y, m - 1, d, 12).getTime() / 1000;
 function photo(id: string, when: number, o: Partial<Photo> = {}): Photo {

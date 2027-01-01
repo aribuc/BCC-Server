@@ -16,7 +16,7 @@ export function AlbumCard({ a, cover, n, note }: { a: Album; cover: Photo | unde
     <Link to={`/fotos/alben/${encodeURIComponent(a.id)}`} className="palbum">
       <div className="palbum-cover pcover">{cover ? <Cover p={cover} /> : <ImageIcon size={30} />}</div>
       <strong className="ellipsis">{a.name}</strong>
-      <span className="small faint ellipsis">{count(n, "Element", "Elemente")}{note ? ` · ${note}` : ""}</span>
+      <span className="small faint ellipsis">{count(n, "item", "items")}{note ? ` · ${note}` : ""}</span>
     </Link>
   );
 }
@@ -24,9 +24,9 @@ export function AlbumCard({ a, cover, n, note }: { a: Album; cover: Photo | unde
 /** Who is in a shared album, for the album card. */
 function sharedNote(albumId: string): string {
   const { owner, members } = d.sharedInfo(albumId);
-  if (owner && owner !== d.me()) return `von ${owner}`;
+  if (owner && owner !== d.me()) return `by ${owner}`;
   const others = members.filter((m) => m !== d.me());
-  return others.length ? `mit ${others.join(", ")}` : "nur du";
+  return others.length ? `with ${others.join(", ")}` : "nur du";
 }
 
 /** Runs `fn` once now and again whenever the browser tab comes back to the front. */
@@ -45,7 +45,7 @@ export function Albums({ photos, reload }: { photos: Photo[]; reload: () => void
   const [list, setList] = useState<Album[] | null>(null);
   const [partner, setPartner] = useState(false);
   const partnerUi = <>
-    <Button icon={<Users size={17} />} onClick={() => setPartner(true)}>Partnerfreigabe</Button>
+    <Button icon={<Users size={17} />} onClick={() => setPartner(true)}>Partner sharing</Button>
     <PartnerDialog open={partner} onClose={() => setPartner(false)} reload={reload} />
   </>;
   const [error, setError] = useState<string | null>(null);
@@ -58,22 +58,22 @@ export function Albums({ photos, reload }: { photos: Photo[]; reload: () => void
   if (!list) return <Loading />;
   const shared = list.filter((a) => d.isShared(a) || a.space === "family");
   const mine = list.filter((a) => !shared.includes(a));
-  const head = <div className="phead"><div className="grow"><h1>Alben</h1>{list.length > 0 && <p>{count(list.length, "Album", "Alben")}</p>}</div>{list.length > 0 && <div className="phead-tools">{partnerUi}</div>}</div>;
-  if (!list.length) return <>{head}<Empty icon={<ImageIcon size={26} />} title="Noch keine Alben" text="Alben legst du in der Gallerie-App an. Zum Teilen: Fotos auswählen › „Teilen“." action={partnerUi} /></>;
+  const head = <div className="phead"><div className="grow"><h1>Albums</h1>{list.length > 0 && <p>{count(list.length, "Album", "Albums")}</p>}</div>{list.length > 0 && <div className="phead-tools">{partnerUi}</div>}</div>;
+  if (!list.length) return <>{head}<Empty icon={<ImageIcon size={26} />} title="No albums yet" text="You create albums in the Gallerie app. To share: select photos › “Share”." action={partnerUi} /></>;
   const card = (a: Album) => {
     if (d.isShared(a)) {
       const items = d.sharedPhotos(a.id).sort((x, y) => y.when - x.when);
       return <AlbumCard key={a.id} a={a} cover={items[0]} n={items.length}
-        note={a.auto !== undefined && !a.name.startsWith("Partnerfreigabe") ? `Partnerfreigabe · ${sharedNote(a.id)}` : sharedNote(a.id)} />;
+        note={a.auto !== undefined && !/^(Partnerfreigabe|Partner sharing)/.test(a.name) ? `Partner sharing · ${sharedNote(a.id)}` : sharedNote(a.id)} />;
     }
     const items = a.items.map((id) => byId.get(id)).filter((x): x is Photo => !!x);
-    return <AlbumCard key={a.id} a={a} cover={(a.cover && byId.get(a.cover)) || items[0]} n={items.length} note={a.space === "family" ? "Ganze Familie" : ""} />;
+    return <AlbumCard key={a.id} a={a} cover={(a.cover && byId.get(a.cover)) || items[0]} n={items.length} note={a.space === "family" ? "Whole family" : ""} />;
   };
   return (
     <>
       {head}
-      {shared.length > 0 && <><h2 className="palbums-head">Geteilt</h2><div className="palbums" data-glide="cards">{shared.map(card)}</div></>}
-      {mine.length > 0 && <><h2 className="palbums-head" data-glide="self">Meine Alben</h2><div className="palbums" data-glide="cards">{mine.map(card)}</div></>}
+      {shared.length > 0 && <><h2 className="palbums-head">Shared</h2><div className="palbums" data-glide="cards">{shared.map(card)}</div></>}
+      {mine.length > 0 && <><h2 className="palbums-head" data-glide="self">My albums</h2><div className="palbums" data-glide="cards">{mine.map(card)}</div></>}
     </>
   );
 }
@@ -85,19 +85,19 @@ export function AlbumView({ photos, reload }: { photos: Photo[]; reload: () => v
   useOnFocus(() => { d.sharedAlbums().catch(() => []).then(() => setSpacesTick((t) => t + 1)); });
   useEffect(() => { d.albums().then((l) => setAlbum(l.find((a) => a.id === id) ?? null)).catch(() => setAlbum(null)); }, [id, photos, spacesTick]);
   if (album === undefined) return <Loading />;
-  if (!album) return <Alert>Album nicht gefunden.</Alert>;
+  if (!album) return <Alert>Album not found.</Alert>;
   if (d.isShared(album)) return <SharedAlbumView album={album} photos={photos} reload={reload} />;
   const byId = new Map(photos.map((p) => [p.id, p]));
   const items = album.items.map((x) => byId.get(x)).filter((x): x is Photo => !!x);
   return (
     <>
       {back}
-      <Grid items={items} reload={reload} flat title={album.name} note={`${album.space === "family" ? "Ganze Familie · " : ""}${count(items.length, "Element", "Elemente")}`} empty={<Empty icon={<ImageIcon size={26} />} title="Das Album ist leer" />} />
+      <Grid items={items} reload={reload} flat title={album.name} note={`${album.space === "family" ? "Whole family · " : ""}${count(items.length, "item", "items")}`} empty={<Empty icon={<ImageIcon size={26} />} title="The album is empty" />} />
     </>
   );
 }
 
-const back = <Link to="/fotos/alben" className="pback"><ArrowLeft size={18} />Alben</Link>;
+const back = <Link to="/fotos/alben" className="pback"><ArrowLeft size={18} />Albums</Link>;
 
 type SharedAsk = "add-people" | "remove-person" | "rename" | "delete" | "leave" | "add-photos" | null;
 
@@ -140,54 +140,54 @@ function SharedAlbumView({ album, photos, reload }: { album: Album; photos: Phot
   return (
     <>
       {back}
-      <Grid items={items} reload={again} flat shared={album.id} title={album.name} note={`${count(items.length, "Element", "Elemente")} · ${sharedNote(album.id)}`} actions={<>
+      <Grid items={items} reload={again} flat shared={album.id} title={album.name} note={`${count(items.length, "item", "items")} · ${sharedNote(album.id)}`} actions={<>
         <div className="share-members" title={info.members.join(", ")}>
           {info.members.map((m) => <span key={m} className={`share-avatar sm ${m === info.owner ? "owner" : ""}`} aria-label={m}>{initial(m)}</span>)}
         </div>
-        <Button variant="ghost" icon={<Plus size={18} />} aria-label="Fotos hinzufügen" onClick={() => setAsk("add-photos")}><span className="hide-xs">Fotos hinzufügen</span></Button>
-        <MoreMenu label="Album verwalten" items={[
-          { icon: <UserPlus size={18} />, label: "Personen hinzufügen", on: () => setAsk("add-people") },
+        <Button variant="ghost" icon={<Plus size={18} />} aria-label="Add photos" onClick={() => setAsk("add-photos")}><span className="hide-xs">Add photos</span></Button>
+        <MoreMenu label="Manage the album" items={[
+          { icon: <UserPlus size={18} />, label: "Add people", on: () => setAsk("add-people") },
           ...(owner ? [
-            { icon: <UserMinus size={18} />, label: "Person entfernen", on: () => setAsk("remove-person") },
-            { icon: <Pencil size={18} />, label: "Umbenennen", on: () => { setName(album.name); setAsk("rename"); } },
-            { icon: <Trash2 size={18} />, label: "Album löschen", on: () => setAsk("delete"), danger: true },
-          ] : [{ icon: <LogOut size={18} />, label: "Album verlassen", on: () => setAsk("leave"), danger: true }]),
+            { icon: <UserMinus size={18} />, label: "Remove a person", on: () => setAsk("remove-person") },
+            { icon: <Pencil size={18} />, label: "Rename", on: () => { setName(album.name); setAsk("rename"); } },
+            { icon: <Trash2 size={18} />, label: "Delete the album", on: () => setAsk("delete"), danger: true },
+          ] : [{ icon: <LogOut size={18} />, label: "Leave the album", on: () => setAsk("leave"), danger: true }]),
         ]} />
       </>}
-        empty={<Empty icon={<Users size={26} />} title="Noch keine Fotos" text="Tippe auf „Fotos hinzufügen“." />} />
+        empty={<Empty icon={<Users size={26} />} title="No photos yet" text="Tap “Add photos”." />} />
       {ask === "add-photos" && <PhotoPicker photos={d.timeline(photos).filter(d.shareable)} busy={busy} onClose={close}
-        onPick={(ids) => run(async () => { const n = await d.addToShared(album.id, ids); if (!n) throw new Error("War schon alles im Album."); }, "Fotos hinzugefügt.")} />}
-      <Dialog open={ask === "add-people"} onClose={close} title="Personen hinzufügen"
-        footer={<><Button onClick={close} disabled={busy}>Abbrechen</Button>
+        onPick={(ids) => run(async () => { const n = await d.addToShared(album.id, ids); if (!n) throw new Error("Everything was already in the album."); }, "Photos added.")} />}
+      <Dialog open={ask === "add-people"} onClose={close} title="Add people"
+        footer={<><Button onClick={close} disabled={busy}>Cancel</Button>
           <Button variant="primary" loading={busy} disabled={!chosen.size}
-            onClick={() => run(() => d.addPeople(album.id, (people ?? []).filter((p) => chosen.has(p.name))), "Hinzugefügt.")}>Hinzufügen</Button></>}>
-        {!people ? <Loading /> : people.length === 0 ? <p className="muted">Alle aus der Familie sind schon drin.</p>
+            onClick={() => run(() => d.addPeople(album.id, (people ?? []).filter((p) => chosen.has(p.name))), "Added.")}>Add</Button></>}>
+        {!people ? <Loading /> : people.length === 0 ? <p className="muted">Everybody in the family is already in it.</p>
           : <PersonPicker people={people} chosen={chosen} toggle={toggle} />}
       </Dialog>
-      <Dialog open={ask === "remove-person"} onClose={close} title="Person entfernen"
-        footer={<Button onClick={close} disabled={busy}>Fertig</Button>}>
-        {info.members.filter((m) => m !== info.owner).length === 0 ? <p className="muted">Außer dir ist niemand im Album.</p>
+      <Dialog open={ask === "remove-person"} onClose={close} title="Remove a person"
+        footer={<Button onClick={close} disabled={busy}>Done</Button>}>
+        {info.members.filter((m) => m !== info.owner).length === 0 ? <p className="muted">Nobody but you is in the album.</p>
           : info.members.filter((m) => m !== info.owner).map((m) => (
             <div key={m} className="row" style={{ gap: 12, padding: "6px 0" }}>
               <span className="share-avatar sm">{initial(m)}</span><span className="grow">{m}</span>
-              <Button size="sm" variant="danger" disabled={busy} onClick={() => run(() => d.removePerson(album.id, m), `${m} ist nicht mehr im Album.`)}>Entfernen</Button>
+              <Button size="sm" variant="danger" disabled={busy} onClick={() => run(() => d.removePerson(album.id, m), `${m} is no longer in the album.`)}>Remove</Button>
             </div>))}
-        <p className="muted small">Wer entfernt wird, sieht das Album und seine Fotos nicht mehr.</p>
+        <p className="muted small">A person you remove no longer sees the album and its photos.</p>
       </Dialog>
-      <Dialog open={ask === "rename"} onClose={close} title="Album umbenennen"
-        footer={<><Button onClick={close} disabled={busy}>Abbrechen</Button>
-          <Button variant="primary" loading={busy} disabled={!name.trim()} onClick={() => run(() => d.renameShared(album.id, name.trim(), album.auto), "Umbenannt.")}>Speichern</Button></>}>
+      <Dialog open={ask === "rename"} onClose={close} title="Rename the album"
+        footer={<><Button onClick={close} disabled={busy}>Cancel</Button>
+          <Button variant="primary" loading={busy} disabled={!name.trim()} onClick={() => run(() => d.renameShared(album.id, name.trim(), album.auto), "Renamed.")}>Save</Button></>}>
         <Input value={name} onChange={(e) => setName(e.target.value)} maxLength={120} autoFocus />
       </Dialog>
-      <Dialog open={ask === "delete"} onClose={close} title="Album löschen?"
-        footer={<><Button onClick={close} disabled={busy}>Abbrechen</Button>
-          <Button variant="danger" loading={busy} onClick={() => run(() => d.deleteShared(album.id), "Album gelöscht.", () => { reload(); nav("/fotos/alben"); })}>Für alle löschen</Button></>}>
-        <p className="muted" style={{ margin: 0 }}>Album für alle löschen? Die Originale bleiben.</p>
+      <Dialog open={ask === "delete"} onClose={close} title="Delete the album?"
+        footer={<><Button onClick={close} disabled={busy}>Cancel</Button>
+          <Button variant="danger" loading={busy} onClick={() => run(() => d.deleteShared(album.id), "Album deleted.", () => { reload(); nav("/fotos/alben"); })}>Delete for everybody</Button></>}>
+        <p className="muted" style={{ margin: 0 }}>Delete the album for everybody? The originals stay.</p>
       </Dialog>
-      <Dialog open={ask === "leave"} onClose={close} title="Album verlassen?"
-        footer={<><Button onClick={close} disabled={busy}>Abbrechen</Button>
-          <Button variant="danger" loading={busy} onClick={() => run(() => d.leaveShared(album.id), "Album verlassen.", () => { reload(); nav("/fotos/alben"); })}>Verlassen</Button></>}>
-        <p className="muted" style={{ margin: 0 }}>Du siehst „{album.name}“ danach nicht mehr. Deine Originale bleiben bei dir.</p>
+      <Dialog open={ask === "leave"} onClose={close} title="Leave the album?"
+        footer={<><Button onClick={close} disabled={busy}>Cancel</Button>
+          <Button variant="danger" loading={busy} onClick={() => run(() => d.leaveShared(album.id), "You left the album.", () => { reload(); nav("/fotos/alben"); })}>Leave</Button></>}>
+        <p className="muted" style={{ margin: 0 }}>After this you no longer see “{album.name}”. Your originals stay with you.</p>
       </Dialog>
     </>
   );
@@ -195,7 +195,7 @@ function SharedAlbumView({ album, photos, reload }: { album: Album; photos: Phot
 
 /** Pick photos of the timeline (newest first) to put into a shared album. */
 /** Choose photos of the timeline: for a shared album, or 2 to 9 for a collage. */
-export function PhotoPicker({ photos, busy, onClose, onPick, title = "Fotos hinzufügen", verb = "hinzufügen", least = 1, most = Infinity }: {
+export function PhotoPicker({ photos, busy, onClose, onPick, title = "Add photos", verb = "Add", least = 1, most = Infinity }: {
   photos: Photo[]; busy: boolean; onClose: () => void; onPick: (ids: string[]) => void; title?: string; verb?: string; least?: number; most?: number }) {
   const [sel, setSel] = useState<Set<string>>(new Set());
   const [shown, setShown] = useState(120);
@@ -203,9 +203,9 @@ export function PhotoPicker({ photos, busy, onClose, onPick, title = "Fotos hinz
   const toggle = (id: string) => setSel((s) => { const n = new Set(s); if (n.has(id)) n.delete(id); else if (n.size < most) n.add(id); return n; });
   return (
     <Dialog open wide onClose={() => !busy && onClose()} title={title}
-      footer={<><span className="grow small faint">{most < Infinity ? `${sel.size} von höchstens ${most} gewählt` : ""}</span><Button onClick={onClose} disabled={busy}>Abbrechen</Button>
-        <Button variant="primary" loading={busy} disabled={sel.size < least} onClick={() => onPick([...sel])}>{sel.size ? `${sel.size} ${verb}` : verb.charAt(0).toUpperCase() + verb.slice(1)}</Button></>}>
-      {!list.length ? <p className="muted">Dafür gibt es noch keine Fotos.</p> : (
+      footer={<><span className="grow small faint">{most < Infinity ? `${sel.size} of at most ${most} selected` : ""}</span><Button onClick={onClose} disabled={busy}>Cancel</Button>
+        <Button variant="primary" loading={busy} disabled={sel.size < least} onClick={() => onPick([...sel])}>{sel.size ? `${verb} ${sel.size}` : verb.charAt(0).toUpperCase() + verb.slice(1)}</Button></>}>
+      {!list.length ? <p className="muted">There are no photos for this yet.</p> : (
         <div className="pgrid picker">
           {list.slice(0, shown).map((p) => (
             <button key={p.id} className={`ptile ${sel.has(p.id) ? "sel" : ""}`} aria-pressed={sel.has(p.id)} aria-label={p.name} onClick={() => toggle(p.id)}>
@@ -214,7 +214,7 @@ export function PhotoPicker({ photos, busy, onClose, onPick, title = "Fotos hinz
           ))}
         </div>
       )}
-      {shown < list.length && <Button variant="ghost" block onClick={() => setShown((n) => n + 240)}>Mehr zeigen</Button>}
+      {shown < list.length && <Button variant="ghost" block onClick={() => setShown((n) => n + 240)}>Show more</Button>}
     </Dialog>
   );
 }

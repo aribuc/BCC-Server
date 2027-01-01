@@ -23,10 +23,10 @@ export function EventCard({ x, zone, today, style, calendar, repeat, note, onSho
   return (
     <div className="cal-card cal-tint" style={style}>
       <div className="cal-card-top">
-        {onShow && <Button variant="ghost" icon={<CalendarSearch size={19} />} aria-label="Im Kalender anzeigen" title="Im Kalender anzeigen" onClick={onShow} />}
-        {onEdit && <Button variant="ghost" icon={<Pencil size={19} />} aria-label="Bearbeiten" title="Bearbeiten" onClick={onEdit} />}
-        {onDelete && <Button variant="ghost" icon={<Trash2 size={19} />} aria-label="Löschen" title="Löschen" onClick={onDelete} />}
-        <Button variant="ghost" icon={<X size={20} />} aria-label="Schließen" title="Schließen" onClick={onClose} />
+        {onShow && <Button variant="ghost" icon={<CalendarSearch size={19} />} aria-label="Show in the calendar" title="Show in the calendar" onClick={onShow} />}
+        {onEdit && <Button variant="ghost" icon={<Pencil size={19} />} aria-label="Edit" title="Edit" onClick={onEdit} />}
+        {onDelete && <Button variant="ghost" icon={<Trash2 size={19} />} aria-label="Delete" title="Delete" onClick={onDelete} />}
+        <Button variant="ghost" icon={<X size={20} />} aria-label="Close" title="Close" onClick={onClose} />
       </div>
       <div className="cal-card-body">
         <div className="cal-line head">
@@ -37,7 +37,7 @@ export function EventCard({ x, zone, today, style, calendar, repeat, note, onSho
           </div>
         </div>
         {repeat && <Line icon={<Repeat size={18} />}>{repeat}</Line>}
-        {!e.allDay && e.tz !== zone && <Line icon={<Clock size={18} />}>Zeitzone: {e.tz.replace(/_/g, " ")}</Line>}
+        {!e.allDay && e.tz !== zone && <Line icon={<Clock size={18} />}>Time zone: {e.tz.replace(/_/g, " ")}</Line>}
         {e.loc && <Line icon={<MapPin size={18} />}>{e.loc}</Line>}
         {e.desc && <Line icon={<AlignLeft size={18} />}><div className="cal-desc">{linked(e.desc)}</div></Line>}
         {e.reminders.length > 0 && <Line icon={<Bell size={18} />}>{[...e.reminders].sort((a, b) => a - b).map((m) => <div key={m}>{reminderText(m, e.allDay)}</div>)}</Line>}

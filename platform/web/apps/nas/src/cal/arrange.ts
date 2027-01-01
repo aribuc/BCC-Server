@@ -8,21 +8,21 @@ import { endMs, instKey, recurring, startMs } from "./model";
 import { instances, parseRule } from "./recurrence";
 import { DAY_MS, addMonths, dayOf, dow, local, midnight, monthLength, ymd, zoned } from "./time";
 
-export const MONTHS = ["Januar", "Februar", "März", "April", "Mai", "Juni", "Juli", "August", "September", "Oktober", "November", "Dezember"];
-export const WD = ["Mo", "Di", "Mi", "Do", "Fr", "Sa", "So"];
-const WEEKDAYS = ["Montag", "Dienstag", "Mittwoch", "Donnerstag", "Freitag", "Samstag", "Sonntag"];
+export const MONTHS = ["January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"];
+export const WD = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"];
+const WEEKDAYS = ["Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday"];
 /** The built-in calendar with the public holidays (same id as in the calendar app). */
 export const HOLIDAYS = "holidays";
 
 const p2 = (n: number) => String(n).padStart(2, "0");
 /** "14:05"; the end of a day is "00:00". */
 export const hm = (sec: number) => `${p2(Math.floor(sec / 3600) % 24)}:${p2(Math.floor(sec / 60) % 60)}`;
-export const shortMonth = (m: number) => (MONTHS[m - 1].length <= 4 ? MONTHS[m - 1] : `${MONTHS[m - 1].slice(0, 3)}.`);
+export const shortMonth = (m: number) => MONTHS[m - 1].slice(0, 3);
 export const weekday = (day: number) => WEEKDAYS[dow(day) - 1];
-/** "Dienstag, 22. Dezember" (with the year if it is another one than `year`). */
+/** "Tuesday, 22 December" (with the year if it is another one than `year`). */
 export const longDay = (day: number, year?: number) => {
   const { y, m, d } = ymd(day);
-  return `${weekday(day)}, ${d}. ${MONTHS[m - 1]}${y === year ? "" : ` ${y}`}`;
+  return `${weekday(day)}, ${d} ${MONTHS[m - 1]}${y === year ? "" : ` ${y}`}`;
 };
 const monday = (day: number) => day - (dow(day) - 1);
 /** ISO week number (KW): the week belongs to the year of its Thursday. */
@@ -54,12 +54,12 @@ export function rangeOf(view: View, anchor: number): { first: number; days: numb
 export const stepOf = (view: View, anchor: number, n: number) =>
   (view === "day" ? anchor + n : view === "week" ? anchor + 7 * n : addMonths(anchor, n));
 
-/** "Dezember 2026", "Nov. – Dez. 2026", "Dez. 2026 – Jan. 2027", for a day "22. Dezember 2026".
+/** "December 2026", "Nov – Dec 2026", "Dec 2026 – Jan 2027", for a day "22 December 2026".
  *  A phone has little room (`now` = the current year): the year only if it is another one, and then the month is short. */
 export function titleOf(view: View, anchor: number, now?: number): string {
   const a = ymd(view === "week" ? monday(anchor) : anchor), b = view === "week" ? ymd(monday(anchor) + 6) : a;
   const month = (m: number) => (now === undefined || b.y === now ? MONTHS[m - 1] : shortMonth(m)), year = b.y === now ? "" : ` ${b.y}`;
-  if (view === "day") return `${a.d}. ${month(a.m)}${year}`;
+  if (view === "day") return `${a.d} ${month(a.m)}${year}`;
   if (a.m === b.m) return `${month(a.m)}${year}`;
   return `${shortMonth(a.m)}${a.y === b.y || now !== undefined ? "" : ` ${a.y}`} – ${shortMonth(b.m)}${year}`;
 }
@@ -80,7 +80,7 @@ export const lastShown = (x: Item) => (x.bar ? x.last : x.first);
 export const onDay = (items: Item[], day: number) => items.filter((x) => x.first <= day && lastShown(x) >= day);
 /** Order inside a day: bars first, then by time. */
 export const byTime = (a: Item, b: Item) => Number(b.bar) - Number(a.bar) || (a.bar ? a.first - b.first || b.last - a.last : a.from - b.from)
-  || a.i.ev.title.localeCompare(b.i.ev.title, "de");
+  || a.i.ev.title.localeCompare(b.i.ev.title, "en");
 
 /** A series is counted from its first day on: thousands of steps for one week in view, a birthday since 1950 costs as much.
  *  Same dates, less work: move the start by whole periods to shortly before `from` (with a number of repeats it must be counted). */
@@ -158,7 +158,7 @@ export function lanes(items: Item[], first: number, n: number): Seg[] {
   });
 }
 
-/** With room for `room` lanes: what is drawn, and per day how many are left out. The last lane of such a day stays free for "n weitere". */
+/** With room for `room` lanes: what is drawn, and per day how many are left out. The last lane of such a day stays free for "n more". */
 export function fit(segs: Seg[], n: number, room: number): { shown: Seg[]; hidden: number[] } {
   const covers = (s: Seg, c: number) => s.from <= c && s.to >= c;
   const over = Array.from({ length: n }, (_, c) => segs.some((s) => s.lane >= room && covers(s, c)));
@@ -208,29 +208,29 @@ export function drawn(a: number, b: number): { from: number; to: number } {
 
 // ------------------------------------------------------------ in words
 const span = (a: number, b: number, year: number) => {
-  const s = ymd(a), e = ymd(b), end = `${e.d}. ${MONTHS[e.m - 1]}${e.y === year && s.y === year ? "" : ` ${e.y}`}`;
-  return s.y !== e.y ? `${s.d}. ${MONTHS[s.m - 1]} ${s.y} – ${end}` : s.m !== e.m ? `${s.d}. ${MONTHS[s.m - 1]} – ${end}` : `${s.d}. – ${end}`;
+  const s = ymd(a), e = ymd(b), end = `${e.d} ${MONTHS[e.m - 1]}${e.y === year && s.y === year ? "" : ` ${e.y}`}`;
+  return s.y !== e.y ? `${s.d} ${MONTHS[s.m - 1]} ${s.y} – ${end}` : s.m !== e.m ? `${s.d} ${MONTHS[s.m - 1]} – ${end}` : `${s.d} – ${end}`;
 };
 /** When an event is, on two lines: the date and the time (years only if it is not this year). */
 export function when(x: Item, year: number): [string, string] {
-  if (x.i.ev.allDay) return x.first === x.last ? [longDay(x.first, year), "Ganztägig"] : [span(x.first, x.last, year), `Ganztägig, ${x.last - x.first + 1} Tage`];
+  if (x.i.ev.allDay) return x.first === x.last ? [longDay(x.first, year), "All day"] : [span(x.first, x.last, year), `All day, ${x.last - x.first + 1} days`];
   if (x.first === x.last) return [longDay(x.first, year), `${hm(x.from)} – ${hm(x.to)}`];
   return [`${longDay(x.first, year)}, ${hm(x.from)} –`, `${longDay(x.last, year)}, ${hm(x.to)}`];
 }
-/** "45 Min.", "1 Std. 30 Min.", "3 Tage". */
+/** "45 min", "1 h 30 min", "3 days". */
 export function duration(ms: number): string {
   const min = Math.round(ms / 60_000), d = Math.floor(min / 1440), h = Math.floor((min % 1440) / 60), m = min % 60;
-  return [d && `${d} ${d === 1 ? "Tag" : "Tage"}`, h && `${h} Std.`, m && `${m} Min.`].filter(Boolean).join(" ") || "0 Min.";
+  return [d && `${d} ${d === 1 ? "day" : "days"}`, h && `${h} h`, m && `${m} min`].filter(Boolean).join(" ") || "0 min";
 }
 /** A reminder in the words of the calendar app; all-day: minutes before 0:00 of the first day, negative = on the day. */
 export function reminderText(m: number, allDay: boolean): string {
   if (allDay) {
     const before = Math.floor((m + 1439) / 1440), at = hm(before * 86_400 - m * 60);
-    return before <= 0 ? `Am Tag um ${at}` : before === 1 ? `Am Vortag um ${at}` : before === 7 ? `1 Woche vorher um ${at}` : `${before} Tage vorher um ${at}`;
+    return before <= 0 ? `On the day at ${at}` : before === 1 ? `The day before at ${at}` : before === 7 ? `1 week before at ${at}` : `${before} days before at ${at}`;
   }
-  const many = (n: number, one: string, more: string) => (n === 1 ? `1 ${one} vorher` : `${n} ${more} vorher`);
-  return m === 0 ? "Zum Terminbeginn" : m % 10_080 === 0 ? many(m / 10_080, "Woche", "Wochen") : m % 1440 === 0 ? many(m / 1440, "Tag", "Tage")
-    : m % 60 === 0 ? many(m / 60, "Stunde", "Stunden") : many(m, "Minute", "Minuten");
+  const many = (n: number, one: string, more: string) => (n === 1 ? `1 ${one} before` : `${n} ${more} before`);
+  return m === 0 ? "When it starts" : m % 10_080 === 0 ? many(m / 10_080, "week", "weeks") : m % 1440 === 0 ? many(m / 1440, "day", "days")
+    : m % 60 === 0 ? many(m / 60, "hour", "hours") : many(m, "minute", "minutes");
 }
 
 // ------------------------------------------------------------ floating cards
@@ -253,7 +253,7 @@ export function beside(at: Box | null, w: number, h: number, vw: number, vh: num
 /** Every word must be in the title, place, description or calendar name. A series counts once, with its next (or last) date.
  *  `next`: from today on, soonest first; `past`: latest first. */
 export function search(events: Ev[], query: string, calName: (id: string) => string, now: number, zone: string): { next: Inst[]; past: Inst[] } {
-  const words = query.toLocaleLowerCase("de").split(/\s+/).filter(Boolean);
+  const words = query.toLocaleLowerCase().split(/\s+/).filter(Boolean);
   const next: Inst[] = [], past: Inst[] = [];
   if (!words.length) return { next, past };
   const today = midnight(local(now, zone).day, zone);
@@ -262,7 +262,7 @@ export function search(events: Ev[], query: string, calName: (id: string) => str
   const changed = new Map<string, Ev[]>();                      // series -> its single changed dates
   for (const e of live) if (e.parent) changed.set(e.parent, [...(changed.get(e.parent) ?? []), e]);
   for (const e of live) {
-    const text = `${e.title}\n${e.loc}\n${e.desc}\n${calName(e.calendar)}`.toLocaleLowerCase("de");
+    const text = `${e.title}\n${e.loc}\n${e.desc}\n${calName(e.calendar)}`.toLocaleLowerCase();
     if (!words.every((w) => text.includes(w))) continue;
     const parent = e.parent ? byId.get(e.parent) : undefined;
     if (e.parent && !parent) continue;

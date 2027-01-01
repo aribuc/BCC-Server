@@ -39,7 +39,7 @@ export class Renderer {
 
   constructor(readonly canvas: AnyCanvas) {
     const gl = canvas.getContext("webgl2", { premultipliedAlpha: false, preserveDrawingBuffer: true, antialias: false }) as WebGL2RenderingContext | null;
-    if (!gl) throw new Error("WebGL2 fehlt");
+    if (!gl) throw new Error("WebGL2 is missing");
     this.gl = gl;
     const p = gl.createProgram()!;
     gl.attachShader(p, compile(gl, gl.VERTEX_SHADER, VERT));
@@ -172,7 +172,7 @@ export async function exportJpeg(src: Uint8Array, r: Recipe, onAi?: (s: AiState)
         const tw = Math.min(T, g.outW - x), th = Math.min(T, g.outH - y);
         rd.drawTile(r, g.m, g.outW, g.outH, x, y, tw, th);
         // a lost GPU context gives black tiles: stop instead of saving a broken picture
-        if (rd.gl.isContextLost()) throw new Error("Die Grafikkarte hat abgebrochen. Bitte nochmal speichern.");
+        if (rd.gl.isContextLost()) throw new Error("The graphics card stopped. Please save again.");
         ctx.drawImage(glCanvas, 0, 0, tw, th, x, y, tw, th);
       }
     }

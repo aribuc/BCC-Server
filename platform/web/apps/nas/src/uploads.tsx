@@ -94,11 +94,11 @@ export function UploadProvider({ children, onDone }: { children: ReactNode; onDo
           <div className="spread upload-head">
             <div className="row">
               <UploadCloud size={18} />
-              <strong>{active.length ? (active.length > 1 ? `${active.length} Uploads laufen` : "1 Upload läuft") : failed ? `${failed} fehlgeschlagen` : "Uploads fertig"}</strong>
+              <strong>{active.length ? (active.length > 1 ? `${active.length} uploads are running` : "1 upload is running") : failed ? `${failed} failed` : "Uploads finished"}</strong>
             </div>
             <div className="row" style={{ gap: 2 }}>
-              <Button size="sm" variant="ghost" icon={open ? <ChevronDown size={16} /> : <ChevronUp size={16} />} onClick={() => setOpen((o) => !o)} aria-label="Ein-/ausklappen" />
-              {!active.length && <Button size="sm" variant="ghost" icon={<X size={16} />} onClick={close} aria-label="Schließen" />}
+              <Button size="sm" variant="ghost" icon={open ? <ChevronDown size={16} /> : <ChevronUp size={16} />} onClick={() => setOpen((o) => !o)} aria-label="Expand or collapse" />
+              {!active.length && <Button size="sm" variant="ghost" icon={<X size={16} />} onClick={close} aria-label="Close" />}
             </div>
           </div>
           {active.length > 0 && <div style={{ padding: "0 16px 10px" }}><Meter value={total ? (loaded / total) * 100 : 0} /></div>}
@@ -110,19 +110,19 @@ export function UploadProvider({ children, onDone }: { children: ReactNode; onDo
                     <div className="ellipsis small">{j.name}</div>
                     <div className="faint" style={{ fontSize: ".75rem" }}>
                       {j.state === "error" ? <span style={{ color: "var(--bad)" }}>{j.error}</span>
-                        : j.state === "done" ? (j.known ? "schon in der Galerie – übersprungen" : bytes(j.size))
-                          : j.state === "queued" ? "wartet…" : `${bytes(j.loaded)} von ${bytes(j.size)}`}
+                        : j.state === "done" ? (j.known ? "already in the gallery, skipped" : bytes(j.size))
+                          : j.state === "queued" ? "wartet…" : `${bytes(j.loaded)} of ${bytes(j.size)}`}
                     </div>
                   </div>
                   {j.state === "done" ? <CheckCircle2 size={18} color="var(--ok)" />
                     : j.state === "error" ? <>
                       <XCircle size={18} color="var(--bad)" style={{ flexShrink: 0 }} />
-                      <Button size="sm" variant="ghost" icon={<RotateCcw size={15} />} onClick={() => retry(j)}>Nochmal versuchen</Button>
+                      <Button size="sm" variant="ghost" icon={<RotateCcw size={15} />} onClick={() => retry(j)}>Try again</Button>
                     </>
-                      : <Button size="sm" variant="ghost" icon={<X size={15} />} aria-label="Abbrechen" onClick={() => {
+                      : <Button size="sm" variant="ghost" icon={<X size={15} />} aria-label="Cancel" onClick={() => {
                         queue.current = queue.current.filter((x) => x.id !== j.id);
                         j.ctrl.abort();
-                        if (j.state === "queued") update(j.id, { state: "error", error: "Abgebrochen" });
+                        if (j.state === "queued") update(j.id, { state: "error", error: "Cancelled" });
                       }} />}
                 </div>
               ))}

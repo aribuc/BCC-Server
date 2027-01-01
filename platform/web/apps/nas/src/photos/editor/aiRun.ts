@@ -31,7 +31,7 @@ function call(job: JobIn, name: ModelName, model: Uint8Array | null): Promise<Ui
   const id = nextId++;
   // the model goes over once per worker; after that the worker keeps its session
   const first = !sent.has(name);
-  if (first && !model) return Promise.reject(new Error("Modell fehlt"));
+  if (first && !model) return Promise.reject(new Error("The model is missing"));
   sent.add(name);
   const msg = { ...job, id, model: first ? model : null } as AiJob;
   return new Promise((ok, bad) => {
@@ -81,11 +81,11 @@ async function eraseOnServer(job: Uint8Array): Promise<Uint8Array> {
     r = await fetch("/api/edit/erase", { method: "POST", credentials: "same-origin", body: job as BodyInit,
       headers: { "X-BCC-Request": "1", "Content-Type": "application/octet-stream" } });
   } catch {
-    throw new Error("Radieren braucht Verbindung zum NAS.");
+    throw new Error("Erasing needs a connection to the server.");
   }
   if (!r.ok) {
     const detail = await r.json().then((j: { detail?: unknown }) => (typeof j.detail === "string" ? j.detail : ""), () => "");
-    throw new Error(detail || (r.status === 429 ? "Radierer ist gerade beschäftigt." : "Radierer gerade nicht da."));
+    throw new Error(detail || (r.status === 429 ? "The eraser is busy right now." : "The eraser is not available right now."));
   }
   return new Uint8Array(await r.arrayBuffer());
 }

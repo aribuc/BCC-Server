@@ -17,17 +17,17 @@ export function TrashView({ reload }: { reload: () => void }) {
   const run = async (fn: () => Promise<unknown>, ok: string) => {
     try { await fn(); toast("ok", ok); load(); reload(); } catch (e) { toast("bad", (e as Error).message); load(); }
   };
-  if (!list) return <Loading label="Papierkorb wird geladen…" />;
+  if (!list) return <Loading label="The trash is being loaded…" />;
   return (
     <>
-      <Grid items={list} reload={load} flat by="added" title="Papierkorb" note={`Gelöschtes bleibt ${TRASH_DAYS} Tage hier, danach wird es endgültig entfernt.`}
-        actions={list.length > 0 && <Button variant="ghost" className="danger-text" icon={<Trash2 size={18} />} onClick={() => setAsk(list)}>Leeren</Button>}
-        bin={{ restore: (ps) => run(() => restorePhotos(ps.map((p) => p.id)), `${ps.length === 1 ? `„${ps[0].name}“` : count(ps.length, "Element", "Elemente")} wiederhergestellt.`), purge: setAsk }}
-        empty={<Empty icon={<Trash2 size={26} />} title="Der Papierkorb ist leer" text="Gelöschte Dateien aus „Meine Dateien“ liegen im Papierkorb der Dateien." />} />
-      <Dialog open={!!ask} onClose={() => !busy && setAsk(null)} title="Endgültig löschen?"
-        footer={<><Button onClick={() => setAsk(null)} disabled={busy}>Abbrechen</Button>
-          <Button variant="danger" loading={busy} onClick={async () => { setBusy(true); await run(() => purgePhotos(ask!.map((p) => p.id)), `${count(ask!.length, "Element", "Elemente")} endgültig gelöscht.`); setBusy(false); setAsk(null); }}>Endgültig löschen</Button></>}>
-        <p className="muted" style={{ margin: 0 }}>{ask && (ask.length === 1 ? `„${ask[0].name}“ wird` : `${count(ask.length, "Element", "Elemente")} werden`)} endgültig gelöscht. Das kann nicht rückgängig gemacht werden.</p>
+      <Grid items={list} reload={load} flat by="added" title="Trash" note={`What is deleted stays here for ${TRASH_DAYS} days, then it is removed for good.`}
+        actions={list.length > 0 && <Button variant="ghost" className="danger-text" icon={<Trash2 size={18} />} onClick={() => setAsk(list)}>Empty</Button>}
+        bin={{ restore: (ps) => run(() => restorePhotos(ps.map((p) => p.id)), `${ps.length === 1 ? `“${ps[0].name}”` : count(ps.length, "item", "items")} restored.`), purge: setAsk }}
+        empty={<Empty icon={<Trash2 size={26} />} title="The trash is empty" text="Deleted files from “My files” are in the trash of the files." />} />
+      <Dialog open={!!ask} onClose={() => !busy && setAsk(null)} title="Delete for good?"
+        footer={<><Button onClick={() => setAsk(null)} disabled={busy}>Cancel</Button>
+          <Button variant="danger" loading={busy} onClick={async () => { setBusy(true); await run(() => purgePhotos(ask!.map((p) => p.id)), `${count(ask!.length, "item", "items")} deleted for good.`); setBusy(false); setAsk(null); }}>Delete for good</Button></>}>
+        <p className="muted" style={{ margin: 0 }}>{ask && (ask.length === 1 ? `“${ask[0].name}” will be` : `${count(ask.length, "item", "items")} will be`)} deleted for good. This cannot be undone.</p>
       </Dialog>
     </>
   );

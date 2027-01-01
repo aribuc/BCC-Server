@@ -44,7 +44,7 @@ export default function Backups() {
     setBusy(true);
     try {
       await be.remove([be.backupPath(join(deleting.name))]);
-      toast("ok", "In den Papierkorb verschoben.");
+      toast("ok", "Moved to the trash.");
       setDeleting(null);
       setReload((r) => r + 1);
     } catch (e) {
@@ -56,9 +56,9 @@ export default function Backups() {
 
   return (
     <>
-      <PageHead title="Handy-Backup" sub="Fotos und Ordner, die die BCC-App von deinen Handys sichert. Ansehen und herunterladen – sie zählen zu deinem Speicher. Nicht mehr Gebrauchtes kannst du in den Papierkorb legen." />
-      <nav className="crumbs small" style={{ marginBottom: 10 }} aria-label="Pfad">
-        <button className={parts.length ? "" : "current"} onClick={() => setPath("")}><Smartphone size={15} /> Alle Geräte</button>
+      <PageHead title="Phone backup" sub="Photos and folders the BCC app backs up from your phones. Look at them and download them. They count towards your storage. What you no longer need can go to the trash." />
+      <nav className="crumbs small" style={{ marginBottom: 10 }} aria-label="Path">
+        <button className={parts.length ? "" : "current"} onClick={() => setPath("")}><Smartphone size={15} /> All devices</button>
         {parts.map((p, i) => (
           <span key={i} className="row" style={{ gap: 2 }}>
             <ChevronRight size={14} className="faint" />
@@ -67,8 +67,8 @@ export default function Backups() {
         ))}
       </nav>
       {error ? <Alert>{error}</Alert> : !data ? <Loading /> : data.items.length === 0 ? (
-        <Empty icon={<Smartphone size={26} />} title={path ? "Dieser Ordner ist leer" : "Noch kein Handy-Backup"}
-          text={path ? undefined : <>In der BCC-App <strong>Backup &amp; Foto-Sync</strong> öffnen und Fotos oder Ordner sichern lassen.</>} />
+        <Empty icon={<Smartphone size={26} />} title={path ? "This folder is empty" : "No phone backup yet"}
+          text={path ? undefined : <>In the BCC app, open <strong>Backup &amp; photo sync</strong> and back up photos or folders.</>} />
       ) : (
         <div className="file-list">
           {data.items.map((it) => (
@@ -81,22 +81,22 @@ export default function Backups() {
               </span>
               <span className="hide-sm faint small">{relTime(it.mtime)}</span>
               <span className="hide-sm faint small right">{it.type === "dir" ? "—" : <span className="row" style={{ justifyContent: "flex-end", gap: 6 }}>{bytes(it.size)} <Download size={14} /></span>}</span>
-              <button className="dots" title="In den Papierkorb" aria-label={`„${it.name}“ in den Papierkorb`}
+              <button className="dots" title="Move to the trash" aria-label={`Move “${it.name}” to the trash`}
                 onClick={(e) => { e.stopPropagation(); setDeleting(it); }}><Trash2 size={17} /></button>
             </div>
           ))}
         </div>
       )}
-      <Dialog open={!!deleting} onClose={() => !busy && setDeleting(null)} title="In den Papierkorb verschieben?"
+      <Dialog open={!!deleting} onClose={() => !busy && setDeleting(null)} title="Move to the trash?"
         footer={<>
-          <Button onClick={() => setDeleting(null)} disabled={busy}>Abbrechen</Button>
-          <Button variant="danger" loading={busy} onClick={remove}>Löschen</Button>
+          <Button onClick={() => setDeleting(null)} disabled={busy}>Cancel</Button>
+          <Button variant="danger" loading={busy} onClick={remove}>Delete</Button>
         </>}>
         {deleting && (
           <p className="muted" style={{ margin: 0 }}>
-            {!path && deleting.type === "dir" ? <>Das ganze Backup von „{deleting.name}“ wird</> : <>„{deleting.name}“ wird</>} in den Papierkorb verschoben
-            und dort nach 30 Tagen endgültig gelöscht. Bis dahin kannst du es wiederherstellen.
-            {deleting.type === "dir" && " Schon gesicherte Fotos lädt das Handy nicht noch einmal hoch."}
+            {!path && deleting.type === "dir" ? <>The whole backup of “{deleting.name}” is</> : <>“{deleting.name}” is</>} moved to the trash
+                                                                                                                                and deleted there for good after 30 days. Until then you can restore it.
+            {deleting.type === "dir" && " The phone does not upload photos again that were already backed up."}
           </p>
         )}
       </Dialog>

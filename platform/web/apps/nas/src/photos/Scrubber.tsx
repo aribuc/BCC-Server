@@ -102,7 +102,7 @@ export function Scrubber({ layout, list, box }: { layout: GridLayout; list: Arra
     go(Math.min(1, layout.gy[g] / len));
   };
   return (
-    <div ref={track} className={`pscrub ${phone ? "touch" : ""}`} style={{ top, height: high }} role="slider" tabIndex={0} aria-label="Zeitleiste" aria-orientation="vertical" aria-valuemin={0} aria-valuemax={100} aria-valuenow={0}
+    <div ref={track} className={`pscrub ${phone ? "touch" : ""}`} style={{ top, height: high }} role="slider" tabIndex={0} aria-label="Timeline" aria-orientation="vertical" aria-valuemin={0} aria-valuemax={100} aria-valuenow={0}
       onKeyDown={keys} onPointerDown={phone ? undefined : down} onPointerMove={move} onPointerUp={up} onPointerCancel={up} onPointerLeave={() => { hover.current = null; show(); }}>
       {!phone && marks.dots.map((y) => <i key={`m${y}`} style={{ top: y }} />)}
       {!phone && marks.years.map((m) => <span key={m.label} className="pscrub-year" style={{ top: m.y }}>{m.label}</span>)}

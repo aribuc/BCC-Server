@@ -74,9 +74,9 @@ export function SearchField({ list }: { list: Photo[] }) {
     <form ref={form} className={`hsearch psearch ${open && !text ? "open" : ""}`} role="search" onSubmit={(e) => { e.preventDefault(); setOpen(false); input.current?.blur(); if (text.trim()) nav(`${PAGE}?q=${encodeURIComponent(text.trim())}`, { replace: on }); }}
       onKeyDown={(e) => { if (e.key === "Escape") { setOpen(false); input.current?.blur(); } }} onBlur={(e) => { if (e.relatedTarget && !form.current?.contains(e.relatedTarget as Node)) setOpen(false); }}>
       <Search size={18} />
-      <input ref={input} value={text} placeholder="In deinen Fotos suchen" aria-label="In deinen Fotos suchen" enterKeyHint="search" autoComplete="off"
+      <input ref={input} value={text} placeholder="Search your photos" aria-label="Search your photos" enterKeyHint="search" autoComplete="off"
         onFocus={() => setOpen(true)} onChange={(e) => { typed.current = true; setText(e.target.value); }} />
-      {text && <button type="button" aria-label="Suche leeren" onClick={() => { typed.current = true; setText(""); input.current?.focus(); }}><X size={17} /></button>}
+      {text && <button type="button" aria-label="Clear the search" onClick={() => { typed.current = true; setText(""); input.current?.focus(); }}><X size={17} /></button>}
       {open && !text && !on && <div className="psuggest card"><Suggestions list={list} small onPick={() => setOpen(false)} /></div>}
     </form>
   );
@@ -95,12 +95,12 @@ function Suggestions({ list, small, onPick }: { list: Photo[]; small?: boolean; 
   );
   return (
     <div className="psuggestions">
-      {s.places.length > 0 && <section><h3><MapPin size={16} />Orte</h3><div className="psug-places">
+      {s.places.length > 0 && <section><h3><MapPin size={16} />Places</h3><div className="psug-places">
         {s.places.map((x) => <Link key={x.label} to={to(x.label)} className="psug-place" onClick={onPick}><span className="pcover"><Cover p={x.cover} sharp={!small} /></span><span className="ellipsis">{x.label}</span></Link>)}
       </div></section>}
-      {chips("Jahre", <CalendarDays size={16} />, s.years)}
-      {chips("Kameras", <Camera size={16} />, s.cams)}
-      <p className="faint small">Du kannst auch nach Monat, Wochentag oder Tageszeit suchen, zum Beispiel „Dezember 2024“, „Samstag abends“, „Weihnachten“, „Video“ oder „Favorit“.</p>
+      {chips("Years", <CalendarDays size={16} />, s.years)}
+      {chips("Cameras", <Camera size={16} />, s.cams)}
+      <p className="faint small">You can also search by month, weekday or time of day, for example “December 2024”, “Saturday evening”, “Christmas”, “video” or “favourite”.</p>
     </div>
   );
 }
@@ -114,14 +114,14 @@ export function SearchPage({ list, reload }: { list: Photo[]; reload: () => void
   const byId = useMemo(() => (albums.length ? new Map(list.map((p) => [p.id, p])) : null), [albums, list]);
   const first = useRef(true);
   useLayoutEffect(() => { if (first.current) first.current = false; else window.scrollTo(0, 0); }, [wanted]);
-  if (!q) return <><div className="phead"><div className="grow"><h1>Suche</h1><p>Wonach suchst du?</p></div></div><Suggestions list={list} /></>;
-  if (!b || !wanted) return <Loading label="Fotos werden durchsucht…" />;
+  if (!q) return <><div className="phead"><div className="grow"><h1>Search</h1><p>What are you looking for?</p></div></div><Suggestions list={list} /></>;
+  if (!b || !wanted) return <Loading label="Searching your photos…" />;
   return (
-    <Grid items={hits} reload={reload} lockable title={`„${wanted}“`} note={hits.length ? count(hits.length, "Treffer", "Treffer") : undefined}
-      before={albums.length > 0 && <section className="phits"><h2>Alben</h2><div className="palbums" data-glide="cards">{albums.map((a) => {
+    <Grid items={hits} reload={reload} lockable title={`“${wanted}”`} note={hits.length ? count(hits.length, "result", "results") : undefined}
+      before={albums.length > 0 && <section className="phits"><h2>Albums</h2><div className="palbums" data-glide="cards">{albums.map((a) => {
         const items = a.items.map((id) => byId?.get(id)).filter((p): p is Photo => !!p);
         return <AlbumCard key={a.id} a={a} cover={items.find((p) => p.id === a.cover) ?? items[0]} n={a.items.length} note="" />;
       })}</div></section>}
-      empty={<Empty icon={<Search size={26} />} title={albums.length ? "Keine einzelnen Fotos gefunden" : "Nichts gefunden"} text="Versuche es mit einem Ort, einem Monat, einer Kamera oder einem Wort aus dem Namen oder der Beschreibung." />} />
+      empty={<Empty icon={<Search size={26} />} title={albums.length ? "No single photos found" : "Nothing found"} text="Try a place, a month, a camera or a word from the name or the description." />} />
   );
 }

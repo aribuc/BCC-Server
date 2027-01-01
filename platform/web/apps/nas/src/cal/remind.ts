@@ -32,7 +32,7 @@ export async function sealCard(priv: CryptoKey, pub: c.Bytes, device: string, ca
 }
 export async function openCard(priv: CryptoKey, pub: c.Bytes, device: string, sealed: string): Promise<Card> {
   const o = JSON.parse(c.fromUtf8(await c.open(await cardKey(priv, pub), sealed, `push-dev:${device}`))) as Partial<Card>;
-  if (typeof o.pub !== "string") throw new Error("Karte ohne Schlüssel");
+  if (typeof o.pub !== "string") throw new Error("card without a key");
   return { pub: o.pub, zone: typeof o.zone === "string" ? o.zone : "Europe/Berlin", hidden: Array.isArray(o.hidden) ? o.hidden : [] };
 }
 

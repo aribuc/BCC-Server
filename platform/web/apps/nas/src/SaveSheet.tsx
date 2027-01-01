@@ -16,7 +16,7 @@ export function SaveSheet() {
 function Sheet({ files }: { files: FileLink[] }) {
   const [st, setSt] = useState<State>({ s: "load", done: 0, total: 0 });
   const [shown, setShown] = useState(false);        // small files are there at once, no dialog for them
-  const what = files.length === 1 ? `„${files[0].name}“` : `${files.length} Dateien`;
+  const what = files.length === 1 ? `“${files[0].name}”` : `${files.length} files`;
 
   const share = async (list: File[]) => {
     try {
@@ -26,7 +26,7 @@ function Sheet({ files }: { files: FileLink[] }) {
       const n = (e as Error).name;
       if (n === "AbortError") savedAll();                                       // closed without choosing something
       else if (n === "NotAllowedError") { setSt({ s: "ready", files: list }); setShown(true); }   // took too long: it needs a new tap
-      else { setSt({ s: "bad", text: "Das Teilen-Menü ließ sich nicht öffnen." }); setShown(true); }
+      else { setSt({ s: "bad", text: "The share menu could not be opened." }); setShown(true); }
     }
   };
 
@@ -36,24 +36,24 @@ function Sheet({ files }: { files: FileLink[] }) {
     fetchAll(files, (done, total) => setSt({ s: "load", done, total }), stop.signal).then(share).catch((e: Error) => {
       if (stop.signal.aborted) return;
       setSt({ s: "bad", text: e instanceof TooBig
-        ? `Das ist zu groß für die App (höchstens ${bytes(LIMIT)}). Öffne das NAS in Safari und lade es dort herunter.` : e.message });
+        ? `This is too large for the app (at most ${bytes(LIMIT)}). Open the website in Safari and download it there.` : e.message });
       setShown(true);
     });
     return () => { clearTimeout(t); stop.abort(); };
   }, []);   // eslint-disable-line react-hooks/exhaustive-deps
 
   return (
-    <Dialog open={shown} onClose={savedAll} title={st.s === "ready" ? "Fertig geladen" : st.s === "bad" ? "Hat nicht geklappt" : "Wird geladen"}
+    <Dialog open={shown} onClose={savedAll} title={st.s === "ready" ? "Downloaded" : st.s === "bad" ? "That did not work" : "Downloading"}
       footer={<>
-        <Button onClick={savedAll}>{st.s === "bad" ? "Schließen" : "Abbrechen"}</Button>
-        {st.s === "ready" && <Button variant="primary" icon={<Share size={17} />} onClick={() => void share(st.files)}>Sichern oder teilen</Button>}
+        <Button onClick={savedAll}>{st.s === "bad" ? "Close" : "Cancel"}</Button>
+        {st.s === "ready" && <Button variant="primary" icon={<Share size={17} />} onClick={() => void share(st.files)}>Save or share</Button>}
       </>}>
       {st.s === "bad" ? <Alert>{st.text}</Alert> : (
         <div className="stack" style={{ gap: 10 }}>
           <span style={{ overflowWrap: "anywhere" }}>{what}</span>
           {st.s === "load" && <>
             <Meter value={st.total ? (st.done / st.total) * 100 : 0} warnAt={101} badAt={101} />
-            <span className="small faint">{bytes(st.done)}{st.total ? ` von ${bytes(st.total)}` : ""}</span>
+            <span className="small faint">{bytes(st.done)}{st.total ? ` of ${bytes(st.total)}` : ""}</span>
           </>}
         </div>)}
     </Dialog>

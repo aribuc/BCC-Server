@@ -47,7 +47,7 @@ export async function fetchAll(files: FileLink[], progress: (done: number, total
   let before = 0;
   for (const f of files) {
     const r = await fetch(f.url, { signal, credentials: "same-origin" });
-    if (!r.ok || !r.body) throw new Error("Die Datei konnte nicht geladen werden.");
+    if (!r.ok || !r.body) throw new Error("The file could not be loaded.");
     const size = Number(r.headers.get("content-length") ?? 0);
     if (before + size > LIMIT) { void r.body.cancel(); throw new TooBig(); }
     // small blobs instead of one big buffer: the browser may keep them outside of the page's memory
@@ -62,7 +62,7 @@ export async function fetchAll(files: FileLink[], progress: (done: number, total
       if (before + got > LIMIT) { void reader.cancel(); throw new TooBig(); }
       progress(before + got, files.length === 1 ? size : 0);
     }
-    if (size && got !== size) throw new Error("Die Datei kam nicht vollständig an.");
+    if (size && got !== size) throw new Error("The file did not arrive completely.");
     before += got;
     out.push(new File(parts, f.name, { type: r.headers.get("content-type") ?? "" }));
   }

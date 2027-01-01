@@ -23,22 +23,22 @@ export function InfoEdit({ photo, open, onClose, onSaved }: { photo: Photo; open
   }, [open, photo]);
   const save = async () => {
     const t = Date.parse(when);
-    if (!Number.isFinite(t)) { toast("bad", "Bitte ein gültiges Datum eingeben."); return; }
+    if (!Number.isFinite(t)) { toast("bad", "Please enter a valid date."); return; }
     setBusy(true);
     try {
       const sec = Math.floor(t / 1000);
       await d.setInfo(photo, { ...(toLocal(photo.when) !== when ? { taken: sec } : {}), place, desc });
-      toast("ok", "Infos gespeichert.");
+      toast("ok", "Info saved.");
       onSaved(); onClose();
     } catch (e) { toast("bad", (e as Error).message); } finally { setBusy(false); }
   };
   return (
-    <Dialog open={open} onClose={() => !busy && onClose()} title="Infos bearbeiten"
-      footer={<><Button onClick={onClose} disabled={busy}>Abbrechen</Button><Button variant="primary" loading={busy} onClick={save}>Speichern</Button></>}>
+    <Dialog open={open} onClose={() => !busy && onClose()} title="Edit the info"
+      footer={<><Button onClick={onClose} disabled={busy}>Cancel</Button><Button variant="primary" loading={busy} onClick={save}>Save</Button></>}>
       <div className="stack" style={{ gap: 12 }}>
-        <Field label="Aufgenommen am">{(id) => <Input id={id} type="datetime-local" value={when} onChange={(e) => setWhen(e.target.value)} />}</Field>
-        <Field label="Ort">{(id) => <Input id={id} value={place} maxLength={200} placeholder="z. B. Kiel, Strand" onChange={(e) => setPlace(e.target.value)} />}</Field>
-        <Field label="Beschreibung">{(id) => <textarea id={id} className="input" rows={4} maxLength={2000} value={desc} onChange={(e) => setDesc(e.target.value)} />}</Field>
+        <Field label="Taken on">{(id) => <Input id={id} type="datetime-local" value={when} onChange={(e) => setWhen(e.target.value)} />}</Field>
+        <Field label="Place">{(id) => <Input id={id} value={place} maxLength={200} placeholder="for example Brighton, beach" onChange={(e) => setPlace(e.target.value)} />}</Field>
+        <Field label="Description">{(id) => <textarea id={id} className="input" rows={4} maxLength={2000} value={desc} onChange={(e) => setDesc(e.target.value)} />}</Field>
       </div>
     </Dialog>
   );

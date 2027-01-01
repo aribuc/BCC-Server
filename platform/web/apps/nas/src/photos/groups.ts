@@ -5,9 +5,9 @@ export type GroupKind = "day" | "month" | "year" | "none";
 /** `from[g]` = first photo of group g in `order` (one more entry at the end). */
 export interface Arranged { order: Photo[]; from: Int32Array; keys: string[]; kind: GroupKind }
 
-const MONTHS = ["Januar", "Februar", "März", "April", "Mai", "Juni", "Juli", "August", "September", "Oktober", "November", "Dezember"];
-const SHORT = ["Jan.", "Feb.", "März", "Apr.", "Mai", "Juni", "Juli", "Aug.", "Sept.", "Okt.", "Nov.", "Dez."];
-const DAYS = ["So.", "Mo.", "Di.", "Mi.", "Do.", "Fr.", "Sa."];
+const MONTHS = ["January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"];
+const SHORT = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
+const DAYS = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
 
 export const monthTitle = (d: Date) => `${MONTHS[d.getMonth()]} ${d.getFullYear()}`;
 /** short form for the bubble of the time scale: "Dez. 2024" */
@@ -16,9 +16,9 @@ export const monthShort = (d: Date) => `${SHORT[d.getMonth()]} ${d.getFullYear()
 /** "Heute", "Gestern", "Mo., 21. Dez." (this year) or "Mo., 21. Dez. 2024". */
 export function dayTitle(d: Date, now: Date): string {
   const days = Math.round((Date.UTC(now.getFullYear(), now.getMonth(), now.getDate()) - Date.UTC(d.getFullYear(), d.getMonth(), d.getDate())) / 86400000);
-  if (days === 0) return "Heute";
-  if (days === 1) return "Gestern";
-  return `${DAYS[d.getDay()]}, ${d.getDate()}. ${SHORT[d.getMonth()]}${d.getFullYear() === now.getFullYear() ? "" : ` ${d.getFullYear()}`}`;
+  if (days === 0) return "Today";
+  if (days === 1) return "Yesterday";
+  return `${DAYS[d.getDay()]}, ${d.getDate()} ${SHORT[d.getMonth()]}${d.getFullYear() === now.getFullYear() ? "" : ` ${d.getFullYear()}`}`;
 }
 
 export function groupTitle(kind: GroupKind, sec: number, now: Date): string {

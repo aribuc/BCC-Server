@@ -1,6 +1,6 @@
 /**
  * Fotos › Gesperrt: the locked folder. Opens only with Windows Hello / a passkey (WebAuthn PRF) or the recovery code;
- * its key and photos stay in RAM and are forgotten after 5 minutes without activity, on reload or with „Sperren“.
+ * its key and photos stay in RAM and are forgotten after 5 minutes without activity, on reload or with “Lock”.
  */
 import { useCallback, useEffect, useMemo, useState } from "react";
 import type { FormEvent } from "react";
@@ -15,7 +15,7 @@ import * as d from "./data";
 import type { Photo } from "./gallery";
 import { Stage } from "./Stage";
 
-const NO_PRF = "Dieser Browser kann den gesperrten Ordner nicht öffnen.";
+const NO_PRF = "This browser cannot open the locked folder.";
 
 function useLockOpen(): boolean {
   const [open, setOpen] = useState(session.lockedOpen());
@@ -52,13 +52,13 @@ function Closed() {
     try { await fn(); if (ok) toast("ok", ok); } catch (e) { setError((e as Error).message); } finally { setBusy(false); setTick((t) => t + 1); }
   };
 
-  if (!lk) return <Alert>Bitte melde dich neu an.</Alert>;
+  if (!lk) return <Alert>Please sign in again.</Alert>;
   if (error && !look) return <Alert>{error}</Alert>;
   if (!look || supported === null) return <Loading />;
   const { state, copy, empty, fingerprint } = look;
   // no way in from here: waiting, never asked, or Windows Hello did not work just now
   const outside = supported && (state === "pending" || state === "unregistered" || (state === "ready" && !!error));
-  const noPrf = <Alert tone="warn">{NO_PRF} Dafür braucht er Windows Hello oder einen Passkey (z. B. Edge oder Chrome).</Alert>;
+  const noPrf = <Alert tone="warn">{NO_PRF} It needs Windows Hello or a passkey for that (for example Edge or Chrome).</Alert>;
 
   return (
     <div className="stack" style={{ maxWidth: 560 }}>
@@ -66,56 +66,56 @@ function Closed() {
       {state === "none" && (!supported ? noPrf : (
         <Card pad>
           <div className="stack">
-            <div className="row" style={{ gap: 8 }}><Lock size={18} /><strong>Gesperrter Ordner</strong></div>
+            <div className="row" style={{ gap: 8 }}><Lock size={18} /><strong>Locked folder</strong></div>
             <p className="muted small" style={{ margin: 0 }}>
-              Fotos hier sind extra verschlüsselt: nur mit Windows Hello oder Passkey auf freigeschalteten Geräten lesbar.
-              Sie erscheinen nicht in der Zeitleiste, Suche oder bei Duplikaten.
+              Photos in here are encrypted once more: they can only be read with Windows Hello or a passkey on approved devices.
+              They do not appear in the timeline, in the search or with the duplicates.
             </p>
-            <Alert tone="warn">Ohne Wiederherstellungs-Code und ohne freigeschaltetes Gerät sind gesperrte Fotos verloren.</Alert>
-            <Alert tone="info">Bitte vorher auf jedem Handy die BCC Gallerie und die BCC-App aktualisieren – ältere Versionen laden gesperrte Fotos sonst wieder hoch.</Alert>
+            <Alert tone="warn">Without the recovery code and without an approved device, locked photos are lost.</Alert>
+            <Alert tone="info">Please update BCC Gallerie and the BCC app on every phone first. Older versions would upload locked photos again.</Alert>
             <Button variant="primary" icon={<ShieldCheck size={16} />} loading={busy}
-              onClick={() => run(() => session.unlockLocked("setup"), "Gesperrter Ordner eingerichtet.")}>Einrichten</Button>
+              onClick={() => run(() => session.unlockLocked("setup"), "Locked folder set up.")}>Set up</Button>
           </div>
         </Card>
       ))}
       {state === "ready" && (
-        <Empty icon={<Lock size={26} />} title="Gesperrt" text="Öffnen mit Windows Hello oder Passkey."
-          action={<Button variant="primary" icon={<LockOpen size={16} />} loading={busy} onClick={() => run(() => session.unlockLocked("hello"))}>Entsperren</Button>} />
+        <Empty icon={<Lock size={26} />} title="Locked" text="Open it with Windows Hello or a passkey."
+          action={<Button variant="primary" icon={<LockOpen size={16} />} loading={busy} onClick={() => run(() => session.unlockLocked("hello"))}>Unlock</Button>} />
       )}
       {state === "pending" && (
         <Card pad>
           <div className="stack">
-            <Alert tone="info">Dieser Browser wartet auf Freigabe. Öffne den gesperrten Ordner auf einem freigeschalteten Gerät und tippe dort „Freigeben“.</Alert>
-            {fingerprint && <p className="small" style={{ margin: 0 }}>Prüfzeichen dieses Browsers: <strong className="mono">{fingerprint}</strong><br />
-              <span className="muted">Gib nur frei, wenn das freigebende Gerät genau dieses Prüfzeichen zeigt.</span></p>}
-            <Button onClick={() => setTick((t) => t + 1)}>Erneut prüfen</Button>
+            <Alert tone="info">This browser is waiting for approval. Open the locked folder on an approved device and tap “Approve” there.</Alert>
+            {fingerprint && <p className="small" style={{ margin: 0 }}>Check code of this browser: <strong className="mono">{fingerprint}</strong><br />
+              <span className="muted">Only approve it if the other device shows exactly this check code.</span></p>}
+            <Button onClick={() => setTick((t) => t + 1)}>Check again</Button>
           </div>
         </Card>
       )}
       {state === "unregistered" && (!supported ? noPrf : (
         <Card pad>
           <div className="stack">
-            <p className="muted small" style={{ margin: 0 }}>Dieser Browser hat noch keinen Zugang zum gesperrten Ordner.</p>
+            <p className="muted small" style={{ margin: 0 }}>This browser has no access to the locked folder yet.</p>
             <Button variant="primary" icon={<ShieldCheck size={16} />} loading={busy}
-              onClick={() => run(() => lk.register(), "Zugang angefragt.")}>Zugang anfragen</Button>
+              onClick={() => run(() => lk.register(), "Asked for access.")}>Ask for access</Button>
           </div>
         </Card>
       ))}
       {(state === "pending" || state === "unregistered") && supported && copy !== "none" && !!session.currentKeys()?.hasRecovery && (
-        <CodeForm label="Mit Wiederherstellungs-Code öffnen" button="Öffnen" busy={busy}
-          hint={copy === "old" ? "Nimm hier den Code, der vor deinem neuen galt. Er wird nicht gespeichert." : undefined}
+        <CodeForm label="Open with the recovery code" button="Open" busy={busy}
+          hint={copy === "old" ? "Use the code here that was valid before your new one. It is not saved." : undefined}
           onCode={(code) => run(() => session.unlockLocked({ code }))} />
       )}
       {outside && empty && (
         <Card pad>
           <div className="stack">
-            <div className="row" style={{ gap: 8 }}><ShieldCheck size={18} /><strong>Neu einrichten</strong></div>
+            <div className="row" style={{ gap: 8 }}><ShieldCheck size={18} /><strong>Set up again</strong></div>
             <p className="muted small" style={{ margin: 0 }}>
-              Im gesperrten Ordner liegt gerade nichts. Kommst du auf keinem Gerät mehr hinein, richte ihn hier einfach neu ein.
-              Deine anderen Geräte brauchen danach einmal eine neue Freigabe.
+              There is nothing in the locked folder right now. If you cannot open it on any device any more, simply set it up again here.
+              After that your other devices have to be approved once more.
             </p>
             <Button icon={<ShieldCheck size={16} />} loading={busy}
-              onClick={() => run(() => session.unlockLocked("anew"), "Gesperrter Ordner neu eingerichtet.")}>Neu einrichten</Button>
+              onClick={() => run(() => session.unlockLocked("anew"), "The locked folder is set up again.")}>Set up again</Button>
           </div>
         </Card>
       )}
@@ -123,7 +123,7 @@ function Closed() {
   );
 }
 
-function CodeForm({ label, button, busy, onCode, hint = "24 Zeichen, Bindestriche und Leerzeichen sind egal. Er wird nicht gespeichert." }: {
+function CodeForm({ label, button, busy, onCode, hint = "24 characters, hyphens and spaces do not matter. It is not saved." }: {
   label: string; button: string; busy: boolean; onCode: (code: string) => void; hint?: string;
 }) {
   const [code, setCode] = useState("");
@@ -131,7 +131,7 @@ function CodeForm({ label, button, busy, onCode, hint = "24 Zeichen, Bindestrich
   return (
     <form className="card card-pad stack" onSubmit={submit}>
       <div className="row small" style={{ gap: 8 }}><KeyRound size={16} /><strong>{label}</strong></div>
-      <Field label="Wiederherstellungs-Code" hint={hint}>
+      <Field label="Recovery code" hint={hint}>
         {(id) => <Input id={id} value={code} onChange={(e) => setCode(e.target.value)} autoComplete="off" autoCapitalize="characters" spellCheck={false} />}
       </Field>
       <Button type="submit" loading={busy} disabled={code.replace(/[\s-]/g, "").length < 24}>{button}</Button>
@@ -153,7 +153,7 @@ function OpenFolder({ reload }: { reload: () => void }) {
     setBusy(true);
     try {
       await d.moveFromLocked(ids);
-      toast("ok", ids.length === 1 ? "Zurück in der Galerie." : `${ids.length} zurück in der Galerie.`);
+      toast("ok", ids.length === 1 ? "Back in the gallery." : `${ids.length} back in the gallery.`);
       setSel(new Set()); setView(null); refresh(); reload();
     } catch (e) { toast("bad", (e as Error).message); } finally { setBusy(false); }
   };
@@ -162,18 +162,18 @@ function OpenFolder({ reload }: { reload: () => void }) {
   return (
     <div className="stack">
       <div className="row" style={{ gap: 8 }}>
-        <span className="grow small muted"><LockOpen size={14} /> Offen – sperrt nach 5 Minuten ohne Aktivität.</span>
-        <Button icon={<Lock size={16} />} onClick={() => session.lockNow()}>Sperren</Button>
+        <span className="grow small muted"><LockOpen size={14} /> Open. Locks itself after 5 minutes without activity.</span>
+        <Button icon={<Lock size={16} />} onClick={() => session.lockNow()}>Lock</Button>
       </div>
       {sel.size > 0 && (
         <div className="selbar">
-          <Button variant="ghost" size="sm" icon={<X size={18} />} aria-label="Auswahl aufheben" onClick={() => setSel(new Set())} />
-          <span className="sel-count grow">{sel.size} ausgewählt</span>
-          <Button variant="ghost" size="sm" icon={<Undo2 size={17} />} loading={busy} onClick={() => takeOut([...sel])}>Herausholen</Button>
+          <Button variant="ghost" size="sm" icon={<X size={18} />} aria-label="Clear the selection" onClick={() => setSel(new Set())} />
+          <span className="sel-count grow">{sel.size} selected</span>
+          <Button variant="ghost" size="sm" icon={<Undo2 size={17} />} loading={busy} onClick={() => takeOut([...sel])}>Take out</Button>
         </div>
       )}
       {!order.length ? (
-        <Empty icon={<Lock size={26} />} title="Noch nichts gesperrt" text="Wähle in der Zeitleiste Fotos aus und tippe „In gesperrten Ordner“." />
+        <Empty icon={<Lock size={26} />} title="Nothing locked yet" text="Select photos in the timeline and tap “Move to the locked folder”." />
       ) : (
         <div className="pgrid">
           {order.map((p, i) => (
@@ -181,7 +181,7 @@ function OpenFolder({ reload }: { reload: () => void }) {
               onClick={() => (sel.size ? toggle(p.id) : setView(i))} onKeyDown={(e) => e.key === "Enter" && setView(i)}>
               <LockedThumb p={p} />
               {p.video && <span className="ptile-badge"><Film size={13} /></span>}
-              <button className="ptile-check" aria-label={sel.has(p.id) ? "Abwählen" : "Auswählen"} onClick={(e) => { e.stopPropagation(); toggle(p.id); }}>
+              <button className="ptile-check" aria-label={sel.has(p.id) ? "Deselect" : "Select"} onClick={(e) => { e.stopPropagation(); toggle(p.id); }}>
                 <Check size={16} strokeWidth={3} />
               </button>
             </div>
@@ -220,13 +220,13 @@ function LockedViewer({ list, index, onIndex, onClose, busy, onTakeOut }: {
   return (
     <div className="pviewer awake" role="dialog" aria-modal="true" aria-label={p.name}><div className="pviewer-main">
       <div className="pviewer-bar">
-        <Button variant="ghost" icon={<ArrowLeft size={22} />} aria-label="Schließen" onClick={onClose} />
+        <Button variant="ghost" icon={<ArrowLeft size={22} />} aria-label="Close" onClick={onClose} />
         <span className="grow ellipsis small">{dateTime(p.when)}</span>
-        <Button variant="ghost" icon={<Undo2 size={20} />} loading={busy} onClick={() => onTakeOut(p)}>Herausholen</Button>
+        <Button variant="ghost" icon={<Undo2 size={20} />} loading={busy} onClick={() => onTakeOut(p)}>Take out</Button>
       </div>
       <Stage list={list} index={index} onIndex={onIndex} onClose={onClose} />
-      {index > 0 && <button className="pnav left" aria-label="Vorheriges" onClick={() => onIndex(index - 1)}><ChevronLeft size={30} /></button>}
-      {index < list.length - 1 && <button className="pnav right" aria-label="Nächstes" onClick={() => onIndex(index + 1)}><ChevronRight size={30} /></button>}
+      {index > 0 && <button className="pnav left" aria-label="Previous" onClick={() => onIndex(index - 1)}><ChevronLeft size={30} /></button>}
+      {index < list.length - 1 && <button className="pnav right" aria-label="Next" onClick={() => onIndex(index + 1)}><ChevronRight size={30} /></button>}
     </div></div>
   );
 }
@@ -257,39 +257,39 @@ function Devices() {
   };
   const blocked = !!drop && lockedRemoveBlocked(list, drop.id, hasRc);
   return (
-    <Card title="Geräte mit Zugang" icon={<ShieldCheck size={18} />}>
+    <Card title="Devices with access" icon={<ShieldCheck size={18} />}>
       <div className="stack">
         {list.map((x) => (
           <div key={x.id} className="row" style={{ gap: 8 }}>
-            <span className="grow ellipsis">{x.name}{x.id === lk.thisDevice && <span className="faint small"> · dieser Browser</span>}
+            <span className="grow ellipsis">{x.name}{x.id === lk.thisDevice && <span className="faint small"> · this browser</span>}
               {fps[x.id] ? <span className="faint small mono"> · {fps[x.id]}</span>
-                : fps[x.id] === "" && <span className="danger-text small"> · Prüfzeichen nicht lesbar</span>}</span>
-            {!x.wrap && <Badge tone="warn">wartet</Badge>}
-            {!x.wrap && <Button size="sm" variant="primary" disabled={busy || !fps[x.id]} title={fps[x.id] === "" ? "Ohne lesbares Prüfzeichen nicht möglich – Gerät entfernen und neu koppeln" : undefined} onClick={() => setGive(x)}>Freigeben</Button>}
-            <Button size="sm" variant="ghost" className="danger-text" icon={<Trash2 size={15} />} disabled={busy} onClick={() => setDrop(x)}>Entfernen</Button>
+                : fps[x.id] === "" && <span className="danger-text small"> · check code cannot be read</span>}</span>
+            {!x.wrap && <Badge tone="warn">is waiting</Badge>}
+            {!x.wrap && <Button size="sm" variant="primary" disabled={busy || !fps[x.id]} title={fps[x.id] === "" ? "Not possible without a readable check code. Remove the device and pair it again" : undefined} onClick={() => setGive(x)}>Approve</Button>}
+            <Button size="sm" variant="ghost" className="danger-text" icon={<Trash2 size={15} />} disabled={busy} onClick={() => setDrop(x)}>Remove</Button>
           </div>
         ))}
       </div>
-      <Dialog open={!!give} onClose={() => !busy && setGive(null)} title="Gerät freigeben?"
-        footer={<><Button onClick={() => setGive(null)} disabled={busy}>Abbrechen</Button>
-          <Button variant="primary" loading={busy} disabled={!give || !fps[give.id]} onClick={() => give && fps[give.id] && act(() => lk.approve(give.id, give.pub), `${give.name} freigegeben.`)}>Prüfzeichen stimmt – freigeben</Button></>}>
+      <Dialog open={!!give} onClose={() => !busy && setGive(null)} title="Approve the device?"
+        footer={<><Button onClick={() => setGive(null)} disabled={busy}>Cancel</Button>
+          <Button variant="primary" loading={busy} disabled={!give || !fps[give.id]} onClick={() => give && fps[give.id] && act(() => lk.approve(give.id, give.pub), `${give.name} is approved.`)}>The check code matches, approve</Button></>}>
         <div className="stack">
-          <p style={{ margin: 0 }}>„{give?.name}“ bekommt Zugang zum gesperrten Ordner.</p>
-          <p style={{ margin: 0 }}>Prüfzeichen: <strong className="mono">{give ? fps[give.id] : ""}</strong></p>
-          <Alert tone="warn">Vergleiche es mit dem Prüfzeichen, das das wartende Gerät selbst zeigt. Gib nur frei, wenn beide genau gleich sind.</Alert>
+          <p style={{ margin: 0 }}>“{give?.name}” gets access to the locked folder.</p>
+          <p style={{ margin: 0 }}>Check code: <strong className="mono">{give ? fps[give.id] : ""}</strong></p>
+          <Alert tone="warn">Compare it with the check code the waiting device itself shows. Only approve it if both are exactly the same.</Alert>
         </div>
       </Dialog>
-      <Dialog open={!!drop} onClose={() => !busy && setDrop(null)} title="Gerät entfernen?"
-        footer={<><Button onClick={() => setDrop(null)} disabled={busy}>{blocked ? "Schließen" : "Abbrechen"}</Button>
-          {!blocked && <Button variant="danger" loading={busy} onClick={() => drop && act(async () => { await lk.remove(drop.id); if (drop.id === lk.thisDevice) session.lockNow(); }, "Gerät entfernt.")}>„{drop?.name}“ entfernen</Button>}</>}>
+      <Dialog open={!!drop} onClose={() => !busy && setDrop(null)} title="Remove the device?"
+        footer={<><Button onClick={() => setDrop(null)} disabled={busy}>{blocked ? "Close" : "Cancel"}</Button>
+          {!blocked && <Button variant="danger" loading={busy} onClick={() => drop && act(async () => { await lk.remove(drop.id); if (drop.id === lk.thisDevice) session.lockNow(); }, "Device removed.")}>Remove “{drop?.name}”</Button>}</>}>
         {blocked ? (
-          <Alert>„{drop?.name}“ ist das einzige freigeschaltete Gerät und es gibt keine Notfallkopie. Ohne es wären die gesperrten
-            Fotos für immer verloren. Lege zuerst eine Notfallkopie an oder gib ein weiteres Gerät frei.</Alert>
+          <Alert>“{drop?.name}” is the only approved device and there is no emergency copy. Without it the locked
+                              photos would be lost forever. Make an emergency copy first or approve another device.</Alert>
         ) : (
           <div className="stack">
-            <p className="muted" style={{ margin: 0 }}>„{drop?.name}“ kann den gesperrten Ordner danach nicht mehr öffnen.</p>
-            {drop?.id === lk.thisDevice && <Alert tone="warn">Das ist dieser Browser – der Ordner wird gleich gesperrt, und hier
-              brauchst du danach eine neue Freigabe.</Alert>}
+            <p className="muted" style={{ margin: 0 }}>“{drop?.name}” cannot open the locked folder any more after this.</p>
+            {drop?.id === lk.thisDevice && <Alert tone="warn">This is the browser you are using. The folder locks at once, and here
+                                                              you need a new approval after that.</Alert>}
           </div>
         )}
       </Dialog>
@@ -307,20 +307,20 @@ function Recovery() {
   useEffect(() => { lk?.copy().then(setCopy).catch(() => setCopy(null)); }, [lk]);
   if (!lk) return null;
   if (!personHasCode) {
-    return <Alert tone="warn">Dein Konto hat keinen Wiederherstellungs-Code. Gehen alle freigeschalteten Geräte verloren, sind die gesperrten Fotos weg.</Alert>;
+    return <Alert tone="warn">Your account has no recovery code. If all approved devices are lost, the locked photos are gone.</Alert>;
   }
   const save = async (code: string) => {
     setBusy(true); setError(null);
-    try { await lk.saveRecovery(code); setCopy("ok"); toast("ok", "Notfallkopie angelegt."); }
+    try { await lk.saveRecovery(code); setCopy("ok"); toast("ok", "Emergency copy made."); }
     catch (e) { setError((e as Error).message); } finally { setBusy(false); }
   };
   return (
     <div className="stack">
-      {copy === "ok" && <Alert tone="ok">Notfallkopie vorhanden: Mit deinem Wiederherstellungs-Code lässt sich der Ordner auch ohne Gerät öffnen.</Alert>}
-      {copy === "none" && <Alert tone="warn">Noch keine Notfallkopie. Ohne sie und ohne freigeschaltetes Gerät sind gesperrte Fotos verloren.</Alert>}
-      {copy === "old" && <Alert tone="warn">Die Notfallkopie gehört noch zu deinem alten Wiederherstellungs-Code. Gib hier den neuen ein, dann gilt er auch für diesen Ordner.</Alert>}
+      {copy === "ok" && <Alert tone="ok">There is an emergency copy: with your recovery code the folder can be opened even without a device.</Alert>}
+      {copy === "none" && <Alert tone="warn">No emergency copy yet. Without it and without an approved device, locked photos are lost.</Alert>}
+      {copy === "old" && <Alert tone="warn">The emergency copy still belongs to your old recovery code. Enter the new one here, then it is valid for this folder too.</Alert>}
       {error && <Alert>{error}</Alert>}
-      {(copy === "none" || copy === "old") && <CodeForm label="Notfallkopie mit Wiederherstellungs-Code anlegen" button="Anlegen" busy={busy} onCode={save} />}
+      {(copy === "none" || copy === "old") && <CodeForm label="Make an emergency copy with the recovery code" button="Make it" busy={busy} onCode={save} />}
     </div>
   );
 }

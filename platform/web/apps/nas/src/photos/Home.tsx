@@ -20,10 +20,10 @@ export function Home({ list, user, reload }: { list: Photo[]; user?: string; rel
   const now = new Date();
   return (
     <Grid items={shown} reload={reload} lockable title={greeting(now.getHours(), user)}
-      note={`${now.toLocaleDateString("de-DE", { weekday: "long", day: "numeric", month: "long" })} · ${count(shown.length, "Foto oder Video", "Fotos und Videos")}`}
-      actions={<MoreMenu label="Ansicht" items={[{ icon: off ? <Sparkles size={18} /> : <EyeOff size={18} />, label: off ? "Rückblicke einblenden" : "Rückblicke ausblenden", on: toggle }]} />}
+      note={`${now.toLocaleDateString("en-GB", { weekday: "long", day: "numeric", month: "long" })} · ${count(shown.length, "photo or video", "photos and videos")}`}
+      actions={<MoreMenu label="View" items={[{ icon: off ? <Sparkles size={18} /> : <EyeOff size={18} />, label: off ? "Show memories" : "Hide memories", on: toggle }]} />}
       before={shown.length > 0 && <Cards list={list} off={off} reload={reload} />}
-      empty={<Empty icon={<Images size={26} />} title="Noch keine Fotos" text="Ziehe Fotos und Videos hierher oder nutze „Neu“. Sie landen in Galerie/Jahr/Monat; was schon da ist, wird übersprungen." />} />
+      empty={<Empty icon={<Images size={26} />} title="No photos yet" text="Drag photos and videos here or use “New”. They go to gallery/year/month. What is already there is skipped." />} />
   );
 }
 
@@ -38,8 +38,8 @@ function Cards({ list, off, reload }: { list: Photo[]; off: boolean; reload: () 
   if (!pod && (off || !mems.length)) return null;
   return (
     <>
-      <Rail label="Foto des Tages und Rückblicke">
-        {pod && <Card p={pod} wide title="Foto des Tages" note={photoOfDayNote(pod, new Date())} onClick={(img) => fly(img, () => nav(loc.pathname, { state: { in: "tag" } }))} />}
+      <Rail label="Photo of the day and memories">
+        {pod && <Card p={pod} wide title="Photo of the day" note={photoOfDayNote(pod, new Date())} onClick={(img) => fly(img, () => nav(loc.pathname, { state: { in: "tag" } }))} />}
         {!off && mems.map((m) => { const c = byId.get(m.cover); return c && <Card key={m.kind + m.title} p={c} title={m.title} note={count(m.ids.length)} onClick={() => setOpen(m)} />; })}
       </Rail>
       {pod && state?.in === "tag" && <Viewer list={[pod]} index={0} onIndex={() => {}} onClose={back} reload={reload} />}
@@ -77,8 +77,8 @@ export function Rail({ label, children }: { label: string; children: ReactNode }
   return (
     <section className="prail" aria-label={label}>
       <div className="prail-row" ref={row} onScroll={look}>{children}</div>
-      {ends.left && <button className="prail-go left" aria-label="Zurück blättern" onClick={() => go(-1)}><ChevronLeft size={22} /></button>}
-      {ends.right && <button className="prail-go right" aria-label="Weiter blättern" onClick={() => go(1)}><ChevronRight size={22} /></button>}
+      {ends.left && <button className="prail-go left" aria-label="Scroll back" onClick={() => go(-1)}><ChevronLeft size={22} /></button>}
+      {ends.right && <button className="prail-go right" aria-label="Scroll on" onClick={() => go(1)}><ChevronRight size={22} /></button>}
     </section>
   );
 }

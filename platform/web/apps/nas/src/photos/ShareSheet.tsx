@@ -54,13 +54,13 @@ export default function ShareSheet({ photos, onDone }: { photos: Photo[]; onDone
     try {
       if (target) {
         const n = await d.addToShared(target, ids);
-        toast("ok", n ? `${n} ${n === 1 ? "Foto" : "Fotos"} hinzugefügt.` : "War schon alles im Album.");
+        toast("ok", n ? `${n} ${n === 1 ? "photo" : "photos"} added.` : "Everything was already in the album.");
         onDone(true);
         nav(`/fotos/alben/${encodeURIComponent(target)}`);
       } else {
         const ps = (people ?? []).filter((p) => chosen.has(p.name));
         const id = await d.createShared(name.trim() || suggested, ps, ids);
-        toast("ok", `Geteilt mit ${ps.map((p) => p.name).join(", ")}.`);
+        toast("ok", `Shared with ${ps.map((p) => p.name).join(", ")}.`);
         onDone(true);
         nav(`/fotos/alben/${encodeURIComponent(id)}`);
       }
@@ -68,25 +68,25 @@ export default function ShareSheet({ photos, onDone }: { photos: Photo[]; onDone
   };
   const can = !busy && (!!target || chosen.size > 0);
   return (
-    <Dialog open onClose={() => !busy && onDone(false)} title={`${photos.length} ${photos.length === 1 ? "Foto" : "Fotos"} teilen`}
+    <Dialog open onClose={() => !busy && onDone(false)} title={`Share ${photos.length} ${photos.length === 1 ? "photo" : "photos"}`}
       footer={<>
-        <Button onClick={() => onDone(false)} disabled={busy}>Abbrechen</Button>
-        <Button variant="primary" loading={busy} disabled={!can} onClick={go}>Teilen</Button>
+        <Button onClick={() => onDone(false)} disabled={busy}>Cancel</Button>
+        <Button variant="primary" loading={busy} disabled={!can} onClick={go}>Share</Button>
       </>}>
       {error && <Alert>{error}</Alert>}
-      <p className="muted small" style={{ marginTop: 0 }}>Nur mit Familienmitgliedern – Ende-zu-Ende verschlüsselt. Gesperrte Fotos werden nie geteilt.</p>
+      <p className="muted small" style={{ marginTop: 0 }}>Only with family members, end-to-end encrypted. Locked photos are never shared.</p>
       {!people ? (!error && <Spinner />) : people.length === 0
-        ? <p className="muted">Noch niemand aus der Familie hat die Verschlüsselung eingerichtet.</p>
+        ? <p className="muted">Nobody in the family has set up the encryption yet.</p>
         : <PersonPicker people={people} chosen={chosen} toggle={toggle} />}
       {chosen.size > 0 && (
         <label className="share-name">
-          <span className="small muted">Name des Albums</span>
+          <span className="small muted">Name of the album</span>
           <Input value={name} onChange={(e) => setName(e.target.value)} maxLength={120} />
         </label>
       )}
       {!!albums?.length && (
         <>
-          <div className="small muted" style={{ margin: "16px 0 6px" }}>Bestehende geteilte Alben</div>
+          <div className="small muted" style={{ margin: "16px 0 6px" }}>Existing shared albums</div>
           <div className="share-albums">
             {albums.map((a) => (
               <button key={a.id} type="button" className={`share-album ${target === a.id ? "on" : ""}`} aria-pressed={target === a.id}

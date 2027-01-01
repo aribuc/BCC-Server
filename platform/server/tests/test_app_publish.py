@@ -204,7 +204,7 @@ def test_lost_key_is_not_replaced(pub, site, tmp_path, capsys):  # noqa: F811
     pem.rename(tmp_path / "away.pem")
     with pytest.raises(SystemExit):
         put(pub, ext(tmp_path, "1.3.0"), "1.3.0")
-    assert "Sicherung" in capsys.readouterr().err and not pem.exists()
+    assert "from the backup" in capsys.readouterr().err and not pem.exists()
     # the key of another extension does not fit either
     pub.extension_key("other", None)
     (tmp_path / "keys/browser/other.pem").rename(pem)

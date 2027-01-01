@@ -6,13 +6,13 @@ import { isIpad } from "@ui/app";
 export function AsAppDialog({ open, onClose }: { open: boolean; onClose: () => void }) {
   const dev = isIpad() ? "iPad" : "iPhone";
   return (
-    <Dialog open={open} onClose={onClose} title={`Als App auf dem ${dev}`} footer={<Button variant="primary" onClick={onClose}>Verstanden</Button>}>
-      <p style={{ marginTop: 0 }}>Dann öffnet sich das NAS wie eine App, ohne Adresszeile und mit eigenem Symbol.</p>
+    <Dialog open={open} onClose={onClose} title={`As an app on the ${dev}`} footer={<Button variant="primary" onClick={onClose}>Got it</Button>}>
+      <p style={{ marginTop: 0 }}>Then the server opens like an app, without an address bar and with its own icon.</p>
       <ol className="as-app">
-        <li>Tippe in Safari auf <strong>Teilen</strong> <Share size={17} aria-hidden="true" />.{!isIpad() && " Das steckt je nach Einstellung im Menü neben der Adresszeile."}</li>
-        <li>Tippe auf <strong>„Zum Home-Bildschirm“</strong>. Falls das fehlt, zuerst auf <strong>„Mehr anzeigen“</strong>.</li>
-        <li>Lass <strong>„Als Web-App öffnen“</strong> an und tippe auf <strong>„Hinzufügen“</strong>.</li>
-        <li>Öffne die neue App <strong>„BCC“</strong> und gib sie einmal frei, so wie Safari beim ersten Mal.</li>
+        <li>In Safari, tap <strong>Share</strong> <Share size={17} aria-hidden="true" />.{!isIpad() && " Depending on your settings it is in the menu next to the address bar."}</li>
+        <li>Tap <strong>“Add to Home Screen”</strong>. If it is missing, first tap <strong>“View More”</strong>.</li>
+        <li>Leave <strong>“Open as Web App”</strong> switched on and tap <strong>“Add”</strong>.</li>
+        <li>Open the new app <strong>“BCC”</strong> and approve it once, like Safari the first time.</li>
       </ol>
     </Dialog>
   );

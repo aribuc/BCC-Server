@@ -15,7 +15,7 @@ const prfOf = (cred: PublicKeyCredential) => (cred.getClientExtensionResults() a
 const bytesOf = (b: ArrayBuffer | ArrayBufferView) => (b instanceof ArrayBuffer ? new Uint8Array(b) : new Uint8Array(b.buffer, b.byteOffset, b.byteLength).slice());
 
 export class NoPrf extends Error {
-  constructor() { super("Dieser Browser kann den gesperrten Ordner nicht öffnen."); }
+  constructor() { super("This browser cannot open the locked folder."); }
 }
 
 /** Can this browser do WebAuthn with PRF? (Where the browser cannot tell, setup checks it before anything is created.) */
@@ -31,7 +31,7 @@ export async function prfSupported(): Promise<boolean> {
 
 function cancelled(e: unknown): Error {
   const n = (e as { name?: string })?.name;
-  if (n === "NotAllowedError" || n === "AbortError") return new Error("Abgebrochen.");
+  if (n === "NotAllowedError" || n === "AbortError") return new Error("Cancelled.");
   if (n === "NotSupportedError" || n === "SecurityError") return new NoPrf();
   return e instanceof Error ? e : new Error(String(e));
 }
@@ -42,8 +42,8 @@ export async function createPrfCredential(user: string): Promise<{ credId: strin
   let cred: PublicKeyCredential;
   try {
     cred = (await navigator.credentials.create({ publicKey: {
-      rp: { id: rpId(), name: "BCC NAS – gesperrter Ordner" },
-      user: { id: c.random(16) as BufferSource, name: user, displayName: `${user} (gesperrter Ordner)` },
+      rp: { id: rpId(), name: "BCC NAS – locked folder" },
+      user: { id: c.random(16) as BufferSource, name: user, displayName: `${user} (locked folder)` },
       challenge: c.random(32) as BufferSource,
       pubKeyCredParams: [{ type: "public-key", alg: -7 }, { type: "public-key", alg: -257 }],
       authenticatorSelection: { userVerification: "required", residentKey: "preferred" },
@@ -51,7 +51,7 @@ export async function createPrfCredential(user: string): Promise<{ credId: strin
       extensions: { prf: { eval: { first: salt } } } as AuthenticationExtensionsClientInputs,
     } })) as PublicKeyCredential;
   } catch (e) { throw cancelled(e); }
-  if (!cred) throw new Error("Abgebrochen.");
+  if (!cred) throw new Error("Cancelled.");
   const out = prfOf(cred);
   if (!out || out.enabled === false) throw new NoPrf();
   const credId = c.b64(new Uint8Array(cred.rawId));

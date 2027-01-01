@@ -61,7 +61,7 @@ await ff.bookmarks.create({ parentId: "menu________", title: "Danach", url: "htt
 await cr.bookmarks.create({ parentId: "1", title: "Script", url: "javascript:void(0)" });
 await cr.bookmarks.create({ parentId: "1", title: "Leiste", url: "https://leiste.example" });
 for (let i = 0; i < 2; i++) { await run(true); await run(false); }
-assert.deepEqual(names(cr.find("2")), { 2: [{ "Lesezeichen-Menü": ["Im Menü", "Danach"] }] });      // stands for the menu Chromium does not have
+assert.deepEqual(names(cr.find("2")), { 2: [{ "Bookmarks menu": ["Im Menü", "Danach"] }] });      // stands for the menu Chromium does not have
 assert.deepEqual(names(ff.find("toolbar_____")), { toolbar_____: ["Leiste"] });
 assert.deepEqual(names(ff.find("unfiled_____")), { unfiled_____: [] });                             // the stand-in itself is not synced
 // a change in the stand-in folder reaches the menu, separator and smart folder stay

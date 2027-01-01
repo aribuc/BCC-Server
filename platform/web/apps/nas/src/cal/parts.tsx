@@ -26,8 +26,8 @@ export interface ViewProps {
 
 /** Key of the new event while it is being written. */
 export const GHOST = "neu";
-export const nameOf = (e: Ev) => e.title || "(ohne Titel)";
-export const ghostName = (e: Ev) => e.title || "Neuer Termin";
+export const nameOf = (e: Ev) => e.title || "(no title)";
+export const ghostName = (e: Ev) => e.title || "New event";
 /** Accounts are lower case, people are not. */
 export const cap = (name: string) => name.charAt(0).toUpperCase() + name.slice(1);
 /** For screen readers and tooltips: title, date and time in words. */

@@ -55,9 +55,9 @@ export function Breadcrumbs({ path, onGo }: { path: string; onGo: (p: string) =>
   const parts = all.slice(base);
   const rootPath = family ? "Familie" : "";
   return (
-    <nav className="crumbs" aria-label="Pfad">
+    <nav className="crumbs" aria-label="Path">
       <button onClick={() => onGo(rootPath)} className={parts.length === 0 ? "current" : ""}>
-        {family ? <><Users size={16} /> Familie</> : <><Home size={16} /> Meine Dateien</>}
+        {family ? <><Users size={16} /> Family</> : <><Home size={16} /> My files</>}
       </button>
       {parts.map((p, i) => (
         <span key={i} className="row" style={{ gap: 2 }}>
@@ -74,14 +74,14 @@ export type Action = "open" | "download" | "rename" | "move" | "delete";
 function MenuItems({ item, act, protectedItem }: { item: Item; act: (a: Action) => void; protectedItem?: boolean }) {
   return (
     <>
-      <button onClick={() => act("open")}><ExternalLink size={16} /> {item.type === "dir" ? "Öffnen" : "Vorschau / Öffnen"}</button>
-      {item.type === "file" && <button onClick={() => act("download")}><Download size={16} /> Herunterladen</button>}
+      <button onClick={() => act("open")}><ExternalLink size={16} /> {item.type === "dir" ? "Open" : "Preview / open"}</button>
+      {item.type === "file" && <button onClick={() => act("download")}><Download size={16} /> Download</button>}
       {!protectedItem && <>
         <div className="menu-sep" />
-        <button onClick={() => act("rename")}><Pencil size={16} /> Umbenennen</button>
-        <button onClick={() => act("move")}><FolderInput size={16} /> Verschieben</button>
+        <button onClick={() => act("rename")}><Pencil size={16} /> Rename</button>
+        <button onClick={() => act("move")}><FolderInput size={16} /> Move</button>
         <div className="menu-sep" />
-        <button className="danger" onClick={() => act("delete")}><Trash2 size={16} /> In den Papierkorb</button>
+        <button className="danger" onClick={() => act("delete")}><Trash2 size={16} /> Move to the trash</button>
       </>}
     </>
   );
@@ -101,7 +101,7 @@ export function RowMenu({ item, onAction, protectedItem }: { item: Item; onActio
   const act = (a: Action) => { setOpen(false); onAction(a); };
   return (
     <div className="menu-wrap" ref={ref} onClick={(e) => e.stopPropagation()}>
-      <button className="dots" aria-label="Aktionen" onClick={() => setOpen((o) => !o)}><MoreVertical size={18} /></button>
+      <button className="dots" aria-label="Actions" onClick={() => setOpen((o) => !o)}><MoreVertical size={18} /></button>
       {menu.mounted && <div className={`menu card ${menu.closing ? "closing" : ""}`}><MenuItems item={item} act={act} protectedItem={protectedItem} /></div>}
     </div>
   );
@@ -152,23 +152,23 @@ export function MoveDialog({ open, count, exclude, onClose, onMove }: {
   }, [dir, open]);
   const parts = dir ? dir.split("/") : [];
   return (
-    <Dialog open={open} onClose={onClose} title={`${count} Element${count > 1 ? "e" : ""} verschieben`}
+    <Dialog open={open} onClose={onClose} title={`Move ${count} item${count > 1 ? "s" : ""}`}
       footer={<>
-        <Button onClick={onClose}>Abbrechen</Button>
+        <Button onClick={onClose}>Cancel</Button>
         <Button variant="primary" loading={busy} onClick={async () => { setBusy(true); try { await onMove(dir); } finally { setBusy(false); } }}>
-          Hierher verschieben
+          Move here
         </Button>
       </>}>
       <div className="crumbs small" style={{ marginBottom: 8 }}>
-        <button onClick={() => setDir("")}><Home size={15} /> Meine Dateien</button>
+        <button onClick={() => setDir("")}><Home size={15} /> My files</button>
         {parts.map((p, i) => (
           <span key={i} className="row" style={{ gap: 2 }}><ChevronRight size={14} className="faint" />
             <button onClick={() => setDir(parts.slice(0, i + 1).join("/"))}>{p}</button></span>
         ))}
       </div>
       <div className="picker">
-        {dirs === null ? <div className="row small faint" style={{ padding: 12 }}><Spinner /> Lade…</div>
-          : dirs.length === 0 ? <div className="small faint" style={{ padding: 12 }}>Keine Unterordner.</div>
+        {dirs === null ? <div className="row small faint" style={{ padding: 12 }}><Spinner /> Loading…</div>
+          : dirs.length === 0 ? <div className="small faint" style={{ padding: 12 }}>No folders inside.</div>
             : dirs.map((d) => {
               const p = join(dir, d.name);
               const disabled = exclude.includes(p);
@@ -189,7 +189,7 @@ function Video({ item, url, poster }: { item: Item; url: string; poster?: string
   const from = { url, size: item.size ?? 0 };
   // the name of the file may lie
   const failed = () => void import("./video/player").then((m) => m.reallyAvi(from)).then((avi) => setBy(avi ? "avi" : "none"), () => setBy("none"));
-  if (by === "none") return <div className="preview-note">{poster && <img src={poster} alt="" />}<p>Dieses Videoformat kann der Browser nicht abspielen – bitte herunterladen.</p></div>;
+  if (by === "none") return <div className="preview-note">{poster && <img src={poster} alt="" />}<p>The browser cannot play this video format. Please download it.</p></div>;
   if (by === "avi") return <Suspense fallback={null}><AviPlayer {...from} poster={poster} /></Suspense>;
   return <video src={url} controls autoPlay playsInline poster={poster} onError={failed} />;
 }
@@ -203,7 +203,7 @@ export function Preview({ item, path, onClose }: { item: Item | null; path: stri
   useEffect(() => {
     setText(null); setRows(null); setFailed(false);
     let alive = true;                                           // a slow answer must not end up under the next file
-    if (item && k === "text") be.beginning(path).catch(() => "Konnte nicht geladen werden.").then((t) => { if (alive) setText(t); });
+    if (item && k === "text") be.beginning(path).catch(() => "Could not be loaded.").then((t) => { if (alive) setText(t); });
     if (item && k === "table") be.table(path).then((r) => { if (alive) setRows(r); }).catch(() => { if (alive) setFailed(true); });
     return () => { alive = false; };
   }, [item, path, k]);
@@ -214,25 +214,25 @@ export function Preview({ item, path, onClose }: { item: Item | null; path: stri
     <Dialog open wide onClose={onClose} title={<span className="ellipsis" style={{ display: "block", maxWidth: "60vw" }}>{item.name}</span>}
       footer={<>
         <span className="faint small grow">{bytes(item.size)}</span>
-        <Button variant="primary" icon={<Download size={16} />} onClick={() => saveOne(be.fileUrl(path), item.name)}>{k === "image" ? "Original herunterladen" : "Herunterladen"}</Button>
+        <Button variant="primary" icon={<Download size={16} />} onClick={() => saveOne(be.fileUrl(path), item.name)}>{k === "image" ? "Download the original" : "Download"}</Button>
       </>}>
       <div className="preview">
         {/* pictures: the original when the browser can show it, else the preview made on upload */}
         {k === "image" && !failed && <img src={be.pictureUrl(path)} alt={item.name} onError={() => setFailed(true)} />}
-        {k === "image" && failed && <div className="preview-note"><p>Dieses Bild kann hier nicht angezeigt werden. Lade es herunter, um es zu öffnen.</p></div>}
-        {k === "table" && failed && <pre>Konnte nicht geladen werden.</pre>}
+        {k === "image" && failed && <div className="preview-note"><p>This picture cannot be shown here. Download it to open it.</p></div>}
+        {k === "table" && failed && <pre>Could not be loaded.</pre>}
         {k === "video" && <Video key={url} item={item} url={url} poster={poster} />}
         {k === "audio" && <audio src={url} controls autoPlay />}
         {k === "pdf" && <iframe src={url} title={item.name} />}
-        {k === "office" && <div className="preview-note"><p>Für verschlüsselte Office-Dateien gibt es keine Vorschau im Browser – bitte herunterladen.</p></div>}
-        {k === "table" && !failed && (rows === null ? <pre>Lade…</pre> : (
+        {k === "office" && <div className="preview-note"><p>There is no preview in the browser for encrypted Office files. Please download it.</p></div>}
+        {k === "table" && !failed && (rows === null ? <pre>Loading…</pre> : (
           <div className="table-wrap">
             <table className="ptable"><tbody>
               {rows.map((r, i) => <tr key={i}>{r.map((c, j) => i === 0 ? <th key={j}>{c}</th> : <td key={j}>{c}</td>)}</tr>)}
             </tbody></table>
           </div>))}
-        {k === "text" && <pre>{text ?? "Lade…"}</pre>}
-        {k === "text" && text !== null && (item.size ?? 0) > be.TEXT_MAX && <p className="faint small">Das ist nur der Anfang. Lade die Datei herunter, um alles zu lesen.</p>}
+        {k === "text" && <pre>{text ?? "Loading…"}</pre>}
+        {k === "text" && text !== null && (item.size ?? 0) > be.TEXT_MAX && <p className="faint small">This is only the beginning. Download the file to read all of it.</p>}
       </div>
     </Dialog>
   );

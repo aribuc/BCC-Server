@@ -10,9 +10,9 @@ const clock = (s: number) => {
   const t = Math.floor(s + 0.05), h = Math.floor(t / 3600), two = (n: number) => String(n).padStart(2, "0");
   return h ? `${h}:${two(Math.floor(t / 60) % 60)}:${two(t % 60)}` : `${Math.floor(t / 60)}:${two(t % 60)}`;
 };
-const reason = (t: Trouble) => t.why === "format" ? `Dieses Video ist im Format „${t.name}“ gespeichert. Das kann die Website nicht abspielen – bitte herunterladen.`
-  : t.why === "network" ? "Das Video konnte nicht geladen werden. Vielleicht ist der Server aus oder die Verbindung weg."
-  : "Dieses Video lässt sich hier nicht abspielen, vielleicht ist die Datei beschädigt – bitte herunterladen.";
+const reason = (t: Trouble) => t.why === "format" ? `This video is stored in the format “${t.name}”. The website cannot play it. Please download it.`
+  : t.why === "network" ? "The video could not be loaded. Maybe the server is off or the connection is gone."
+  : "This video cannot be played here, maybe the file is damaged. Please download it.";
 
 type Full = Element & { webkitRequestFullscreen?: () => void };
 const fullNow = () => document.fullscreenElement ?? (document as { webkitFullscreenElement?: Element | null }).webkitFullscreenElement ?? null;
@@ -38,7 +38,7 @@ export function AviPlayer({ url, size, poster, active = true, onShow }: { url: s
     if (!b || !d) return;
     if (!moving.current) b.value = String(t);
     b.style.setProperty("--p", `${Math.min(100, (Number(b.value) / d) * 100)}%`);
-    b.setAttribute("aria-valuetext", `${clock(Number(b.value))} von ${clock(d)}`);
+    b.setAttribute("aria-valuetext", `${clock(Number(b.value))} of ${clock(d)}`);
   }, []);
 
   useEffect(() => {
@@ -107,7 +107,7 @@ export function AviPlayer({ url, size, poster, active = true, onShow }: { url: s
     <div className="preview-note avi-note">
       {poster && posterOk && <img src={poster} alt="" onError={() => setPosterOk(false)} />}
       <p>{reason(trouble)}</p>
-      {trouble.why === "network" && <Button icon={<RotateCcw size={16} />} onClick={() => setAgain((n) => n + 1)}>Noch einmal versuchen</Button>}
+      {trouble.why === "network" && <Button icon={<RotateCcw size={16} />} onClick={() => setAgain((n) => n + 1)}>Try again</Button>}
     </div>);
   const plays = state === "playing" || state === "waiting";
   return (
@@ -115,19 +115,19 @@ export function AviPlayer({ url, size, poster, active = true, onShow }: { url: s
       onPointerMove={(e) => e.pointerType === "mouse" && plays && wake()} onClick={tap}>
       <canvas ref={canvas} className={info ? "in" : ""} />
       {!info && poster && posterOk && <img className="avi-poster" src={poster} alt="" draggable={false} onError={() => setPosterOk(false)} />}
-      {slow && <span className="avi-wait"><LoaderCircle size={44} />{!info && part > 0.02 && <span>Wird vorbereitet … {Math.round(part * 100)} %</span>}</span>}
-      {info && (state === "paused" || state === "ended") && <button className="avi-big" aria-label="Abspielen" onClick={(e) => { e.stopPropagation(); player.current?.play(); }}><Play size={34} fill="currentColor" /></button>}
-      {info?.silent && <span className="avi-hint">Ohne Ton: „{info.silent}“ kann die Website nicht abspielen.</span>}
+      {slow && <span className="avi-wait"><LoaderCircle size={44} />{!info && part > 0.02 && <span>Getting ready … {Math.round(part * 100)} %</span>}</span>}
+      {info && (state === "paused" || state === "ended") && <button className="avi-big" aria-label="Play" onClick={(e) => { e.stopPropagation(); player.current?.play(); }}><Play size={34} fill="currentColor" /></button>}
+      {info?.silent && <span className="avi-hint">Without sound: the website cannot play “{info.silent}”.</span>}
       {info && <div className="avi-bar" onClick={(e) => e.stopPropagation()} onPointerDown={(e) => e.stopPropagation()} onKeyDown={(e) => { if (e.key.startsWith("Arrow") && e.target === bar.current) e.stopPropagation(); }}>
-        <button aria-label={plays ? "Pause" : "Abspielen"} title={plays ? "Pause" : "Abspielen"} onClick={() => player.current?.toggle()}>{plays ? <Pause size={20} fill="currentColor" /> : <Play size={20} fill="currentColor" />}</button>
+        <button aria-label={plays ? "Pause" : "Play"} title={plays ? "Pause" : "Play"} onClick={() => player.current?.toggle()}>{plays ? <Pause size={20} fill="currentColor" /> : <Play size={20} fill="currentColor" />}</button>
         <span ref={time} className="avi-time">0:00 / {clock(info.duration)}</span>
-        <input ref={bar} type="range" min={0} max={info.duration} step={Math.min(1, info.duration / 200)} defaultValue={0} aria-label="Stelle im Video"
+        <input ref={bar} type="range" min={0} max={info.duration} step={Math.min(1, info.duration / 200)} defaultValue={0} aria-label="Position in the video"
           onInput={drag} onPointerUp={drop} onPointerCancel={drop} onKeyDown={() => { keyed.current = true; }} onKeyUp={() => { keyed.current = false; drop(); }} onBlur={() => { keyed.current = false; drop(); }} />
-        {info.sound !== null && <button aria-label={level.muted ? "Ton an" : "Ton aus"} title={level.muted ? "Ton an" : "Ton aus"} onClick={mute}>{level.muted ? <VolumeX size={20} /> : <Volume2 size={20} />}</button>}
-        {info.sound !== null && <input className="avi-loud" type="range" min={0} max={1} step={0.02} value={level.muted ? 0 : level.loud} aria-label="Lautstärke"
+        {info.sound !== null && <button aria-label={level.muted ? "Sound on" : "Sound off"} title={level.muted ? "Sound on" : "Sound off"} onClick={mute}>{level.muted ? <VolumeX size={20} /> : <Volume2 size={20} />}</button>}
+        {info.sound !== null && <input className="avi-loud" type="range" min={0} max={1} step={0.02} value={level.muted ? 0 : level.loud} aria-label="Volume"
           style={{ "--p": `${(level.muted ? 0 : level.loud) * 100}%` } as React.CSSProperties}
           onChange={(e) => { const p = player.current, v = Number(e.target.value); if (!p) return; p.volume(v || p.level.loud, v === 0); setLevel(p.level); }} />}
-        {canFull && <button aria-label={full ? "Vollbild beenden" : "Vollbild"} title={full ? "Vollbild beenden" : "Vollbild"} onClick={toggleFull}>{full ? <Minimize size={20} /> : <Maximize size={20} />}</button>}
+        {canFull && <button aria-label={full ? "Leave full screen" : "Full screen"} title={full ? "Leave full screen" : "Full screen"} onClick={toggleFull}>{full ? <Minimize size={20} /> : <Maximize size={20} />}</button>}
       </div>}
     </div>
   );

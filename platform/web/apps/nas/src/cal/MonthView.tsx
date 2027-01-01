@@ -41,7 +41,7 @@ export function MonthView({ anchor, onWeek, onMore, onTurn, ...p }: ViewProps & 
 
   return (
     <div className="cal-month">
-      <div className="cal-month-head"><span>KW</span>{WD.map((w) => <span key={w}>{w}</span>)}</div>
+      <div className="cal-month-head"><span>Wk</span>{WD.map((w) => <span key={w}>{w}</span>)}</div>
       <div className="cal-weeks" ref={box} style={{ "--rows": weeks.length } as CSSProperties}
         onPointerDown={(e) => {
           touch.current = e.pointerType === "touch";
@@ -63,20 +63,20 @@ export function MonthView({ anchor, onWeek, onMore, onTurn, ...p }: ViewProps & 
           const { shown, hidden } = fit(lanes(all, w, 7), 7, room);
           return (
             <div key={w} className="cal-week">
-              <button type="button" className="cal-wkno" title={`Kalenderwoche ${weekNumber(w)} anzeigen`} aria-label={`Kalenderwoche ${weekNumber(w)}`} onClick={() => onWeek(w)}>{weekNumber(w)}</button>
+              <button type="button" className="cal-wkno" title={`Show calendar week ${weekNumber(w)}`} aria-label={`Calendar week ${weekNumber(w)}`} onClick={() => onWeek(w)}>{weekNumber(w)}</button>
               {WD.map((_, k) => {
                 const d = w + k, { d: n, m } = ymd(d);
                 return (
                   <div key={d} className={cls("cal-cell", m !== month && "other", d === p.today && "today", k > 4 && "weekend", draw && d >= draw[0] && d <= draw[1] && "sel")}>
                     <button type="button" className={cls("cal-num", n === 1 && "wide")} aria-label={longDay(d, ymd(p.today).y)} aria-current={d === p.today ? "date" : undefined}
-                      onClick={() => p.onDay(d)}>{n === 1 ? `1. ${shortMonth(m)}` : n}</button>
+                      onClick={() => p.onDay(d)}>{n === 1 ? `1 ${shortMonth(m)}` : n}</button>
                   </div>
                 );
               })}
               <div className="cal-lanes">
                 {shown.map((s) => <Chip key={s.item.key} x={s.item} left={s.left} right={s.right} {...p} style={{ gridColumn: `${s.from + 1} / ${s.to + 2}`, gridRow: s.lane + 1 }} />)}
                 {hidden.map((n, c) => n > 0 && (
-                  <button key={`m${c}`} type="button" className="cal-more" style={{ gridColumn: c + 1, gridRow: room }} onClick={(e) => onMore(w + c, e.currentTarget)}>{n} weitere</button>
+                  <button key={`m${c}`} type="button" className="cal-more" style={{ gridColumn: c + 1, gridRow: room }} onClick={(e) => onMore(w + c, e.currentTarget)}>{n} more</button>
                 ))}
               </div>
             </div>
@@ -110,7 +110,7 @@ export function MonthPocket({ anchor, items, today, paint, onPick, children }: P
           const d = w + k, n = onDay(items, d).length;
           return (
             <button key={d} type="button" className={cls("cal-pocket-day", ymd(d).m !== month && "other", d === today && "today", d === anchor && "sel", dow(d) > 5 && "weekend")}
-              aria-label={`${longDay(d, ymd(today).y)}${n ? `, ${n} ${n === 1 ? "Termin" : "Termine"}` : ""}`} aria-current={d === today ? "date" : undefined} aria-pressed={d === anchor} onClick={() => onPick(d)}>
+              aria-label={`${longDay(d, ymd(today).y)}${n ? `, ${n} ${n === 1 ? "event" : "events"}` : ""}`} aria-current={d === today ? "date" : undefined} aria-pressed={d === anchor} onClick={() => onPick(d)}>
               <b className="cal-num">{ymd(d).d}</b>
               <span className="cal-dots">{dotsOf(items, d, paint, 4).map((c, i) => <i key={i} className="cal-tint cal-dot" style={c} />)}</span>
             </button>

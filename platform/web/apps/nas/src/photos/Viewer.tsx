@@ -36,7 +36,7 @@ export function Viewer({ list, index, onIndex, onClose, reload, shared, bin }: {
   const [sharing, setSharing] = useState(false);
   const [askRemove, setAskRemove] = useState(false);
   const removeShared = async () => {
-    try { await d.removeEntries([p.id]); toast("ok", "Aus dem Album entfernt."); setAskRemove(false); if (list.length <= 1) onClose(); reload(); }
+    try { await d.removeEntries([p.id]); toast("ok", "Removed from the album."); setAskRemove(false); if (list.length <= 1) onClose(); reload(); }
     catch (e) { toast("bad", (e as Error).message); }
   };
   const [fav, setFav] = useState(p.favorite);
@@ -62,11 +62,11 @@ export function Viewer({ list, index, onIndex, onClose, reload, shared, bin }: {
     setSaving(true);
     try {
       await saveEdit(p, askSave.r, mode, askSave.src, (st) => {
-        if (st.phase === "slow") toast("ok", "Dauert hier lange – in der App geht es schneller");
-        if (st.phase === "noPerson") toast("bad", "Keine Person gefunden");
-        if (st.phase === "noSky") toast("bad", "Kein Himmel gefunden");
+        if (st.phase === "slow") toast("ok", "This takes a while here. The app is faster");
+        if (st.phase === "noPerson") toast("bad", "No person found");
+        if (st.phase === "noSky") toast("bad", "No sky found");
       });
-      toast("ok", mode === "replace" ? "Gespeichert. Das Original bleibt erhalten." : "Als Kopie gespeichert.");
+      toast("ok", mode === "replace" ? "Saved. The original is kept." : "Saved as a copy.");
       askSave.done(true); setAskSave(null); reload();
     } catch (e) { toast("bad", (e as Error).message); }
     finally { setSaving(false); }
@@ -81,10 +81,10 @@ export function Viewer({ list, index, onIndex, onClose, reload, shared, bin }: {
     setVProg(0);
     try {
       await saveVideoEdit(p, askVideo.r, mode, setVProg, ac.signal);
-      toast("ok", mode === "replace" ? "Gespeichert. Das Original bleibt erhalten." : "Als Kopie gespeichert.");
+      toast("ok", mode === "replace" ? "Saved. The original is kept." : "Saved as a copy.");
       askVideo.done(true); setAskVideo(null); reload();
     } catch (e) {
-      if ((e as { status?: number }).status === -1) { toast("ok", "Abgebrochen."); askVideo.done(false); setAskVideo(null); }
+      if ((e as { status?: number }).status === -1) { toast("ok", "Cancelled."); askVideo.done(false); setAskVideo(null); }
       else toast("bad", (e as Error).message);
     } finally { setVProg(null); vAbort.current = null; }
   };
@@ -95,7 +95,7 @@ export function Viewer({ list, index, onIndex, onClose, reload, shared, bin }: {
   };
   const frame = async (r: VideoRecipe, t: number) => { await saveFrame(p, r, t); reload(); };
   const revert = async () => {
-    try { await revertEdit(p); toast("ok", "Original wiederhergestellt."); setAskRevert(false); if (list.length <= 1) onClose(); reload(); }
+    try { await revertEdit(p); toast("ok", "The original is back."); setAskRevert(false); if (list.length <= 1) onClose(); reload(); }
     catch (e) { toast("bad", (e as Error).message); }
   };
   useEffect(() => {
@@ -119,13 +119,13 @@ export function Viewer({ list, index, onIndex, onClose, reload, shared, bin }: {
   const toggleArchive = async () => {
     try {
       await d.setArchived(p, !p.archived);
-      toast("ok", p.archived ? "Aus dem Archiv geholt." : "Archiviert.");
+      toast("ok", p.archived ? "Taken out of the archive." : "Archived.");
       if (list.length <= 1) onClose();
       reload();
     } catch (e) { toast("bad", (e as Error).message); }
   };
   const del = async () => {
-    try { await d.toTrash([p.id]); toast("ok", "In den Papierkorb gelegt."); setConfirm(false); if (list.length <= 1) onClose(); reload(); }
+    try { await d.toTrash([p.id]); toast("ok", "Moved to the trash."); setConfirm(false); if (list.length <= 1) onClose(); reload(); }
     catch (e) { toast("bad", (e as Error).message); }
   };
   useEffect(() => { infoOpen = info; }, [info]);
@@ -173,96 +173,96 @@ export function Viewer({ list, index, onIndex, onClose, reload, shared, bin }: {
 
   const toggleInfo = () => turn();
   const act: (MenuItem & { at: "bar" | "main" | "more" })[] = bin ? [
-    { at: "bar", icon: <Info size={20} />, label: "Infos", on: toggleInfo },
-    { at: "main", icon: <RotateCcw size={20} />, label: "Wiederherstellen", on: () => void bin.restore([p]) },
-    { at: "main", icon: <Trash2 size={20} />, label: "Endgültig löschen", on: () => bin.purge([p]) },
+    { at: "bar", icon: <Info size={20} />, label: "Info", on: toggleInfo },
+    { at: "main", icon: <RotateCcw size={20} />, label: "Restore", on: () => void bin.restore([p]) },
+    { at: "main", icon: <Trash2 size={20} />, label: "Delete for good", on: () => bin.purge([p]) },
   ] : shared ? [
-    { at: "bar", icon: <Info size={20} />, label: "Infos", on: toggleInfo },
-    { at: "main", icon: <Download size={20} />, label: "Herunterladen", on: () => download(p) },
-    { at: "main", icon: <Trash2 size={20} />, label: "Aus Album entfernen", on: () => setAskRemove(true), hide: !d.canRemoveShared(p, shared) },
+    { at: "bar", icon: <Info size={20} />, label: "Info", on: toggleInfo },
+    { at: "main", icon: <Download size={20} />, label: "Download", on: () => download(p) },
+    { at: "main", icon: <Trash2 size={20} />, label: "Remove from the album", on: () => setAskRemove(true), hide: !d.canRemoveShared(p, shared) },
   ] : [
-    { at: "main", icon: <Share2 size={20} />, label: "Teilen", on: () => setSharing(true), hide: !d.shareable(p) },
-    { at: "main", icon: <Pencil size={20} />, label: "Bearbeiten", on: () => setEditing(true), hide: !canEdit(p) },
-    { at: "main", icon: <Pencil size={20} />, label: "Video bearbeiten", on: () => setVEditing(true), hide: !canOpenVideo(p) },
-    { at: "bar", icon: <Info size={20} />, label: "Infos", on: toggleInfo },
-    { at: "bar", icon: <Heart size={20} fill={fav ? "currentColor" : "none"} />, label: fav ? "Kein Favorit mehr" : "Favorit", on: toggleFav },
-    { at: "main", icon: <Download size={20} />, label: "Herunterladen", on: () => download(p) },
-    { at: "main", icon: <Trash2 size={20} />, label: "In den Papierkorb", on: () => setConfirm(true) },
-    { at: "more", icon: p.archived ? <ArchiveRestore size={18} /> : <Archive size={18} />, label: p.archived ? "Aus dem Archiv holen" : "Archivieren", on: toggleArchive, hide: p.space.startsWith("locked:") },
-    { at: "more", icon: <ClipboardCopy size={18} />, label: "Bearbeitung kopieren", hide: !p.edit || p.video,
-      on: () => { setCopiedEdit(copyable(parseRecipe(p.edit))); toast("ok", "Bearbeitung kopiert"); } },
-    { at: "more", icon: <Undo2 size={18} />, label: "Original wiederherstellen", on: () => setAskRevert(true), hide: !p.canRevert },
+    { at: "main", icon: <Share2 size={20} />, label: "Share", on: () => setSharing(true), hide: !d.shareable(p) },
+    { at: "main", icon: <Pencil size={20} />, label: "Edit", on: () => setEditing(true), hide: !canEdit(p) },
+    { at: "main", icon: <Pencil size={20} />, label: "Edit the video", on: () => setVEditing(true), hide: !canOpenVideo(p) },
+    { at: "bar", icon: <Info size={20} />, label: "Info", on: toggleInfo },
+    { at: "bar", icon: <Heart size={20} fill={fav ? "currentColor" : "none"} />, label: fav ? "Not a favourite any more" : "Favourite", on: toggleFav },
+    { at: "main", icon: <Download size={20} />, label: "Download", on: () => download(p) },
+    { at: "main", icon: <Trash2 size={20} />, label: "Move to the trash", on: () => setConfirm(true) },
+    { at: "more", icon: p.archived ? <ArchiveRestore size={18} /> : <Archive size={18} />, label: p.archived ? "Take out of the archive" : "Archive", on: toggleArchive, hide: p.space.startsWith("locked:") },
+    { at: "more", icon: <ClipboardCopy size={18} />, label: "Copy the edits", hide: !p.edit || p.video,
+      on: () => { setCopiedEdit(copyable(parseRecipe(p.edit))); toast("ok", "Edits copied"); } },
+    { at: "more", icon: <Undo2 size={18} />, label: "Restore the original", on: () => setAskRevert(true), hide: !p.canRevert },
   ];
   const shown = act.filter((a) => !a.hide), top = shown.filter((a) => a.at === "bar" || (a.at === "main" && !phone)), more = shown.filter((a) => a.at === "more");
-  const button = (a: MenuItem) => <Button key={a.label === "Kein Favorit mehr" || a.label === "Favorit" ? `fav${hop}` : a.label} variant="ghost" icon={a.icon} aria-label={a.label} title={a.label}
-    className={a.label === "Infos" && info ? "on" : a.label === "Kein Favorit mehr" ? `fav ${hop ? "fav-on" : ""}` : undefined} onClick={a.on} />;
+  const button = (a: MenuItem) => <Button key={a.label === "Not a favourite any more" || a.label === "Favourite" ? `fav${hop}` : a.label} variant="ghost" icon={a.icon} aria-label={a.label} title={a.label}
+    className={a.label === "Info" && info ? "on" : a.label === "Not a favourite any more" ? `fav ${hop ? "fav-on" : ""}` : undefined} onClick={a.on} />;
   const when = new Date(p.when * 1000), where = placeOf(p);
   return (
     <div ref={root} className={`pviewer ${info ? "with-info" : ""}`} role="dialog" aria-modal="true" aria-label={p.name} tabIndex={-1} onPointerMove={(e) => e.pointerType === "mouse" && wake()}>
       <div className="pviewer-main">
         <div className="pviewer-bar">
-          <Button variant="ghost" icon={<ArrowLeft size={22} />} aria-label="Schließen" title="Zurück (Esc)" onClick={onClose} />
-          <div className="grow pviewer-when"><strong className="ellipsis">{dayTitle(when, new Date())}, {when.toLocaleTimeString("de-DE", { hour: "2-digit", minute: "2-digit" })}</strong>
-            {(where || (shared && p.by)) && <span className="ellipsis">{[where, shared && p.by ? `Geteilt von ${p.by}` : ""].filter(Boolean).join(" · ")}</span>}</div>
-          {motion && button({ icon: <PlayCircle size={20} />, label: "Bewegung abspielen", on: () => setMoving((x) => !x) })}
+          <Button variant="ghost" icon={<ArrowLeft size={22} />} aria-label="Close" title="Back (Esc)" onClick={onClose} />
+          <div className="grow pviewer-when"><strong className="ellipsis">{dayTitle(when, new Date())}, {when.toLocaleTimeString("en-GB", { hour: "2-digit", minute: "2-digit" })}</strong>
+            {(where || (shared && p.by)) && <span className="ellipsis">{[where, shared && p.by ? `Shared by ${p.by}` : ""].filter(Boolean).join(" · ")}</span>}</div>
+          {motion && button({ icon: <PlayCircle size={20} />, label: "Play the motion", on: () => setMoving((x) => !x) })}
           {top.map(button)}
-          {more.length > 0 && <MoreMenu items={more} label="Weitere Aktionen" />}
+          {more.length > 0 && <MoreMenu items={more} label="More actions" />}
         </div>
         <Stage list={list} index={index} onIndex={onIndex} onClose={onClose} still={vEditing} motion={moving ? motion : null} onMotionEnd={() => setMoving(false)} onSize={setReal} />
-        {index > 0 && <button className="pnav left" aria-label="Vorheriges" onClick={() => onIndex(index - 1)}><ChevronLeft size={30} /></button>}
-        {index < list.length - 1 && <button className="pnav right" aria-label="Nächstes" onClick={() => onIndex(index + 1)}><ChevronRight size={30} /></button>}
-        {phone && <div className="pviewer-foot">{shown.filter((a) => a.at === "main").map((a) => <button key={a.label} aria-label={a.label} onClick={a.on}>{a.icon}<span>{a.label.replace("In den ", "").replace("Video bearbeiten", "Bearbeiten").replace("Aus Album entfernen", "Entfernen")}</span></button>)}</div>}
+        {index > 0 && <button className="pnav left" aria-label="Previous" onClick={() => onIndex(index - 1)}><ChevronLeft size={30} /></button>}
+        {index < list.length - 1 && <button className="pnav right" aria-label="Next" onClick={() => onIndex(index + 1)}><ChevronRight size={30} /></button>}
+        {phone && <div className="pviewer-foot">{shown.filter((a) => a.at === "main").map((a) => <button key={a.label} aria-label={a.label} onClick={a.on}>{a.icon}<span>{a.label.replace("Move to the ", "").replace("Edit the video", "Edit").replace("Remove from the album", "Remove")}</span></button>)}</div>}
       </div>
       {panel.mounted && (
-        <aside className={`pinfo ${panel.closing ? "closing" : ""}`} aria-label="Infos">
-          <div className="pinfo-head"><h2>Infos</h2><Button variant="ghost" icon={<X size={20} />} aria-label="Infos schließen" onClick={() => turn(false)} /></div>
+        <aside className={`pinfo ${panel.closing ? "closing" : ""}`} aria-label="Info">
+          <div className="pinfo-head"><h2>Info</h2><Button variant="ghost" icon={<X size={20} />} aria-label="Close the info" onClick={() => turn(false)} /></div>
           <Fact icon={<Text size={20} />} show={!!p.desc}><span style={{ whiteSpace: "pre-wrap" }}>{p.desc}</span></Fact>
           <Fact icon={<CalendarDays size={20} />} show><strong>{fullDate(p.when)}</strong></Fact>
           <Fact icon={<MapPin size={20} />} show={!!where}><strong>{where}</strong></Fact>
           <Fact icon={p.video ? <Film size={20} /> : <ImageIcon size={20} />} show><strong className="break">{p.name}</strong>
-            <span>{[px ? `${px.w} × ${px.h}` : "", !p.video && px ? `${((px.w * px.h) / 1e6).toLocaleString("de-DE", { maximumFractionDigits: 1 })} MP` : "", p.dur ? clock(p.dur) : "", bytes(p.size)].filter(Boolean).join(" · ")}</span></Fact>
+            <span>{[px ? `${px.w} × ${px.h}` : "", !p.video && px ? `${((px.w * px.h) / 1e6).toLocaleString("en-GB", { maximumFractionDigits: 1 })} MP` : "", p.dur ? clock(p.dur) : "", bytes(p.size)].filter(Boolean).join(" · ")}</span></Fact>
           <Fact icon={<Camera size={20} />} show={!!p.cam}><strong>{p.cam}</strong></Fact>
           <Fact icon={<FolderClosed size={20} />} show>
-            <strong>{shared ? `Geteiltes Album${p.by ? ` · von ${p.by}` : ""}` : p.space === "family" ? "Familie" : "Eigene Fotos"}</strong>
-            {!p.space.startsWith("album:") && <span className="break">{p.path}</span>}<span>{bin ? "gelöscht" : "hinzugefügt"} {dateTime(p.added)}{bin && ` · noch ${daysLeft(p) === 1 ? "1 Tag" : `${daysLeft(p)} Tage`} hier`}</span></Fact>
-          {canEditInfo(p) && !bin && <Button icon={<Pencil size={16} />} onClick={() => setInfoEdit(true)}>Infos bearbeiten</Button>}
+            <strong>{shared ? `Shared album${p.by ? ` · by ${p.by}` : ""}` : p.space === "family" ? "Family" : "Your own photos"}</strong>
+            {!p.space.startsWith("album:") && <span className="break">{p.path}</span>}<span>{bin ? "deleted" : "added"} {dateTime(p.added)}{bin && ` · here for ${daysLeft(p) === 1 ? "1 more day" : `${daysLeft(p)} more days`}`}</span></Fact>
+          {canEditInfo(p) && !bin && <Button icon={<Pencil size={16} />} onClick={() => setInfoEdit(true)}>Edit the info</Button>}
         </aside>
       )}
       <InfoEdit photo={p} open={infoEdit} onClose={() => setInfoEdit(false)} onSaved={reload} />
       {editing && <Suspense fallback={null}><Editor photo={editPhoto} startRecipe={editStart} save={save} onDone={() => setEditing(false)} /></Suspense>}
       {vEditing && <Suspense fallback={null}><VideoEditor photo={editPhoto} start={vStart} save={saveVideo} frame={frame} stillOnly={!canEditVideo(p, d.ownSpace())}
         onDone={() => setVEditing(false)} /></Suspense>}
-      <Dialog open={!!askVideo} onClose={cancelVideoSave} title={vProg === null ? "Wie speichern?" : "Video wird gespeichert"}
+      <Dialog open={!!askVideo} onClose={cancelVideoSave} title={vProg === null ? "How should it be saved?" : "The video is being saved"}
         footer={vProg === null
-          ? <><Button onClick={cancelVideoSave}>Abbrechen</Button>
-            <Button onClick={() => doVideoSave("copy")}>Als Kopie</Button>
-            <Button variant="primary" onClick={() => doVideoSave("replace")}>Ersetzen</Button></>
-          : <Button onClick={cancelVideoSave}>Abbrechen</Button>}>
+          ? <><Button onClick={cancelVideoSave}>Cancel</Button>
+            <Button onClick={() => doVideoSave("copy")}>As a copy</Button>
+            <Button variant="primary" onClick={() => doVideoSave("replace")}>Replace</Button></>
+          : <Button onClick={cancelVideoSave}>Cancel</Button>}>
         {vProg === null
-          ? <p className="muted" style={{ margin: 0 }}>Ersetzen: Du siehst nur noch das bearbeitete Video. Das Original bleibt versteckt erhalten und lässt sich wiederherstellen.
-            Als Kopie: Beide Videos bleiben sichtbar.</p>
+          ? <p className="muted" style={{ margin: 0 }}>Replace: you only see the edited video. The original is kept, hidden, and can be restored.
+                                                       As a copy: both videos stay visible.</p>
           : <><progress value={vProg} max={1} style={{ width: "100%" }} />
-            <p className="muted small" style={{ margin: "8px 0 0" }}>{Math.round(vProg * 100)} % – das Fenster bitte offen lassen.</p></>}
+            <p className="muted small" style={{ margin: "8px 0 0" }}>{Math.round(vProg * 100)} %. Please keep the window open.</p></>}
       </Dialog>
-      <Dialog open={!!askSave} onClose={cancelSave} title="Wie speichern?"
-        footer={<><Button onClick={cancelSave} disabled={saving}>Abbrechen</Button>
-          <Button onClick={() => doSave("copy")} disabled={saving}>Als Kopie</Button>
-          <Button variant="primary" onClick={() => doSave("replace")} disabled={saving}>Ersetzen</Button></>}>
-        <p className="muted" style={{ margin: 0 }}>Ersetzen: Du siehst nur noch das bearbeitete Foto. Das Original bleibt versteckt erhalten und lässt sich wiederherstellen.
-          Als Kopie: Beide Fotos bleiben sichtbar.</p>
+      <Dialog open={!!askSave} onClose={cancelSave} title="How should it be saved?"
+        footer={<><Button onClick={cancelSave} disabled={saving}>Cancel</Button>
+          <Button onClick={() => doSave("copy")} disabled={saving}>As a copy</Button>
+          <Button variant="primary" onClick={() => doSave("replace")} disabled={saving}>Replace</Button></>}>
+        <p className="muted" style={{ margin: 0 }}>Replace: you only see the edited photo. The original is kept, hidden, and can be restored.
+                                                   As a copy: both photos stay visible.</p>
       </Dialog>
-      <Dialog open={askRevert} onClose={() => setAskRevert(false)} title="Original wiederherstellen?"
-        footer={<><Button onClick={() => setAskRevert(false)}>Abbrechen</Button><Button variant="primary" onClick={revert}>Wiederherstellen</Button></>}>
-        <p className="muted" style={{ margin: 0 }}>Das Original wird wieder gezeigt. Die bearbeitete Fassung kommt in den Papierkorb.</p>
+      <Dialog open={askRevert} onClose={() => setAskRevert(false)} title="Restore the original?"
+        footer={<><Button onClick={() => setAskRevert(false)}>Cancel</Button><Button variant="primary" onClick={revert}>Restore</Button></>}>
+        <p className="muted" style={{ margin: 0 }}>The original is shown again. The edited version goes to the trash.</p>
       </Dialog>
       {sharing && <ShareSheet photos={[p]} onDone={() => setSharing(false)} />}
-      <Dialog open={askRemove} onClose={() => setAskRemove(false)} title="Aus dem Album entfernen?"
-        footer={<><Button onClick={() => setAskRemove(false)}>Abbrechen</Button><Button variant="danger" onClick={removeShared}>Entfernen</Button></>}>
-        <p className="muted" style={{ margin: 0 }}>Das Foto verschwindet für alle aus dem geteilten Album. Das Original bleibt.</p>
+      <Dialog open={askRemove} onClose={() => setAskRemove(false)} title="Remove from the album?"
+        footer={<><Button onClick={() => setAskRemove(false)}>Cancel</Button><Button variant="danger" onClick={removeShared}>Remove</Button></>}>
+        <p className="muted" style={{ margin: 0 }}>The photo disappears from the shared album for everybody. The original stays.</p>
       </Dialog>
-      <Dialog open={confirm} onClose={() => setConfirm(false)} title="In den Papierkorb?"
-        footer={<><Button onClick={() => setConfirm(false)}>Abbrechen</Button><Button variant="danger" onClick={del}>In den Papierkorb</Button></>}>
-        <p className="muted" style={{ margin: 0 }}>„{p.name}“ kommt in den Papierkorb und kann dort 30 Tage lang wiederhergestellt werden.</p>
+      <Dialog open={confirm} onClose={() => setConfirm(false)} title="Move to the trash?"
+        footer={<><Button onClick={() => setConfirm(false)}>Cancel</Button><Button variant="danger" onClick={del}>Move to the trash</Button></>}>
+        <p className="muted" style={{ margin: 0 }}>“{p.name}” goes to the trash and can be restored there for 30 days.</p>
       </Dialog>
     </div>
   );

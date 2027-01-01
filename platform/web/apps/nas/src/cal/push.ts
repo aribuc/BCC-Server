@@ -30,7 +30,7 @@ interface Own {
 export type Way = "on" | "off" | "denied" | "home" | "old" | "no";
 const able = () => "PushManager" in window && "Notification" in window && !!navigator.serviceWorker;
 /** "Dieses iPad klingelt", "Hat das iPad Internet?" */
-export const device = () => (isIpad() ? "iPad" : isApple() ? "iPhone" : "Gerät");
+export const device = () => (isIpad() ? "iPad" : isApple() ? "iPhone" : "Device");
 
 export async function way(me: string): Promise<Way> {
   if (isApple() && !isApp()) return "home";
@@ -61,7 +61,7 @@ async function make(who: Who, hidden: string[], server: string, id: string): Pro
   let own = await withKey(start, false), ok: boolean | undefined;
   try { await idbPut(RINGING, own); ok = await opens(own); } catch { ok = false; }                // a key that cannot be stored at all
   if (ok === false) { own = await withKey(start, true); await idbPut(RINGING, own); ok = await opens(own); }
-  if (!ok) throw new Error("Bitte lade die Seite neu und versuche es noch einmal.");
+  if (!ok) throw new Error("Please reload the page and try once more.");
   return describe(own, who, hidden);
 }
 /** A new card if something in it changed: the person's key, the time zone, the hidden calendars. */
@@ -81,9 +81,9 @@ async function address(own: Own): Promise<PushSubscription> {
   await old?.unsubscribe();
   const { pushManager } = await navigator.serviceWorker.ready;
   try { return await pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: c.unb64(own.server) }); } catch (e) {
-    throw new Error((e as Error).name === "NotAllowedError" ? "Dieser Browser erlaubt der Seite keine Mitteilungen."
-      : isApple() ? `Der Mitteilungsdienst von Apple antwortet nicht. Hat das ${device()} Internet?`
-        : "Der Mitteilungsdienst dieses Browsers antwortet nicht. Manche Browser haben keinen (z. B. Helium), mit Firefox, Chrome oder Edge geht es.");
+    throw new Error((e as Error).name === "NotAllowedError" ? "This browser does not let the page send notifications."
+      : isApple() ? `The notification service of Apple does not answer. Does the ${device()} have internet?`
+        : "The notification service of this browser does not answer. Some browsers have none (for example Helium), it works with Firefox, Chrome or Edge.");
   }
 }
 /** Tells our server where to send to and who may make the lists. It knows then whether this device needs a new one (next sync). */
@@ -102,7 +102,7 @@ async function tell(own: Own): Promise<void> {
 /** Call it right in the tap, the browser only asks then. */
 export async function switchOn(who: Who, hidden: string[]): Promise<void> {
   const answer = Notification.permission === "granted" ? "granted" : await Notification.requestPermission();
-  if (answer !== "granted") throw new Error(answer === "denied" ? "Mitteilungen sind nicht erlaubt." : "Tippe bei der Frage bitte auf „Erlauben“.");
+  if (answer !== "granted") throw new Error(answer === "denied" ? "Notifications are not allowed." : "Please tap “Allow” when you are asked.");
   try { await tell(await make(who, hidden, (await get<{ key: string }>("/api/calendar/push")).key, c.newId())); } catch (e) { await silence(); throw e; }
 }
 export async function switchOff(): Promise<void> {
@@ -124,11 +124,11 @@ export async function check(who: Who, hidden: string[]): Promise<void> {
 /** A reminder to try it out, the real way over the server. The worker tells the page when it has arrived (`bcc-push-shown` with this id). */
 export async function probe(who: Who, hidden: string[], id: string): Promise<void> {
   const quarter = 900_000, start = (Math.floor(Date.now() / quarter) + 2) * quarter;
-  const plain = JSON.stringify({ v: 1, title: "Probe-Erinnerung", start, end: start + 4 * quarter, allDay: false, loc: "So sehen deine Erinnerungen aus",
+  const plain = JSON.stringify({ v: 1, title: "Test reminder", start, end: start + 4 * quarter, allDay: false, loc: "This is what your reminders look like",
     cal: "", ev: "", day: local(start, deviceZone()).day });
   const go = async () => {
     const own = await idbGet<Own>(RINGING);
-    if (!own) throw new Error("Schalte die Erinnerungen zuerst ein.");
+    if (!own) throw new Error("Switch on the reminders first.");
     await post(`/api/calendar/push/${own.id}/test`, { id, box: await sealRing(c.unb64(own.pub), own.id, id, plain) });
   };
   try { await go(); } catch (e) {

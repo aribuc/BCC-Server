@@ -12,7 +12,7 @@ export interface Geo { starts: Uint32Array; la: Uint8Array; lo: Uint8Array; cc: 
 /** Unpacks the list: cells of 1 degree, in every cell its places (1/250 degree, country, name). */
 export function readGeo(b: Uint8Array): Geo {
   const v = new DataView(b.buffer, b.byteOffset, b.byteLength), text = new TextDecoder();
-  if (text.decode(b.subarray(0, 7)) !== "BCCGEO1") throw new Error("Ortsliste beschädigt");
+  if (text.decode(b.subarray(0, 7)) !== "BCCGEO1") throw new Error("The list of places is damaged");
   const n = v.getUint32(8, true), codeCount = v.getUint32(12, true);
   let at = 20;
   const part = (len: number) => b.subarray(at, (at += len));
@@ -49,7 +49,7 @@ const located = (p: Photo) => p.lat !== undefined && p.lon !== undefined && (p.l
 
 let lands: { of: (code: string) => string | undefined } | null = null;
 function land(code: string): string {
-  try { return (lands ??= new Intl.DisplayNames(["de"], { type: "region" })).of(code) ?? ""; } catch { return ""; }
+  try { return (lands ??= new Intl.DisplayNames(["en"], { type: "region" })).of(code) ?? ""; } catch { return ""; }
 }
 function geoOf(p: Photo): Place | null {
   if (!geo || !located(p)) return null;

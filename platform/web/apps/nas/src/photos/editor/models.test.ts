@@ -11,7 +11,7 @@ const ABC_SHA = "ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015a
 await t("checkShaOk", async () => { if (!(await checkSha(abc, ABC_SHA)) || !(await checkSha(abc, ABC_SHA.toUpperCase()))) throw new Error("no"); });
 await t("checkShaBad", async () => { if (await checkSha(abc, "0".repeat(64))) throw new Error("no"); });
 
-const NOT_THERE = "KI-Modelle sind auf dem NAS noch nicht da.";
+const NOT_THERE = "The AI models are not on the server yet.";
 async function msg(p: Promise<unknown>) { try { await p; return "no error"; } catch (e) { return (e as Error).message; } }
 await t("modelListHtmlFallback", async () => {
   // a host without the /updates route answers with the website (200, text/html)

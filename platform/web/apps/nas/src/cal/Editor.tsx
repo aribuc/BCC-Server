@@ -101,12 +101,12 @@ export function Editor({ open, store, cals, inst, draft, at, paint, onDraft, onC
   useEffect(() => { const e = build(); if (e) report.current(e); }, [f]);
 
   const store1 = async (scope: Scope) => {
-    if (!now) { toast("bad", "Bitte ein gültiges Datum eingeben."); return; }
+    if (!now) { toast("bad", "Please enter a valid date."); return; }
     if (f.typed?.n && typedMinutes(f.typed, f.allDay) === null) { setAsk(null); toast("bad", tooMuch(f.allDay)); return; }
     if (versions() !== started.current) {
       started.current = versions();
       setAsk(null); onConflict();
-      toast("bad", "Der Termin wurde inzwischen auf einem anderen Gerät geändert. Speichere noch einmal, wenn deine Fassung gelten soll.");
+      toast("bad", "The event was changed on another device in the meantime. Save once more if your version should count.");
       return;
     }
     setBusy(true);
@@ -114,7 +114,7 @@ export function Editor({ open, store, cals, inst, draft, at, paint, onDraft, onC
       const what = JSON.stringify([scope, now]);
       if (tried.current?.what !== what) tried.current = { what, changes: inst ? save(inst, now, scope, store.list()) : [{ put: now }] };
       await store.apply(tried.current.changes);
-      onSaved(inst ? "Termin gespeichert." : "Termin angelegt.");
+      onSaved(inst ? "Event saved." : "Event created.");
     } catch (e) {
       toast("bad", (e as Error).message);
       started.current = versions();                            // a part may be written already
@@ -129,41 +129,41 @@ export function Editor({ open, store, cals, inst, draft, at, paint, onDraft, onC
   const label = (r: Freq): string => {
     if (Number.isNaN(sd)) return r;
     const { d, m } = ymd(sd);
-    return { "": "Einmalig", DAILY: "Täglich", WEEKLY: `Wöchentlich am ${weekday(sd)}`, MONTHLY: `Monatlich am ${d}.`, YEARLY: `Jährlich am ${d}. ${MONTHS[m - 1]}`, keep: describe(draft.rrule, s0.day) }[r];
+    return { "": "Once", DAILY: "Daily", WEEKLY: `Weekly on ${weekday(sd)}`, MONTHLY: `Monthly on day ${d}`, YEARLY: `Yearly on ${d} ${MONTHS[m - 1]}`, keep: describe(draft.rrule, s0.day) }[r];
   };
   const tooEarly = !f.allDay && !!now && zoned(parseDay(f.ed), parseHm(f.et), tz) <= now.start;
 
   return (
-    <Layer open={open} at={at} label={inst ? "Termin bearbeiten" : "Neuer Termin"} onClose={leave} className="cal-editor">
+    <Layer open={open} at={at} label={inst ? "Edit the event" : "New event"} onClose={leave} className="cal-editor">
       <form onSubmit={submit} className="cal-edit cal-tint" style={now ? paint(now) : undefined}>
-        <div className="cal-edit-top"><span>{inst ? "Termin bearbeiten" : "Neuer Termin"}</span>
-          <Button type="button" variant="ghost" icon={<X size={20} />} aria-label="Schließen" onClick={leave} /></div>
+        <div className="cal-edit-top"><span>{inst ? "Edit the event" : "New event"}</span>
+          <Button type="button" variant="ghost" icon={<X size={20} />} aria-label="Close" onClick={leave} /></div>
         <div className="cal-line title"><i className="cal-shape" />
-          <input data-focus className="cal-title-in" placeholder="Was steht an?" aria-label="Titel" value={f.title} maxLength={500} autoComplete="off" onChange={(e) => set({ title: e.target.value })} /></div>
+          <input data-focus className="cal-title-in" placeholder="What is planned?" aria-label="Title" value={f.title} maxLength={500} autoComplete="off" onChange={(e) => set({ title: e.target.value })} /></div>
         <Row icon={<Clock size={19} />} top>
           <div className={`cal-when ${f.allDay ? "whole" : ""}`}>
-            <span>Beginn</span>
-            <input className="cal-in" type="date" aria-label="Beginn, Datum" value={f.sd} required onChange={(e) => {
+            <span>Start</span>
+            <input className="cal-in" type="date" aria-label="Start, date" value={f.sd} required onChange={(e) => {
               const nd = e.target.value, delta = parseDay(nd) - lastDay.current;
               if (!Number.isNaN(delta)) lastDay.current += delta;
               set({ sd: nd, ed: Number.isNaN(delta) ? f.ed : isoDay(parseDay(f.ed) + delta) });
             }} />
-            {!f.allDay && <input className="cal-in" type="time" aria-label="Beginn, Uhrzeit" value={f.st} required onChange={(e) => {
+            {!f.allDay && <input className="cal-in" type="time" aria-label="Start, time" value={f.st} required onChange={(e) => {
               const end = parseHm(f.et) + parseHm(e.target.value) - parseHm(f.st);
               set({ st: e.target.value, ...(f.sd === f.ed && end > 0 && end < 86400 ? { et: hm(end) } : {}) });
             }} />}
-            <span>Ende</span>
-            <input className="cal-in" type="date" aria-label="Ende, Datum" value={f.ed} min={f.sd} required onChange={(e) => set({ ed: e.target.value })} />
-            {!f.allDay && <input className="cal-in" type="time" aria-label="Ende, Uhrzeit" value={f.et} required onChange={(e) => set({ et: e.target.value })} />}
+            <span>End</span>
+            <input className="cal-in" type="date" aria-label="End, date" value={f.ed} min={f.sd} required onChange={(e) => set({ ed: e.target.value })} />
+            {!f.allDay && <input className="cal-in" type="time" aria-label="End, time" value={f.et} required onChange={(e) => set({ et: e.target.value })} />}
           </div>
           <div className="cal-when-foot">
-            <label className="cal-switch"><input type="checkbox" role="switch" checked={f.allDay} onChange={(e) => set({ allDay: e.target.checked, typed: null })} /><i />Ganztägig</label>
-            {now && <span className="faint">{tooEarly ? "Ende vor Beginn: wird 1 Std." : f.allDay ? (now.end - now.start === 1 ? "1 Tag" : `${now.end - now.start} Tage`) : duration(now.end - now.start)}</span>}
+            <label className="cal-switch"><input type="checkbox" role="switch" checked={f.allDay} onChange={(e) => set({ allDay: e.target.checked, typed: null })} /><i />All day</label>
+            {now && <span className="faint">{tooEarly ? "The end is before the start: it becomes 1 h" : f.allDay ? (now.end - now.start === 1 ? "1 day" : `${now.end - now.start} days`) : duration(now.end - now.start)}</span>}
           </div>
-          {!f.allDay && tz !== deviceZone() && <small>Uhrzeiten in der Zeitzone {tz.replace(/_/g, " ")}</small>}
+          {!f.allDay && tz !== deviceZone() && <small>Times in the time zone {tz.replace(/_/g, " ")}</small>}
         </Row>
         <Row icon={<Repeat size={19} />}>
-          <select className="cal-in" aria-label="Wiederholung" value={f.repeat} onChange={(e) => set({ repeat: e.target.value as Freq })}>
+          <select className="cal-in" aria-label="Repeat" value={f.repeat} onChange={(e) => set({ repeat: e.target.value as Freq })}>
             {(["", "DAILY", "WEEKLY", "MONTHLY", "YEARLY"] as Freq[]).map((r) => <option key={r} value={r}>{label(r)}</option>)}
             {draft.rrule && !simple && <option value="keep">{label("keep")}</option>}
           </select>
@@ -172,31 +172,31 @@ export function Editor({ open, store, cals, inst, draft, at, paint, onDraft, onC
           <Reminders list={f.allDay ? f.whole : f.timed} allDay={f.allDay} typed={f.typed} onTyped={(typed) => set({ typed })}
             onChange={(l) => set({ [f.allDay ? "whole" : "timed"]: ordered(l), typed: null })} />
           {muted.current && (f.allDay ? f.whole : f.timed).length > 0 && <div className="cal-rem-mute">
-            {`Dieses ${device()} meldet sich ${onRing ? "noch nicht" : "jetzt"}.`}{onRing && <Button type="button" variant="ghost" onClick={onRing}>Einschalten</Button>}
+            {`This ${device()} ${onRing ? "does not remind you yet" : "reminds you now"}.`}{onRing && <Button type="button" variant="ghost" onClick={onRing}>Switch on</Button>}
           </div>}
         </Row>
-        <Row icon={<MapPin size={19} />}><input className="cal-in" placeholder="Ort" aria-label="Ort" value={f.loc} maxLength={500} autoComplete="off" onChange={(e) => set({ loc: e.target.value })} /></Row>
-        <Row icon={<AlignLeft size={19} />} top><textarea className="cal-in" rows={2} placeholder="Beschreibung" aria-label="Beschreibung" value={f.desc} onChange={(e) => set({ desc: e.target.value })} /></Row>
+        <Row icon={<MapPin size={19} />}><input className="cal-in" placeholder="Place" aria-label="Place" value={f.loc} maxLength={500} autoComplete="off" onChange={(e) => set({ loc: e.target.value })} /></Row>
+        <Row icon={<AlignLeft size={19} />} top><textarea className="cal-in" rows={2} placeholder="Description" aria-label="Description" value={f.desc} onChange={(e) => set({ desc: e.target.value })} /></Row>
         <Row icon={<CalendarDays size={19} />}>
-          <select className="cal-in" aria-label="Kalender" value={f.calendar} onChange={(e) => set({ calendar: e.target.value })}>
+          <select className="cal-in" aria-label="Calendar" value={f.calendar} onChange={(e) => set({ calendar: e.target.value })}>
             {cals.map((c) => <option key={c.id} value={c.id}>{c.name}{c.owner !== store.me ? ` (${cap(c.owner)})` : ""}</option>)}
           </select>
         </Row>
         <div className="cal-edit-foot">
-          {inst && <Button type="button" variant="ghost" className="danger-text" icon={<Trash2 size={17} />} disabled={busy} aria-label="Löschen" onClick={onDelete}><span>Löschen</span></Button>}
+          {inst && <Button type="button" variant="ghost" className="danger-text" icon={<Trash2 size={17} />} disabled={busy} aria-label="Delete" onClick={onDelete}><span>Delete</span></Button>}
           <span className="grow" />
-          <Button type="button" variant="ghost" disabled={busy} onClick={leave}>Abbrechen</Button>
-          <Button type="submit" variant="primary" loading={busy}>Speichern</Button>
+          <Button type="button" variant="ghost" disabled={busy} onClick={leave}>Cancel</Button>
+          <Button type="submit" variant="primary" loading={busy}>Save</Button>
         </div>
       </form>
-      <Ask open={ask === "series"} busy={busy} title="Wiederholten Termin ändern" text="Welche Termine der Serie sollen sich ändern?" onClose={() => setAsk(null)}
+      <Ask open={ask === "series"} busy={busy} title="Change the repeating event" text="Which events of the series should change?" onClose={() => setAsk(null)}
         answers={SCOPES.map(([s, t]) => ({ label: t, variant: s === "this" ? "primary" : "secondary", run: () => store1(s) }))} />
-      <Ask open={ask === "drop"} title="Änderungen verwerfen?" text="Der Termin ist noch nicht gespeichert." onClose={() => setAsk(null)}
-        answers={[{ label: "Verwerfen", variant: "danger", run: onClose }]} />
+      <Ask open={ask === "drop"} title="Discard the changes?" text="The event is not saved yet." onClose={() => setAsk(null)}
+        answers={[{ label: "Discard", variant: "danger", run: onClose }]} />
     </Layer>
   );
 }
-const tooMuch = (allDay: boolean) => `Bitte eine Zahl zwischen 0 und ${allDay ? MOST / 1440 : MOST}.`;
+const tooMuch = (allDay: boolean) => `Please enter a number between 0 and ${allDay ? MOST / 1440 : MOST}.`;
 /** Reminders with the choices and words of the calendar app. What is typed counts at once, also without a tap on "Hinzufügen". */
 function Reminders({ list, allDay, typed, onChange, onTyped }: {
   list: number[]; allDay: boolean; typed: Typed | null; onChange: (l: number[]) => void; onTyped: (t: Typed | null) => void;
@@ -206,23 +206,23 @@ function Reminders({ list, allDay, typed, onChange, onTyped }: {
     <div className="cal-rems">
       {list.map((m) => (
         <div key={m} className="cal-rem"><span>{reminderText(m, allDay)}</span>
-          <Button type="button" variant="ghost" icon={<X size={18} />} aria-label={`${reminderText(m, allDay)}: entfernen`} title="Entfernen" onClick={() => onChange(list.filter((x) => x !== m))} /></div>
+          <Button type="button" variant="ghost" icon={<X size={18} />} aria-label={`${reminderText(m, allDay)}: remove`} title="Remove" onClick={() => onChange(list.filter((x) => x !== m))} /></div>
       ))}
       {!typed ? (
-        <select className="cal-in" aria-label="Erinnerung hinzufügen" value="" onChange={(e) => {
+        <select className="cal-in" aria-label="Add a reminder" value="" onChange={(e) => {
           if (e.target.value === "own") onTyped({ n: "", at: "09:00" }); else onChange([...list, Number(e.target.value)]);
         }}>
-          <option value="" disabled hidden>Erinnerung hinzufügen</option>
+          <option value="" disabled hidden>Add a reminder</option>
           {(allDay ? WHOLE : TIMED).filter((m) => !list.includes(m)).map((m) => <option key={m} value={m}>{reminderText(m, allDay)}</option>)}
-          <option value="own">Benutzerdefiniert …</option>
+          <option value="own">Custom …</option>
         </select>
       ) : <>
         <div className="cal-rem-own" onKeyDown={(e) => { if (e.key === "Enter") { e.preventDefault(); add(); } }}>
-          <input autoFocus className="cal-in" inputMode="numeric" autoComplete="off" aria-label={allDay ? "Tage vorher" : "Minuten vorher"} value={typed.n}
+          <input autoFocus className="cal-in" inputMode="numeric" autoComplete="off" aria-label={allDay ? "Days before" : "Minutes before"} value={typed.n}
             onChange={(e) => onTyped({ ...typed, n: e.target.value.replace(/\D/g, "").slice(0, 5) })} />
-          <span>{allDay ? "Tage vorher um" : "Minuten vorher"}</span>
-          {allDay && <input className="cal-in" type="time" aria-label="Uhrzeit der Erinnerung" value={typed.at} onChange={(e) => onTyped({ ...typed, at: e.target.value })} />}
-          <Button type="button" disabled={typed.n !== "" && minutes === null} onClick={typed.n ? add : () => onTyped(null)}>{typed.n ? "Hinzufügen" : "Abbrechen"}</Button>
+          <span>{allDay ? "days before at" : "minutes before"}</span>
+          {allDay && <input className="cal-in" type="time" aria-label="Time of the reminder" value={typed.at} onChange={(e) => onTyped({ ...typed, at: e.target.value })} />}
+          <Button type="button" disabled={typed.n !== "" && minutes === null} onClick={typed.n ? add : () => onTyped(null)}>{typed.n ? "Add" : "Cancel"}</Button>
         </div>
         {typed.n && minutes === null && <small className="cal-rem-bad" role="alert">{tooMuch(allDay)}</small>}
       </>}
@@ -230,4 +230,4 @@ function Reminders({ list, allDay, typed, onChange, onTyped }: {
   );
 }
 /** How far a change of a series reaches. */
-export const SCOPES: [Scope, string][] = [["this", "Nur diesen Termin"], ["following", "Diesen und alle folgenden"], ["all", "Alle Termine der Serie"]];
+export const SCOPES: [Scope, string][] = [["this", "Only this event"], ["following", "This and all following ones"], ["all", "All events of the series"]];

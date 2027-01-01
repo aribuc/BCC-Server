@@ -22,38 +22,38 @@ import "./editor.css";
 
 type Tab = "suggest" | "crop" | "adjust" | "filter" | "markup" | "ai";
 type Tool = "pen" | "hl" | "text";
-const WIDTHS = ["Dünn", "Mittel", "Dick"];
-const COLOR_NAMES = ["Weiß", "Schwarz", "Rot", "Orange", "Gelb", "Grün", "Blau", "Lila"];
+const WIDTHS = ["Thin", "Medium", "Thick"];
+const COLOR_NAMES = ["White", "Black", "Red", "Orange", "Yellow", "Green", "Blue", "Purple"];
 type Corner = "nw" | "n" | "ne" | "e" | "se" | "s" | "sw" | "w" | "move";
 const ID = parseRecipe({});
 const same = (a: Recipe, b: Recipe) => JSON.stringify(a) === JSON.stringify(b);
 
 const SLIDERS: { group: "tone" | "color"; key: string; label: string; min: number }[] = [
-  { group: "tone", key: "bright", label: "Helligkeit", min: -100 },
-  { group: "tone", key: "contrast", label: "Kontrast", min: -100 },
-  { group: "tone", key: "white", label: "Weißpunkt", min: -100 },
-  { group: "tone", key: "highlights", label: "Lichter", min: -100 },
-  { group: "tone", key: "shadows", label: "Schatten", min: -100 },
-  { group: "tone", key: "black", label: "Schwarzpunkt", min: -100 },
-  { group: "color", key: "sat", label: "Sättigung", min: -100 },
-  { group: "color", key: "warmth", label: "Wärme", min: -100 },
-  { group: "color", key: "tint", label: "Farbton", min: -100 },
-  { group: "color", key: "skin", label: "Hautton", min: -100 },
-  { group: "color", key: "blue", label: "Blautöne", min: -100 },
+  { group: "tone", key: "bright", label: "Brightness", min: -100 },
+  { group: "tone", key: "contrast", label: "Contrast", min: -100 },
+  { group: "tone", key: "white", label: "White point", min: -100 },
+  { group: "tone", key: "highlights", label: "Highlights", min: -100 },
+  { group: "tone", key: "shadows", label: "Shadows", min: -100 },
+  { group: "tone", key: "black", label: "Black point", min: -100 },
+  { group: "color", key: "sat", label: "Saturation", min: -100 },
+  { group: "color", key: "warmth", label: "Warmth", min: -100 },
+  { group: "color", key: "tint", label: "Tint", min: -100 },
+  { group: "color", key: "skin", label: "Skin tone", min: -100 },
+  { group: "color", key: "blue", label: "Blue tone", min: -100 },
   { group: "color", key: "pop", label: "Pop", min: -100 },
   { group: "color", key: "vignette", label: "Vignette", min: -100 },
-  { group: "color", key: "sharpen", label: "Schärfen", min: 0 },
-  { group: "color", key: "denoise", label: "Entrauschen", min: 0 },
+  { group: "color", key: "sharpen", label: "Sharpen", min: 0 },
+  { group: "color", key: "denoise", label: "Reduce noise", min: 0 },
 ];
 const ASPECTS: { label: string; a: number | "orig" | null }[] = [
-  { label: "Frei", a: null }, { label: "Original", a: "orig" }, { label: "1:1", a: 1 }, { label: "4:3", a: 4 / 3 },
+  { label: "Free", a: null }, { label: "Original", a: "orig" }, { label: "1:1", a: 1 }, { label: "4:3", a: 4 / 3 },
   { label: "3:4", a: 3 / 4 }, { label: "16:9", a: 16 / 9 }, { label: "9:16", a: 9 / 16 },
 ];
 const clamp = (x: number, lo: number, hi: number) => Math.min(hi, Math.max(lo, x));
 /** long side of the picture the KI preview is computed on */
 const AI_PREVIEW = 1536;
 const MODEL_MB = { modnet: 26, sky: 88 };
-const AI_RUNS = { erase: "Wird entfernt …", blur: "Hintergrund wird unscharf …", sky: "Der Himmel wird ausgetauscht …", light: "Das Licht wird gesetzt …" };
+const AI_RUNS = { erase: "Removing …", blur: "Blurring the background …", sky: "Replacing the sky …", light: "Setting the light …" };
 
 /** Largest crop of pixel ratio `a` (w/h) inside the frame W x H, centred on the current crop. */
 function fitAspect(crop: number[], a: number, W: number, H: number): [number, number, number, number] {
@@ -140,7 +140,7 @@ export default function Editor({ photo, startRecipe, onDone, save }: {
         small.close();   // the original (bmp) stays: the KI tab goes back to it
         tr.gl.getExtension("WEBGL_lose_context")?.loseContext();
         if (alive) setThumbs(out);
-      } catch (e) { if (alive) setError((e as Error).message || "Das Foto lässt sich nicht bearbeiten."); }
+      } catch (e) { if (alive) setError((e as Error).message || "This photo cannot be edited."); }
     })();
     return () => {
       alive = false; rd.current?.gl.getExtension("WEBGL_lose_context")?.loseContext(); rd.current = null;
@@ -209,8 +209,8 @@ export default function Editor({ photo, startRecipe, onDone, save }: {
         const out = await applyAi(aiSmall.current, JSON.parse(aiKey), (st) => {
           if (!live) return;
           if (st.phase === "slow") setAiSlow(true);
-          else if (st.phase === "noPerson") toast("bad", "Keine Person gefunden");
-          else if (st.phase === "noSky") toast("bad", "Kein Himmel gefunden");
+          else if (st.phase === "noPerson") toast("bad", "No person found");
+          else if (st.phase === "noSky") toast("bad", "No sky found");
           else setAiState(st);
         });
         const c = aiCache.current;
@@ -218,7 +218,7 @@ export default function Editor({ photo, startRecipe, onDone, save }: {
         while (c.size > 4) { const [k0, b0] = c.entries().next().value!; if (b0 !== gpuSrc.current) b0.close(); c.delete(k0); }
         if (live && rd.current === R0) use(out);
       } catch (e) {
-        if (live) toast("bad", (e as Error).message || "KI ging nicht.");
+        if (live) toast("bad", (e as Error).message || "The AI did not work.");
       } finally {
         if (live) { setAiState(null); setAiSlow(false); }
       }
@@ -287,7 +287,7 @@ export default function Editor({ photo, startRecipe, onDone, save }: {
     const q = findDocument(gray, w, h);
     setAspect(null);
     if (!q) {
-      toast("bad", "Kein Dokument gefunden");
+      toast("bad", "No document found");
       setPersp(true);
       setR((p) => ({ ...p, geo: { ...p.geo, aspect: null } })); // fix by hand: free shape (also draws the picture again)
       return;
@@ -295,7 +295,7 @@ export default function Editor({ photo, startRecipe, onDone, save }: {
     setPersp(false);
     setR((p) => ({ ...p, geo: { ...p.geo, straighten: 0, persp: q, aspect: docAspect(q, f.outW, f.outH), crop: [0, 0, 1, 1] } }));
   };
-  const copyEdit = () => { setCopiedEdit(copyable(r)); toast("ok", "Bearbeitung kopiert"); };
+  const copyEdit = () => { setCopiedEdit(copyable(r)); toast("ok", "Edits copied"); };
   const reset = () => { setR(ID); setAspect(null); setPersp(false); setPend([]); };
   const cancel = () => (dirty ? setAsk(true) : onDone(false));
   const doSave = async () => {
@@ -530,7 +530,7 @@ export default function Editor({ photo, startRecipe, onDone, save }: {
     if (st) {
       setLive(null);
       const mark = { ...st.mark, pts: simplifyPts(st.mark.pts) };
-      if (!markupFits([...r.markup, mark], eraseOf(r))) { toast("bad", "Zu viele Striche. Lösche erst etwas."); return; }
+      if (!markupFits([...r.markup, mark], eraseOf(r))) { toast("bad", "Too many strokes. Delete something first."); return; }
       setR((q) => parseRecipe({ ...q, markup: [...q.markup, mark] }));
     }
   };
@@ -543,7 +543,7 @@ export default function Editor({ photo, startRecipe, onDone, save }: {
     const next: Mark[] = dl.i === null
       ? [...r.markup, { t: "text", c: color, s: width, x: dl.x, y: dl.y, text }]
       : r.markup.map((m, k) => (k === dl.i && m.t === "text" ? { ...m, text } : m));
-    if (!markupFits(next, eraseOf(r))) { toast("bad", "Zu viele Striche. Lösche erst etwas."); return; }
+    if (!markupFits(next, eraseOf(r))) { toast("bad", "Too many strokes. Delete something first."); return; }
     setR((q) => parseRecipe({ ...q, markup: next }));
   };
   const textDelete = () => {
@@ -555,14 +555,14 @@ export default function Editor({ photo, startRecipe, onDone, save }: {
   const applyErase = () => {
     // same rounding as a saved recipe (4 decimals), so the preview is what gets saved
     const next = eraseOf({ ai: parseAi([{ tool: "erase", strokes: [...eraseOf(r), ...pend] }]) });
-    if (!markupFits(r.markup, next)) { toast("bad", "Zu viele Striche. Lösche erst etwas."); return; }
+    if (!markupFits(r.markup, next)) { toast("bad", "Too many strokes. Delete something first."); return; }
     setR((p) => withErase(p, next));
     setPend([]);
   };
   const undoErase = () => (pend.length ? setPend((q) => q.slice(0, -1)) : setR((p) => withErase(p, eraseOf(p).slice(0, -1))));
   const blur = blurOf(r);
-  const aiMsg = aiSlow ? "Dauert hier lange – in der App geht es schneller"
-    : aiState?.phase === "load" ? `KI-Modell wird vom NAS geladen (${MODEL_MB[aiState.model]} MB) – ${Math.round(aiState.progress * 100)} %`
+  const aiMsg = aiSlow ? "This takes a while here. The app is faster"
+    : aiState?.phase === "load" ? `The AI model is being loaded from the server (${MODEL_MB[aiState.model]} MB) – ${Math.round(aiState.progress * 100)}%`
     : aiState?.phase === "run" ? AI_RUNS[aiState.tool] : null;
 
   const cropBox = r.geo.crop;
@@ -574,7 +574,7 @@ export default function Editor({ photo, startRecipe, onDone, save }: {
       <div className="ed-strip">
         {/* suggestions change only tone, colour and filter: crop, turn and drawing stay */}
         <Thumb label="Original" src={thumbs["f:none"]} on={isIdentity(copyable(r))} onClick={() => setR(pasteRecipe(r, ID))} />
-        <Thumb label="Verbessern" src={thumbs.auto} on={false} onClick={() => rd.current && setR(pasteRecipe(r, autoEnhance(rd.current.histogram())))} />
+        <Thumb label="Enhance" src={thumbs.auto} on={false} onClick={() => rd.current && setR(pasteRecipe(r, autoEnhance(rd.current.histogram())))} />
         {rd.current && suggestions(rd.current.histogram()).map((s) => (
           <Thumb key={s.label} label={s.label} src={thumbs["s:" + s.label]} on={same(copyable(r), copyable(s.recipe))} onClick={() => setR(pasteRecipe(r, s.recipe))} />
         ))}
@@ -586,16 +586,16 @@ export default function Editor({ photo, startRecipe, onDone, save }: {
           {ASPECTS.map((x) => <button key={x.label} className={"chip" + (aspect === x.a ? " on" : "")} onClick={() => chooseAspect(x.a)}>{x.label}</button>)}
         </div>
         <label className="ed-slider">
-          <span>Begradigen <b>{r.geo.straighten.toFixed(1)}°</b></span>
+          <span>Straighten <b>{r.geo.straighten.toFixed(1)}°</b></span>
           <input type="range" min={-45} max={45} step={0.5} value={r.geo.straighten}
             onChange={(e) => setR((p) => ({ ...p, geo: { ...p.geo, straighten: Number(e.target.value) } }))}
             onDoubleClick={() => setR((p) => ({ ...p, geo: { ...p.geo, straighten: 0 } }))} />
         </label>
         <div className="ed-row">
-          <Button variant="ghost" icon={<RotateCw size={18} />} onClick={rotate}>Drehen</Button>
-          <Button variant="ghost" icon={<FlipHorizontal2 size={18} />} onClick={flip}>Spiegeln</Button>
-          <Button variant={persp ? "tonal" : "ghost"} icon={<Grid2x2 size={18} />} onClick={() => setPersp((x) => !x)}>Perspektive</Button>
-          <Button variant="ghost" icon={<ScanLine size={18} />} onClick={findDoc}>Dokument</Button>
+          <Button variant="ghost" icon={<RotateCw size={18} />} onClick={rotate}>Rotate</Button>
+          <Button variant="ghost" icon={<FlipHorizontal2 size={18} />} onClick={flip}>Flip</Button>
+          <Button variant={persp ? "tonal" : "ghost"} icon={<Grid2x2 size={18} />} onClick={() => setPersp((x) => !x)}>Perspective</Button>
+          <Button variant="ghost" icon={<ScanLine size={18} />} onClick={findDoc}>Document</Button>
         </div>
       </div>
     ),
@@ -616,7 +616,7 @@ export default function Editor({ photo, startRecipe, onDone, save }: {
     filter: (
       <div className="ed-filter">
         <div className="ed-strip">
-          <Thumb label="Keiner" src={thumbs["f:none"]} on={!filterName} onClick={() => setR((p) => ({ ...p, filter: null }))} />
+          <Thumb label="None" src={thumbs["f:none"]} on={!filterName} onClick={() => setR((p) => ({ ...p, filter: null }))} />
           {FILTERS.map((f) => (
             <Thumb key={f.name} label={f.label} src={thumbs["f:" + f.name]} on={filterName === f.name}
               onClick={() => setR((p) => ({ ...p, filter: { name: f.name, amount: p.filter?.name === f.name ? p.filter.amount : 100 } }))} />
@@ -624,7 +624,7 @@ export default function Editor({ photo, startRecipe, onDone, save }: {
         </div>
         {r.filter && (
           <label className="ed-slider">
-            <span>Stärke <b>{r.filter.amount}</b></span>
+            <span>Strength <b>{r.filter.amount}</b></span>
             <input type="range" min={0} max={100} step={1} value={r.filter.amount}
               onChange={(e) => setR((p) => ({ ...p, filter: p.filter && { ...p.filter, amount: Number(e.target.value) } }))} />
           </label>
@@ -634,11 +634,11 @@ export default function Editor({ photo, startRecipe, onDone, save }: {
     markup: (
       <div className="ed-crop">
         <div className="ed-row">
-          {([["pen", "Stift", <PenLine size={18} key="i" />], ["hl", "Textmarker", <Highlighter size={18} key="i" />], ["text", "Text", <Type size={18} key="i" />]] as [Tool, string, ReactNode][]).map(([t, label, icon]) => (
+          {([["pen", "Pen", <PenLine size={18} key="i" />], ["hl", "Highlighter", <Highlighter size={18} key="i" />], ["text", "Text", <Type size={18} key="i" />]] as [Tool, string, ReactNode][]).map(([t, label, icon]) => (
             <Button key={t} variant={tool === t ? "tonal" : "ghost"} icon={icon} onClick={() => setTool(t)} aria-pressed={tool === t}>{label}</Button>
           ))}
           <span className="grow" />
-          <Button variant="ghost" icon={<Undo2 size={18} />} disabled={!r.markup.length} onClick={() => setR((p) => ({ ...p, markup: p.markup.slice(0, -1) }))}>Rückgängig</Button>
+          <Button variant="ghost" icon={<Undo2 size={18} />} disabled={!r.markup.length} onClick={() => setR((p) => ({ ...p, markup: p.markup.slice(0, -1) }))}>Undo</Button>
         </div>
         <div className="ed-chips">
           {MARK_COLORS.map((c, i) => (
@@ -653,21 +653,21 @@ export default function Editor({ photo, startRecipe, onDone, save }: {
     ai: (
       <div className="ed-crop">
         <div className="ed-row">
-          <span className="small"><b>Wegradieren</b></span>
+          <span className="small"><b>Erase</b></span>
           <span className="grow" />
-          <Button variant="ghost" icon={<Undo2 size={18} />} disabled={aiBusy || (!pend.length && !eraseOf(r).length)} onClick={undoErase}>Rückgängig</Button>
-          <Button variant="tonal" icon={<Eraser size={18} />} disabled={aiBusy || !pend.length} onClick={applyErase}>Entfernen</Button>
+          <Button variant="ghost" icon={<Undo2 size={18} />} disabled={aiBusy || (!pend.length && !eraseOf(r).length)} onClick={undoErase}>Undo</Button>
+          <Button variant="tonal" icon={<Eraser size={18} />} disabled={aiBusy || !pend.length} onClick={applyErase}>Remove</Button>
         </div>
         <div className="ed-chips">
           {WIDTHS.map((label, i) => <button key={label} className={"chip" + (eraseW === i ? " on" : "")} onClick={() => setEraseW(i as 0 | 1 | 2)}>{label}</button>)}
         </div>
         <div className="ed-row">
           <Button variant={blur ? "tonal" : "ghost"} icon={<Aperture size={18} />} aria-pressed={blur > 0}
-            onClick={() => setR((p) => withBlur(p, blur ? 0 : 50))}>Hintergrund unscharf</Button>
+            onClick={() => setR((p) => withBlur(p, blur ? 0 : 50))}>Blur the background</Button>
         </div>
         {blur > 0 && (
           <label className="ed-slider">
-            <span>Stärke <b>{blur}</b></span>
+            <span>Strength <b>{blur}</b></span>
             <input type="range" min={1} max={100} step={1} value={blur} onChange={(e) => setR((p) => withBlur(p, Number(e.target.value)))} />
           </label>
         )}
@@ -677,13 +677,13 @@ export default function Editor({ photo, startRecipe, onDone, save }: {
   };
 
   return (
-    <div className="editor" role="dialog" aria-modal="true" aria-label={`${photo.name} bearbeiten`}>
+    <div className="editor" role="dialog" aria-modal="true" aria-label={`Edit ${photo.name}`}>
       <div className="ed-bar">
-        <Button variant="ghost" icon={<X size={20} />} aria-label="Abbrechen" onClick={cancel} disabled={busy} />
-        <span className="grow ellipsis small">Bearbeiten</span>
-        {!isIdentity(copyable(r)) && <Button variant="ghost" icon={<ClipboardCopy size={20} />} aria-label="Bearbeitung kopieren" title="Bearbeitung kopieren" onClick={copyEdit} />}
-        <Button variant="ghost" onClick={reset} disabled={busy || isIdentity(r)}>Zurücksetzen</Button>
-        <Button variant="primary" onClick={doSave} loading={busy} disabled={!ready || !dirty}>Speichern</Button>
+        <Button variant="ghost" icon={<X size={20} />} aria-label="Cancel" onClick={cancel} disabled={busy} />
+        <span className="grow ellipsis small">Edit</span>
+        {!isIdentity(copyable(r)) && <Button variant="ghost" icon={<ClipboardCopy size={20} />} aria-label="Copy the edits" title="Copy the edits" onClick={copyEdit} />}
+        <Button variant="ghost" onClick={reset} disabled={busy || isIdentity(r)}>Reset</Button>
+        <Button variant="primary" onClick={doSave} loading={busy} disabled={!ready || !dirty}>Save</Button>
       </div>
       <div className={"ed-stage" + (view.s > 1 ? " zoomed" : "")} ref={stage} onPointerDown={holdStart} onPointerUp={holdEnd} onPointerCancel={holdEnd} onPointerLeave={holdEnd}
         onPointerDownCapture={zoomDown} onPointerMoveCapture={zoomMove} onPointerUpCapture={zoomUp} onPointerCancelCapture={zoomUp}>
@@ -709,24 +709,24 @@ export default function Editor({ photo, startRecipe, onDone, save }: {
           ))}
         </div>
         {before && <span className="ed-badge">Original</span>}
-        {view.s > 1 && <button className="ed-zoom" onClick={() => setView(NO_ZOOM)} aria-label="Zoom zurück">1:1</button>}
+        {view.s > 1 && <button className="ed-zoom" onClick={() => setView(NO_ZOOM)} aria-label="Reset the zoom">1:1</button>}
       </div>
       <div className="ed-panel">{ready && panel[tab]}</div>
       <nav className="ed-tabs">
-        {([["suggest", "Vorschläge", <Sparkles size={20} key="i" />], ["crop", "Zuschneiden", <Crop size={20} key="i" />],
-          ["adjust", "Anpassen", <SlidersHorizontal size={20} key="i" />], ["filter", "Filter", <Palette size={20} key="i" />],
-          ["markup", "Markieren", <PenLine size={20} key="i" />], ["ai", "KI", <WandSparkles size={20} key="i" />]] as [Tab, string, ReactNode][]).map(([t, label, icon]) => (
+        {([["suggest", "Suggestions", <Sparkles size={20} key="i" />], ["crop", "Crop", <Crop size={20} key="i" />],
+          ["adjust", "Adjust", <SlidersHorizontal size={20} key="i" />], ["filter", "Filters", <Palette size={20} key="i" />],
+          ["markup", "Markup", <PenLine size={20} key="i" />], ["ai", "KI", <WandSparkles size={20} key="i" />]] as [Tab, string, ReactNode][]).map(([t, label, icon]) => (
           <button key={t} className={tab === t ? "on" : ""} onClick={() => { setTab(t); setPersp(false); }} aria-pressed={tab === t}>{icon}<span>{label}</span></button>
         ))}
       </nav>
-      <Dialog open={ask} onClose={() => setAsk(false)} title="Änderungen verwerfen?"
-        footer={<><Button onClick={() => setAsk(false)}>Weiter bearbeiten</Button><Button variant="danger" onClick={() => onDone(false)}>Verwerfen</Button></>}>
-        <p className="muted" style={{ margin: 0 }}>Deine Änderungen an diesem Foto gehen verloren.</p>
+      <Dialog open={ask} onClose={() => setAsk(false)} title="Discard the changes?"
+        footer={<><Button onClick={() => setAsk(false)}>Keep editing</Button><Button variant="danger" onClick={() => onDone(false)}>Discard</Button></>}>
+        <p className="muted" style={{ margin: 0 }}>Your changes to this photo will be lost.</p>
       </Dialog>
-      <Dialog open={!!textDlg} onClose={() => setTextDlg(null)} title={textDlg?.i === null ? "Text" : "Text ändern"}
+      <Dialog open={!!textDlg} onClose={() => setTextDlg(null)} title={textDlg?.i === null ? "Text" : "Change the text"}
         footer={<>
-          {textDlg?.i !== null && <Button variant="danger" onClick={textDelete}>Löschen</Button>}
-          <Button onClick={() => setTextDlg(null)}>Abbrechen</Button>
+          {textDlg?.i !== null && <Button variant="danger" onClick={textDelete}>Delete</Button>}
+          <Button onClick={() => setTextDlg(null)}>Cancel</Button>
           <Button variant="primary" onClick={textOk} disabled={!textDlg?.text.trim()}>OK</Button>
         </>}>
         <Input autoFocus maxLength={200} value={textDlg?.text ?? ""} aria-label="Text"

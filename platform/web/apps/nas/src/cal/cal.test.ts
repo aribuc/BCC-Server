@@ -75,16 +75,16 @@ await t("UNTIL in UTC is a local day", () => {
   eq(days(instances([e], ms(2026, 12, 1), ms(2027, 2, 1), Z)), ["2026-12-30", "2026-12-31", "2027-01-01"]);
   eq(countBefore(e, ms(2027, 1, 1, 0, 30)), 2);
 });
-await t("describes in German", () => {
-  eq(describe("FREQ=WEEKLY;BYDAY=MO,WE;COUNT=5", dayOf(2026, 11, 2)), "Wöchentlich am Montag und Mittwoch, 5 Mal");
-  eq(describe("FREQ=MONTHLY;BYDAY=2TU", dayOf(2026, 1, 13)), "Monatlich am zweiten Dienstag");
-  eq(describe("FREQ=WEEKLY;BYDAY=MO,TU,WE,TH,FR", dayOf(2026, 1, 13)), "Wöchentlich am Montag bis Freitag");
+await t("describes in words", () => {
+  eq(describe("FREQ=WEEKLY;BYDAY=MO,WE;COUNT=5", dayOf(2026, 11, 2)), "Weekly on Monday and Wednesday, 5 times");
+  eq(describe("FREQ=MONTHLY;BYDAY=2TU", dayOf(2026, 1, 13)), "Monthly on the second Tuesday");
+  eq(describe("FREQ=WEEKLY;BYDAY=MO,TU,WE,TH,FR", dayOf(2026, 1, 13)), "Weekly Monday to Friday");
 });
 await t("holidays", () => {
   eq(isoDay(easter(2026)), "2026-04-05"); eq(isoDay(easter(2027)), "2027-03-28");
   const nw = holidays(2026, "NW").map((x) => x[1]);
-  if (!nw.includes("Fronleichnam") || !nw.includes("Allerheiligen") || nw.includes("Reformationstag")) throw new Error(String(nw));
-  if (!holidays(2026, "SN").some(([d, n]) => n === "Buß- und Bettag" && isoDay(d) === "2026-11-18")) throw new Error("Buß- und Bettag");
+  if (!nw.includes("Corpus Christi") || !nw.includes("All Saints' Day") || nw.includes("Reformation Day")) throw new Error(String(nw));
+  if (!holidays(2026, "SN").some(([d, n]) => n === "Day of Repentance and Prayer" && isoDay(d) === "2026-11-18")) throw new Error("Day of Repentance and Prayer");
   eq(holidays(2026, "off").length, 0);
 });
 
@@ -152,16 +152,16 @@ await t("page: ranges, steps, titles", () => {
   eq(rangeOf("month", D(2026, 12, 31)), { first: D(2026, 11, 30), days: 35 });
   eq(isoDay(stepOf("month", D(2026, 1, 31), 1)), "2026-02-28");
   eq(isoDay(stepOf("week", D(2026, 12, 31), 1)), "2027-01-07");
-  eq(titleOf("month", D(2026, 12, 22)), "Dezember 2026");
-  eq(titleOf("week", D(2026, 12, 22)), "Dezember 2026");
-  eq(titleOf("week", D(2026, 12, 1)), "Nov. – Dez. 2026");
-  eq(titleOf("week", D(2026, 12, 31)), "Dez. 2026 – Jan. 2027");
-  eq(titleOf("week", D(2026, 6, 30)), "Juni – Juli 2026");
-  eq(titleOf("day", D(2026, 12, 22)), "22. Dezember 2026");
+  eq(titleOf("month", D(2026, 12, 22)), "December 2026");
+  eq(titleOf("week", D(2026, 12, 22)), "December 2026");
+  eq(titleOf("week", D(2026, 12, 1)), "Nov – Dec 2026");
+  eq(titleOf("week", D(2026, 12, 31)), "Dec 2026 – Jan 2027");
+  eq(titleOf("week", D(2026, 6, 30)), "Jun – Jul 2026");
+  eq(titleOf("day", D(2026, 12, 22)), "22 December 2026");
   // on a phone, in 2026
   eq([titleOf("month", D(2026, 12, 22), 2026), titleOf("month", D(2027, 9, 1), 2026), titleOf("day", D(2026, 12, 22), 2026), titleOf("day", D(2027, 1, 3), 2026)],
-    ["Dezember", "Sep. 2027", "22. Dezember", "3. Jan. 2027"]);
-  eq([titleOf("week", D(2026, 12, 1), 2026), titleOf("week", D(2026, 12, 31), 2026), titleOf("week", D(2026, 12, 31), 2027)], ["Nov. – Dez.", "Dez. – Jan. 2027", "Dez. – Jan."]);
+    ["December", "Sep 2027", "22 December", "3 Jan 2027"]);
+  eq([titleOf("week", D(2026, 12, 1), 2026), titleOf("week", D(2026, 12, 31), 2026), titleOf("week", D(2026, 12, 31), 2027)], ["Nov – Dec", "Dec – Jan 2027", "Dec – Jan"]);
 });
 await t("page: placing events on days", () => {
   const p = (x: Item) => [isoDay(x.first), isoDay(x.last), x.from / 60, x.to / 60, x.bar];
@@ -251,20 +251,20 @@ await t("page: long series are found faster, but the same dates", () => {
 });
 await t("page: holidays as events", () => {
   const l = holidayEvents(D(2026, 12, 24), D(2027, 1, 6), "BY", Z);
-  eq(l.map((e) => `${isoDay(e.start)} ${e.title}`), ["2026-12-25 1. Weihnachtstag", "2026-12-26 2. Weihnachtstag", "2027-01-01 Neujahr", "2027-01-06 Heilige Drei Könige"]);
+  eq(l.map((e) => `${isoDay(e.start)} ${e.title}`), ["2026-12-25 Christmas Day", "2026-12-26 Second Day of Christmas", "2027-01-01 New Year's Day", "2027-01-06 Epiphany"]);
   eq(new Set(l.map((e) => e.id)).size, 4);
   eq(holidayEvents(D(2026, 1, 1), D(2026, 12, 31), "off", Z), []);
 });
 await t("page: dates in words", () => {
-  eq(when(timed("a", ms(2026, 12, 22, 14), ms(2026, 12, 22, 15)), 2026), ["Dienstag, 22. Dezember", "14:00 – 15:00"]);
-  eq(when(timed("a", ms(2026, 12, 31, 20), ms(2027, 1, 1, 2)), 2026), ["Donnerstag, 31. Dezember, 20:00 –", "Freitag, 1. Januar 2027, 02:00"]);
-  eq(when(whole("a", D(2026, 12, 22)), 2027), ["Dienstag, 22. Dezember 2026", "Ganztägig"]);
-  eq(when(whole("a", D(2026, 12, 22), D(2026, 12, 24)), 2026), ["22. – 24. Dezember", "Ganztägig, 3 Tage"]);
-  eq(when(whole("a", D(2026, 12, 28), D(2027, 1, 3)), 2026), ["28. Dezember 2026 – 3. Januar 2027", "Ganztägig, 7 Tage"]);
-  eq(when(whole("a", D(2026, 7, 30), D(2026, 8, 2)), 2026)[0], "30. Juli – 2. August");
-  eq([duration(45 * 60_000), duration(90 * 60_000), duration(DAY_MS * 2 + 3600_000)], ["45 Min.", "1 Std. 30 Min.", "2 Tage 1 Std."]);
-  eq([0, 10, 60, 120, 1440, 10_080].map((m) => reminderText(m, false)), ["Zum Terminbeginn", "10 Minuten vorher", "1 Stunde vorher", "2 Stunden vorher", "1 Tag vorher", "1 Woche vorher"]);
-  eq([-540, 420, 900, 2340, 9540].map((m) => reminderText(m, true)), ["Am Tag um 09:00", "Am Vortag um 17:00", "Am Vortag um 09:00", "2 Tage vorher um 09:00", "1 Woche vorher um 09:00"]);
+  eq(when(timed("a", ms(2026, 12, 22, 14), ms(2026, 12, 22, 15)), 2026), ["Tuesday, 22 December", "14:00 – 15:00"]);
+  eq(when(timed("a", ms(2026, 12, 31, 20), ms(2027, 1, 1, 2)), 2026), ["Thursday, 31 December, 20:00 –", "Friday, 1 January 2027, 02:00"]);
+  eq(when(whole("a", D(2026, 12, 22)), 2027), ["Tuesday, 22 December 2026", "All day"]);
+  eq(when(whole("a", D(2026, 12, 22), D(2026, 12, 24)), 2026), ["22 – 24 December", "All day, 3 days"]);
+  eq(when(whole("a", D(2026, 12, 28), D(2027, 1, 3)), 2026), ["28 December 2026 – 3 January 2027", "All day, 7 days"]);
+  eq(when(whole("a", D(2026, 7, 30), D(2026, 8, 2)), 2026)[0], "30 July – 2 August");
+  eq([duration(45 * 60_000), duration(90 * 60_000), duration(DAY_MS * 2 + 3600_000)], ["45 min", "1 h 30 min", "2 days 1 h"]);
+  eq([0, 10, 60, 120, 1440, 10_080].map((m) => reminderText(m, false)), ["When it starts", "10 minutes before", "1 hour before", "2 hours before", "1 day before", "1 week before"]);
+  eq([-540, 420, 900, 2340, 9540].map((m) => reminderText(m, true)), ["On the day at 09:00", "The day before at 17:00", "The day before at 09:00", "2 days before at 09:00", "1 week before at 09:00"]);
 });
 await t("page: cards stay inside the window", () => {
   const box = (l: number, t2: number, w: number, h: number) => ({ left: l, top: t2, right: l + w, bottom: t2 + h });

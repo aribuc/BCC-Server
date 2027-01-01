@@ -55,7 +55,7 @@ export default function CollageEditor({ photos, save, onDone }: {
           if (gone) return;
         }
         setBmps(got);
-      } catch { if (!gone) setError("Ein Foto lässt sich nicht öffnen."); }
+      } catch { if (!gone) setError("One photo cannot be opened."); }
     })();
     return () => { gone = true; got.forEach((b) => b.close()); };
   }, [photos]);
@@ -142,18 +142,18 @@ export default function CollageEditor({ photos, save, onDone }: {
       draw(oc.getContext("2d")!, SIZE, layout, border, bmps, views);
       const blob = await oc.convertToBlob({ type: "image/jpeg", quality: 0.92 });
       await save(new Uint8Array(await blob.arrayBuffer()));
-      toast("ok", "Collage gespeichert.");
+      toast("ok", "Collage saved.");
       onDone(true);
-    } catch (e) { toast("bad", (e as Error).message || "Speichern ging nicht."); }
+    } catch (e) { toast("bad", (e as Error).message || "Saving did not work."); }
     finally { setBusy(false); }
   };
 
   return (
     <div className="editor" role="dialog" aria-modal="true" aria-label="Collage">
       <div className="ed-bar">
-        <Button variant="ghost" icon={<X size={20} />} aria-label="Abbrechen" onClick={() => onDone(false)} disabled={busy} />
+        <Button variant="ghost" icon={<X size={20} />} aria-label="Cancel" onClick={() => onDone(false)} disabled={busy} />
         <span className="grow ellipsis small">Collage</span>
-        <Button variant="primary" onClick={doSave} loading={busy} disabled={!bmps}>Speichern</Button>
+        <Button variant="primary" onClick={doSave} loading={busy} disabled={!bmps}>Save</Button>
       </div>
       <div className="ed-stage" ref={stage}>
         {error ? <p className="ed-error">{error}</p> : !bmps && <Loading />}
@@ -163,11 +163,11 @@ export default function CollageEditor({ photos, save, onDone }: {
       <div className="ed-panel">
         <div className="ed-strip">
           {LAYOUTS[n].map((l, i) => (
-            <button key={i} className={"col-layout" + (li === i ? " on" : "")} aria-label={`Vorlage ${i + 1}`} aria-pressed={li === i} onClick={() => setLi(i)}>
+            <button key={i} className={"col-layout" + (li === i ? " on" : "")} aria-label={`Layout ${i + 1}`} aria-pressed={li === i} onClick={() => setLi(i)}>
               <svg viewBox="0 0 100 100">{cellRects(l, 100, true).map(([x, y, w, h], k) => <rect key={k} x={x} y={y} width={w} height={h} rx={3} />)}</svg>
             </button>
           ))}
-          <button className={"chip col-border" + (border ? " on" : "")} aria-pressed={border} onClick={() => setBorder((b) => !b)}>Rand</button>
+          <button className={"chip col-border" + (border ? " on" : "")} aria-pressed={border} onClick={() => setBorder((b) => !b)}>Border</button>
         </div>
       </div>
     </div>

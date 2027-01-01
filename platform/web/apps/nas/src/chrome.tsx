@@ -72,7 +72,7 @@ export function NewMenu({ fab = false }: { fab?: boolean }) {
     setError(null);
     try {
       await be.mkdir(path, name.trim());
-      toast("ok", `Ordner „${name.trim()}“ angelegt.`);
+      toast("ok", `Folder “${name.trim()}” created.`);
       setMkdir(false);
       uploads.refresh();
       show();
@@ -88,31 +88,31 @@ export function NewMenu({ fab = false }: { fab?: boolean }) {
   return (
     <div className={`new-wrap ${fab ? "is-fab" : ""}`} ref={ref}>
       {fab ? (
-        <button className="fab" onClick={() => setOpen((o) => !o)} aria-label="Neu" aria-expanded={open}><Plus size={26} /></button>
+        <button className="fab" onClick={() => setOpen((o) => !o)} aria-label="New" aria-expanded={open}><Plus size={26} /></button>
       ) : (
-        <button className="new-btn" onClick={() => setOpen((o) => !o)} aria-expanded={open}><Plus size={22} /> Neu</button>
+        <button className="new-btn" onClick={() => setOpen((o) => !o)} aria-expanded={open}><Plus size={22} /> New</button>
       )}
       {open && (
         <div className="menu card new-menu">
-          <button onClick={() => pick(() => { setName(""); setError(null); setMkdir(true); })}><FolderPlus size={17} /> Neuer Ordner</button>
+          <button onClick={() => pick(() => { setName(""); setError(null); setMkdir(true); })}><FolderPlus size={17} /> New folder</button>
           <div className="menu-sep" />
-          <button onClick={() => pick(() => files.current?.click())}><FileUp size={17} /> Dateien hochladen</button>
-          <button onClick={() => pick(() => folder.current?.click())}><FolderUp size={17} /> Ordner hochladen</button>
+          <button onClick={() => pick(() => files.current?.click())}><FileUp size={17} /> Upload files</button>
+          <button onClick={() => pick(() => folder.current?.click())}><FolderUp size={17} /> Upload a folder</button>
         </div>
       )}
       <input ref={files} type="file" multiple hidden onChange={(e) => { uploadFiles(e.target.files); e.target.value = ""; }} />
       <input ref={folder} type="file" hidden {...{ webkitdirectory: "", directory: "" }}
         onChange={(e) => { uploadFolder(e.target.files); e.target.value = ""; }} />
 
-      <Dialog open={mkdir} onClose={() => !busy && setMkdir(false)} title="Neuer Ordner"
+      <Dialog open={mkdir} onClose={() => !busy && setMkdir(false)} title="New folder"
         footer={<>
-          <Button onClick={() => setMkdir(false)} disabled={busy}>Abbrechen</Button>
-          <Button type="submit" form={`mkdir-${fab ? "fab" : "side"}`} variant="primary" loading={busy}>Erstellen</Button>
+          <Button onClick={() => setMkdir(false)} disabled={busy}>Cancel</Button>
+          <Button type="submit" form={`mkdir-${fab ? "fab" : "side"}`} variant="primary" loading={busy}>Create</Button>
         </>}>
         <form id={`mkdir-${fab ? "fab" : "side"}`} className="stack" onSubmit={createFolder}>
           {error && <Alert>{error}</Alert>}
-          <Field label="Name" hint={`in „${path || "Meine Dateien"}“`}>
-            {(id) => <Input id={id} value={name} onChange={(e) => setName(e.target.value)} placeholder="Unbenannter Ordner" required autoFocus />}
+          <Field label="Name" hint={`in “${path || "My files"}”`}>
+            {(id) => <Input id={id} value={name} onChange={(e) => setName(e.target.value)} placeholder="Untitled folder" required autoFocus />}
           </Field>
         </form>
       </Dialog>
@@ -143,9 +143,9 @@ export function HeaderSearch() {
   return (
     <form className="hsearch" role="search" onSubmit={(e) => { e.preventDefault(); if (text.trim()) nav(`/suche?q=${encodeURIComponent(text.trim())}`); }}>
       <SearchIcon size={18} />
-      <input value={text} placeholder="In NAS suchen" aria-label="In NAS suchen" enterKeyHint="search"
+      <input value={text} placeholder="Search your files" aria-label="Search your files" enterKeyHint="search"
         onChange={(e) => { touched.current = true; setText(e.target.value); }} />
-      {text && <button type="button" aria-label="Suche leeren" onClick={() => { touched.current = true; setText(""); }}><X size={17} /></button>}
+      {text && <button type="button" aria-label="Clear the search" onClick={() => { touched.current = true; setText(""); }}><X size={17} /></button>}
     </form>
   );
 }

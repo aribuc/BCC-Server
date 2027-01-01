@@ -11,12 +11,12 @@ import type { Way } from "./push";
 const dev = push.device();
 /** Why it does not work here, and what to do about it. */
 const WHY: Record<Exclude<Way, "on" | "off">, string> = {
-  home: `Auf dem ${dev} geht das nur in der App auf dem Home-Bildschirm, nicht in Safari.`,
-  old: `Dafür braucht das ${dev} ${isIpad() ? "iPadOS" : "iOS"} 16.4 oder neuer. Das Update steht in den Einstellungen unter „Allgemein“.`,
-  no: "Dieser Browser kann das nicht. Mit Firefox, Chrome oder Edge geht es.",
+  home: `On the ${dev} this only works in the app on the Home Screen, not in Safari.`,
+  old: `The ${dev} needs ${isIpad() ? "iPadOS" : "iOS"} 16.4 or newer for this. The update is in the Settings under “General”.`,
+  no: "This browser cannot do that. It works with Firefox, Chrome or Edge.",
   denied: isApple()
-    ? `Mitteilungen sind ausgeschaltet. So geht es wieder: Öffne die Einstellungen vom ${dev}, tippe auf „Mitteilungen“ und dann auf „BCC“. Schalte dort „Mitteilungen erlauben“ ein.`
-    : "Dieser Browser darf keine Mitteilungen zeigen. So geht es wieder: Klicke links neben der Adresse auf das kleine Symbol, erlaube „Benachrichtigungen“ und lade die Seite neu.",
+    ? `Notifications are switched off. This is how to get them back: open the Settings of the ${dev}, tap “Notifications” and then “BCC”. Switch on “Allow Notifications” there.`
+    : "This browser is not allowed to show notifications. This is how to get them back: click the small icon to the left of the address, allow “Notifications” and reload the page.",
 };
 type Note = { tone: "bad" | "ok" | "wait"; text: string };
 
@@ -39,7 +39,7 @@ export function DeviceReminders({ onHow }: { onHow: () => void }) {
     const shown = (e: MessageEvent) => {
       if (e.data?.type !== "bcc-push-shown" || e.data.id !== waiting.current) return;
       waiting.current = "";
-      setNote({ tone: "ok", text: "Angekommen. Siehst du sie nicht? Dann ist vielleicht „Nicht stören“ an." });
+      setNote({ tone: "ok", text: "Arrived. You don't see it? Then maybe “Do not disturb” is on." });
     };
     document.addEventListener("visibilitychange", wake);
     window.addEventListener("focus", wake);
@@ -49,7 +49,7 @@ export function DeviceReminders({ onHow }: { onHow: () => void }) {
   useEffect(() => {
     if (way !== "on") return;
     let here = true;
-    void lookAfter(true).then(push.trouble).then((t) => { if (here && t) setNote({ tone: "bad", text: `Das Schicken hat zuletzt nicht geklappt (${t}). Der Server versucht es weiter.` }); }).catch(() => {});
+    void lookAfter(true).then(push.trouble).then((t) => { if (here && t) setNote({ tone: "bad", text: `Sending did not work the last time (${t}). The server keeps trying.` }); }).catch(() => {});
     return () => { here = false; };
   }, [way]);
 
@@ -65,8 +65,8 @@ export function DeviceReminders({ onHow }: { onHow: () => void }) {
     const id = waiting.current = newId();
     await push.probe(who()!, hiddenHere(), id);
     if (waiting.current !== id) return;                    // it was quicker than the answer
-    setNote({ tone: "wait", text: "Unterwegs …" });
-    setTimeout(() => { if (waiting.current === id) setNote({ tone: "wait", text: `Noch nicht da. Hat das ${dev} Internet? Manchmal dauert es eine Minute.` }); }, 15_000);
+    setNote({ tone: "wait", text: "On its way …" });
+    setTimeout(() => { if (waiting.current === id) setNote({ tone: "wait", text: `Not here yet. Does the ${dev} have internet? Sometimes it takes a minute.` }); }, 15_000);
   });
 
   if (!way) return null;
@@ -76,18 +76,18 @@ export function DeviceReminders({ onHow }: { onHow: () => void }) {
   return (
     <section className="cal-ring">
       <label className={`cal-switch ${can ? "" : "off"}`}>
-        <span>Erinnerungen auf diesem Gerät</span>
+        <span>Reminders on this device</span>
         <input type="checkbox" role="switch" checked={way === "on"} disabled={!can || busy !== null} onChange={(e) => turn(e.target.checked)} /><i />
       </label>
       <div>
         {can ? <>
-          {text(`Schalte sie ein, dann meldet sich dieses ${dev} zur Erinnerungszeit, auch wenn der Kalender zu ist.`, !note && way === "off")}
-          {text(`Dieses ${dev} meldet sich, auch wenn der Kalender zu ist. Neue Termine kommen dazu, sobald dein Handy mit der Kalender-App sie hat oder du den Kalender hier öffnest.`, !note && way === "on")}
+          {text(`Switch them on, then this ${dev} reminds you in time, even when the calendar is closed.`, !note && way === "off")}
+          {text(`This ${dev} reminds you even when the calendar is closed. New events are added as soon as your phone with the calendar app has them or you open the calendar here.`, !note && way === "on")}
         </> : text(WHY[way], !note)}
         <p role="status" className={note?.tone}>{note?.text}</p>
       </div>
-      {way === "home" && <Button icon={<SquarePlus size={18} />} onClick={onHow}>So richtest du die App ein</Button>}
-      {can && <Button icon={<BellRing size={18} />} loading={busy === "probe"} disabled={busy !== null || way === "off"} onClick={probe}>Probe-Erinnerung schicken</Button>}
+      {way === "home" && <Button icon={<SquarePlus size={18} />} onClick={onHow}>How to set up the app</Button>}
+      {can && <Button icon={<BellRing size={18} />} loading={busy === "probe"} disabled={busy !== null || way === "off"} onClick={probe}>Send a test reminder</Button>}
     </section>
   );
 }

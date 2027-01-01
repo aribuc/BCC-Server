@@ -115,7 +115,7 @@ function wholeFile(mime, range, dl, size) {
 
 async function serveFile(req, id, dl, clientId) {
   const f = await info(id, clientId);
-  if (!f) return fail(404, "Datei nicht verfügbar – bitte die NAS-Seite neu laden.");
+  if (!f) return fail(404, "The file is not available. Please reload the page.");
   const mime = f.mime || "application/octet-stream";
   const headers = { "Cache-Control": "no-store", "X-Content-Type-Options": "nosniff", "Accept-Ranges": "bytes" };
   let inline = !dl;
@@ -143,7 +143,7 @@ async function serveFile(req, id, dl, clientId) {
       const parts = [];
       for (let n = 0; n < f.chunks; n++) parts.push(await chunk(id, f, n));
       return new Response(new Blob(parts, { type: media }), { status: 200, headers });
-    } catch { return fail(502, "Foto konnte nicht geladen werden."); }
+    } catch { return fail(502, "The photo could not be loaded."); }
   }
   let pos = from;
   const body = f.size === 0 ? null : new ReadableStream({
@@ -376,30 +376,30 @@ async function openRing(own, id, sealed) {
     { name: "AES-GCM", iv: raw.subarray(65, 77), additionalData: enc.encode(`push:${own.id}:${id}`) }, kek, raw.subarray(77))));
 }
 
-/** "Heute, 14:00 – 15:00 · Praxis" in the time zone of this device (the same words as in the calendar app, Reminders.text). */
+/** "Today, 14:00 – 15:00 · Praxis" in the time zone of this device (the same words as in the calendar app, Reminders.text). */
 function ringText(r, now, zone) {
   const parts = (ms) => Object.fromEntries(new Intl.DateTimeFormat("en-US", { timeZone: zone, hourCycle: "h23", year: "numeric", month: "numeric",
     day: "numeric", hour: "2-digit", minute: "2-digit" }).formatToParts(ms).map((p) => [p.type, p.value]));
   const dayOf = (p) => Math.floor(Date.UTC(p.year, p.month - 1, p.day) / 864e5), clock = (p) => `${p.hour}:${p.minute}`;
   const today = dayOf(parts(now)), from = r.allDay ? null : parts(r.start), day = r.allDay ? r.start : dayOf(from);
-  const date = day === today ? "Heute" : day === today + 1 ? "Morgen"
-    : new Intl.DateTimeFormat("de-DE", { timeZone: "UTC", weekday: "short", day: "numeric", month: "short" }).format(day * 864e5);
-  return `${date}, ${r.allDay ? "ganztägig" : `${clock(from)} – ${clock(parts(r.end))}`}${r.loc?.trim() ? ` · ${r.loc.trim()}` : ""}`;
+  const date = day === today ? "Today" : day === today + 1 ? "Tomorrow"
+    : new Intl.DateTimeFormat("en-GB", { timeZone: "UTC", weekday: "short", day: "numeric", month: "short" }).format(day * 864e5).replace(",", "");
+  return `${date}, ${r.allDay ? "all day" : `${clock(from)} – ${clock(parts(r.end))}`}${r.loc?.trim() ? ` · ${r.loc.trim()}` : ""}`;
 }
 
 async function ring(message) {
-  let title = "BCC Kalender", body = "Erinnerung an einen Termin", tag = "bcc", data = {};
+  let title = "BCC Calendar", body = "Reminder of an event", tag = "bcc", data = {};
   try {
     const m = message.json();
-    if (m.renew) { body = "Öffne den Kalender einmal, damit du weiter an alles erinnert wirst."; tag = "renew"; }
+    if (m.renew) { body = "Open the calendar once so that you keep being reminded of everything."; tag = "renew"; }
     else {
       tag = m.id;
       const own = await ringing(), r = own && (await openRing(own, m.id, m.box));
-      if (r) { title = r.title.trim() || "(Ohne Titel)"; body = ringText(r, Date.now()); data = { ev: r.ev, day: r.day }; }
+      if (r) { title = r.title.trim() || "(No title)"; body = ringText(r, Date.now()); data = { ev: r.ev, day: r.day }; }
     }
   } catch { /* cannot be opened (signed out, damaged): then it says only that there is something */ }
   // the same reminder once more (the server was cut off while sending) takes the place of the first one, without a sound
-  await self.registration.showNotification(title, { body, tag, data, lang: "de", icon: "/app/icon-192.png", badge: "/app/badge-96.png" });
+  await self.registration.showNotification(title, { body, tag, data, lang: "en", icon: "/app/icon-192.png", badge: "/app/badge-96.png" });
   for (const page of await self.clients.matchAll({ type: "window" })) page.postMessage({ type: "bcc-push-shown", id: tag });
 }
 self.addEventListener("push", (e) => e.waitUntil(ring(e.data)));

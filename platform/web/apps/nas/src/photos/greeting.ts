@@ -3,7 +3,7 @@ import type { Photo } from "./gallery";
 
 /** "Guten Morgen/Tag/Abend, <first name>"; morning 5–10, day 11–17, evening 18–4. */
 export function greeting(hour: number, displayName?: string | null): string {
-  const g = hour >= 5 && hour <= 10 ? "Guten Morgen" : hour >= 11 && hour <= 17 ? "Guten Tag" : "Guten Abend";
+  const g = hour >= 5 && hour <= 10 ? "Good morning" : hour >= 11 && hour <= 17 ? "Good afternoon" : "Good evening";
   const first = (displayName ?? "").trim().split(/\s+/)[0];
   return first ? `${g}, ${first.charAt(0).toUpperCase()}${first.slice(1)}` : g;
 }
@@ -28,6 +28,6 @@ export function photoOfDay(photos: Photo[], today: Date): Photo | undefined {
 /** Line under "Foto des Tages": "Heute vor 3 Jahren" or its date. */
 export function photoOfDayNote(p: Photo, today: Date): string {
   const t = new Date(p.when * 1000), y = today.getFullYear() - t.getFullYear();
-  if (y > 0 && t.getMonth() === today.getMonth() && t.getDate() === today.getDate()) return `Heute vor ${y} ${y === 1 ? "Jahr" : "Jahren"}`;
-  return t.toLocaleDateString("de-DE", { day: "numeric", month: "long", year: "numeric" });
+  if (y > 0 && t.getMonth() === today.getMonth() && t.getDate() === today.getDate()) return `${y} ${y === 1 ? "year" : "years"} ago today`;
+  return t.toLocaleDateString("en-GB", { day: "numeric", month: "long", year: "numeric" });
 }

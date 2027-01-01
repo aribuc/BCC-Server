@@ -328,7 +328,7 @@ def test_tries_again_with_growing_pauses(client, anna, service, clock, capsys):
         clock.now = due
         assert push.sender.deliver() == (0, 4)
     assert pauses[:7] == [15, 30, 60, 120, 240, 480, 600] and max(pauses) == 600
-    assert client.get(CAL + "/push", headers=anna).json()["devices"][0]["error"] == "nicht erreichbar"
+    assert client.get(CAL + "/push", headers=anna).json()["devices"][0]["error"] == "cannot be reached"
     config.PUSH_TEST_HOST = host                                                     # and there it is again: all of them at once
     db.conn().execute("UPDATE cal_push SET endpoint = replace(endpoint, '127.0.0.1:1', ?)", (host,))
     clock.forward(600_000)

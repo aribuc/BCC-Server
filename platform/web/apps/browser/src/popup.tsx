@@ -15,8 +15,8 @@ function Popup() {
       <div className="spread">
         <h1>BCC Browser-Sync</h1>
         {s.login && <div className="row tight">
-          <button className="btn btn-ghost btn-icon" onClick={() => page("#verlauf")} aria-label="Verlauf aller Geräte" title="Verlauf aller Geräte"><History size={18} /></button>
-          <button className="btn btn-ghost btn-icon" onClick={() => page()} aria-label="Einstellungen" title="Einstellungen"><Settings size={18} /></button>
+          <button className="btn btn-ghost btn-icon" onClick={() => page("#verlauf")} aria-label="History of all devices" title="History of all devices"><History size={18} /></button>
+          <button className="btn btn-ghost btn-icon" onClick={() => page()} aria-label="Settings" title="Settings"><Settings size={18} /></button>
         </div>}
       </div>
       {s.login ? <>
@@ -25,8 +25,8 @@ function Popup() {
         <Devices limit={6} />
         <div><StatusLine /><VersionLine /></div>
       </> : <>
-        <p className="muted">Lesezeichen, Verlauf und offene Tabs auf all deinen Geräten, verschlüsselt über euer NAS.</p>
-        <button className="btn btn-primary btn-block" onClick={() => page()}>Einrichten</button>
+        <p className="muted">Bookmarks, history and open tabs on all your devices, encrypted over your own server.</p>
+        <button className="btn btn-primary btn-block" onClick={() => page()}>Set up</button>
       </>}
     </main>
   );

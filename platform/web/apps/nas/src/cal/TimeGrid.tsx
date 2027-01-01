@@ -81,7 +81,7 @@ export function TimeGrid({ first, count, phone, top, ...p }: ViewProps & {
     <div className={cls("cal-grid", count === 1 && "one", phone && "small")} style={{ "--n": count, "--hour": `${hour}px` } as CSSProperties}>
       <div className="cal-scroll" ref={scroller} tabIndex={-1} onScroll={(e) => { top.current = (e.currentTarget.scrollTop / hour) * 3600; }}>
         <div className="cal-heads">
-          <div className="cal-kw" title={`Kalenderwoche ${weekNumber(first)}`}>KW {weekNumber(first)}</div>
+          <div className="cal-kw" title={`Calendar week ${weekNumber(first)}`}>Wk {weekNumber(first)}</div>
           {days.map((d) => (
             <div key={d} className={cls("cal-head", d === p.today && "today", dow(d) > 5 && "weekend")}>
               <span>{WD[dow(d) - 1]}</span>
@@ -90,13 +90,13 @@ export function TimeGrid({ first, count, phone, top, ...p }: ViewProps & {
             </div>
           ))}
           <div className="cal-whole-label">
-            {more ? <button type="button" aria-expanded={all} aria-label={all ? "Weniger ganztägige Termine" : "Alle ganztägigen Termine"} onClick={() => setAll(!all)}><ChevronDown size={18} /></button>
-              : !phone && <span>ganztägig</span>}
+            {more ? <button type="button" aria-expanded={all} aria-label={all ? "Fewer all-day events" : "All all-day events"} onClick={() => setAll(!all)}><ChevronDown size={18} /></button>
+              : !phone && <span>all day</span>}
           </div>
           <WholeDays first={first} count={count} onNew={p.onNew}>
             {shown.map((s) => <Chip key={s.item.key} x={s.item} left={s.left} right={s.right} {...p} style={{ gridColumn: `${s.from + 1} / ${s.to + 2}`, gridRow: s.lane + 1 }} />)}
             {hidden.map((n, c) => n > 0 && (
-              <button key={`m${c}`} type="button" className="cal-more" style={{ gridColumn: c + 1, gridRow: BARS }} onClick={() => setAll(true)}>{phone ? `+${n}` : `${n} weitere`}</button>
+              <button key={`m${c}`} type="button" className="cal-more" style={{ gridColumn: c + 1, gridRow: BARS }} onClick={() => setAll(true)}>{phone ? `+${n}` : `${n} more`}</button>
             ))}
           </WholeDays>
         </div>
@@ -115,7 +115,7 @@ export function TimeGrid({ first, count, phone, top, ...p }: ViewProps & {
                   {blocks(p.items, d).map((b) => <EventBlock key={b.item.key} b={b} hour={hour} {...p} />)}
                   {ghost && blocks([ghost], d).map((b) => <EventBlock key={GHOST} b={b} hour={hour} {...p} />)}
                   {draw?.day === d && <div className="cal-block cal-ghost plain" style={{ top: (draw.from / 3600) * hour, height: ((draw.to - draw.from) / 3600) * hour - 2, left: 0, right: 0 }}>
-                    <strong>Neuer Termin</strong><span>{hm(draw.from)} – {hm(draw.to)}</span>
+                    <strong>New event</strong><span>{hm(draw.from)} – {hm(draw.to)}</span>
                   </div>}
                 </div>
                 {d === p.today && <div className="cal-now" style={{ top: (nowSec / 3600) * hour }} />}
@@ -130,7 +130,7 @@ export function TimeGrid({ first, count, phone, top, ...p }: ViewProps & {
 
 function EventBlock({ b, hour, ...p }: { b: Block; hour: number } & Pick<ViewProps, "paint" | "today" | "now" | "picked" | "onOpen">) {
   const x = b.item, e = x.i.ev, height = Math.max(18, ((b.to - b.from) / 3600) * hour - 2), flat = height < 43, ghost = x.key === GHOST;
-  const time = b.cutTop ? `bis ${hm(x.to)}` : hm(x.from);
+  const time = b.cutTop ? `until ${hm(x.to)}` : hm(x.from);
   const look = cls("cal-tint", "cal-block", flat && "flat", b.cutTop && "cut-t", b.cutEnd && "cut-b", !ghost && x.i.end <= p.now && "past",
     p.picked === x.key && "picked", ghost && "cal-ghost");
   const style = { ...p.paint(e), top: (b.from / 3600) * hour, height, left: `${(b.col / b.cols) * 100}%`, width: `calc(${(b.span / b.cols) * 100}% - 2px)`,
@@ -164,7 +164,7 @@ function WholeDays({ first, count, onNew, children }: { first: number; count: nu
       onPointerCancel={() => { from.current = null; setDraw(null); }}
       onClick={(e) => { if (touch.current && free(e)) onNew({ day: at(e.clientX), last: at(e.clientX) }); }}>
       {children}
-      {draw && <div className="cal-chip full cal-ghost plain" style={{ gridColumn: `${draw[0] - first + 1} / ${draw[1] - first + 2}`, gridRow: 1 }}>Neuer Termin</div>}
+      {draw && <div className="cal-chip full cal-ghost plain" style={{ gridColumn: `${draw[0] - first + 1} / ${draw[1] - first + 2}`, gridRow: 1 }}>New event</div>}
     </div>
   );
 }

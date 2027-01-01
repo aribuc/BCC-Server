@@ -29,7 +29,7 @@ def test_vpn_profiles(client, env):
     assert r.status_code == 200 and r.json()["warning"] is None
     # a fixed IP gives a warning
     w = client.post("/api/admin/vpn", json={"user": "anna", "label": "Tablet", "config": conf(3).replace("abcdefgh12345678.myfritz.net", "84.10.1.2")}, headers=H)
-    assert "feste IP" in w.json()["warning"]
+    assert "fixed IP" in w.json()["warning"]
     client.post(f"/api/admin/vpn/{w.json()['id']}/delete", headers=H)
     lst = client.get("/api/admin/vpn").json()["profiles"]
     assert len(lst) == 1 and lst[0]["waiting"] and lst[0]["endpoint"] == "abcdefgh12345678.myfritz.net:51820"
@@ -145,7 +145,7 @@ def test_vpn_pool_upload(client, env):
     # a fixed IP gives a warning, long names are cut
     w = client.post("/api/admin/vpn/pool", json={"files": [{"name": "x" * 80 + ".conf",
                     "config": conf(3).replace("abcdefgh12345678.myfritz.net", "84.10.1.2")}]}, headers=H).json()
-    assert w["added"] == 1 and any("feste IP" in x for x in w["warnings"])
+    assert w["added"] == 1 and any("fixed IP" in x for x in w["warnings"])
     assert max(len(p["label"]) for p in client.get("/api/admin/vpn").json()["profiles"]) == 60
 
 

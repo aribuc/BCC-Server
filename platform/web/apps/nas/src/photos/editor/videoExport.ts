@@ -12,9 +12,9 @@ import { hasSound, soundLost, videoDuration, videoOut, type VideoRecipe } from "
 import { canEditInBrowser, tempDir } from "./videoTemp";
 
 export { canEditInBrowser, clearVideoTemp } from "./videoTemp";
-const NOPE = "Dieses Video kann der Browser nicht bearbeiten.";
-const ABORTED = "Abgebrochen";
-const NO_SOUND = "Den Ton dieses Videos kann der Browser nicht bearbeiten. Mit „Ton aus“ geht es.";
+const NOPE = "The browser cannot edit this video.";
+const ABORTED = "Cancelled";
+const NO_SOUND = "The browser cannot edit the sound of this video. It works with “Sound off”.";
 
 /** The picture as shown after the recipe's turn: width, height. `dw`/`dh` = display size (container rotation applied). */
 const turned = (r: VideoRecipe, dw: number, dh: number) => (r.rot % 180 ? [dh, dw] : [dw, dh]);

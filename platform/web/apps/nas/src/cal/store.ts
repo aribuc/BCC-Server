@@ -20,7 +20,7 @@ interface SyncOut { reset: boolean; cursor: number; calendars: CalOut[]; events:
 export async function openCalendar(priv: CryptoKey, o: CalOut): Promise<Cal> {
   const key = await c.eciesUnwrap(priv, o.key, INFO_CAL, `ck:${o.id}`);
   const meta = JSON.parse(c.fromUtf8(await c.open(key, o.blob, `cal:${o.id}`))) as { name?: string; color?: number; family?: boolean };
-  return { id: o.id, owner: o.owner, role: o.role, name: meta.name || "Kalender", color: typeof meta.color === "number" ? meta.color : (0xff039be5 | 0),
+  return { id: o.id, owner: o.owner, role: o.role, name: meta.name || "Calendar", color: typeof meta.color === "number" ? meta.color : (0xff039be5 | 0),
     family: meta.family === true, members: o.members, key };
 }
 
@@ -90,7 +90,7 @@ export class CalStore {
       }
       const e = ch.put;
       const cal = this.cals.get(e.calendar);
-      if (!cal) throw new ApiError(404, "Kalender nicht gefunden.");
+      if (!cal) throw new ApiError(404, "Calendar not found.");
       const old = this.events.get(e.id);
       const ev: Ev = { ...e, created: e.created || now, updated: now };
       try {
@@ -100,7 +100,7 @@ export class CalStore {
       } catch (err) {
         if (err instanceof ApiError && err.status === 409) {
           await this.sync();
-          throw new ApiError(409, "Der Termin wurde inzwischen auf einem anderen Gerät geändert. Die neue Fassung ist jetzt da – bitte nochmal ändern.");
+          throw new ApiError(409, "The event was changed on another device in the meantime. The new version is here now. Please change it once more.");
         }
         throw err;
       }

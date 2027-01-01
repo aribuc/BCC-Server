@@ -20,14 +20,14 @@ export async function request<T>(method: string, url: string, body?: unknown, _o
     res = await fetch((login?.base ?? base) + url, { method, headers, credentials: "omit", cache: "no-store", redirect: "error",
       signal: AbortSignal.timeout(30_000), body: body === undefined ? undefined : JSON.stringify(body) });
     text = await res.text();
-  } catch { throw new ApiError(0, "Das NAS ist nicht erreichbar."); }
+  } catch { throw new ApiError(0, "The server cannot be reached."); }
   let data: unknown = null;
   try { data = text ? JSON.parse(text) : null; } catch { data = undefined; }
   if (!res.ok) {
     const d = (data as { detail?: unknown } | null | undefined)?.detail;
-    throw new ApiError(res.status, typeof d === "string" ? d : res.status >= 500 ? "Fehler auf dem Server." : `Fehler (${res.status})`);
+    throw new ApiError(res.status, typeof d === "string" ? d : res.status >= 500 ? "Error on the server." : `Error (${res.status})`);
   }
-  if (data === undefined) throw new ApiError(0, "Unter dieser Adresse antwortet kein BCC-Server.");
+  if (data === undefined) throw new ApiError(0, "No BCC server answers at this address.");
   return data as T;
 }
 export const get = <T>(url: string, opts?: RequestOptions) => request<T>("GET", url, undefined, opts);

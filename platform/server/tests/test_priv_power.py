@@ -58,7 +58,7 @@ def test_sets_the_alarm_then_switches_off(m, capsys):
     names = [c[0] if c[0] != "systemctl" else " ".join(c[:2]) for c in m.srv.calls]
     assert names.index("rtcwake") < names.index("systemd-run") and m.srv.switched_off
     assert names.index("systemctl stop") < names.index("rtcwake")          # a night mode that is counting down does not change it
-    assert json.loads(m.srv.state.read_text())["result"].startswith("von Hand ausgeschaltet, Wecker ")
+    assert json.loads(m.srv.state.read_text())["result"].startswith("switched off by hand, alarm ")
 
 
 def test_reminders_of_the_time_until_then_go_out_first(m):
@@ -123,14 +123,14 @@ def test_stays_on_without_a_sure_alarm(m, capsys):
     m.srv.alarm_works = False
     with pytest.raises(SystemExit):
         m.cmd_power_until([str(int(time.time()) + 3600)])
-    assert "bleibt der Server an" in capsys.readouterr().err and not m.srv.switched_off and not m.srv.state.exists()
+    assert "the server stays on" in capsys.readouterr().err and not m.srv.switched_off and not m.srv.state.exists()
     os.remove(m.srv.alarm)
     with pytest.raises(SystemExit):
         m.cmd_power_until([str(int(time.time()) + 3600)])
-    assert "Weck-Zeitgeber" in capsys.readouterr().err and not m.srv.switched_off
+    assert "wake-up timer" in capsys.readouterr().err and not m.srv.switched_off
 
 
-@pytest.mark.parametrize("unit,name", [("bcc-backup.service", "Backup"), ("bcc-deploy@*.service", "Installation"), ("apt-daily-upgrade.service", "Update")])
+@pytest.mark.parametrize("unit,name", [("bcc-backup.service", "Backup"), ("bcc-deploy@*.service", "new version"), ("apt-daily-upgrade.service", "Update")])
 def test_never_in_the_middle_of_a_job(m, capsys, unit, name):
     m.srv.jobs = {unit}
     with pytest.raises(SystemExit):

@@ -29,14 +29,14 @@ const I5 = [1, 0, 0, 0, 0, 0, 1, 0, 0, 0, 0, 0, 1, 0, 0, 0, 0, 0, 1, 0];
 const LUMA = [0.2126, 0.7152, 0.0722];
 const GREY = [...LUMA, 0, 0, ...LUMA, 0, 0, ...LUMA, 0, 0, 0, 0, 0, 1, 0];
 const FILTER_DEFS: FilterDef[] = [
-  { name: "vivid", label: "Lebhaft", m: I5, tone: { contrast: 20 }, sat: 40 },
+  { name: "vivid", label: "Vivid", m: I5, tone: { contrast: 20 }, sat: 40 },
   { name: "warm", label: "Warm", m: [1.08, 0, 0, 0, 0.02, 0, 1.02, 0, 0, 0, 0, 0, 0.88, 0, 0, 0, 0, 0, 1, 0], tone: { bright: 5 } },
-  { name: "cool", label: "Kühl", m: [0.9, 0, 0, 0, 0, 0, 1, 0, 0, 0.01, 0, 0, 1.1, 0, 0.03, 0, 0, 0, 1, 0], tone: {} },
+  { name: "cool", label: "Cool", m: [0.9, 0, 0, 0, 0, 0, 1, 0, 0, 0.01, 0, 0, 1.1, 0, 0.03, 0, 0, 0, 1, 0], tone: {} },
   { name: "film", label: "Film", m: [0.95, 0.05, 0, 0, 0.03, 0, 0.95, 0.05, 0, 0.02, 0.05, 0, 0.9, 0, 0.04, 0, 0, 0, 1, 0], tone: { black: -40, contrast: -15 }, sat: -25 },
-  { name: "bw", label: "Schwarzweiß", m: GREY, tone: { contrast: 15 } },
+  { name: "bw", label: "Black and white", m: GREY, tone: { contrast: 15 } },
   { name: "sepia", label: "Sepia", m: [0.393, 0.769, 0.189, 0, 0, 0.349, 0.686, 0.168, 0, 0, 0.272, 0.534, 0.131, 0, 0, 0, 0, 0, 1, 0], tone: {} },
-  { name: "drama", label: "Dramatisch", m: I5, tone: { contrast: 45, black: 20, bright: -10 }, sat: -15 },
-  { name: "fade", label: "Verblasst", m: I5, tone: { black: -60, white: -20 }, sat: -35 },
+  { name: "drama", label: "Dramatic", m: I5, tone: { contrast: 45, black: 20, bright: -10 }, sat: -15 },
+  { name: "fade", label: "Faded", m: I5, tone: { black: -60, white: -20 }, sat: -35 },
 ];
 export const FILTERS: { name: string; label: string }[] = FILTER_DEFS.map(({ name, label }) => ({ name, label }));
 
@@ -342,8 +342,8 @@ export function suggestions(h: Hist): { label: string; recipe: Recipe }[] {
   const base = autoEnhance(h);
   const with_ = (f: (r: Recipe) => void) => { const r = parseRecipe(JSON.parse(JSON.stringify(base))); f(r); return parseRecipe(r); };
   return [
-    { label: "Dynamisch", recipe: with_((r) => { r.tone.contrast += 25; r.color.sat += 25; r.color.pop += 20; }) },
+    { label: "Dynamic", recipe: with_((r) => { r.tone.contrast += 25; r.color.sat += 25; r.color.pop += 20; }) },
     { label: "Warm", recipe: with_((r) => { r.color.warmth += 35; }) },
-    { label: "Kühl", recipe: with_((r) => { r.color.warmth -= 35; }) },
+    { label: "Cool", recipe: with_((r) => { r.color.warmth -= 35; }) },
   ];
 }

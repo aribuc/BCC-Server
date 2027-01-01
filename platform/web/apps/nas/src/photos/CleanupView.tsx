@@ -91,40 +91,40 @@ export default function Cleanup({ photos, reload, Grid }: { photos: Photo[]; rel
   const [tries, setTries] = useState(0);
   useEffect(() => {
     let alive = true;
-    d.keptIds().then((k) => { if (alive) { setKept(k); setKeptError(null); } }, (e) => alive && setKeptError((e as Error).message || "Unbekannter Fehler"));
+    d.keptIds().then((k) => { if (alive) { setKept(k); setKeptError(null); } }, (e) => alive && setKeptError((e as Error).message || "Unknown error"));
     return () => { alive = false; };
   }, [tries]);
   const open = useSharpness(base);
   const s = useMemo(() => (kept ? suggestions(base, scores, kept) : null), [base, kept, open]);   // eslint-disable-line react-hooks/exhaustive-deps
   if (!kept || !s) {
     return keptError ? (
-      <Alert>Die gemerkten Fotos konnten nicht geladen werden ({keptError}). Aufräumen ist gesperrt, bis das klappt.{" "}
-        <Button size="sm" onClick={() => setTries((n) => n + 1)}>Erneut versuchen</Button></Alert>
+      <Alert>The remembered photos could not be loaded ({keptError}). Cleaning up is blocked until that works.{" "}
+        <Button size="sm" onClick={() => setTries((n) => n + 1)}>Try again</Button></Alert>
     ) : <Loading />;
   }
   const keep = keptError ? undefined : async (ps: Photo[]) => {
     const next = await d.addKept(ps.map((p) => p.id));
     setKept(next);
-    toast("ok", "Gemerkt.");
+    toast("ok", "Remembered.");
   };
   const none = <></>;
   const total = s.screens.length + s.blurry.length + s.bursts.length;
   return (
     <>
       <p className="muted small" style={{ marginTop: 0 }}>
-        Vorschläge zum Aufräumen. Wähle Fotos aus und lege sie in den Papierkorb (30 Tage wiederherstellbar), archiviere sie oder tippe auf „Behalten“, dann schlagen wir sie nicht mehr vor.
-        {open > 0 && ` Unschärfe wird noch geprüft (${open} offen)…`}
+        Suggestions for cleaning up. Select photos and move them to the trash (can be restored for 30 days), archive them or tap “Keep”, then they are not suggested any more.
+        {open > 0 && ` Still checking for blurred photos (${open} left)…`}
       </p>
-      {keptError && <Alert>Die gemerkten Fotos konnten nicht geladen werden ({keptError}). „Behalten“ ist gesperrt, bis das klappt.{" "}
-        <Button size="sm" onClick={() => setTries((n) => n + 1)}>Erneut versuchen</Button></Alert>}
-      {total === 0 && open === 0 && <Empty icon={<Sparkles size={26} />} title="Nichts zum Aufräumen" text="Keine Screenshots, unscharfen Fotos oder Serienbilder gefunden." />}
+      {keptError && <Alert>The remembered photos could not be loaded ({keptError}). “Keep” is blocked until that works.{" "}
+        <Button size="sm" onClick={() => setTries((n) => n + 1)}>Try again</Button></Alert>}
+      {total === 0 && open === 0 && <Empty icon={<Sparkles size={26} />} title="Nothing to clean up" text="No screenshots, blurred photos or bursts found." />}
       {s.screens.length > 0 && <Section title="Screenshots" count={s.screens.length}><Grid items={s.screens} reload={reload} flat empty={none} onKeep={keep} /></Section>}
-      {s.blurry.length > 0 && <Section title="Unscharfe Fotos" count={s.blurry.length}><Grid items={s.blurry} reload={reload} flat empty={none} onKeep={keep} /></Section>}
+      {s.blurry.length > 0 && <Section title="Blurred photos" count={s.blurry.length}><Grid items={s.blurry} reload={reload} flat empty={none} onKeep={keep} /></Section>}
       {s.bursts.length > 0 && (
-        <Section title="Serienbilder" count={s.bursts.length} unit="Serien">
+        <Section title="Bursts" count={s.bursts.length} unit="Bursts">
           {s.bursts.slice(0, 40).map((g) => (
             <div key={g[0].id} style={{ marginBottom: 12 }}>
-              <div className="small faint">{g.length} Fotos in Folge</div>
+              <div className="small faint">{g.length} photos in a row</div>
               <Grid items={g} reload={reload} flat empty={none} onKeep={keep} />
             </div>
           ))}

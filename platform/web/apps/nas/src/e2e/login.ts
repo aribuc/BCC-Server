@@ -17,7 +17,7 @@ export async function login(name: string, pin: string): Promise<string> {
       { sid: st.sid, A: srp.toB64(p.A), M1: b64(p.m1), device: deviceId() }, { quiet401: true });
     if (!(await srp.checkM2(p, r.M2))) {
       try { await post("/api/nas/logout"); } catch { /* ignore */ }
-      throw new ApiError(0, "Der Server konnte sich nicht ausweisen – Anmeldung abgebrochen.");
+      throw new ApiError(0, "The server could not prove who it is. Signing in was stopped.");
     }
     return r.user;
   }

@@ -1,5 +1,5 @@
 /**
- * Rückblicke ("Vor 1 Jahr", trips, "Dein Jahr"), computed here in the browser (memories.ts), as a full-screen slide show:
+ * Rückblicke ("1 year ago", trips, "Your year"), computed here in the browser (memories.ts), as a full-screen slide show:
  * 4 s per photo, ←/→ and swipe, click pauses, Esc closes. The cards that open it are in Home.tsx.
  */
 import { useEffect, useMemo, useRef, useState } from "react";
@@ -63,14 +63,14 @@ export function Slideshow({ memory, byId, onClose }: { memory: Memory; byId: Map
       <div className="mem-top">
         <div className="grow">
           <strong>{memory.title}</strong>
-          <div className="small">{new Date(p.when * 1000).toLocaleDateString("de-DE", { day: "numeric", month: "long", year: "numeric" })}</div>
+          <div className="small">{new Date(p.when * 1000).toLocaleDateString("en-GB", { day: "numeric", month: "long", year: "numeric" })}</div>
         </div>
-        <Button variant="ghost" icon={playing ? <Pause size={20} /> : <Play size={20} />} aria-label={playing ? "Pause" : "Weiter"} onClick={() => setPlaying((x) => !x)} />
-        <Button variant="ghost" icon={<X size={22} />} aria-label="Schließen" onClick={onClose} />
+        <Button variant="ghost" icon={playing ? <Pause size={20} /> : <Play size={20} />} aria-label={playing ? "Pause" : "Play"} onClick={() => setPlaying((x) => !x)} />
+        <Button variant="ghost" icon={<X size={22} />} aria-label="Close" onClick={onClose} />
       </div>
       <img key={p.id} className="mem-img" src={d.thumb(p, 1024)} alt="" draggable={false} />
-      {i > 0 && <button className="pnav left" aria-label="Vorheriges" onClick={() => setI((x) => Math.max(x - 1, 0))}><ChevronLeft size={30} /></button>}
-      {i < last && <button className="pnav right" aria-label="Nächstes" onClick={() => setI((x) => Math.min(x + 1, last))}><ChevronRight size={30} /></button>}
+      {i > 0 && <button className="pnav left" aria-label="Previous" onClick={() => setI((x) => Math.max(x - 1, 0))}><ChevronLeft size={30} /></button>}
+      {i < last && <button className="pnav right" aria-label="Next" onClick={() => setI((x) => Math.min(x + 1, last))}><ChevronRight size={30} /></button>}
     </div>
   );
 }

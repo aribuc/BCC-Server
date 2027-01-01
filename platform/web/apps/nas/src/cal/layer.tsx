@@ -119,7 +119,7 @@ export function Ask({ open, title, text, answers, busy, onClose }: {
       <div className="stack">
         {answers.map((a) => <Button key={a.label} block disabled={busy} variant={a.variant ?? "secondary"} onClick={a.run}>{a.label}</Button>)}
       </div>
-      <div className="cal-ask-foot"><Button variant="ghost" disabled={busy} onClick={onClose}>Abbrechen</Button></div>
+      <div className="cal-ask-foot"><Button variant="ghost" disabled={busy} onClick={onClose}>Cancel</Button></div>
     </Layer>
   );
 }

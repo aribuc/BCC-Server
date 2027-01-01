@@ -180,29 +180,29 @@ export function countBefore(ev: Ev, orig: number): number {
 /** Last allowed day before an instance (UNTIL when a series is split). */
 export const dayBefore = (ev: Ev, orig: number) => (ev.allDay ? orig - 1 : local(orig, ev.tz).day - 1);
 
-const DAY_NAMES = ["", "Montag", "Dienstag", "Mittwoch", "Donnerstag", "Freitag", "Samstag", "Sonntag"];
-const MONTHS = ["Januar", "Februar", "März", "April", "Mai", "Juni", "Juli", "August", "September", "Oktober", "November", "Dezember"];
-const ordinal = (n: number) => ({ 1: "ersten", 2: "zweiten", 3: "dritten", 4: "vierten", 5: "fünften", [-1]: "letzten" } as Record<number, string>)[n] ?? `${n}.`;
-const joinDe = (l: string[]) => (l.length <= 1 ? l.join("") : l.slice(0, -1).join(", ") + " und " + l[l.length - 1]);
+const DAY_NAMES = ["", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday"];
+const MONTHS = ["January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"];
+const ordinal = (n: number) => ({ 1: "first", 2: "second", 3: "third", 4: "fourth", 5: "fifth", [-1]: "last" } as Record<number, string>)[n] ?? `${n}th`;
+const join = (l: string[]) => (l.length <= 1 ? l.join("") : l.slice(0, -1).join(", ") + " and " + l[l.length - 1]);
 
-/** German description, e.g. "Wöchentlich am Montag und Mittwoch, 5 Mal". */
+/** In words, e.g. "Weekly on Monday and Wednesday, 5 times". */
 export function describe(rrule: string | null, start: number): string {
   const r = parseRule(rrule);
-  if (!r) return "Einmalig";
+  if (!r) return "Once";
   const every = r.interval > 1;
   const s = ymd(start);
   let base: string;
-  if (r.freq === "DAILY") base = every ? `Alle ${r.interval} Tage` : "Täglich";
+  if (r.freq === "DAILY") base = every ? `Every ${r.interval} days` : "Daily";
   else if (r.freq === "WEEKLY") {
     const days = [...new Set(r.byDay.length ? r.byDay.map((x) => x[1]) : [dow(start)])].sort();
-    const names = days.join() === "1,2,3,4,5" ? "Montag bis Freitag" : joinDe(days.map((d) => DAY_NAMES[d]));
-    base = (every ? `Alle ${r.interval} Wochen` : "Wöchentlich") + " am " + names;
+    const names = days.join() === "1,2,3,4,5" ? "Monday to Friday" : "on " + join(days.map((d) => DAY_NAMES[d]));
+    base = (every ? `Every ${r.interval} weeks ` : "Weekly ") + names;
   } else if (r.freq === "MONTHLY") {
-    const part = r.byDay.length ? r.byDay.map(([n, d]) => `am ${ordinal(n)} ${DAY_NAMES[d]}`).join(" und ")
-      : r.byMonthDay.length ? "am " + r.byMonthDay.map((x) => (x === -1 ? "letzten Tag" : `${x}.`)).join(", ") : `am ${s.d}.`;
-    base = (every ? `Alle ${r.interval} Monate` : "Monatlich") + " " + part;
-  } else base = (every ? `Alle ${r.interval} Jahre` : "Jährlich") + ` am ${s.d}. ${MONTHS[s.m - 1]}`;
-  if (r.count !== null) return `${base}, ${r.count} Mal`;
-  if (r.until !== null) { const u = ymd(r.until); return `${base}, bis ${u.d}. ${MONTHS[u.m - 1].slice(0, 3)}. ${u.y}`; }
+    const part = r.byDay.length ? r.byDay.map(([n, d]) => `on the ${ordinal(n)} ${DAY_NAMES[d]}`).join(" and ")
+      : r.byMonthDay.length ? "on " + r.byMonthDay.map((x) => (x === -1 ? "the last day" : `day ${x}`)).join(", ") : `on day ${s.d}`;
+    base = (every ? `Every ${r.interval} months` : "Monthly") + " " + part;
+  } else base = (every ? `Every ${r.interval} years` : "Yearly") + ` on ${s.d} ${MONTHS[s.m - 1]}`;
+  if (r.count !== null) return `${base}, ${r.count} times`;
+  if (r.until !== null) { const u = ymd(r.until); return `${base}, until ${u.d} ${MONTHS[u.m - 1].slice(0, 3)} ${u.y}`; }
   return base;
 }

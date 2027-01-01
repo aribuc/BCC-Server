@@ -34,9 +34,9 @@ function Part({ icon, label, used, quota }: { icon: ReactNode; label: string; us
   return (
     <div className="stack" style={{ gap: 5 }}>
       <div className="row small" style={{ gap: 8 }}>{icon}<span className="grow">{label}</span>
-        {pct >= 100 ? <span className="badge badge-bad">voll</span> : pct >= 90 ? <span className="badge badge-warn">fast voll</span> : null}</div>
+        {pct >= 100 ? <span className="badge badge-bad">full</span> : pct >= 90 ? <span className="badge badge-warn">almost full</span> : null}</div>
       <Meter value={pct} warnAt={90} badAt={100} />
-      <div className="small faint">{bytes(used)} von {bytes(quota)} belegt</div>
+      <div className="small faint">{bytes(used)} of {bytes(quota)} used</div>
     </div>
   );
 }
@@ -47,24 +47,24 @@ function Storage({ tick }: { tick: number }) {
   if (!u) return null;
   return (
     <div className="storage">
-      <Part icon={<HardDrive size={16} className="faint" />} label="Dein Speicher" used={u.used} quota={u.quota} />
-      <Part icon={<Users size={16} className="faint" />} label="Familienordner" used={u.family_used} quota={u.family_quota} />
+      <Part icon={<HardDrive size={16} className="faint" />} label="Your storage" used={u.used} quota={u.quota} />
+      <Part icon={<Users size={16} className="faint" />} label="Family folder" used={u.family_used} quota={u.family_quota} />
       <div className="small faint" style={{ lineHeight: 1.35 }}>
-        Das NAS ({bytes(u.disk_total)}): Der Familienordner hat {bytes(u.family_quota, 0)}, der Rest ist fair auf {u.parts - 1} {u.parts - 1 === 1 ? "Person" : "Personen"} aufgeteilt.
+        The server ({bytes(u.disk_total)}): the family folder has {bytes(u.family_quota, 0)}, the rest is shared fairly between {u.parts - 1} {u.parts - 1 === 1 ? "person" : "people"} .
       </div>
     </div>
   );
 }
 
 const FILES_NAV: NavItem[] = [
-  { to: "/files", label: "Meine Dateien", icon: <Home size={18} />,
+  { to: "/files", label: "My files", icon: <Home size={18} />,
     match: (p) => /^\/files(\/|$)/.test(p) && !/^\/files\/Familie(\/|$)/.test(p) },
-  { to: "/files/Familie", label: "Familie", icon: <Users size={18} />, match: (p) => /^\/files\/Familie(\/|$)/.test(p) },
-  { to: "/handy-backup", label: "Handy-Backup", icon: <Smartphone size={18} /> },
-  { to: "/papierkorb", label: "Papierkorb", icon: <Trash2 size={18} /> },
+  { to: "/files/Familie", label: "Family", icon: <Users size={18} />, match: (p) => /^\/files\/Familie(\/|$)/.test(p) },
+  { to: "/handy-backup", label: "Phone backup", icon: <Smartphone size={18} /> },
+  { to: "/papierkorb", label: "Trash", icon: <Trash2 size={18} /> },
 ];
 
-const LOCKED_NOTE = "Dein gesperrter Ordner geht noch mit dem alten Code auf: Öffne ihn einmal (Fotos › Gesperrt) und lege dort die Notfallkopie mit dem neuen Code an. Heb den alten Code bis dahin auf.";
+const LOCKED_NOTE = "Your locked folder still opens with the old code: open it once (Photos › Locked) and make the emergency copy there with the new code. Keep the old code until then.";
 
 /** A tap on a calendar reminder: the worker (e2e-sw.js) says which event, or left it as a note if the site was closed. */
 function useReminderTaps() {
@@ -73,7 +73,7 @@ function useReminderTaps() {
   show.current = (url) => {
     // never close something that is open (a photo being edited, a new event): ask first
     const open = [...document.querySelectorAll(".overlay, .pviewer, .editor, .mem-show, .selbar, .cal-editor")];
-    if (open.some((x) => !x.querySelector(".cal-event-card"))) toast("ok", "Du hast auf eine Erinnerung getippt.", { label: "Termin zeigen", run: () => navigate(url) });
+    if (open.some((x) => !x.querySelector(".cal-event-card"))) toast("ok", "You tapped a reminder.", { label: "Show the event", run: () => navigate(url) });
     else navigate(url);
   };
   useEffect(() => {
@@ -118,7 +118,7 @@ export default function App() {
     get<{ user: string }>("/api/nas/me", { quiet401: true }).then((r) => setUser(r.user)).catch(() => setUser(null));
     return onUnauthorized(() => {
       setUser(null);
-      setNotice("Du wurdest abgemeldet. Bitte melde dich neu an.");
+      setNotice("You were signed out. Please sign in again.");
     });
   }, []);
 
@@ -137,7 +137,7 @@ export default function App() {
     session.start(user).then((r) => {
       if (!alive) return;
       if (!r.worker) {
-        setPhase({ p: "error", text: "Dieser Browser kann die verschlüsselten Dateien nicht anzeigen (Service Worker fehlt – z. B. im privaten Fenster). Bitte einen normalen Browser-Tab nutzen." });
+        setPhase({ p: "error", text: "This browser cannot show the encrypted files (service worker missing, for example in a private window). Please use a normal browser tab." });
       } else if (r.state === "locked") setPhase({ p: "locked", keys: r.keys });
       else if (r.keys.newCode) setPhase({ p: "code", code: r.keys.newCode });
       else setPhase({ p: "ready" });
@@ -166,10 +166,10 @@ export default function App() {
     // the locked folder has its own emergency copy: it takes the new code only while the folder is open
     const lk = session.lockedKeys();
     const copy = (await lk?.copy().catch(() => "none")) ?? "none";
-    if (!window.confirm("Neuen Wiederherstellungscode erstellen?\n\nDer alte Code gilt danach nicht mehr. Andere Geräte mit "
-      + "deinem Schlüssel müssen neu gekoppelt oder mit dem neuen Code entsperrt werden. Dieser Browser bleibt entsperrt."
-      + (copy !== "none" && !session.lockedOpen() ? "\n\nDein gesperrter Ordner ist gerade zu und bleibt deshalb beim alten Code. "
-        + "Öffne ihn am besten vorher (Fotos › Gesperrt), dann gilt der neue Code auch dort." : ""))) return;
+    if (!window.confirm("Make a new recovery code?\n\nThe old code is no longer valid after that. Other devices with "
+      + "your key have to be paired again or unlocked with the new code. This browser stays unlocked."
+      + (copy !== "none" && !session.lockedOpen() ? "\n\nYour locked folder is closed right now and therefore stays with the old code. "
+        + "It is best to open it first (Photos › Locked), then the new code is valid there too." : ""))) return;
     try {
       const code = await k.rekey();
       let note: string | undefined;
@@ -190,7 +190,7 @@ export default function App() {
   if (user === undefined) return <FullSpinner />;
   if (user === null) {
     return (
-      <LoginScreen icon={<FolderClosed size={24} />} title="BCC NAS" subtitle="Deine Dateien und der Familienordner." notice={notice}
+      <LoginScreen icon={<FolderClosed size={24} />} title="BCC NAS" subtitle="Your files and the family folder." notice={notice}
         onLogin={async (name, pw) => {
           const u = await login(name, pw);
           setNotice(null);
@@ -206,11 +206,11 @@ export default function App() {
   if (phase.p === "error") {
     return (
       <div className="center-screen"><div className="stack" style={{ maxWidth: 440, padding: 16 }}>
-        <div className="row" style={{ gap: 8 }}><ShieldAlert size={20} /><strong>Verschlüsselte Dateien nicht verfügbar</strong></div>
+        <div className="row" style={{ gap: 8 }}><ShieldAlert size={20} /><strong>Encrypted files are not available</strong></div>
         <Alert>{phase.text}</Alert>
         <div className="row" style={{ gap: 8 }}>
-          <Button variant="primary" onClick={() => window.location.reload()}>Neu laden</Button>
-          <Button onClick={logout}>Abmelden</Button>
+          <Button variant="primary" onClick={() => window.location.reload()}>Reload</Button>
+          <Button onClick={logout}>Sign out</Button>
         </div>
       </div></div>
     );
@@ -227,9 +227,9 @@ export default function App() {
         accountNote="NAS-Konto"
         onLogout={logout}
         accountItems={[
-          { label: "Neuer Wiederherstellungscode", icon: <KeyRound size={18} />, onClick: renewCode },
-          ...(isApp() ? [{ label: "Neu laden", icon: <RotateCw size={18} />, onClick: () => window.location.reload() }]
-            : isApple() ? [{ label: "Als App einrichten", icon: <SquarePlus size={18} />, onClick: () => setAsApp(true) }] : []),
+          { label: "New recovery code", icon: <KeyRound size={18} />, onClick: renewCode },
+          ...(isApp() ? [{ label: "Reload", icon: <RotateCw size={18} />, onClick: () => window.location.reload() }]
+            : isApple() ? [{ label: "Set up as an app", icon: <SquarePlus size={18} />, onClick: () => setAsApp(true) }] : []),
         ]}
         panel
         // Fotos and Kalender fill search, buttons and sidebar themselves (InFrame)

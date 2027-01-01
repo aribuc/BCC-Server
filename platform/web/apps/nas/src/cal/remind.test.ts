@@ -88,7 +88,7 @@ await t("a reminder arrives", async () => {
 });
 await t("it always shows something", async () => {
   const [b, other] = vec.boxes, key = await c.privateFromScalar(d), m = { id: b.id, at: b.now, exp: b.now, box: b.box };
-  const hint = ["BCC Kalender", "Erinnerung an einen Termin"];
+  const hint = ["BCC Calendar", "Reminder of an event"];
   const cases: [string, Record<string, unknown>, unknown][] = [["signed out", {}, m], ["other key", { push: { ...own, key: (await c.newKeyPair()).priv } }, m], ["box of another reminder", { push: { ...own, key } }, { ...m, box: other.box }],
     ["for another device", { push: { ...own, id: "x", key } }, m], ["no text", { push: { ...own, key } }, "{"], ["empty", { push: { ...own, key } }, undefined]];
   for (const [name, kept, message] of cases) {
@@ -98,7 +98,7 @@ await t("it always shows something", async () => {
   }
   const w = worker({});
   await w.push({ renew: true });
-  eq(w.shown[0].o.body, "Öffne den Kalender einmal, damit du weiter an alles erinnert wirst.");
+  eq(w.shown[0].o.body, "Open the calendar once so that you keep being reminded of everything.");
 });
 await t("a tap brings the site to the front or opens it", async () => {
   const tap = async (pages: { url: string; focused: boolean }[], data: unknown) => { const w = worker({}, pages); let closed = 0; await w.fire("notificationclick", { notification: { data, close: () => { closed++; } } }); eq(closed, 1); return w; };

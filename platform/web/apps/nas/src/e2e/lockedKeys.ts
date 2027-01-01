@@ -26,8 +26,8 @@ export interface Closed { state: LockedState; copy: Copy; empty: boolean; finger
 const copyOf = (r: LockedRow): Copy => (!r.rc_wrap ? "none" : r.rc_kdf ? "old" : "ok");
 
 /** The server still has an approved slot with another key for this browser's id (409 on POST /locked/devices). */
-const STALE = "Dieser Browser ist noch mit einem alten Schlüssel freigegeben. Entferne ihn auf einem freigeschalteten Gerät " +
-  "unter „Geräte mit Zugang“ und frage dann neu an.";
+const STALE = "This browser is still approved with an old key. Remove it on an approved device " +
+  "under “Devices with access” and then ask again.";
 const asked = (e: unknown) => (e instanceof ApiError && e.status === 409 ? new ApiError(409, STALE) : e);
 
 export class LockedKeys {
@@ -82,7 +82,7 @@ export class LockedKeys {
   }
 
   private check(d: c.Bytes, pub: string | null) {
-    if (!pub || c.b64(c.publicFromScalar(d)) !== pub) { d.fill(0); throw new ApiError(0, "Der Schlüssel passt nicht zum gesperrten Ordner."); }
+    if (!pub || c.b64(c.publicFromScalar(d)) !== pub) { d.fill(0); throw new ApiError(0, "The key does not fit the locked folder."); }
   }
   private async use(d: c.Bytes, pub: string | null): Promise<SpaceKey> {
     this.check(d, pub);
@@ -104,7 +104,7 @@ export class LockedKeys {
     } catch (e) {
       room.d.fill(0);
       await idbDel(this.staged());             // the existing record (another tab may have just made the folder) stays
-      if (!anew && e instanceof ApiError && e.status === 409) throw new ApiError(409, "Den gesperrten Ordner gibt es schon – bitte neu laden.");
+      if (!anew && e instanceof ApiError && e.status === 409) throw new ApiError(409, "The locked folder already exists. Please reload.");
       throw e;
     }
     await this.commit(local);
@@ -125,18 +125,18 @@ export class LockedKeys {
     const r = await this.info();
     const l = await this.local(r.devices);
     const dev = l && r.devices.find((x) => x.id === l.deviceId && x.pub === l.pub);
-    if (!l || !dev) throw new ApiError(0, "Dieser Browser ist für den gesperrten Ordner nicht angemeldet.");
-    if (!dev.wrap) throw new ApiError(0, "Dieser Browser wartet noch auf die Freigabe.");
+    if (!l || !dev) throw new ApiError(0, "This browser is not signed up for the locked folder.");
+    if (!dev.wrap) throw new ApiError(0, "This browser is still waiting for approval.");
     const prf = await getPrf(l.credId);
     let devD: c.Bytes;
     try { devD = await c.open(prf, l.dSealed, "locked-dev"); }
-    catch { throw new ApiError(0, "Windows Hello passt nicht zu diesem Browser – bitte neu anmelden."); }
+    catch { throw new ApiError(0, "Windows Hello does not match this browser. Please sign in again."); }
     finally { prf.fill(0); }
     const priv = await c.privateFromScalar(devD);
     devD.fill(0);
     let d: c.Bytes;
     try { d = await unwrapForDevice(this.me, l.deviceId, priv, dev.wrap); }
-    catch { throw new ApiError(0, "Der Schlüssel für diesen Browser passt nicht – bitte neu anmelden."); }
+    catch { throw new ApiError(0, "The key of this browser does not match. Please sign in again."); }
     return this.use(d, r.pub);
   }
 
@@ -157,7 +157,7 @@ export class LockedKeys {
   get thisDevice() { return deviceId(); }
 
   private need(): SpaceKey {
-    if (!this.key) throw new ApiError(0, "Bitte zuerst den gesperrten Ordner öffnen.");
+    if (!this.key) throw new ApiError(0, "Please open the locked folder first.");
     return this.key;
   }
 
@@ -166,8 +166,8 @@ export class LockedKeys {
   async approve(id: string, pub: string) {
     const k = this.need();
     const dev = (await this.devices()).find((d) => d.id === id);
-    if (!dev) throw new ApiError(404, "Dieses Gerät gibt es nicht mehr.");
-    if (dev.pub !== pub) throw new ApiError(409, "Der Schlüssel dieses Geräts hat sich geändert – bitte das Prüfzeichen neu vergleichen.");
+    if (!dev) throw new ApiError(404, "This device no longer exists.");
+    if (dev.pub !== pub) throw new ApiError(409, "The key of this device has changed. Please compare the check code again.");
     await post(`/api/store/locked/devices/${encodeURIComponent(id)}/grant`, { wrap: await wrapForDevice(this.me, id, c.unb64(dev.pub), k.d) });
   }
 
@@ -190,7 +190,7 @@ export class LockedKeys {
   /** Opens with the recovery code, then signs this browser in and approves it right away. */
   async unlockWithRecovery(code: string): Promise<SpaceKey> {
     const r = await this.info();
-    if (!r.rc_wrap) throw new ApiError(0, "Es gibt keine Notfallkopie des gesperrten Ordners.");
+    if (!r.rc_wrap) throw new ApiError(0, "There is no emergency copy of the locked folder.");
     let rcKey: c.Bytes;
     if (r.rc_kdf) rcKey = await this.keys.olderCodeKey(code, r.rc_kdf);
     else {
@@ -200,8 +200,8 @@ export class LockedKeys {
     }
     let d: c.Bytes;
     try { d = await unwrapRecovery(this.me, rcKey, r.rc_wrap); }
-    catch { throw new ApiError(0, r.rc_kdf ? "Dieser Code passt nicht. Der Ordner geht noch mit dem Code auf, der vor deinem neuen galt."
-      : "Der Code stimmt, aber die Notfallkopie des Ordners stammt noch von einem älteren Code."); }
+    catch { throw new ApiError(0, r.rc_kdf ? "This code does not fit. The folder still opens with the code that was valid before your new one."
+      : "The code is right, but the emergency copy of the folder was made with an older code."); }
     finally { rcKey.fill(0); }
     this.check(d, r.pub);
     // the key is only kept once this browser is registered and approved; any failure forgets it

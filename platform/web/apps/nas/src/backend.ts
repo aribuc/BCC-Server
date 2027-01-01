@@ -13,24 +13,24 @@ import { DIM, visit } from "./video/still";
 /** The open store - App.tsx only shows the file views once it is open. */
 function st() {
   const s = session.current();
-  if (!s) throw new ApiError(401, "Bitte melde dich neu an.");
+  if (!s) throw new ApiError(401, "Please sign in again.");
   return s;
 }
 
 function checkName(name: string) {
-  if (!name || name.includes("/") || name === "." || name === "..") throw new ApiError(400, "Ungültiger Name.");
+  if (!name || name.includes("/") || name === "." || name === "..") throw new ApiError(400, "Invalid name.");
 }
 
 /** A folder with the name of an area would vanish from "Meine Dateien". */
 function checkArea(dir: string, name: string) {
-  if (dir === "" && AREAS.includes(name)) throw new ApiError(400, `„${name}“ gibt es schon als eigenen Bereich. Bitte nimm einen anderen Namen.`);
+  if (dir === "" && AREAS.includes(name)) throw new ApiError(400, `“${name}” already is an area of its own. Please choose another name.`);
 }
 
 export async function list(path: string): Promise<Listing> {
   const s = st();
   await s.sync();
   const items = s.list(path);
-  if (!items) throw new ApiError(404, "Ordner nicht gefunden.");
+  if (!items) throw new ApiError(404, "Folder not found.");
   return { path, items };
 }
 
@@ -49,7 +49,7 @@ export async function rename(path: string, name: string) {
 export async function remove(paths: string[]) { await st().delete(paths); }
 
 export async function move(paths: string[], dest: string) {
-  for (const p of paths) if (dest === p || dest.startsWith(p + "/")) throw new ApiError(400, "Ein Ordner kann nicht in sich selbst verschoben werden.");
+  for (const p of paths) if (dest === p || dest.startsWith(p + "/")) throw new ApiError(400, "A folder cannot be moved into itself.");
   await st().move(paths, dest);
 }
 
@@ -100,7 +100,7 @@ export const TEXT_MAX = 2 * 1024 * 1024;
 export async function beginning(path: string): Promise<string> {
   const r = await fetch(fileUrl(path, true), { credentials: "same-origin", headers: { Range: `bytes=0-${TEXT_MAX - 1}` } });
   if (r.status === 416) return "";                              // an empty file
-  if (!r.ok) throw new Error("Konnte nicht geladen werden.");
+  if (!r.ok) throw new Error("Could not be loaded.");
   return r.text();
 }
 
@@ -136,7 +136,7 @@ export function parseCsv(text: string, sep: string): string[][] {
 // ------------------------------------------------------------ upload
 export function upload(dir: string, file: File, progress: (loaded: number) => void, signal: AbortSignal, again = false): Promise<unknown> {
   const s = st();
-  if (!file.name || file.name.includes("/")) return Promise.reject(new ApiError(400, "Ungültiger Name."));
+  if (!file.name || file.name.includes("/")) return Promise.reject(new ApiError(400, "Invalid name."));
   return s.upload(dir, file, progress, signal, previews, undefined, again);
 }
 

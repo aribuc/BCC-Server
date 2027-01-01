@@ -48,7 +48,7 @@ t("media types", () => {
 t("months newest first", () => {
   const a = new Date(2026, 10, 3).getTime() / 1000, b = new Date(2026, 9, 30).getTime() / 1000;
   const m = months([p("old", { when: b }), p("new", { when: a })]);
-  eq(m.map((x) => x.title), ["November 2026", "Oktober 2026"]);
+  eq(m.map((x) => x.title), ["November 2026", "October 2026"]);
   eq(galleryDir(b), "Galerie/2026/10");
 });
 
@@ -229,11 +229,11 @@ t("video: names, who may edit, who may save a still", () => {
 
 t("share name: one day, days in a month, across months, across years", () => {
   const d = (y: number, m: number, day: number) => new Date(y, m - 1, day, 12).getTime() / 1000;
-  eq(shareName([d(2026, 12, 2), d(2026, 12, 2)]), "2. Dezember 2026");
-  eq(shareName([d(2026, 12, 3), d(2026, 12, 1)]), "1.–3. Dezember 2026");
-  eq(shareName([d(2026, 11, 30), d(2026, 12, 2)]), "30. November – 2. Dezember 2026");
-  eq(shareName([d(2025, 12, 31), d(2026, 1, 1)]), "31. Dezember 2025 – 1. Januar 2026");
-  eq(shareName([]), "Geteiltes Album");
+  eq(shareName([d(2026, 12, 2), d(2026, 12, 2)]), "2 December 2026");
+  eq(shareName([d(2026, 12, 3), d(2026, 12, 1)]), "1–3 December 2026");
+  eq(shareName([d(2026, 11, 30), d(2026, 12, 2)]), "30 November – 2 December 2026");
+  eq(shareName([d(2025, 12, 31), d(2026, 1, 1)]), "31 December 2025 – 1 January 2026");
+  eq(shareName([]), "Shared album");
 });
 
 t("zoom: years group by year, steps stay in range", () => {
@@ -319,11 +319,11 @@ t("grid: 30,000 photos are arranged fast", () => {
 
 t("days: today, yesterday, this year, earlier; groups by day, month and year", () => {
   const now = new Date(2026, 11, 22, 9), at = (y: number, m: number, d: number, h = 12) => new Date(y, m - 1, d, h).getTime() / 1000;
-  eq([dayTitle(new Date(2026, 11, 22, 1), now), dayTitle(new Date(2026, 11, 21, 23), now), dayTitle(new Date(2026, 11, 14), now), dayTitle(new Date(2024, 11, 23), now)], ["Heute", "Gestern", "Mo., 14. Dez.", "Mo., 23. Dez. 2024"]);
+  eq([dayTitle(new Date(2026, 11, 22, 1), now), dayTitle(new Date(2026, 11, 21, 23), now), dayTitle(new Date(2026, 11, 14), now), dayTitle(new Date(2024, 11, 23), now)], ["Today", "Yesterday", "Mon, 14 Dec", "Mon, 23 Dec 2024"]);
   const list = [p("a", { when: at(2026, 12, 22, 0) }), p("b", { when: at(2026, 12, 22, 23) }), p("c", { when: at(2026, 12, 21, 23) }), p("d", { when: at(2026, 11, 30) }), p("e", { when: at(2025, 1, 1, 0) })];
   const by = (k: "day" | "month" | "year" | "none") => { const a = arrange(list, k); return [a.order.map((x) => x.id).join(""), Array.from(a.from)]; };
   eq(by("day"), ["bacde", [0, 2, 3, 4, 5]]); eq(by("month"), ["bacde", [0, 3, 4, 5]]); eq(by("year"), ["bacde", [0, 4, 5]]); eq(by("none"), ["bacde", [0, 5]]);
-  eq([groupTitle("month", at(2026, 3, 5), now), groupTitle("year", at(2026, 3, 5), now)], ["März 2026", "2026"]);
+  eq([groupTitle("month", at(2026, 3, 5), now), groupTitle("year", at(2026, 3, 5), now)], ["March 2026", "2026"]);
   eq(arrange([], "day").order, []);
   eq(topNames(["Bonn", "Köln", undefined, "Köln", "Trier"]), ["Köln", "Bonn"]);
 });
@@ -349,6 +349,7 @@ t("search: words, places, albums and dates, all of them must match", () => {
   eq([q("italien"), q("omas"), q("geburtstag video"), q("sonnen meer"), q("pixel 8")], ["urlaub", "clip", "clip", "strand", "strand"]);
   eq([q("2024"), q("dezember"), q("dez 2024"), q("24.12."), q("24.12.24"), q("6.7.2024")], ["strand,baum", "baum", "baum", "baum", "baum", "strand"]);
   eq([q("sommer"), q("samstag"), q("samstag abends"), q("weihnachten"), q("heute"), q("favorit"), q("video"), q("morgens")], ["strand,urlaub", "strand,urlaub", "strand", "baum", "clip", "baum", "clip", "clip"]);
+  eq([q("summer"), q("saturday"), q("saturday evening"), q("christmas"), q("today"), q("favourite"), q("videos"), q("dec")], [q("sommer"), q("samstag"), q("samstag abends"), q("weihnachten"), q("heute"), q("favorit"), q("video"), q("dez")]);
   eq([q(""), q("   "), q("xyz"), q("warnemünde 2023"), q("ub")], ["", "", "", "", ""]);
   eq([fold("Ærø Straße"), matchName("Sommer in Rügen", "ruegen"), matchName("Sommer in Rügen", "winter")].slice(1), [true, false]);
   eq(countBy(list, (x) => x.place).map((s) => [s.label, s.n]), [["Köln", 1], ["Venedig", 1], ["Warnemünde", 1]]);
@@ -382,7 +383,7 @@ t("places: the nearest one within 50 km, also across a cell border", () => {
 
 t("photo of the day: says how long ago", () => {
   const today = new Date(2026, 11, 22), at = (y: number, m: number, d: number) => p("a", { when: new Date(y, m - 1, d, 12).getTime() / 1000 });
-  eq([photoOfDayNote(at(2025, 12, 22), today), photoOfDayNote(at(2022, 12, 22), today), photoOfDayNote(at(2024, 7, 3), today)], ["Heute vor 1 Jahr", "Heute vor 4 Jahren", "3. Juli 2024"]);
+  eq([photoOfDayNote(at(2025, 12, 22), today), photoOfDayNote(at(2022, 12, 22), today), photoOfDayNote(at(2024, 7, 3), today)], ["1 year ago today", "4 years ago today", "3 July 2024"]);
 });
 
 Promise.all(pending).then(() => {

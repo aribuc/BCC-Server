@@ -42,9 +42,9 @@ const problem = async (url: string) => { try { await fetchAll([{ url, name: "x" 
 answers.set("/huge", { head: { "content-length": String(LIMIT + 1) }, parts: [[1]] });
 eq("too big is refused before loading", await problem("/huge"), "too big");
 answers.set("/cut", { head: { "content-length": "9" }, parts: [[1, 2]] });
-eq("cut off is noticed", await problem("/cut"), "Die Datei kam nicht vollständig an.");
+eq("cut off is noticed", await problem("/cut"), "The file did not arrive completely.");
 answers.set("/gone", { status: 404, parts: [[1]] });
-eq("missing file is noticed", await problem("/gone"), "Die Datei konnte nicht geladen werden.");
+eq("missing file is noticed", await problem("/gone"), "The file could not be loaded.");
 
 /* new version on the server */
 const html = (n: string) => `<!doctype html><html><head><script type="module" crossorigin src="/assets/index-${n}.js"></script></head></html>`;

@@ -34,10 +34,10 @@ import { useSwipe } from "./swipe";
 import "./cal.css";
 
 const VIEWS: { v: View; label: string; key: string; icon: JSX.Element }[] = [
-  { v: "day", label: "Tag", key: "D", icon: <Square size={18} /> }, { v: "week", label: "Woche", key: "W", icon: <Columns3 size={18} /> },
-  { v: "month", label: "Monat", key: "M", icon: <LayoutGrid size={18} /> }, { v: "agenda", label: "Terminübersicht", key: "A", icon: <List size={18} /> },
+  { v: "day", label: "Day", key: "D", icon: <Square size={18} /> }, { v: "week", label: "Week", key: "W", icon: <Columns3 size={18} /> },
+  { v: "month", label: "Month", key: "M", icon: <LayoutGrid size={18} /> }, { v: "agenda", label: "Agenda", key: "A", icon: <List size={18} /> },
 ];
-const KEYS: [string, string][] = [["T", "Heute"], ["D  W  M  A", "Tag, Woche, Monat, Terminübersicht"], ["←  →  oder  K  J", "Zurück und weiter"], ["N", "Neuer Termin"], ["/", "Suchen"], ["Esc", "Schließen"]];
+const KEYS: [string, string][] = [["T", "Today"], ["D  W  M  A", "Day, week, month, agenda"], ["←  →  or  K  J", "Back and forward"], ["N", "New event"], ["/", "Search"], ["Esc", "Close"]];
 const FALLBACK = 0xff039be5 | 0;
 const YEAR = 366;
 /** ms after a change here until it is synced: the reminders of other devices follow it, and a few changes in a row are one. */
@@ -122,7 +122,7 @@ export default function CalendarPage() {
   const paint = useCallback((e: Ev): CSSProperties => tintVars(cssColor(e.calendar === HOLIDAYS ? PALETTE[5][1] : e.color ?? store?.cals.get(e.calendar)?.color ?? FALLBACK)),
     // eslint-disable-next-line react-hooks/exhaustive-deps
     [store, ver]);
-  const calName = useCallback((id: string) => (id === HOLIDAYS ? "Feiertage" : store?.cals.get(id)?.name ?? ""), [store]);
+  const calName = useCallback((id: string) => (id === HOLIDAYS ? "Public holidays" : store?.cals.get(id)?.name ?? ""), [store]);
   const found = useMemo(() => {
     if (query === null) return { next: [], past: [] };
     return search(holOn ? [...events, ...holidayEvents(today, today + YEAR, state, zone)] : events, query, calName, now, zone);
@@ -142,7 +142,7 @@ export default function CalendarPage() {
   const pickDay = (day: number) => { setQuery(null); go(day); closeMenu(); };
   const swipe = useSwipe(step);
 
-  const cals: Cal[] = store ? [...store.cals.values()].sort((a, b) => a.name.localeCompare(b.name, "de")) : [];
+  const cals: Cal[] = store ? [...store.cals.values()].sort((a, b) => a.name.localeCompare(b.name, "en")) : [];
   const own = cals.filter((c) => c.owner === store?.me && !c.family), others = cals.filter((c) => c.owner !== store?.me || c.family);
   const mayWrite = [...own, ...others].filter(writable);
 
@@ -159,12 +159,12 @@ export default function CalendarPage() {
       return !!i;
     };
     // the site may have been in the background since before the event was made: get the news first
-    if (!look()) void reload().then((ok) => { if (ok && !look()) toast("bad", "Diesen Termin gibt es an dem Tag nicht mehr."); });
+    if (!look()) void reload().then((ok) => { if (ok && !look()) toast("bad", "This event no longer exists on that day."); });
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [wish, ready]);
 
   const newOn = (slot?: NewSlot) => {
-    if (!mayWrite.length) { toast("bad", "Du hast keinen Kalender, in den du schreiben darfst."); return; }
+    if (!mayWrite.length) { toast("bad", "You have no calendar you are allowed to write to."); return; }
     const inView = today >= first && today < first + days, day = slot?.day ?? (view === "month" && phone ? anchor : inView ? today : anchor);
     const allDay = slot?.last !== undefined;
     const from = slot?.from ?? (day === today ? Math.min(23 * 3600, (Math.floor(local(Date.now(), zone).sec / 3600) + 1) * 3600) : 9 * 3600);
@@ -193,14 +193,14 @@ export default function CalendarPage() {
       const before = changes.map((c) => store.events.get(("put" in c ? c.put : c.del).id)).filter((e): e is Ev => !!e && !e.deleted);
       await store.apply(changes);
       close(); setCard(null);
-      toast("ok", "Termin gelöscht.", { label: "Rückgängig", run: () => bringBack(before.map((put) => ({ put }))) });
+      toast("ok", "Event deleted.", { label: "Undo", run: () => bringBack(before.map((put) => ({ put }))) });
     } catch (e) { toast("bad", (e as Error).message); }
     finally { setBusy(false); setAskDelete(null); changed(); }
   };
   const startDelete = (i: Inst) => { if (store && seriesOf(i, store.list())) { setCard(null); setAskDelete(i); } else doDelete(i, "all"); };
   const bringBack = async (changes: Change[]) => {
     if (!store) return;
-    try { await store.apply(changes); toast("ok", "Termin ist wieder da."); } catch (e) { toast("bad", (e as Error).message); }
+    try { await store.apply(changes); toast("ok", "The event is back."); } catch (e) { toast("bad", (e as Error).message); }
     changed();
   };
 
@@ -220,7 +220,7 @@ export default function CalendarPage() {
     return () => window.removeEventListener("keydown", on);
   }, []);
 
-  if (!store) return <Alert tone="info">Der Kalender braucht den BCC-Schlüssel dieses Browsers – bitte neu anmelden.</Alert>;
+  if (!store) return <Alert tone="info">The calendar needs the BCC key of this browser. Please sign in again.</Alert>;
 
   const toggle = (id: string, on: boolean) => {
     const n = new Set(hidden);
@@ -232,7 +232,7 @@ export default function CalendarPage() {
     calm.current = setTimeout(() => lookAfter(true), SOON);
   };
   const row = (c: Cal): CalRow => ({ id: c.id, name: c.name, note: c.owner === store.me ? undefined : cap(c.owner), readOnly: !writable(c), on: !hidden.has(c.id), style: tintVars(cssColor(c.color)) as CSSProperties });
-  const holRow: CalRow = { id: HOLIDAYS, name: "Feiertage", note: STATES[state] ?? "bundesweit", on: holOn, style: tintVars(cssColor(PALETTE[5][1])) as CSSProperties };
+  const holRow: CalRow = { id: HOLIDAYS, name: "Public holidays", note: STATES[state] ?? "bundesweit", on: holOn, style: tintVars(cssColor(PALETTE[5][1])) as CSSProperties };
   const form = lastEdit.current;
   const title = titleOf(view, anchor, phone ? ymd(today).y : undefined), shown = VIEWS.find((x) => x.v === view)!;
   const common = { items, today, now, zone, paint, picked: card?.x.key ?? null, ghost: ghostItem, onOpen: open, onDay: showDay, onNew: newOn };
@@ -242,13 +242,13 @@ export default function CalendarPage() {
 
   return (
     <div className="cal">
-      <InFrame at="top">{hasCals && <button className="new-btn ripple" onClick={() => newOn()} title="Neuer Termin (N)"><Plus size={24} />Termin</button>}</InFrame>
-      <InFrame at="fab">{hasCals && query === null && <button className="fab" aria-label="Neuer Termin" onClick={() => newOn()}><Plus size={24} /></button>}</InFrame>
+      <InFrame at="top">{hasCals && <button className="new-btn ripple" onClick={() => newOn()} title="New event (N)"><Plus size={24} />Event</button>}</InFrame>
+      <InFrame at="fab">{hasCals && query === null && <button className="fab" aria-label="New event" onClick={() => newOn()}><Plus size={24} /></button>}</InFrame>
       <InFrame at="side">
         {ready && hasCals && <>
           <MiniMonth anchor={anchor} view={view} today={today} itemsIn={itemsIn} paint={paint} onPick={pickDay} />
-          <CalendarList onToggle={toggle} groups={[{ title: "Meine Kalender", rows: own.map(row) }, { title: "Familie und andere", rows: [...others.map(row), holRow] }]} />
-          {narrow && <Button variant="ghost" className="cal-side-settings" icon={<Settings size={18} />} onClick={() => { closeMenu(); setSettings(true); }}>Einstellungen</Button>}
+          <CalendarList onToggle={toggle} groups={[{ title: "My calendars", rows: own.map(row) }, { title: "Family and others", rows: [...others.map(row), holRow] }]} />
+          {narrow && <Button variant="ghost" className="cal-side-settings" icon={<Settings size={18} />} onClick={() => { closeMenu(); setSettings(true); }}>Settings</Button>}
         </>}
       </InFrame>
       <InFrame at="bar">
@@ -256,30 +256,30 @@ export default function CalendarPage() {
           <div className="cal-bar">
             <div className="hsearch cal-search" role="search">
               <Search size={20} />
-              <input autoFocus placeholder="Termine suchen" aria-label="Termine suchen" value={query} onChange={(e) => setQuery(e.target.value)} />
-              <button type="button" aria-label="Suche schließen" onClick={() => setQuery(null)}><X size={20} /></button>
+              <input autoFocus placeholder="Search events" aria-label="Search events" value={query} onChange={(e) => setQuery(e.target.value)} />
+              <button type="button" aria-label="Close the search" onClick={() => setQuery(null)}><X size={20} /></button>
             </div>
           </div>
         ) : (
           <div className="cal-bar">
-            {!narrow && <Button className="cal-today-btn" title="Heute (T)" onClick={() => go(today)}>Heute</Button>}
+            {!narrow && <Button className="cal-today-btn" title="Today (T)" onClick={() => go(today)}>Today</Button>}
             {!phone && <span className="cal-steps">
-              <Button variant="ghost" icon={<ChevronLeft size={22} />} aria-label="Zurück" title="Zurück (K)" onClick={() => step(-1)} />
-              <Button variant="ghost" icon={<ChevronRight size={22} />} aria-label="Weiter" title="Weiter (J)" onClick={() => step(1)} />
+              <Button variant="ghost" icon={<ChevronLeft size={22} />} aria-label="Back" title="Back (K)" onClick={() => step(-1)} />
+              <Button variant="ghost" icon={<ChevronRight size={22} />} aria-label="Forward" title="Forward (J)" onClick={() => step(1)} />
             </span>}
             <h1 className="cal-title" aria-live="polite">{narrow ? title.replace(/ \d{4}(?= –)/, "") : title}</h1>
             <span className="grow" />
-            <Button variant="ghost" icon={<Search size={21} />} aria-label="Suchen" title="Suchen (/)" onClick={() => setQuery("")} />
-            {narrow ? <Button variant="ghost" className="cal-today-ico" aria-label="Heute" onClick={() => go(today)}><i>{ymd(today).d}</i></Button>
-              : <Button variant="ghost" icon={<Settings size={21} />} aria-label="Einstellungen" title="Einstellungen" onClick={() => setSettings(true)} />}
+            <Button variant="ghost" icon={<Search size={21} />} aria-label="Search" title="Search (/)" onClick={() => setQuery("")} />
+            {narrow ? <Button variant="ghost" className="cal-today-ico" aria-label="Today" onClick={() => go(today)}><i>{ymd(today).d}</i></Button>
+              : <Button variant="ghost" icon={<Settings size={21} />} aria-label="Settings" title="Settings" onClick={() => setSettings(true)} />}
             <ViewMenu shown={shown} narrow={narrow} onPick={setView} />
           </div>
         )}
       </InFrame>
 
       {error && <div className="cal-error"><Alert>{error}</Alert></div>}
-      {!ready ? <Loading label="Kalender werden entschlüsselt…" /> : !hasCals
-        ? <Empty icon={<CalendarDays size={26} />} title="Noch kein Kalender" text="Richte in der BCC-Kalender-App deinen Kalender ein – danach erscheint er hier." />
+      {!ready ? <Loading label="Calendars are being decrypted…" /> : !hasCals
+        ? <Empty icon={<CalendarDays size={26} />} title="No calendar yet" text="Set up your calendar in the BCC calendar app. After that it appears here." />
         : query !== null ? <SearchResults query={query} found={found} calName={calName} {...common} />
           : <div className="cal-turn" ref={swipe}>
             <div key={view === "month" ? `m${ymd(anchor).y}-${ymd(anchor).m}` : `${view}${first}`} className={cls("cal-view", turn > 0 && "next", turn < 0 && "prev")}>
@@ -291,34 +291,34 @@ export default function CalendarPage() {
             </div>
           </div>}
 
-      <Layer key={lastCard.current} open={!!card} at={() => card?.at ?? null} label="Termin" onClose={() => setCard(null)} className="cal-event-card">
+      <Layer key={lastCard.current} open={!!card} at={() => card?.at ?? null} label="Event" onClose={() => setCard(null)} className="cal-event-card">
         {card && c && <EventCard x={card.x} zone={zone} today={today} style={paint(card.x.i.ev)}
           calendar={`${calName(card.x.i.ev.calendar)}${c.cal && c.cal.owner !== store.me ? ` (${cap(c.cal.owner)})` : ""}`}
           repeat={c.series ? describe(c.series.rrule, card.x.first) : null}
-          note={c.cal && !mayEdit ? "Diesen Kalender kannst du nur ansehen." : card.x.i.ev.by ? `Zuletzt geändert von ${card.x.i.ev.by === store.me ? "dir" : cap(card.x.i.ev.by)}` : undefined}
+          note={c.cal && !mayEdit ? "You can only look at this calendar." : card.x.i.ev.by ? `Last changed by ${card.x.i.ev.by === store.me ? "you" : cap(card.x.i.ev.by)}` : undefined}
           onShow={card.found ? () => { const d = card.x.first; top.current = Math.max(0, card.x.from - 2 * 3600); setCard(null); setQuery(null); go(d, 0); } : undefined}
           onEdit={mayEdit ? () => { const { at } = card; setCard(null); setGhost(null); setEdit({ inst: card.x.i, draft: draftOf(card.x.i, store.list()), at: () => at }); } : undefined}
           onDelete={mayEdit ? () => startDelete(card.x.i) : undefined} onClose={() => setCard(null)} />}
       </Layer>
-      <Layer open={!!more} at={() => more?.at ?? null} label="Termine des Tages" onClose={() => setMore(null)} className="cal-more-card">
+      <Layer open={!!more} at={() => more?.at ?? null} label="Events of the day" onClose={() => setMore(null)} className="cal-more-card">
         {more && <DayCard day={more.day} onClose={() => setMore(null)} {...common} />}
       </Layer>
       {editor.mounted && form && <Editor key={form.draft.id + (form.inst?.orig ?? "")} open={!!edit} store={store} cals={mayWrite} inst={form.inst} draft={form.draft} at={form.at} paint={paint}
         onDraft={(e) => { if (edit && !edit.inst) setGhost(e); }} onClose={close} onConflict={() => setVer((v) => v + 1)} onDelete={() => form.inst && startDelete(form.inst)} onRing={mute ? ring : undefined}
         onSaved={(text) => { close(); toast("ok", text); changed(); }} />}
-      <Ask open={!!askDelete} busy={busy} title="Wiederholten Termin löschen" text="Welche Termine der Serie sollen weg?" onClose={() => setAskDelete(null)}
+      <Ask open={!!askDelete} busy={busy} title="Delete the repeating event" text="Which events of the series should go?" onClose={() => setAskDelete(null)}
         answers={SCOPES.map(([s, t]) => ({ label: t, run: () => askDelete && doDelete(askDelete, s) }))} />
-      <Layer open={settings} modal label="Einstellungen" onClose={() => setSettings(false)} className="cal-settings">
-        <h2>Einstellungen</h2>
+      <Layer open={settings} modal label="Settings" onClose={() => setSettings(false)} className="cal-settings">
+        <h2>Settings</h2>
         <DeviceReminders onHow={() => { setSettings(false); setAsApp(true); }} />
-        <label className="cal-field"><span>Feiertage</span>
+        <label className="cal-field"><span>Public holidays</span>
           <select data-focus className="cal-in" value={state} onChange={(e) => { setState(e.target.value); setPref("bcc-cal-holidays", e.target.value); if (e.target.value !== "off" && hidden.has(HOLIDAYS)) toggle(HOLIDAYS, true); }}>
-            <option value="">Nur bundesweite</option>
+            <option value="">Only nationwide</option>
             {Object.entries(STATES).map(([k, v]) => <option key={k} value={k}>{v}</option>)}
-            <option value="off">Keine</option>
+            <option value="off">None</option>
           </select></label>
-        {!narrow && <><h3>Tastenkürzel</h3><dl>{KEYS.map(([k, t]) => <div key={k}><dt>{k}</dt><dd>{t}</dd></div>)}</dl></>}
-        <div className="cal-ask-foot"><Button variant="primary" onClick={() => setSettings(false)}>Fertig</Button></div>
+        {!narrow && <><h3>Keyboard shortcuts</h3><dl>{KEYS.map(([k, t]) => <div key={k}><dt>{k}</dt><dd>{t}</dd></div>)}</dl></>}
+        <div className="cal-ask-foot"><Button variant="primary" onClick={() => setSettings(false)}>Done</Button></div>
       </Layer>
       <AsAppDialog open={asApp} onClose={() => setAsApp(false)} />
     </div>
@@ -335,9 +335,9 @@ function ViewMenu({ shown, narrow, onPick }: { shown: (typeof VIEWS)[number]; na
       const l = [...ref.current!.querySelectorAll<HTMLElement>("[role=menuitemradio]")], at = l.indexOf(document.activeElement as HTMLElement);
       e.preventDefault(); l[(at + (e.key === "ArrowDown" ? 1 : -1) + l.length) % l.length]?.focus();
     }}>
-      {narrow ? <Button variant="ghost" icon={shown.icon} aria-label={`Ansicht: ${shown.label}`} aria-haspopup="menu" aria-expanded={open} onClick={() => setOpen(!open)} />
-        : <Button aria-haspopup="menu" aria-expanded={open} title="Ansicht" onClick={() => setOpen(!open)}>{shown.label}<ChevronDown size={18} /></Button>}
-      {open && <div className="menu card" role="menu" aria-label="Ansicht">
+      {narrow ? <Button variant="ghost" icon={shown.icon} aria-label={`View: ${shown.label}`} aria-haspopup="menu" aria-expanded={open} onClick={() => setOpen(!open)} />
+        : <Button aria-haspopup="menu" aria-expanded={open} title="View" onClick={() => setOpen(!open)}>{shown.label}<ChevronDown size={18} /></Button>}
+      {open && <div className="menu card" role="menu" aria-label="View">
         {VIEWS.map((x) => (
           <button key={x.v} type="button" role="menuitemradio" aria-checked={x.v === shown.v} data-focus={x.v === shown.v || undefined} onClick={() => { setOpen(false); onPick(x.v); }}>
             {x.icon}{x.label}<span className="grow" />{x.v === shown.v ? <Check size={18} /> : !narrow && <kbd>{x.key}</kbd>}

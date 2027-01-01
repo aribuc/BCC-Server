@@ -19,7 +19,7 @@ const vx = () => import("./videoExport");
 
 const st = () => {
   const s = session.current();
-  if (!s) throw new ApiError(0, "Die Fotos gibt es nur mit dem verschlüsselten Speicher.");
+  if (!s) throw new ApiError(0, "The photos are only available with the encrypted storage.");
   return s;
 };
 
@@ -36,8 +36,8 @@ async function trash(id: string) {
 export async function saveEdit(photo: Photo, recipe: Recipe, mode: "replace" | "copy", src?: Uint8Array, onAi?: (s: AiState) => void): Promise<void> {
   const s = st();
   const n = s.node(photo.id);
-  if (!n) throw new ApiError(404, "Foto nicht gefunden.");
-  if (n.space === "family") throw new ApiError(403, "Familienfotos lassen sich hier nicht bearbeiten.");
+  if (!n) throw new ApiError(404, "Photo not found.");
+  if (n.space === "family") throw new ApiError(403, "Family photos cannot be edited here.");
   const out = await exportJpeg(src ?? new Uint8Array(await (await fetch(session.fileUrlFor(n, false))).arrayBuffer()), recipe, onAi);
   const plan = editPlan(photo, mode === "replace");
   const base = s.node(plan.orig) ?? n;
@@ -46,7 +46,7 @@ export async function saveEdit(photo: Photo, recipe: Recipe, mode: "replace" | "
   const x = versionX(base.meta.x as Record<string, unknown> | undefined, out.w, out.h,
     mode === "replace" ? { orig: plan.orig, edit: recipe } : { edit: recipe });
   const { id } = await s.uploadTo(pl, file, () => {}, undefined, previews, { taken: photo.when, x, keepDup: true });
-  if (!id) throw new ApiError(0, "Speichern ging nicht.");
+  if (!id) throw new ApiError(0, "Saving did not work.");
   await s.copyFlagsAndAlbums(photo.id, id);
   if (plan.hide) await s.updateX(plan.hide, { hiddenBy: id });
   if (plan.trash) await trash(plan.trash);                     // the older version
@@ -64,7 +64,7 @@ export async function saveEdits(items: { photo: Photo; recipe: Recipe }[], mode:
       let src: Uint8Array | undefined;
       if (photo.orig && photo.canRevert) {
         const o = st().node(photo.orig);
-        if (!o) throw new ApiError(404, "Original nicht gefunden.");
+        if (!o) throw new ApiError(404, "Original not found.");
         src = new Uint8Array(await (await fetch(session.fileUrlFor(o, false))).arrayBuffer());
       }
       await saveEdit(photo, recipe, mode, src);
@@ -84,17 +84,17 @@ export async function saveCollage(photos: Photo[], jpeg: Uint8Array): Promise<vo
   const pl = locked ? { space: s.lockedSpace, dir: null } : (s.place(galleryDir(taken)) ?? (await s.mkdirs(galleryDir(taken))));
   const file = new File([jpeg as BlobPart], collageName(now), { type: "image/jpeg", lastModified: now.getTime() });
   const { id } = await s.uploadTo(pl, file, () => {}, undefined, previews, { taken, x: { w: 3000, h: 3000 }, keepDup: true });
-  if (!id) throw new ApiError(0, "Speichern ging nicht.");
+  if (!id) throw new ApiError(0, "Saving did not work.");
 }
 
 /** The node a video recipe applies to: the original while it is there, else the video itself. */
 function videoSource(video: Photo) {
   const s = st();
   const n = s.node(video.id);
-  if (!n) throw new ApiError(404, "Video nicht gefunden.");
-  if (n.space === "family") throw new ApiError(403, "Familienvideos lassen sich hier nicht bearbeiten.");
+  if (!n) throw new ApiError(404, "Video not found.");
+  if (n.space === "family") throw new ApiError(403, "Family videos cannot be edited here.");
   const src = video.orig && video.canRevert ? s.node(video.orig) : n;
-  if (!src) throw new ApiError(404, "Original nicht gefunden.");
+  if (!src) throw new ApiError(404, "Original not found.");
   return { s, n, src };
 }
 
@@ -102,7 +102,7 @@ function videoSource(video: Photo) {
 export async function saveVideoEdit(video: Photo, r: VideoRecipe, mode: "replace" | "copy",
                                     onProgress: (f: number) => void, signal: AbortSignal): Promise<void> {
   const { s, n, src } = videoSource(video);
-  if (n.space.startsWith("locked:")) throw new ApiError(403, "Videos im Tresor lassen sich nur als Standbild speichern.");
+  if (n.space.startsWith("locked:")) throw new ApiError(403, "Videos in the locked folder can only be saved as a still picture.");
   const { exportVideo, grabFrame } = await vx();
   const ex = await exportVideo(session.fileUrlFor(src, false), r, (f) => onProgress(f * 0.9), signal);
   try {
@@ -125,7 +125,7 @@ export async function saveVideoEdit(video: Photo, r: VideoRecipe, mode: "replace
     x.dur = Math.round(ex.dur * 1000) / 1000;
     const { id } = await s.uploadTo(pl, file, (d) => onProgress(0.9 + 0.1 * Math.min(1, d / Math.max(1, file.size))), signal,
       thumbs, { taken: video.when, x, keepDup: true });
-    if (!id) throw new ApiError(0, "Speichern ging nicht.");
+    if (!id) throw new ApiError(0, "Saving did not work.");
     await s.copyFlagsAndAlbums(video.id, id);
     if (plan.hide) await s.updateX(plan.hide, { hiddenBy: id });
     if (plan.trash) await trash(plan.trash);
@@ -144,12 +144,12 @@ export async function saveFrame(video: Photo, r: VideoRecipe, t: number): Promis
   const x = versionX(src.meta.x as Record<string, unknown> | undefined, g.w, g.h);
   x.taken = taken;
   const { id } = await s.uploadTo(pl, file, () => {}, undefined, previews, { taken, x, keepDup: true });
-  if (!id) throw new ApiError(0, "Speichern ging nicht.");
+  if (!id) throw new ApiError(0, "Saving did not work.");
 }
 
 /** Shows the original again and puts the edited version into the trash. */
 export async function revertEdit(photo: Photo): Promise<void> {
-  if (!photo.orig || !photo.canRevert) throw new ApiError(0, "Das Original ist nicht mehr da.");
+  if (!photo.orig || !photo.canRevert) throw new ApiError(0, "The original is no longer there.");
   const s = st();
   await s.updateX(photo.orig, { hiddenBy: null });
   await trash(photo.id);

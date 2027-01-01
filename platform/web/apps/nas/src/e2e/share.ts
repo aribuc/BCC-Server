@@ -25,7 +25,7 @@ export function linkMeta(meta: Record<string, unknown>): Record<string, unknown>
 
 /** Body of POST /api/store/nodes/<newId>/link: same file key, sealed under the album key. */
 export async function linkBody(n: Node, sk: SpaceKey, newId: string) {
-  if (!n.sha) throw new ApiError(400, "Dieses Foto lässt sich nicht teilen.");
+  if (!n.sha) throw new ApiError(400, "This photo cannot be shared.");
   return {
     src: n.id, space: sk.id,
     meta: await c.seal(n.fk, c.utf8(JSON.stringify(linkMeta(n.meta))), `meta:${newId}`),
@@ -64,12 +64,12 @@ export function partnerTodo(list: PartnerPhoto[], own: string, since: number, do
 
 function keyOf(s: Session, albumId: string): SpaceKey {
   const sk = s.keys.spaces.get(spaceOf(albumId));
-  if (!sk) throw new ApiError(404, "Album nicht gefunden.");
+  if (!sk) throw new ApiError(404, "Album not found.");
   return sk;
 }
 
 function checkPeople(s: Session, people: Person[]) {
-  for (const p of people) if (!s.keys.trusted(p.name, p.pub)) throw new ApiError(409, `Der Schlüssel von ${p.name} hat sich geändert.`);
+  for (const p of people) if (!s.keys.trusted(p.name, p.pub)) throw new ApiError(409, `The key of ${p.name} has changed.`);
 }
 
 /** Space list and copy again (an album shared with me appears, one I left goes). */
@@ -83,7 +83,7 @@ export async function refresh(s: Session) {
 export async function createShared(s: Session, name: string, people: Person[], ids: string[], auto?: number): Promise<string> {
   checkPeople(s, people);
   const me = s.keys.pubRaw;
-  if (!me) throw new ApiError(0, "Verschlüsselung noch nicht bereit.");
+  if (!me) throw new ApiError(0, "The encryption is not ready yet.");
   const albumId = c.newId(), space = spaceOf(albumId);
   const kp = await c.newKeyPair();
   const sk = await SpaceKey.from(space, kp.d);

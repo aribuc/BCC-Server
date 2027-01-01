@@ -356,10 +356,10 @@ export function Grid({ items, reload, empty, flat, lockable, onKeep, shared, tit
     <div className={`phead ${title ? "" : "bare"}`}>
       {title && <div className="grow"><h1>{title}</h1>{note && <p>{note}</p>}</div>}
       <div className="phead-tools">
-        {!!items.length && <Button variant="ghost" className="pick-btn" icon={<CheckCircle2 size={19} />} aria-label="Auswählen" title="Auswählen" onClick={() => (picking ? clear() : setPick(true))} />}
+        {!!items.length && <Button variant="ghost" className="pick-btn" icon={<CheckCircle2 size={19} />} aria-label="Select" title="Select" onClick={() => (picking ? clear() : setPick(true))} />}
         {!flat && !!items.length && <span className="pzoom">
-          <Button variant="ghost" icon={<ZoomOut size={18} />} aria-label="Kleiner" title="Kleiner (Strg + Mausrad)" disabled={zoom === ZOOM.length - 1} onClick={() => zoomBy(1)} />
-          <Button variant="ghost" icon={<ZoomIn size={18} />} aria-label="Größer" title="Größer (Strg + Mausrad)" disabled={zoom === 0} onClick={() => zoomBy(-1)} />
+          <Button variant="ghost" icon={<ZoomOut size={18} />} aria-label="Smaller" title="Smaller (Ctrl + mouse wheel)" disabled={zoom === ZOOM.length - 1} onClick={() => zoomBy(1)} />
+          <Button variant="ghost" icon={<ZoomIn size={18} />} aria-label="Larger" title="Larger (Ctrl + mouse wheel)" disabled={zoom === 0} onClick={() => zoomBy(-1)} />
         </span>}
         {actions}
       </div>
@@ -389,11 +389,11 @@ export function Grid({ items, reload, empty, flat, lockable, onKeep, shared, tit
         <section key={list.keys[g]} data-g={g} className={`pday ${kind}`} style={{ left: layout.gx[g], top: layout.gy[g], width: layout.gw[g], height: layout.gh[g] }} aria-label={name || undefined}>
           {layout.head > 0 && (
             <div className={`pday-head ${all ? "all" : ""}`} style={{ height: layout.head, lineHeight: `${layout.head - 6}px` }}>
-              <button className="pday-check" aria-pressed={all} aria-label={`${name}: alle ${all ? "abwählen" : "auswählen"}`}
+              <button className="pday-check" aria-pressed={all} aria-label={`${name}: ${all ? "deselect" : "select"} all`}
                 onClick={() => setSel((s) => { const n = new Set(s); for (let i = i0; i < i1; i++) if (all) n.delete(order[i].id); else n.add(order[i].id); return n; })}><Check size={15} strokeWidth={3} /></button>
               <h3>{name}</h3>
               {where && <span className="pday-where">{where}</span>}
-              {kind !== "day" && <span className="pday-where">{count(i1 - i0, "Element", "Elemente")}</span>}
+              {kind !== "day" && <span className="pday-where">{count(i1 - i0, "item", "items")}</span>}
             </div>
           )}
           {tiles}
@@ -406,7 +406,7 @@ export function Grid({ items, reload, empty, flat, lockable, onKeep, shared, tit
       {head}
       {before}
       {picking && <SelBar chosen={chosen} clear={clear} reload={reload} lockable={lockable} onKeep={onKeep} shared={shared} bin={bin} />}
-      <div ref={setBox} className={`pflow ${picking ? "picking" : ""} ${shape.cols ? "cols" : ""} ${!flat && by === "when" ? "scaled" : ""}`} style={{ height: layout ? layout.height : "70vh" }} role="group" aria-label="Fotos" onKeyDown={keys}>
+      <div ref={setBox} className={`pflow ${picking ? "picking" : ""} ${shape.cols ? "cols" : ""} ${!flat && by === "when" ? "scaled" : ""}`} style={{ height: layout ? layout.height : "70vh" }} role="group" aria-label="Photos" onKeyDown={keys}>
         {parts}
       </div>
       {!flat && by === "when" && layout && box && <Scrubber layout={layout} list={list} box={box} />}
@@ -457,7 +457,7 @@ const Tile = memo(function Tile({ p, i, left, top, w, h, sel, picking, stop, on 
       </button>
       {p.video && <span className="ptile-badge">{p.dur ? clock(p.dur) : ""}<Film size={13} /></span>}
       {p.favorite && <Heart className="ptile-fav" size={15} fill="currentColor" aria-hidden />}
-      <button className="ptile-check" tabIndex={-1} aria-label={sel ? "Abwählen" : "Auswählen"} onClick={(e) => on.toggle(i, e.shiftKey)}><Check size={16} strokeWidth={3} /></button>
+      <button className="ptile-check" tabIndex={-1} aria-label={sel ? "Deselect" : "Select"} onClick={(e) => on.toggle(i, e.shiftKey)}><Check size={16} strokeWidth={3} /></button>
     </div>
   );
 });
@@ -502,11 +502,11 @@ function SelBar({ chosen, clear, reload, lockable, onKeep, shared, bin }: { bin?
   const paste = async (mode: "replace" | "copy") => {
     if (!clip) return;
     setBusy(true);
-    setPasteStep(`0 von ${targets.length} gespeichert`);
+    setPasteStep(`0 of ${targets.length} saved`);
     try {
-      const res = await saveEdits(targets.map((p) => ({ photo: p, recipe: pasteFor(p, clip) })), mode, (k, all) => setPasteStep(`${k} von ${all} gespeichert`));
-      if (res.ok) toast("ok", `${count(res.ok)} bearbeitet.`);
-      if (res.failed.length) toast("bad", `Nicht gespeichert (${res.failed.length}): ${res.failed.join(", ")}`);
+      const res = await saveEdits(targets.map((p) => ({ photo: p, recipe: pasteFor(p, clip) })), mode, (k, all) => setPasteStep(`${k} of ${all} saved`));
+      if (res.ok) toast("ok", `${count(res.ok)} edited.`);
+      if (res.failed.length) toast("bad", `Not saved (${res.failed.length}): ${res.failed.join(", ")}`);
       setPasteAsk(false); clear(); reload();
     } finally { setBusy(false); setPasteStep(null); }
   };
@@ -518,54 +518,54 @@ function SelBar({ chosen, clear, reload, lockable, onKeep, shared, bin }: { bin?
   }, [shared, bin, n]);
   const un = n > 0 && chosen.every((p) => p.archived);
   const items: MenuItem[] = !n ? [] : bin ? [
-    { icon: <RotateCcw size={19} />, label: "Wiederherstellen", main: true, on: () => { setBusy(true); bin.restore(chosen).then(clear).finally(() => setBusy(false)); } },
-    { icon: <Trash2 size={19} />, label: "Endgültig löschen", danger: true, main: true, on: () => bin.purge(chosen) },
+    { icon: <RotateCcw size={19} />, label: "Restore", main: true, on: () => { setBusy(true); bin.restore(chosen).then(clear).finally(() => setBusy(false)); } },
+    { icon: <Trash2 size={19} />, label: "Delete for good", danger: true, main: true, on: () => bin.purge(chosen) },
   ] : shared ? [
-    { icon: <Download size={19} />, label: "Herunterladen", on: () => download(...chosen), hide: n > 20, main: true },
-    { icon: <Trash2 size={19} />, label: "Aus Album entfernen", danger: true, main: true, hide: !chosen.every((p) => d.canRemoveShared(p, shared)),
-      on: () => act(() => d.removeEntries(chosen.map((p) => p.id)), `${n} aus dem Album entfernt.`) },
+    { icon: <Download size={19} />, label: "Download", on: () => download(...chosen), hide: n > 20, main: true },
+    { icon: <Trash2 size={19} />, label: "Remove from the album", danger: true, main: true, hide: !chosen.every((p) => d.canRemoveShared(p, shared)),
+      on: () => act(() => d.removeEntries(chosen.map((p) => p.id)), `${n} removed from the album.`) },
   ] : [
-    { icon: <Share2 size={19} />, label: "Teilen", main: true, hide: !chosen.some(d.shareable), on: () => setSharing(chosen.filter(d.shareable)) },
-    { icon: <CheckCircle2 size={19} />, label: "Behalten", main: true, hide: !onKeep, on: () => act(() => onKeep!(chosen), `${n} behalten – kommt nicht mehr als Vorschlag.`) },
-    { icon: <Heart size={19} />, label: "Favorit", main: true, on: () => act(async () => { const v = chosen.some((p) => !p.favorite); for (const p of chosen) await d.setFavorite(p, v); }, "Favoriten geändert.") },
-    { icon: un ? <ArchiveRestore size={19} /> : <Archive size={19} />, label: un ? "Aus Archiv" : "Archivieren", main: true, hide: lockedN > 0,
-      on: () => act(async () => { for (const p of chosen) await d.setArchived(p, !un); }, un ? "Aus dem Archiv geholt." : `${n} archiviert.`) },
-    { icon: <Trash2 size={19} />, label: "In den Papierkorb", danger: true, main: true, on: () => setConfirm(true) },
-    { icon: <Download size={18} />, label: "Herunterladen", hide: n > 20, on: () => download(...chosen) },
+    { icon: <Share2 size={19} />, label: "Share", main: true, hide: !chosen.some(d.shareable), on: () => setSharing(chosen.filter(d.shareable)) },
+    { icon: <CheckCircle2 size={19} />, label: "Keep", main: true, hide: !onKeep, on: () => act(() => onKeep!(chosen), `${n} kept. They are not suggested any more.`) },
+    { icon: <Heart size={19} />, label: "Favourite", main: true, on: () => act(async () => { const v = chosen.some((p) => !p.favorite); for (const p of chosen) await d.setFavorite(p, v); }, "Favourites changed.") },
+    { icon: un ? <ArchiveRestore size={19} /> : <Archive size={19} />, label: un ? "Take out of the archive" : "Archive", main: true, hide: lockedN > 0,
+      on: () => act(async () => { for (const p of chosen) await d.setArchived(p, !un); }, un ? "Taken out of the archive." : `${n} archived.`) },
+    { icon: <Trash2 size={19} />, label: "Move to the trash", danger: true, main: true, on: () => setConfirm(true) },
+    { icon: <Download size={18} />, label: "Download", hide: n > 20, on: () => download(...chosen) },
     { icon: <LayoutGrid size={18} />, label: "Collage", hide: !collageOk, on: () => setCollage(chosen) },
-    { icon: <ClipboardPaste size={18} />, label: "Bearbeitung einfügen", hide: !targets.length, on: () => setPasteAsk(true) },
-    { icon: <Lock size={18} />, label: "In gesperrten Ordner", hide: !lockable || !chosen.every((p) => p.space === d.ownSpace()),
-      on: () => act(() => d.moveToLocked(chosen.map((p) => p.id)), `${n} in den gesperrten Ordner verschoben.`) },
+    { icon: <ClipboardPaste size={18} />, label: "Paste the edits", hide: !targets.length, on: () => setPasteAsk(true) },
+    { icon: <Lock size={18} />, label: "Move to the locked folder", hide: !lockable || !chosen.every((p) => p.space === d.ownSpace()),
+      on: () => act(() => d.moveToLocked(chosen.map((p) => p.id)), `${n} moved to the locked folder.`) },
   ];
   const shown = items.filter((x) => !x.hide), more = shown.filter((x) => !x.main);
   return (
     <>
-      <div className="selbar" role="toolbar" aria-label="Auswahl">
-        <Button variant="ghost" icon={<X size={20} />} aria-label="Auswahl aufheben" title="Auswahl aufheben (Esc)" onClick={clear} />
-        <span className="sel-count grow" aria-live="polite">{n ? `${n.toLocaleString("de-DE")} ausgewählt` : "Tippe Fotos an"}</span>
+      <div className="selbar" role="toolbar" aria-label="Selection">
+        <Button variant="ghost" icon={<X size={20} />} aria-label="Clear the selection" title="Clear the selection (Esc)" onClick={clear} />
+        <span className="sel-count grow" aria-live="polite">{n ? `${n.toLocaleString("en-GB")} selected` : "Tap photos"}</span>
         {shown.filter((x) => x.main).map((x) => <Button key={x.label} variant="ghost" className={x.danger ? "danger-text" : ""} icon={x.icon} aria-label={x.label} title={x.label} disabled={busy} onClick={x.on}><span className="sel-label">{x.label}</span></Button>)}
-        {more.length > 0 && <MoreMenu items={more} label="Weitere Aktionen" />}
+        {more.length > 0 && <MoreMenu items={more} label="More actions" />}
       </div>
       {collage && <Suspense fallback={null}><CollageEditor photos={collage} save={(j) => saveCollage(collage, j)}
         onDone={(saved) => { setCollage(null); if (saved) { clear(); reload(); } }} /></Suspense>}
       {sharing && <ShareSheet photos={sharing} onDone={(ok) => { setSharing(null); if (ok) clear(); }} />}
-      <Dialog open={confirm} onClose={() => !busy && setConfirm(false)} title="In den Papierkorb?"
+      <Dialog open={confirm} onClose={() => !busy && setConfirm(false)} title="Move to the trash?"
         footer={<>
-          <Button onClick={() => setConfirm(false)} disabled={busy}>Abbrechen</Button>
-          <Button variant="danger" loading={busy} onClick={() => act(() => d.toTrash(chosen.map((p) => p.id)), `${n} in den Papierkorb gelegt.`)}>{n} in den Papierkorb</Button>
+          <Button onClick={() => setConfirm(false)} disabled={busy}>Cancel</Button>
+          <Button variant="danger" loading={busy} onClick={() => act(() => d.toTrash(chosen.map((p) => p.id)), `${n} moved to the trash.`)}>{n} to the trash</Button>
         </>}>
-        <p className="muted" style={{ margin: 0 }}>{n} {n === 1 ? "Foto/Video kommt" : "Fotos/Videos kommen"} in den Papierkorb und {n === 1 ? "kann" : "können"} dort 30 Tage lang wiederhergestellt werden.</p>
+        <p className="muted" style={{ margin: 0 }}>{n} {n === 1 ? "photo/video goes" : "photos/videos go"} to the trash and {n === 1 ? "kann" : "can"} be restored there for 30 days.</p>
       </Dialog>
-      <Dialog open={pasteAsk} onClose={() => !busy && setPasteAsk(false)} title="Bearbeitung einfügen"
+      <Dialog open={pasteAsk} onClose={() => !busy && setPasteAsk(false)} title="Paste the edits"
         footer={<>
-          <Button onClick={() => setPasteAsk(false)} disabled={busy}>Abbrechen</Button>
-          <Button onClick={() => paste("copy")} disabled={busy}>Als Kopie</Button>
-          <Button variant="primary" loading={busy} onClick={() => paste("replace")}>Ersetzen</Button>
+          <Button onClick={() => setPasteAsk(false)} disabled={busy}>Cancel</Button>
+          <Button onClick={() => paste("copy")} disabled={busy}>As a copy</Button>
+          <Button variant="primary" loading={busy} onClick={() => paste("replace")}>Replace</Button>
         </>}>
         <p className="muted" style={{ margin: 0 }}>
-          {pasteStep ?? <>Die kopierte Bearbeitung kommt auf {count(targets.length)}. Zuschnitt und Markierungen der Fotos bleiben.
-            {" "}„Ersetzen“ behält die Originale, „Als Kopie“ legt neue Fotos an.
-            {skipped > 0 && <> {skipped} {skipped === 1 ? "ausgewähltes Foto/Video lässt" : "ausgewählte Fotos/Videos lassen"} sich nicht bearbeiten und {skipped === 1 ? "bleibt" : "bleiben"} wie {skipped === 1 ? "es ist" : "sie sind"}.</>}</>}
+          {pasteStep ?? <>The copied edits are applied to {count(targets.length)}. The crop and the markings of the photos stay.
+            {" "}“Replace” keeps the originals, “As a copy” adds new photos.
+            {skipped > 0 && <> {skipped} {skipped === 1 ? "selected photo/video cannot" : "selected photos/videos cannot"} be edited and {skipped === 1 ? "bleibt" : "bleiben"} as {skipped === 1 ? "es ist" : "sie sind"}.</>}</>}
         </p>
       </Dialog>
     </>

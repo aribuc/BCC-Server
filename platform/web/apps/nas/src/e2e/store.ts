@@ -258,20 +258,20 @@ export class Store {
   readonly prefs = {
     get: async <T>(key: string): Promise<T | null> => {
       const own = this.keys.own();
-      if (!own) throw new ApiError(0, "Verschlüsselung noch nicht bereit.");
+      if (!own) throw new ApiError(0, "The encryption is not ready yet.");
       const blob = (await get<{ prefs: Record<string, string> }>("/api/store/prefs")).prefs[key];
       return blob ? openPrefs<T>(own, key, blob) : null;
     },
     put: async (key: string, value: unknown): Promise<void> => {
       const own = this.keys.own();
-      if (!own) throw new ApiError(0, "Verschlüsselung noch nicht bereit.");
+      if (!own) throw new ApiError(0, "The encryption is not ready yet.");
       await request("PUT", `/api/store/prefs/${key}`, { blob: await sealPrefs(own, key, value) });
     },
     /** Read, change, write with a version check (another device may write the same setting): on 409 it reads again
      *  and applies [change] to the newer value (at most 3 times). [change] returns null = nothing to write. */
     update: async <T>(key: string, change: (cur: T | null) => T | null): Promise<T | null> => {
       const own = this.keys.own();
-      if (!own) throw new ApiError(0, "Verschlüsselung noch nicht bereit.");
+      if (!own) throw new ApiError(0, "The encryption is not ready yet.");
       const read = async () => {
         const r = await get<{ prefs: Record<string, string>; seqs?: Record<string, number> }>("/api/store/prefs");
         const blob = r.prefs[key];
@@ -289,9 +289,9 @@ export class Store {
   /** Own photos into the locked folder. First the SHA goes into "backup-skip" (phones don't upload it again), then the move. */
   async moveToLocked(ids: string[]) {
     const sk = this.lockedKey;
-    if (!sk) throw new ApiError(0, "Bitte zuerst den gesperrten Ordner öffnen.");
+    if (!sk) throw new ApiError(0, "Please open the locked folder first.");
     const chosen = ids.map((id) => this.nodes.get(id)).filter((n): n is Node => !!n && !n.dir && n.space === this.own);
-    if (chosen.length < ids.length) throw new ApiError(400, "Nur eigene Fotos lassen sich sperren.");
+    if (chosen.length < ids.length) throw new ApiError(400, "Only your own photos can be locked.");
     // what lies in the trash stays "deleted" in there: nobody sees it any more, and it goes for good after its 30 days
     const list = wholePhotos(chosen, this.nodes.values());
     let shas: string[];
@@ -310,7 +310,7 @@ export class Store {
 
   /** Back into Galerie/JJJJ/MM of the photo date (a free name there). */
   async moveFromLocked(ids: string[]) {
-    if (!this.lockedKey) throw new ApiError(0, "Bitte zuerst den gesperrten Ordner öffnen.");
+    if (!this.lockedKey) throw new ApiError(0, "Please open the locked folder first.");
     const chosen = ids.map((id) => this.lockedNodes.get(id)).filter((n): n is Node => !!n);
     const list = [...chosen, ...hiddenOriginals(chosen, this.lockedNodes.values())];
     for (const n of list) {                                     // the hidden original last: until then its edited version is there
@@ -370,7 +370,7 @@ export class Store {
       out.push({ id: a.id, owner: a.owner, space: a.space, name: meta.name, shared: a.shared, cover: a.cover, items: a.items,
         ...(meta.auto !== undefined ? { auto: meta.auto } : {}) });
     }
-    return out.sort((x, y) => x.name.localeCompare(y.name, "de"));
+    return out.sort((x, y) => x.name.localeCompare(y.name, "en"));
   }
   /** Is this content already in the space (not in the trash)? */
   hasContent(space: string, sha: string): boolean {
@@ -474,7 +474,7 @@ export class Store {
   private async body(id: string, space: string, parent: string | null, dir: boolean, fk: c.Bytes, meta: Record<string, unknown>,
                      size: number, chunks: number, fp: string | null) {
     const sk = this.spaceKey(space);
-    if (!sk) throw new ApiError(0, "Kein Schlüssel für diesen Bereich.");
+    if (!sk) throw new ApiError(0, "No key for this area.");
     return { space, parent, kind: dir ? "dir" : "file", meta: await c.seal(fk, c.utf8(JSON.stringify(meta)), `meta:${id}`),
       fkwrap: await sk.wrapFk(id, fk), fkwrap_kind: "rk", size: dir ? 0 : c.roundSize(size), chunks, ...(fp ? { fp } : {}),
       ...(sk === this.lockedKey && this.lockedPub ? { skey: this.lockedPub } : {}) };
@@ -488,7 +488,7 @@ export class Store {
 
   async mkdir(path: string, name: string) {
     const pl = this.place(path);
-    if (!pl) throw new ApiError(404, "Ordner nicht gefunden.");
+    if (!pl) throw new ApiError(404, "Folder not found.");
     if (this.children(pl.space, pl.dir).some((x) => x.dir && x.name === name)) return;
     const id = c.newId();
     await request("PUT", `/api/store/nodes/${id}`, await this.body(id, pl.space, pl.dir, true, c.newKey(),
@@ -513,14 +513,14 @@ export class Store {
       sofar = next;
     }
     const pl = this.place(path);
-    if (!pl) throw new ApiError(0, "Verschlüsselung noch nicht bereit.");
+    if (!pl) throw new ApiError(0, "The encryption is not ready yet.");
     return pl;
   }
 
   private async rewrite(n: Node, space = n.space, parent = n.parent, name = n.name, base = this.metaOf(n)) {
     const meta = { ...base, n: name };
     const to = this.spaceKey(space);
-    if (!to) throw new ApiError(0, "Kein Schlüssel für diesen Bereich.");
+    if (!to) throw new ApiError(0, "No key for this area.");
     const fp = space !== n.space && n.sha ? await c.fp(to.fpKey, c.unhex(n.sha)) : null;
     await request("PUT", `/api/store/nodes/${n.id}`, await this.body(n.id, space, parent, n.dir, n.fk, meta, n.size, n.chunks, fp));
   }
@@ -528,7 +528,7 @@ export class Store {
   /** Changes the meta x of one file (photo info); content and keys stay. */
   async setX(id: string, fn: (x: Record<string, unknown> | undefined) => Record<string, unknown>) {
     const n = this.nodes.get(id);
-    if (!n || n.dir) throw new ApiError(404, "Nicht gefunden.");
+    if (!n || n.dir) throw new ApiError(404, "Not found.");
     const base = this.metaOf(n);
     await this.rewrite(n, n.space, n.parent, n.name, { ...base, x: fn(base.x as Record<string, unknown> | undefined) });
     await this.sync();
@@ -536,17 +536,17 @@ export class Store {
 
   async rename(path: string, name: string) {
     const n = this.find(path);
-    if (!n) throw new ApiError(404, "Nicht gefunden.");
+    if (!n) throw new ApiError(404, "Not found.");
     const i = path.lastIndexOf("/");
     const pl = this.place(i < 0 ? "" : path.slice(0, i))!;
-    if (this.children(pl.space, pl.dir).some((x) => x.name === name && x.id !== n.id)) throw new ApiError(409, "Name schon vergeben.");
+    if (this.children(pl.space, pl.dir).some((x) => x.name === name && x.id !== n.id)) throw new ApiError(409, "This name is already taken.");
     await this.rewrite(n, n.space, n.parent, name);
     await this.sync();
   }
 
   async move(paths: string[], dest: string) {
     const to = this.place(dest);
-    if (!to) throw new ApiError(404, "Zielordner nicht gefunden.");
+    if (!to) throw new ApiError(404, "Target folder not found.");
     for (const p of paths) { const n = this.find(p); if (n) await this.moveNode(n, to); }
     await this.sync();
   }
@@ -644,12 +644,12 @@ export class Store {
                  gallery?: { taken: number | null; x?: Record<string, unknown>; keepDup?: boolean }, again = false): Promise<{ status: "done" | "known"; id: string | null }> {
     const locked = pl.space.startsWith("locked:");
     const sk = this.spaceKey(pl.space);
-    if (!sk) throw new ApiError(0, "Kein Schlüssel für diesen Bereich.");
+    if (!sk) throw new ApiError(0, "No key for this area.");
     const size = file.size;
     // first pass: SHA-256 of the content (fingerprint + check)
     const h = new c.Sha256();
     for (let off = 0; off < size; off += c.CHUNK) {
-      if (signal?.aborted) throw new ApiError(-1, "Abgebrochen");
+      if (signal?.aborted) throw new ApiError(-1, "Cancelled");
       h.update(new Uint8Array(await file.slice(off, off + c.CHUNK).arrayBuffer()));
       progress(Math.floor((off + c.CHUNK > size ? size : off + c.CHUNK) * 0.1));
     }
@@ -678,7 +678,7 @@ export class Store {
     } catch (e) { if (signal?.aborted) throw e; /* no preview is no reason to fail */ }
     const key = await crypto.subtle.importKey("raw", fk, "AES-GCM", false, ["encrypt"]);
     for (let n = 0; n < chunks; n++) {
-      if (signal?.aborted) throw new ApiError(-1, "Abgebrochen");
+      if (signal?.aborted) throw new ApiError(-1, "Cancelled");
       const part = new Uint8Array(await file.slice(n * c.CHUNK, (n + 1) * c.CHUNK).arrayBuffer());
       await putBytes(`/api/store/nodes/${id}/chunks/${n}`, await c.chunkSeal(key, prefix, id, n, n === chunks - 1, part), signal);
       progress(Math.floor(size * 0.1 + Math.min(size, (n + 1) * c.CHUNK) * 0.9));
@@ -697,7 +697,7 @@ export class Store {
   /** Changes the gallery extras (meta.x) of a file; null removes a field. Also in the open locked folder. */
   async updateX(id: string, patch: Record<string, unknown | null>) {
     const n = this.node(id);
-    if (!n || n.dir) throw new ApiError(404, "Foto nicht gefunden.");
+    if (!n || n.dir) throw new ApiError(404, "Photo not found.");
     const meta = this.metaOf(n);
     const x = { ...((meta.x ?? {}) as Record<string, unknown>) };
     for (const [k, v] of Object.entries(patch)) { if (v === null) delete x[k]; else x[k] = v; }
@@ -722,7 +722,7 @@ export class Store {
 
   // ------------------------------------------------------------ content
   async chunk(n: Node, i: number): Promise<c.Bytes> {
-    if (!n.prefix) throw new ApiError(0, "Datei ohne Schlüssel-Angaben.");
+    if (!n.prefix) throw new ApiError(0, "File without key details.");
     return c.chunkOpen(n.fk, n.prefix, contentId(n), i, i === n.chunks - 1, await getBytes(`/api/store/nodes/${n.id}/chunks/${i}`));
   }
 
@@ -738,11 +738,11 @@ export async function putBytes(url: string, data: c.Bytes, signal?: AbortSignal)
     res = await fetch(url, { method: "PUT", body: data as BodyInit, signal, credentials: "same-origin",
       headers: { "X-BCC-Request": "1", "Content-Type": "application/octet-stream" } });
   } catch (e) {
-    if (signal?.aborted) throw new ApiError(-1, "Abgebrochen");
-    throw new ApiError(0, "Server nicht erreichbar.");
+    if (signal?.aborted) throw new ApiError(-1, "Cancelled");
+    throw new ApiError(0, "The server cannot be reached.");
   }
   if (!res.ok) {
-    let msg = `Fehler (${res.status})`;
+    let msg = `Error (${res.status})`;
     try { const d = await res.json(); if (typeof d.detail === "string") msg = d.detail; } catch { /* ignore */ }
     throw new ApiError(res.status, msg);
   }
@@ -750,7 +750,7 @@ export async function putBytes(url: string, data: c.Bytes, signal?: AbortSignal)
 
 export async function getBytes(url: string): Promise<c.Bytes> {
   let res: Response;
-  try { res = await fetch(url, { credentials: "same-origin" }); } catch { throw new ApiError(0, "Server nicht erreichbar."); }
-  if (!res.ok) throw new ApiError(res.status, res.status === 404 ? "Nicht gefunden." : `Fehler (${res.status})`);
+  try { res = await fetch(url, { credentials: "same-origin" }); } catch { throw new ApiError(0, "The server cannot be reached."); }
+  if (!res.ok) throw new ApiError(res.status, res.status === 404 ? "Not found." : `Error (${res.status})`);
   return new Uint8Array(await res.arrayBuffer());
 }
