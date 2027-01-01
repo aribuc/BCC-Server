@@ -14,10 +14,14 @@ stop() { echo "$*" >&2; exit 1; }
 case ${1:-} in
 key)
   [ ! -e "$KEY" ] || stop "There already is a key: $KEY"
+  read -rsp "New passphrase, at least 10 characters (you don't see it while typing): " BCC_PW; echo
+  read -rsp "The same once more: " again; echo
+  [ "$BCC_PW" = "$again" ] || stop "The two are not the same. Nothing was made, please start again."
+  [ ${#BCC_PW} -ge 10 ] && ! LC_ALL=C grep -q '[^ -~]' <<< "$BCC_PW" || stop "At least 10 characters, and none like ä ö ü ß €. Nothing was made, please start again."
+  export BCC_PW
   install -d -m 700 "$(dirname "$KEY")"
-  (umask 077; keytool -genkeypair -keystore "$KEY" -storetype PKCS12 -alias bcc -keyalg RSA -keysize 4096 -validity 36500 -dname "CN=BCC Server apps")
-  echo "One more time the passphrase, to write down the certificate:"
-  keytool -exportcert -keystore "$KEY" -alias bcc 2>/dev/null | sha256sum | cut -d' ' -f1 > "$SIGNER"
+  (umask 077; keytool -genkeypair -keystore "$KEY" -storetype PKCS12 -storepass:env BCC_PW -alias bcc -keyalg RSA -keysize 4096 -validity 36500 -dname "CN=BCC Server apps")
+  keytool -exportcert -keystore "$KEY" -storepass:env BCC_PW -alias bcc 2>/dev/null | sha256sum | cut -d' ' -f1 > "$SIGNER"
   echo "Done. Copy $KEY to a USB stick and keep it safe: without it nobody can update the apps any more."
   exit ;;
 dry) out=$(realpath "${2:?folder missing}") ;;
