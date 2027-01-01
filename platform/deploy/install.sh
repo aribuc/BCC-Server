@@ -252,8 +252,9 @@ systemctl restart bcc-inpaint.socket
 systemctl restart bcc-api
 SUBNET=$(docker network inspect proxy -f '{{(index .IPAM.Config 0).Subnet}}')
 ufw allow from "$SUBNET" to any port 8100 proto tcp comment 'bcc-api from caddy' >/dev/null
-for i in $(seq 1 20); do curl -sf http://127.0.0.1:8100/api/health >/dev/null && break; sleep 1; done
-curl -sf http://127.0.0.1:8100/api/health && echo " api up"
+for i in $(seq 1 90); do curl -sf http://127.0.0.1:8100/api/health >/dev/null && break; sleep 1; done
+curl -sf http://127.0.0.1:8100/api/health       # no "&&" behind it: that would hide the failure, and a broken update would count as installed
+echo " api up"
 
 echo "== caddy =="
 CD=/srv/stacks/caddy
