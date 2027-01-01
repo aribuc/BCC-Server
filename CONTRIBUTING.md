@@ -31,7 +31,9 @@ The workflow “Server-Stick” on GitHub builds the installation stick and uses
 - No fixed addresses: the server finds its own address (`platform/deploy/net.sh`), the apps ask for it when you sign in.
   `192.168.178.89` in the files is a placeholder that the setup replaces.
 - It must be possible to run `platform/deploy/install.sh` again at any time.
-- Documents, code comments and commit messages are in English. The texts in the apps, on the websites and in the setup are in German for now.
+- Everything is in English: documents, code comments, commit messages and the texts in the programs. A few folder names on the server (“Familie”, “Galerie”,
+  “Handy-Backup”) are German, because all programs and existing servers rely on them. Please never rename them.
+- Only add code, symbols, pictures or models whose licence allows it, and name them in [`THIRD_PARTY.md`](THIRD_PARTY.md).
 - Shell scripts use LF.
 
 Connecting your own apps: [`platform/docs/own-apps.md`](platform/docs/own-apps.md)

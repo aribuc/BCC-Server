@@ -4,9 +4,6 @@ Plug in the stick, scan the QR code, answer a few questions on your phone. The s
 
 It takes about half an hour, and the server works on its own for most of that time.
 
-> [!NOTE]
-> The setup pages and the apps are in German for now. This guide names the buttons as they appear on the screen, with the English meaning in brackets.
-
 ## What you need
 
 - **A computer** that becomes your server: a normal PC, a mini PC or an old laptop (not a Raspberry Pi), ideally with 4 GB of memory or more.
@@ -91,12 +88,12 @@ Print it or save it, but **not on the server**. Without the backup key nobody ca
 2. The page “Connect this device” guides you step by step, matching your device. A green tick shows that it worked. From there you get to the start page.
 3. **Android:** Download the BCC Store from the start page, it gets you the other apps. **Windows, Linux, browser:** The programs are there too.
    **iPhone, iPad, Mac:** Open the pages in the browser. On an iPad you can put them on the home screen like an app.
-4. **In the Android apps:** tap “QR-Code vom Server scannen” (scan the server's QR code) when you sign in. The QR code is on the last page of the setup, on the emergency sheet and in the administration under “Settings” → “Connect devices”.
+4. **In the Android apps:** tap “Scan the QR code of the server” when you sign in. The QR code is on the last page of the setup, on the emergency sheet and in the administration under “Settings” → “Connect devices”.
 5. If an app asks for the **Server-Code** the first time you sign in: it is on the sheet and in the administration under “Settings” → “Connect devices”.
 
 **AI in the photo editor:** After the setup the server loads three AI models in the background (322 MB from huggingface.co). Depending on your internet this takes
 a few minutes. Until then “Erase”, “Blur the background”, “Portrait light” and “Sky” are missing. If the computer has less than 4 GB of memory,
-the phone erases by itself instead of the server. In the browser “Wegradieren” is then not available.
+the phone erases by itself instead of the server. In the browser “Erase” is then not available.
 
 You add more people in the administration: `https://<address>:8444`, name `admin`. Its password is on the emergency sheet. The administration then shows an invitation with QR codes
 that you can print or show on the screen.
@@ -132,7 +129,7 @@ Night mode is off afterwards. Switch it on again in the administration once you 
 
 ## Updates
 
-When there is a new version, it is listed in the administration under “Updates”, and you get a message on your phone. Tap “Installieren” (install) and enter
+When there is a new version, it is listed in the administration under “Updates”, and you get a message on your phone. Tap “Install” and enter
 the administration password. The server is then unavailable for a few minutes. If the new version does not start, the old one comes back by itself.
 If the power goes out, it carries on the next time it is switched on.
 

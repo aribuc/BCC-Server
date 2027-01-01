@@ -52,9 +52,7 @@ The password manager and the smart home are separate programs with their own rul
 
 > [!NOTE]
 > The finished stick is not available for download yet. Until then, use [your own Debian 13](INSTALLATION.md#on-your-own-debian-13).
-> So far the setup has only been tested on virtual computers, not on real ones.
->
-> The setup pages and the apps are in German for now.
+> So far the setup has been tested on virtual computers and on one old laptop.
 
 ## 🐞 Something not working?
 
